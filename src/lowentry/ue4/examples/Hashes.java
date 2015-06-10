@@ -1,0 +1,20 @@
+package lowentry.ue4.examples;
+
+
+import lowentry.ue4.library.LowEntry;
+
+
+public class Hashes
+{
+	public static void main(String[] args) throws Exception
+	{
+		byte[] bytes = LowEntry.stringToBytesUtf8("test test");
+		System.out.println("bytes: " + LowEntry.bytesToHex(bytes));
+		
+		byte[] md5 = LowEntry.md5(bytes);
+		System.out.println("md5: " + LowEntry.bytesToHex(md5));
+		
+		byte[] sha1 = LowEntry.sha1(bytes);
+		System.out.println("sha1: " + LowEntry.bytesToHex(sha1));
+	}
+}

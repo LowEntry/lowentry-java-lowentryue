@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<classpath>
+	<classpathentry kind="src" path="src"/>
+	<classpathentry kind="src" path="libs"/>
+	<classpathentry kind="con" path="org.eclipse.jdt.launching.JRE_CONTAINER/org.eclipse.jdt.internal.debug.ui.launcher.StandardVMType/JavaSE-1.6"/>
+	<classpathentry kind="lib" path="libs/libs/jackson-annotations-2.5.3.jar" sourcepath="libs/libs/jackson-annotations-2.5.3-sources.jar">
+		<attributes>
+			<attribute name="javadoc_location" value="jar:platform:/resource/%5BJava%5D%20UE4%20-%20Low%20Entry%20Blueprints/libs/libs/jackson-annotations-2.5.3-javadoc.jar!/"/>
+		</attributes>
+	</classpathentry>
+	<classpathentry kind="lib" path="libs/libs/jackson-core-2.5.3.jar" sourcepath="libs/libs/jackson-core-2.5.3-sources.jar">
+		<attributes>
+			<attribute name="javadoc_location" value="jar:platform:/resource/%5BJava%5D%20UE4%20-%20Low%20Entry%20Blueprints/libs/libs/jackson-core-2.5.3-javadoc.jar!/"/>
+		</attributes>
+	</classpathentry>
+	<classpathentry kind="lib" path="libs/libs/jackson-databind-2.5.3.jar" sourcepath="libs/libs/jackson-databind-2.5.3-sources.jar">
+		<attributes>
+			<attribute name="javadoc_location" value="jar:platform:/resource/%5BJava%5D%20UE4%20-%20Low%20Entry%20Blueprints/libs/libs/jackson-databind-2.5.3-javadoc.jar!/"/>
+		</attributes>
+	</classpathentry>
+	<classpathentry kind="lib" path="libs/libs/jawnae-pyronet-bin-140.jar" sourcepath="libs/libs/jawnae-pyronet-src-140.jar"/>
+	<classpathentry kind="output" path="bin"/>
+</classpath>
