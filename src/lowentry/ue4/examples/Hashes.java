@@ -8,7 +8,7 @@ public class Hashes
 {
 	public static void main(String[] args) throws Exception
 	{
-		byte[] bytes = LowEntry.stringToBytesUtf8("test test");
+		byte[] bytes = LowEntry.stringToBytesUtf8("example data");
 		System.out.println("bytes: " + LowEntry.bytesToHex(bytes));
 		
 		byte[] md5 = LowEntry.md5(bytes);

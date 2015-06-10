@@ -14,7 +14,8 @@ import javax.xml.bind.DatatypeConverter;
 
 import lowentry.ue4.classes.JsonArrayItem;
 import lowentry.ue4.classes.JsonObjectItem;
-import lowentry.ue4.classes.internal.Aes;
+import lowentry.ue4.classes.internal.CompressionLzf;
+import lowentry.ue4.classes.internal.EncryptionAes;
 
 import com.fasterxml.jackson.core.JsonFactory;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -363,22 +364,60 @@ public class LowEntry
 	
 	
 	/**
-	 * Encrypts the given Byte Array with AES.<br>
+	 * Encrypts the given bytes with AES.<br>
 	 * <br>
 	 * Mimics the UE4 blueprint.
 	 */
-	public static byte[] encryptAes(final byte[] data, final byte[] key)
+	public static byte[] encryptAes(byte[] data, byte[] key)
 	{
-		return Aes.encrypt(data, key);
+		return EncryptionAes.encrypt(data, key);
 	}
 	
 	/**
-	 * Decrypts the given Byte Array with AES.<br>
+	 * Decrypts the given bytes with AES.<br>
 	 * <br>
 	 * Mimics the UE4 blueprint.
 	 */
-	public static byte[] decryptAes(final byte[] data, final byte[] key)
+	public static byte[] decryptAes(byte[] data, byte[] key)
 	{
-		return Aes.decrypt(data, key);
+		return EncryptionAes.decrypt(data, key);
+	}
+	
+	
+	/**
+	 * Compresses the given bytes with LZF, with a strength of 5.<br>
+	 * <br>
+	 * Mimics the UE4 blueprint.
+	 */
+	public static byte[] compressLzf(byte[] data)
+	{
+		return CompressionLzf.compress(data);
+	}
+	
+	/**
+	 * Compresses the given bytes with LZF, with the given strength.<br>
+	 * The strength has to be between 1 (fast and low memory usage) and 10 (smaller compressed size).<br>
+	 * <br>
+	 * A higher strength does not automatically mean the compressed size will be smaller, it depends on the given bytes to compress.<br>
+	 * <br>
+	 * The strength itself will not impact the performance of decompressing, the amount the data is compressed will have an impact on the performance of decompressing.<br>
+	 * If strength 1 and 10 yield the same result, the performance of decompressing those results will be exactly the same. <br>
+	 * <br>
+	 * Mimics the UE4 blueprint.
+	 */
+	public static byte[] compressLzf(byte[] data, int strength)
+	{
+		return CompressionLzf.compress(data, strength);
+	}
+	
+	/**
+	 * Tries to decompress the given bytes with LZF, returns an empty array if it fails.<br>
+	 * This method will fail if the given bytes are not compressed with LZF.<br>
+	 * <br>
+	 * Mimics the UE4 blueprint.
+	 */
+	public static byte[] decompressLzf(byte[] data)
+	{
+		return CompressionLzf.decompress(data);
 	}
 }

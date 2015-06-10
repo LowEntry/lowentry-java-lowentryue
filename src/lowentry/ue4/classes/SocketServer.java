@@ -172,14 +172,7 @@ public class SocketServer implements Iterable<SocketClient>
 											return;
 										}
 										
-										if((receivingPacket == null) || (receivingPacket.capacity() < receivingPacketSize))
-										{
-											receivingPacket = ByteBuffer.allocate(receivingPacketSize);
-										}
-										else
-										{
-											receivingPacket.clear();
-										}
+										receivingPacket = ByteBuffer.allocate(receivingPacketSize);
 										isReceivingPacket = true;
 									}
 								}
@@ -210,6 +203,7 @@ public class SocketServer implements Iterable<SocketClient>
 								
 								if(!data.hasRemaining())
 								{
+									receivingPacket = null;
 									return;
 								}
 							}// receiving packet <<
