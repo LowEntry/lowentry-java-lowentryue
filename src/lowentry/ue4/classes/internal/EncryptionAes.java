@@ -381,13 +381,11 @@ public class EncryptionAes
 	
 	public static byte[] encrypt(final byte[] data, final byte[] key)
 	{
-		EncryptionAes aes = new EncryptionAes();
-		return aes._encrypt(data, key);
+		return new EncryptionAes()._encrypt(data, key);
 	}
 	
 	public static byte[] decrypt(final byte[] data, final byte[] key)
 	{
-		EncryptionAes aes = new EncryptionAes();
-		return aes._decrypt(data, key);
+		return new EncryptionAes()._decrypt(data, key);
 	}
 }

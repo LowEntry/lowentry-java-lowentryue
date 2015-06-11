@@ -4,7 +4,6 @@ package lowentry.ue4.classes.internal;
 public final class CompressionLzf
 {
 	private static final int	DEFAULT_STRENGTH	= 5;
-	private static final int	SKIP_SIZE			= 30;
 	private static final int	MAX_LITERAL			= 1 << 5;
 	private static final int	MAX_OFF				= 1 << 13;
 	private static final int	MAX_REF				= (1 << 8) + (1 << 3);
@@ -43,12 +42,6 @@ public final class CompressionLzf
 		CompressionByteArrayBuffer out = new CompressionByteArrayBuffer(inLen + 20, 512);
 		intToBytes(out, 0, inLen);
 		int outPos = 4;
-		
-		if(inLen <= SKIP_SIZE)
-		{
-			out.set(outPos, in, 0, inLen);
-			return out.getData();
-		}
 		
 		int inPos = 0;
 		strength = (strength >= 1) ? strength : 1;
@@ -156,16 +149,6 @@ public final class CompressionLzf
 		}
 		CompressionByteArrayBuffer out = new CompressionByteArrayBuffer(outLen, 512);
 		int outPos = 0;
-		
-		if(outLen <= SKIP_SIZE)
-		{
-			if((inLen - inPos) < outLen)
-			{
-				return new byte[0];
-			}
-			out.set(outPos, in, inPos, outLen);
-			return out.getData();
-		}
 		
 		do
 		{
