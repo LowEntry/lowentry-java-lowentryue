@@ -75,6 +75,7 @@ public class CompressionByteArrayBuffer
 	
 	public byte[] getData(int length)
 	{
+		//access(length - 1); // Java has this included in Arrays.copyOf()
 		return Arrays.copyOf(buffer, length);
 	}
 }

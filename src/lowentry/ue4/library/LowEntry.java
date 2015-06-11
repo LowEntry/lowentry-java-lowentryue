@@ -401,7 +401,7 @@ public class LowEntry
 	 * A higher strength does not automatically mean the compressed size will be smaller, it depends on the given bytes to compress.<br>
 	 * <br>
 	 * The strength itself will not impact the performance of decompressing, the amount the data is compressed will have an impact on the performance of decompressing.<br>
-	 * If strength 1 and 10 yield the same result, the performance of decompressing those results will be exactly the same. <br>
+	 * If strength 1 and 10 yield the same result, the performance of decompressing those results will be exactly the same.<br>
 	 * <br>
 	 * Mimics the UE4 blueprint.
 	 */
