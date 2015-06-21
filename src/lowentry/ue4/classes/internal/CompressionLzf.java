@@ -3,10 +3,14 @@ package lowentry.ue4.classes.internal;
 
 public final class CompressionLzf
 {
-	private static final int	DEFAULT_STRENGTH	= 5;
-	private static final int	MAX_LITERAL			= 1 << 5;
-	private static final int	MAX_OFF				= 1 << 13;
-	private static final int	MAX_REF				= (1 << 8) + (1 << 3);
+	private static final int	HASH_SIZE				= 1 << 16;
+	private static final int	MAX_LITERAL				= 1 << 5;
+	private static final int	MAX_OFF					= 1 << 13;
+	private static final int	MAX_REF					= (1 << 8) + (1 << 3);
+	
+	private static final Object	COMPRESS_SYNCHRONIZER	= new Object();
+	
+	private static int[]		hashTab;
 	
 	
 	private static void intToBytes(CompressionByteArrayBuffer array, int arrayOffset, int value)
@@ -25,82 +29,86 @@ public final class CompressionLzf
 	
 	public static byte[] compress(byte[] bytes)
 	{
-		return _compress(bytes, bytes.length, DEFAULT_STRENGTH);
-	}
-	
-	public static byte[] compress(byte[] bytes, int strength)
-	{
-		return _compress(bytes, bytes.length, strength);
-	}
-	
-	private static byte[] _compress(byte[] in, int inLen, int strength)
-	{
+		int inLen = bytes.length;
 		if(inLen <= 0)
 		{
 			return new byte[0];
 		}
-		CompressionByteArrayBuffer out = new CompressionByteArrayBuffer(inLen + 20, 512);
-		intToBytes(out, 0, inLen);
-		int outPos = 4;
-		
-		int inPos = 0;
-		strength = (strength >= 1) ? strength : 1;
-		strength = (strength <= 10) ? strength : 10;
-		int hashSize = 1 << (strength + 5); // will be between 6 and 15
-		int[] hashTab = new int[hashSize];
-		int literals = 0;
-		outPos++;
-		int future = (in[0] << 8) | (in[0 + 1] & 255);
-		while(inPos < (inLen - 4))
+		synchronized(COMPRESS_SYNCHRONIZER)
 		{
-			byte p2 = in[inPos + 2];
-			future = (future << 8) + (p2 & 255);
-			int off = ((future * 2777) >> 9) & (hashSize - 1);
-			int ref = hashTab[off];
-			hashTab[off] = inPos;
-			if((ref < inPos) && (ref > 0) && ((off = inPos - ref - 1) < MAX_OFF) && (in[ref + 2] == p2) && (in[ref + 1] == (byte) (future >> 8)) && (in[ref] == (byte) (future >> 16)))
+			CompressionByteArrayBuffer out = new CompressionByteArrayBuffer(inLen + 20, 512);
+			intToBytes(out, 0, inLen);
+			int outPos = 4;
+			int inPos = 0;
+			if(hashTab == null)
 			{
-				int maxLen = inLen - inPos - 2;
-				if(maxLen > MAX_REF)
-				{
-					maxLen = MAX_REF;
-				}
-				if(literals == 0)
-				{
-					outPos--;
-				}
-				else
-				{
-					out.set(outPos - literals - 1, (byte) (literals - 1));
-					literals = 0;
-				}
-				int len = 3;
-				while((len < maxLen) && (in[ref + len] == in[inPos + len]))
-				{
-					len++;
-				}
-				len -= 2;
-				if(len < 7)
-				{
-					out.set(outPos++, (byte) ((off >> 8) + (len << 5)));
-				}
-				else
-				{
-					out.set(outPos++, (byte) ((off >> 8) + (7 << 5)));
-					out.set(outPos++, (byte) (len - 7));
-				}
-				out.set(outPos++, (byte) off);
-				outPos++;
-				inPos += len;
-				future = (in[inPos] << 8) | (in[inPos + 1] & 255);
-				future = (future << 8) | (in[inPos + 2] & 255);
-				hashTab[((future * 2777) >> 9) & (hashSize - 1)] = inPos++;
-				future = (future << 8) | (in[inPos + 2] & 255);
-				hashTab[((future * 2777) >> 9) & (hashSize - 1)] = inPos++;
+				hashTab = new int[HASH_SIZE];
 			}
-			else
+			int literals = 0;
+			outPos++;
+			int future = (bytes[0] << 8) | (bytes[0 + 1] & 255);
+			while(inPos < (inLen - 4))
 			{
-				out.set(outPos++, in[inPos++]);
+				byte p2 = bytes[inPos + 2];
+				future = (future << 8) + (p2 & 255);
+				int off = ((future * 2777) >> 9) & (HASH_SIZE - 1);
+				int ref = hashTab[off];
+				hashTab[off] = inPos;
+				if((ref < inPos) && (ref > 0) && ((off = inPos - ref - 1) < MAX_OFF) && (bytes[ref + 2] == p2) && (bytes[ref + 1] == (byte) (future >> 8)) && (bytes[ref] == (byte) (future >> 16)))
+				{
+					int maxLen = inLen - inPos - 2;
+					if(maxLen > MAX_REF)
+					{
+						maxLen = MAX_REF;
+					}
+					if(literals == 0)
+					{
+						outPos--;
+					}
+					else
+					{
+						out.set(outPos - literals - 1, (byte) (literals - 1));
+						literals = 0;
+					}
+					int len = 3;
+					while((len < maxLen) && (bytes[ref + len] == bytes[inPos + len]))
+					{
+						len++;
+					}
+					len -= 2;
+					if(len < 7)
+					{
+						out.set(outPos++, (byte) ((off >> 8) + (len << 5)));
+					}
+					else
+					{
+						out.set(outPos++, (byte) ((off >> 8) + (7 << 5)));
+						out.set(outPos++, (byte) (len - 7));
+					}
+					out.set(outPos++, (byte) off);
+					outPos++;
+					inPos += len;
+					future = (bytes[inPos] << 8) | (bytes[inPos + 1] & 255);
+					future = (future << 8) | (bytes[inPos + 2] & 255);
+					hashTab[((future * 2777) >> 9) & (HASH_SIZE - 1)] = inPos++;
+					future = (future << 8) | (bytes[inPos + 2] & 255);
+					hashTab[((future * 2777) >> 9) & (HASH_SIZE - 1)] = inPos++;
+				}
+				else
+				{
+					out.set(outPos++, bytes[inPos++]);
+					literals++;
+					if(literals == MAX_LITERAL)
+					{
+						out.set(outPos - literals - 1, (byte) (literals - 1));
+						literals = 0;
+						outPos++;
+					}
+				}
+			}
+			while(inPos < inLen)
+			{
+				out.set(outPos++, bytes[inPos++]);
 				literals++;
 				if(literals == MAX_LITERAL)
 				{
@@ -109,39 +117,24 @@ public final class CompressionLzf
 					outPos++;
 				}
 			}
-		}
-		while(inPos < inLen)
-		{
-			out.set(outPos++, in[inPos++]);
-			literals++;
-			if(literals == MAX_LITERAL)
+			out.set(outPos - literals - 1, (byte) (literals - 1));
+			if(literals == 0)
 			{
-				out.set(outPos - literals - 1, (byte) (literals - 1));
-				literals = 0;
-				outPos++;
+				outPos--;
 			}
+			return out.getData(outPos);
 		}
-		out.set(outPos - literals - 1, (byte) (literals - 1));
-		if(literals == 0)
-		{
-			outPos--;
-		}
-		return out.getData(outPos);
 	}
 	
 	
 	public static byte[] decompress(byte[] bytes)
 	{
-		return _decompress(bytes, bytes.length);
-	}
-	
-	private static byte[] _decompress(byte[] in, int inLen)
-	{
+		int inLen = bytes.length;
 		if(inLen <= 0)
 		{
 			return new byte[0];
 		}
-		int outLen = bytesToInt(in, 0);
+		int outLen = bytesToInt(bytes, 0);
 		int inPos = 4;
 		if(outLen <= 0)
 		{
@@ -156,7 +149,7 @@ public final class CompressionLzf
 			{
 				return new byte[0];
 			}
-			int ctrl = in[inPos++] & 255;
+			int ctrl = bytes[inPos++] & 255;
 			if(ctrl < MAX_LITERAL)
 			{
 				ctrl++;
@@ -164,7 +157,7 @@ public final class CompressionLzf
 				{
 					return new byte[0];
 				}
-				out.set(outPos, in, inPos, ctrl);
+				out.set(outPos, bytes, inPos, ctrl);
 				outPos += ctrl;
 				inPos += ctrl;
 			}
@@ -177,7 +170,7 @@ public final class CompressionLzf
 					{
 						return new byte[0];
 					}
-					len += in[inPos++] & 255;
+					len += bytes[inPos++] & 255;
 				}
 				len += 2;
 				ctrl = -((ctrl & 0x1f) << 8) - 1;
@@ -185,7 +178,7 @@ public final class CompressionLzf
 				{
 					return new byte[0];
 				}
-				ctrl -= in[inPos++] & 255;
+				ctrl -= bytes[inPos++] & 255;
 				ctrl += outPos;
 				for(int i = 0; i < len; i++)
 				{

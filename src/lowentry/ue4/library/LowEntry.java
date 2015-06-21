@@ -385,29 +385,13 @@ public class LowEntry
 	
 	
 	/**
-	 * Compresses the given bytes with LZF, with a strength of 5.<br>
+	 * Compresses the given bytes with LZF.<br>
 	 * <br>
 	 * Mimics the UE4 blueprint.
 	 */
 	public static byte[] compressLzf(byte[] data)
 	{
 		return CompressionLzf.compress(data);
-	}
-	
-	/**
-	 * Compresses the given bytes with LZF, with the given strength.<br>
-	 * The strength has to be between 1 (fast and low memory usage) and 10 (smaller compressed size).<br>
-	 * <br>
-	 * A higher strength does not automatically mean the compressed size will be smaller, it depends on the given bytes to compress.<br>
-	 * <br>
-	 * The strength itself will not impact the performance of decompressing, the amount the data is compressed will have an impact on the performance of decompressing.<br>
-	 * If strength 1 and 10 yield the same result, the performance of decompressing those results will be exactly the same.<br>
-	 * <br>
-	 * Mimics the UE4 blueprint.
-	 */
-	public static byte[] compressLzf(byte[] data, int strength)
-	{
-		return CompressionLzf.compress(data, strength);
 	}
 	
 	/**

@@ -8,7 +8,7 @@ public class Compression
 {
 	public static void main(String[] args) throws Exception
 	{
-		byte[] data = LowEntry.stringToBytesUtf8("test aaaaaaaaaaaaaaaa test aaaaaaaaaaaaaaaaaaaaaaaaa");
+		byte[] data = LowEntry.stringToBytesUtf8("test aaaaaaaadsfdsfgaaaaaaaa test aaaaaaaaaaaaaaedsfdsfgaaaaasdgsdgaaaaaa");
 		System.out.println("data (" + data.length + "): " + LowEntry.bytesToHex(data));
 		
 		byte[] compressed = LowEntry.compressLzf(data);
