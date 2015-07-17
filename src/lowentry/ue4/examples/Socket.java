@@ -18,7 +18,7 @@ public class Socket
 			{
 				// this function is called when a client connects
 				System.out.println("ClientConnected: " + client);
-				client.send(LowEntry.stringToBytesUtf8("hello newly connected client!"));
+				client.sendMessage(LowEntry.stringToBytesUtf8("hello newly connected client!"));
 			}
 			
 			@Override
@@ -28,19 +28,37 @@ public class Socket
 				System.out.println("ClientDisconnected: " + client);
 			}
 			
+			
 			@Override
-			public boolean startReceiving(final SocketServer server, final SocketClient client, final int bytes)
+			public boolean startReceivingMessage(final SocketServer server, final SocketClient client, final int bytes)
 			{
-				// this function is called when you start receiving a packet
+				// this function is called when you start receiving a message packet
 				// return true to start receiving the packet, return false to disconnect the client
 				return (bytes <= (100 * 1024)); // this will only allow packets of 100KB and less
 			}
 			
 			@Override
-			public void received(final SocketServer server, final SocketClient client, final byte[] bytes)
+			public void receivedMessage(final SocketServer server, final SocketClient client, final byte[] bytes)
 			{
-				// this function is called when you have received a packet
-				System.out.println("Received: \"" + LowEntry.bytesToStringUtf8(bytes) + "\"");
+				// this function is called when you have received a message packet
+				System.out.println("Received Message: \"" + LowEntry.bytesToStringUtf8(bytes) + "\"");
+			}
+			
+			
+			@Override
+			public boolean startReceivingFunctionCall(final SocketServer server, final SocketClient client, final int bytes)
+			{
+				// this function is called when you start receiving a function call packet
+				// return true to start receiving the packet, return false to disconnect the client
+				return (bytes <= (100 * 1024)); // this will only allow packets of 100KB and less
+			}
+			
+			@Override
+			public byte[] receivedFunctionCall(final SocketServer server, final SocketClient client, final byte[] bytes)
+			{
+				// this function is called when you have received a function call packet
+				System.out.println("Received Function Call: \"" + LowEntry.bytesToStringUtf8(bytes) + "\"");
+				return null;
 			}
 		};
 		

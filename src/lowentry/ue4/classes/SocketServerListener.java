@@ -25,14 +25,27 @@ public interface SocketServerListener
 	 */
 	public void clientDisconnected(SocketServer server, SocketClient client);
 	
-	/**
-	 * This function is called when you start receiving a packet.<br>
-	 * Return true to start receiving the packet, return false to disconnect the client.
-	 */
-	public boolean startReceiving(SocketServer server, SocketClient client, int bytes);
 	
 	/**
-	 * This function is called when you have received a packet.
+	 * This function is called when you start receiving a message packet.<br>
+	 * Return true to start receiving the packet, return false to disconnect the client.
 	 */
-	public void received(SocketServer server, SocketClient client, byte[] bytes);
+	public boolean startReceivingMessage(final SocketServer server, final SocketClient client, final int bytes);
+	
+	/**
+	 * This function is called when you have received a message packet.
+	 */
+	public void receivedMessage(final SocketServer server, final SocketClient client, final byte[] bytes);
+	
+	
+	/**
+	 * This function is called when you start receiving a function call packet.<br>
+	 * Return true to start receiving the packet, return false to disconnect the client.
+	 */
+	public boolean startReceivingFunctionCall(final SocketServer server, final SocketClient client, final int bytes);
+	
+	/**
+	 * This function is called when you have received a function call packet.
+	 */
+	public byte[] receivedFunctionCall(final SocketServer server, final SocketClient client, final byte[] bytes);
 }

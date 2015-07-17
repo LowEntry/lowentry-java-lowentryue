@@ -64,26 +64,75 @@ public class SocketClient
 	{
 		return client.getRemoteAddress();
 	}
-	
+
 	
 	/**
 	 * Will enqueue the bytes to send them.
 	 */
-	public void send(final byte[] bytes)
+	public void sendMessage(final byte[] bytes)
 	{
 		client.selector().scheduleTask(new Runnable()
 		{
 			@Override
 			public void run()
 			{
-				ByteBuffer intBytes = ByteBuffer.allocate(4);
-				intBytes.putInt(bytes.length);
-				intBytes.flip();
+				ByteBuffer metaBytes = ByteBuffer.allocate(5); // 1 + 4
+				metaBytes.put((byte) 1);
+				if(bytes == null)
+				{
+					metaBytes.putInt(0);
+				}
+				else
+				{
+					metaBytes.putInt(bytes.length);
+				}
+				metaBytes.flip();
 				
 				try
 				{
-					client.write(intBytes);
-					client.write(ByteBuffer.wrap(bytes));
+					client.write(metaBytes);
+					if(bytes != null)
+					{
+						client.write(ByteBuffer.wrap(bytes));
+					}
+				}
+				catch(PyroException e)
+				{
+				}
+			}
+		});
+	}
+	
+	/**
+	 * Will enqueue the bytes to send them.
+	 */
+	protected void sendFunctionCallResponse(final int functionCallId, final byte[] bytes)
+	{
+		client.selector().scheduleTask(new Runnable()
+		{
+			@Override
+			public void run()
+			{
+				ByteBuffer metaBytes = ByteBuffer.allocate(9); // 1 + 4 + 4
+				metaBytes.put((byte) 3);
+				metaBytes.putInt(functionCallId);
+				if(bytes == null)
+				{
+					metaBytes.putInt(0);
+				}
+				else
+				{
+					metaBytes.putInt(bytes.length);
+				}
+				metaBytes.flip();
+
+				try
+				{
+					client.write(metaBytes);
+					if(bytes != null)
+					{
+						client.write(ByteBuffer.wrap(bytes));
+					}
 				}
 				catch(PyroException e)
 				{

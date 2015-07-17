@@ -18,6 +18,12 @@ import jawnae.pyronet.events.PyroServerListener;
 
 public class SocketServer implements Iterable<SocketClient>
 {
+	public enum ReceivingStage
+	{
+		RECEIVE_TYPE, RECEIVE_FUNCTION_CALL_ID, RECEIVE_PACKET_SIZE, RECEIVE_PACKET
+	};
+	
+	
 	protected final PyroSelector			selector;
 	protected final PyroServer				server;
 	
@@ -68,11 +74,15 @@ public class SocketServer implements Iterable<SocketClient>
 				final SocketClient socketClient = new SocketClient(socketServer, client);
 				final PyroClientListener listener = new PyroClientListener()
 				{
-					protected boolean		isReceivingPacket		= false;
-					protected ByteBuffer	receivedPacketSizeBytes	= ByteBuffer.allocate(4);
-					protected int			receivingPacketSize		= 0;
-					protected ByteBuffer	receivingPacket			= null;
-					protected boolean		stopReceivingAnything	= false;
+					protected boolean			stopReceivingAnything	= false;
+					
+					protected ReceivingStage	receivingStage			= ReceivingStage.RECEIVE_TYPE;
+					protected byte 				receivingType 			= 0;
+					protected int 				receivingFunctionCallId = 0;
+					protected int				receivingPacketSize		= 0;
+					protected ByteBuffer		receivingPacket			= null;
+					
+					protected ByteBuffer		receivedIntegerBuffer	= ByteBuffer.allocate(4);
 					
 					@Override
 					public void unconnectableClient(final PyroClient client)
@@ -102,12 +112,53 @@ public class SocketServer implements Iterable<SocketClient>
 					{
 					}
 					
-					public void disconect(final PyroClient client)
+					public void disconect()
 					{
 						stopReceivingAnything = true;
-						receivedPacketSizeBytes = null;
+						receivedIntegerBuffer = null;
 						receivingPacket = null;
+						receivingStage = ReceivingStage.RECEIVE_TYPE;
 						socketClient.disconnect();
+					}
+					
+					protected boolean receiveInteger(final ByteBuffer data)
+					{
+						if(receivedIntegerBuffer.position() > 0)
+						{
+							for(int i = receivedIntegerBuffer.position(); i < 4; i++)
+							{
+								if(!data.hasRemaining())
+								{
+									break;
+								}
+								receivedIntegerBuffer.put(data.get());
+							}
+							if(receivedIntegerBuffer.position() < 4)
+							{
+								// not enough bytes to get the packet size integer
+								return false;
+							}
+							receivedIntegerBuffer.flip();
+							return true;
+						}
+						else if(data.remaining() < 4)
+						{
+							// not enough bytes to get the packet size integer
+							receivedIntegerBuffer.put(data);
+							return false;
+						}
+						else
+						{
+							receivedIntegerBuffer.putInt(data.getInt());
+							receivedIntegerBuffer.flip();
+							return true;
+						}
+					}
+					protected int getReceivedInteger()
+					{
+						int integer = receivedIntegerBuffer.getInt();
+						receivedIntegerBuffer.clear();
+						return integer;
 					}
 					
 					@Override
@@ -117,94 +168,128 @@ public class SocketServer implements Iterable<SocketClient>
 						{
 							return;
 						}
-						while(true)
+						while(data.hasRemaining())
 						{
-							{// get packet size >>
-								if(!isReceivingPacket)
+							{// get type >>
+								if(receivingStage == ReceivingStage.RECEIVE_TYPE)
 								{
-									if(receivedPacketSizeBytes.position() > 0)
+									if(data.remaining() >= 1)
 									{
-										for(int i = receivedPacketSizeBytes.position(); i < 4; i++)
+										receivingType = data.get();
+										
+										if(receivingType == (byte) 1) // message
 										{
-											if(!data.hasRemaining())
-											{
-												break;
-											}
-											receivedPacketSizeBytes.put(data.get());
+											receivingStage = ReceivingStage.RECEIVE_PACKET_SIZE;
 										}
-										if(receivedPacketSizeBytes.position() < 4)
+										else if(receivingType == (byte) 2) // function call
 										{
-											// not enough bytes to get the packet size integer
+											receivingStage = ReceivingStage.RECEIVE_FUNCTION_CALL_ID;
+										}
+										else // received invalid type
+										{
+											disconect();
 											return;
 										}
-										receivedPacketSizeBytes.flip();
-										receivingPacketSize = receivedPacketSizeBytes.getInt();
-										receivedPacketSizeBytes.clear();
-									}
-									else if(data.remaining() < 4)
-									{
-										// not enough bytes to get the packet size integer
-										receivedPacketSizeBytes.put(data);
-										return;
 									}
 									else
 									{
-										receivingPacketSize = data.getInt();
+										// not enough bytes to get the type byte
+										return;
 									}
+								}
+							}// get type <<
+							
+							{// get function call id >>
+								if(receivingStage == ReceivingStage.RECEIVE_FUNCTION_CALL_ID)
+								{
+									if(!receiveInteger(data))
+									{
+										return;
+									}
+									receivingFunctionCallId = getReceivedInteger();
+									
+									receivingStage = ReceivingStage.RECEIVE_PACKET_SIZE;
+								}
+							}// get function call id <<
+							
+							{// get packet size >>
+								if(receivingStage == ReceivingStage.RECEIVE_PACKET_SIZE)
+								{
+									if(!receiveInteger(data))
+									{
+										return;
+									}
+									receivingPacketSize = getReceivedInteger();
 									
 									if(receivingPacketSize < 0)
 									{
 										// received invalid packet size integer, disconnect
-										disconect(client);
+										disconect();
 										return;
-									}
-									else if(receivingPacketSize == 0)
-									{
-										// empty packet, skip
-										continue;
 									}
 									else
 									{
-										boolean startReceiving = socketListener.startReceiving(socketServer, socketClient, receivingPacketSize);
-										if(!startReceiving)
+										boolean startReceiving = false;
+										if(receivingType == (byte) 1) // message
 										{
-											disconect(client);
+											startReceiving = socketListener.startReceivingMessage(socketServer, socketClient, receivingPacketSize);
+										}
+										else if(receivingType == (byte) 2) // function call
+										{
+											startReceiving = socketListener.startReceivingFunctionCall(socketServer, socketClient, receivingPacketSize);
+										}
+										if(!startReceiving) // received invalid type or it got declined
+										{
+											disconect();
 											return;
 										}
 										
 										receivingPacket = ByteBuffer.allocate(receivingPacketSize);
-										isReceivingPacket = true;
+										receivingStage = ReceivingStage.RECEIVE_PACKET;
 									}
 								}
 							}// get packet size <<
 							
 							{// receiving packet >>
-								int packetBytesRemaining = receivingPacketSize - receivingPacket.position();
-								if(data.remaining() <= packetBytesRemaining)
+								if(receivingStage == ReceivingStage.RECEIVE_PACKET)
 								{
-									receivingPacket.put(data);
-								}
-								else
-								{
-									while(receivingPacket.position() < receivingPacketSize) // packetBytesRemaining > 0
+									int packetBytesRemaining = receivingPacketSize - receivingPacket.position();
+									if(data.remaining() <= packetBytesRemaining)
 									{
-										receivingPacket.put(data.get());
+										receivingPacket.put(data);
 									}
-								}
-								
-								if(receivingPacket.position() >= receivingPacketSize) // packetBytesRemaining <= 0
-								{
-									byte[] bytes = new byte[receivingPacket.position()];
-									receivingPacket.flip();
-									receivingPacket.get(bytes);
-									socketListener.received(socketServer, socketClient, bytes);
-									isReceivingPacket = false;
-								}
-								
-								if(!data.hasRemaining())
-								{
-									receivingPacket = null;
-									return;
+									else
+									{
+										while(receivingPacket.position() < receivingPacketSize) // packetBytesRemaining > 0
+										{
+											receivingPacket.put(data.get());
+										}
+									}
+									
+									if(receivingPacket.position() >= receivingPacketSize) // packetBytesRemaining <= 0
+									{
+										byte[] bytes = new byte[receivingPacket.position()];
+										receivingPacket.flip();
+										receivingPacket.get(bytes);
+										
+										if(receivingType == (byte) 1) // message
+										{
+											socketListener.receivedMessage(socketServer, socketClient, bytes);
+										}
+										else if(receivingType == (byte) 2) // function call
+										{
+											byte[] returnBytes = socketListener.receivedFunctionCall(socketServer, socketClient, bytes);
+											socketClient.sendFunctionCallResponse(receivingFunctionCallId, returnBytes);
+										}
+										else // received invalid type
+										{
+											disconect();
+											return;
+										}
+										
+										receivingStage = ReceivingStage.RECEIVE_TYPE;
+										receivingPacket = null;
+									}
 								}
 							}// receiving packet <<
 						}
