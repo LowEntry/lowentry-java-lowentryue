@@ -7,7 +7,7 @@ import lowentry.ue4.classes.SocketServerListener;
 import lowentry.ue4.library.LowEntry;
 
 
-public class Socket
+public class Socket1
 {
 	public static void main(final String[] args) throws Exception
 	{
@@ -34,7 +34,7 @@ public class Socket
 			{
 				// this function is called when you start receiving a message packet
 				// return true to start receiving the packet, return false to disconnect the client
-				return (bytes <= (100 * 1024)); // this will only allow packets of 100KB and less
+				return (bytes <= (10 * 1024)); // this will only allow packets of 10KB and less
 			}
 			
 			@Override
@@ -50,7 +50,7 @@ public class Socket
 			{
 				// this function is called when you start receiving a function call packet
 				// return true to start receiving the packet, return false to disconnect the client
-				return (bytes <= (100 * 1024)); // this will only allow packets of 100KB and less
+				return (bytes <= (10 * 1024)); // this will only allow packets of 10KB and less
 			}
 			
 			@Override
