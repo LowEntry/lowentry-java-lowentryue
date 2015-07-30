@@ -121,7 +121,7 @@ public class LowEntry
 	 */
 	public static String bytesToStringUtf8(byte[] bytes)
 	{
-		if(bytes == null)
+		if((bytes == null) || (bytes.length <= 0))
 		{
 			return "";
 		}
@@ -164,7 +164,7 @@ public class LowEntry
 	 */
 	public static String bytesToBase64(byte[] bytes)
 	{
-		if(bytes == null)
+		if((bytes == null) || (bytes.length <= 0))
 		{
 			return "";
 		}
@@ -195,17 +195,44 @@ public class LowEntry
 	
 	
 	/**
-	 * Converts the given bytes into a Hexadecimal (Base16) string.<br>
+	 * Converts the given bytes into a Hexadecimal (Base16) string, without spaces.<br>
 	 * <br>
 	 * Mimics the UE4 blueprint.
 	 */
 	public static String bytesToHex(byte[] bytes)
 	{
-		if(bytes == null)
+		return bytesToHex(bytes, false);
+	}
+	
+	/**
+	 * Converts the given bytes into a Hexadecimal (Base16) string.<br>
+	 * <br>
+	 * If addSpaces is true, it will add a space after every byte (except the last one).<br>
+	 * <br>
+	 * Mimics the UE4 blueprint.
+	 */
+	public static String bytesToHex(byte[] bytes, boolean addSpaces)
+	{
+		if((bytes == null) || (bytes.length <= 0))
 		{
 			return "";
 		}
-		return DatatypeConverter.printHexBinary(bytes);
+		String hex = DatatypeConverter.printHexBinary(bytes);
+		if(!addSpaces)
+		{
+			return hex;
+		}
+		StringBuilder stringBuilder = new StringBuilder((hex.length() / 2) * 3);
+		char[] chars = hex.toCharArray();
+		for(int i = 1; i <= chars.length; i++)
+		{
+			stringBuilder.append(chars[i - 1]);
+			if(((i % 2) == 0) && (i < chars.length))
+			{
+				stringBuilder.append(" ");
+			}
+		}
+		return stringBuilder.toString();
 	}
 	
 	/**
@@ -222,12 +249,145 @@ public class LowEntry
 		}
 		try
 		{
-			return DatatypeConverter.parseHexBinary(hex);
+			return DatatypeConverter.parseHexBinary(hex.replaceAll(" ", ""));
 		}
 		catch(Exception e)
 		{
 			return new byte[0];
 		}
+	}
+	
+	
+	/**
+	 * Converts the given bytes into a binary (Base2) string, without spaces.<br>
+	 * <br>
+	 * Mimics the UE4 blueprint.
+	 */
+	public static String bytesToBinary(byte[] bytes)
+	{
+		return bytesToBinary(bytes, false);
+	}
+	
+	/**
+	 * Converts the given bytes into a binary (Base2) string.<br>
+	 * <br>
+	 * If addSpaces is true, it will add a space after every byte (except the last one).<br>
+	 * <br>
+	 * Mimics the UE4 blueprint.
+	 */
+	public static String bytesToBinary(byte[] bytes, boolean addSpaces)
+	{
+		if((bytes == null) || (bytes.length <= 0))
+		{
+			return "";
+		}
+		StringBuilder stringBuilder = new StringBuilder(bytes.length * (addSpaces ? 9 : 8));
+		for(int i = 1; i <= bytes.length; i++)
+		{
+			for(int j = 7; j >= 0; j--)
+			{
+				if((bytes[i - 1] & (1 << j)) > 0)
+				{
+					stringBuilder.append("1");
+				}
+				else
+				{
+					stringBuilder.append("0");
+				}
+			}
+			if(addSpaces && (i < bytes.length))
+			{
+				stringBuilder.append(" ");
+			}
+		}
+		return stringBuilder.toString();
+	}
+	
+	/**
+	 * Tries to convert the given binary (Base2) string into bytes, returns an empty array if it fails.<br>
+	 * This method will fail if the given string is not a binary (Base2) string.<br>
+	 * <br>
+	 * Mimics the UE4 blueprint.
+	 */
+	public static byte[] binaryToBytes(String binary)
+	{
+		if(binary == null)
+		{
+			return new byte[0];
+		}
+		try
+		{
+			binary = binary.replaceAll(" ", "");
+			return new byte[0]; // TODO
+		}
+		catch(Exception e)
+		{
+			return new byte[0];
+		}
+	}
+	
+	
+	/**
+	 * Convert the given bytes into an integer.<br>
+	 * If there are more than 4 bytes given, it will only convert the first 4 bytes to an integer.<br>
+	 * If there are less than 4 bytes given, it will prefix the bytes with 0 value bytes (so 01010101 01010101 01010101 turns into 00000000 01010101 01010101 01010101).<br>
+	 * If there are no bytes given, it will return 0.<br>
+	 * <br>
+	 * Mimics the UE4 blueprint.
+	 */
+	public static int bytesToInteger(byte[] bytes)
+	{
+		if((bytes == null) || (bytes.length <= 0))
+		{
+			return 0;
+		}
+		if(bytes.length <= 1)
+		{
+			return (bytes[3] & 0xFF);
+		}
+		if(bytes.length <= 2)
+		{
+			return ((bytes[2] & 0xFF) << 8) | (bytes[3] & 0xFF);
+		}
+		if(bytes.length <= 3)
+		{
+			return ((bytes[1] & 0xFF) << 16) | ((bytes[2] & 0xFF) << 8) | (bytes[3] & 0xFF);
+		}
+		return (bytes[0] << 24) | ((bytes[1] & 0xFF) << 16) | ((bytes[2] & 0xFF) << 8) | (bytes[3] & 0xFF);
+	}
+	
+	/**
+	 * Converts the given integer into 4 bytes.<br>
+	 * <br>
+	 * Mimics the UE4 blueprint.
+	 */
+	public static byte[] integerToBytes(int value)
+	{
+		return new byte[]{(byte) (value >> 24), (byte) (value >> 16), (byte) (value >> 8), (byte) (value)};
+	}
+	
+	
+	/**
+	 * Convert the given bytes into a float.<br>
+	 * If there are more than 4 bytes given, it will only convert the first 4 bytes to a float.<br>
+	 * If there are less than 4 bytes given, it will prefix the bytes with 0 value bytes (so 01010101 01010101 01010101 turns into 00000000 01010101 01010101 01010101).<br>
+	 * If there are no bytes given, it will return 0.<br>
+	 * <br>
+	 * Mimics the UE4 blueprint.
+	 */
+	public static float bytesToFloat(byte[] bytes)
+	{
+		return Float.intBitsToFloat(bytesToInteger(bytes));
+	}
+	
+	/**
+	 * Converts the given float into 4 bytes.<br>
+	 * <br>
+	 * Mimics the UE4 blueprint.
+	 */
+	public static byte[] floatToBytes(float value)
+	{
+		return integerToBytes(Float.floatToIntBits(value));
 	}
 	
 	
