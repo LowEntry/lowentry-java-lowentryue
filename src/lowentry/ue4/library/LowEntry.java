@@ -243,7 +243,7 @@ public class LowEntry
 	 */
 	public static byte[] hexToBytes(String hex)
 	{
-		if(hex == null)
+		if((hex == null) || (hex.length() <= 0))
 		{
 			return new byte[0];
 		}
@@ -259,7 +259,7 @@ public class LowEntry
 	
 	
 	/**
-	 * Converts the given bytes into a binary (Base2) string, without spaces.<br>
+	 * Converts the given bytes into a Binary (Base2) string, without spaces.<br>
 	 * <br>
 	 * Mimics the UE4 blueprint.
 	 */
@@ -269,7 +269,7 @@ public class LowEntry
 	}
 	
 	/**
-	 * Converts the given bytes into a binary (Base2) string.<br>
+	 * Converts the given bytes into a Binary (Base2) string.<br>
 	 * <br>
 	 * If addSpaces is true, it will add a space after every byte (except the last one).<br>
 	 * <br>
@@ -304,26 +304,48 @@ public class LowEntry
 	}
 	
 	/**
-	 * Tries to convert the given binary (Base2) string into bytes, returns an empty array if it fails.<br>
-	 * This method will fail if the given string is not a binary (Base2) string.<br>
+	 * Tries to convert the given Binary (Base2) string into bytes, returns an empty array if it fails.<br>
+	 * This method will fail if the given string is not a Binary (Base2) string.<br>
 	 * <br>
 	 * Mimics the UE4 blueprint.
 	 */
 	public static byte[] binaryToBytes(String binary)
 	{
-		if(binary == null)
+		if((binary == null) || (binary.length() <= 0))
 		{
 			return new byte[0];
 		}
-		try
-		{
-			binary = binary.replaceAll(" ", "");
-			return new byte[0]; // TODO
-		}
-		catch(Exception e)
+		binary = binary.replaceAll(" ", "");
+		if((binary.length() <= 0) || ((binary.length() % 8) != 0))
 		{
 			return new byte[0];
 		}
+		char[] bits = binary.toCharArray();
+		byte[] bytes = new byte[binary.length() / 8];
+		int index = 0;
+		for(int i = 0; i < binary.length(); i+=8)
+		{
+			byte b = 0;
+			for(int j = 0; j < 8; j++)
+			{
+				if(bits[i + j] == '0')
+				{
+					continue;
+				}
+				else if(bits[i + j] == '1')
+				{
+					b += (1 << (7-j));
+				}
+				else
+				{
+					// encountered invalid character
+					return new byte[0];
+				}
+			}
+			bytes[index] = b;
+			index++;
+		}
+		return bytes;
 	}
 	
 	
