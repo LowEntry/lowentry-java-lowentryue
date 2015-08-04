@@ -1,9 +1,7 @@
 package lowentry.ue4.classes;
 
 
-import java.io.IOException;
 import java.net.InetSocketAddress;
-import java.net.SocketOptions;
 import java.nio.ByteBuffer;
 
 import jawnae.pyronet.PyroClient;
@@ -64,7 +62,7 @@ public class SocketClient
 	{
 		return client.getRemoteAddress();
 	}
-
+	
 	
 	/**
 	 * Will enqueue the bytes to send them.
@@ -125,7 +123,7 @@ public class SocketClient
 					metaBytes.putInt(bytes.length);
 				}
 				metaBytes.flip();
-
+				
 				try
 				{
 					client.write(metaBytes);
@@ -176,51 +174,12 @@ public class SocketClient
 		});
 	}
 	
-	
 	/**
-	 * Enable/disable {@link SocketOptions#SO_KEEPALIVE SO_KEEPALIVE}.
+	 * Returns true when the client is connected.
 	 */
-	public void setKeepAlive(final boolean enabled)
+	public boolean isConnected()
 	{
-		client.selector().scheduleTask(new Runnable()
-		{
-			@Override
-			public void run()
-			{
-				try
-				{
-					client.setKeepAlive(enabled);
-				}
-				catch(IOException e)
-				{
-				}
-			}
-		});
-	}
-	
-	/**
-	 * Enable/disable {@link SocketOptions#SO_LINGER SO_LINGER} with the
-	 * specified linger time in seconds. The maximum timeout value is platform
-	 * specific.
-	 *
-	 * The setting only affects socket close.
-	 */
-	public void setLinger(final boolean enabled, final int seconds)
-	{
-		client.selector().scheduleTask(new Runnable()
-		{
-			@Override
-			public void run()
-			{
-				try
-				{
-					client.setLinger(enabled, seconds);
-				}
-				catch(IOException e)
-				{
-				}
-			}
-		});
+		return !client.isDisconnected();
 	}
 	
 	

@@ -21,7 +21,7 @@ public class Socket2
 	}
 	
 	
-	public static void main(final String[] args) throws Exception
+	public static void main(final String[] args) throws Throwable
 	{
 		SocketServerListener listener = new SocketServerListener()
 		{

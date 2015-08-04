@@ -12,7 +12,7 @@ public interface SocketServerListener
 	 * <code>for(SocketClient c : server)</code><br>
 	 * will not return this client yet until after this function.
 	 */
-	public void clientConnected(SocketServer server, SocketClient client);
+	public void clientConnected(final SocketServer server, final SocketClient client);
 	
 	/**
 	 * This function is called after a client disconnects.<br>
@@ -23,7 +23,7 @@ public interface SocketServerListener
 	 * <code>for(SocketClient c : server)</code><br>
 	 * will not return this client anymore.
 	 */
-	public void clientDisconnected(SocketServer server, SocketClient client);
+	public void clientDisconnected(final SocketServer server, final SocketClient client);
 	
 	
 	/**

@@ -30,7 +30,7 @@ public class SocketServer implements Iterable<SocketClient>
 	protected final SocketServerListener	socketListener;
 	
 	
-	public SocketServer(int port, SocketServerListener listener) throws IOException
+	public SocketServer(int port, SocketServerListener listener) throws Throwable
 	{
 		this.socketListener = listener;
 		selector = new PyroSelector();
@@ -38,7 +38,7 @@ public class SocketServer implements Iterable<SocketClient>
 		setupListeners();
 	}
 	
-	public SocketServer(String host, int port, SocketServerListener listener) throws IOException
+	public SocketServer(String host, int port, SocketServerListener listener) throws Throwable
 	{
 		this.socketListener = listener;
 		selector = new PyroSelector();
@@ -46,7 +46,7 @@ public class SocketServer implements Iterable<SocketClient>
 		setupListeners();
 	}
 	
-	public SocketServer(InetSocketAddress end, SocketServerListener listener) throws IOException
+	public SocketServer(InetSocketAddress end, SocketServerListener listener) throws Throwable
 	{
 		this.socketListener = listener;
 		selector = new PyroSelector();
@@ -54,7 +54,7 @@ public class SocketServer implements Iterable<SocketClient>
 		setupListeners();
 	}
 	
-	public SocketServer(InetSocketAddress end, int backlog, SocketServerListener listener) throws IOException
+	public SocketServer(InetSocketAddress end, int backlog, SocketServerListener listener) throws Throwable
 	{
 		this.socketListener = listener;
 		selector = new PyroSelector();
@@ -70,6 +70,15 @@ public class SocketServer implements Iterable<SocketClient>
 			@Override
 			public void acceptedClient(final PyroClient client)
 			{
+				try
+				{
+					client.setKeepAlive(false);
+					client.setLinger(false, 0);
+				}
+				catch(Throwable e)
+				{
+				}
+				
 				final SocketServer socketServer = SocketServer.this;
 				final SocketClient socketClient = new SocketClient(socketServer, client);
 				final PyroClientListener listener = new PyroClientListener()
@@ -77,8 +86,8 @@ public class SocketServer implements Iterable<SocketClient>
 					protected boolean			stopReceivingAnything	= false;
 					
 					protected ReceivingStage	receivingStage			= ReceivingStage.RECEIVE_TYPE;
-					protected byte 				receivingType 			= 0;
-					protected int 				receivingFunctionCallId = 0;
+					protected byte				receivingType			= 0;
+					protected int				receivingFunctionCallId	= 0;
 					protected int				receivingPacketSize		= 0;
 					protected ByteBuffer		receivingPacket			= null;
 					
@@ -98,12 +107,20 @@ public class SocketServer implements Iterable<SocketClient>
 					@Override
 					public void droppedClient(final PyroClient client, final IOException cause)
 					{
+						stopReceivingAnything = true;
+						receivedIntegerBuffer = null;
+						receivingPacket = null;
+						receivingStage = ReceivingStage.RECEIVE_TYPE;
 						socketListener.clientDisconnected(socketServer, socketClient);
 					}
 					
 					@Override
 					public void disconnectedClient(final PyroClient client)
 					{
+						stopReceivingAnything = true;
+						receivedIntegerBuffer = null;
+						receivingPacket = null;
+						receivingStage = ReceivingStage.RECEIVE_TYPE;
 						socketListener.clientDisconnected(socketServer, socketClient);
 					}
 					
@@ -112,7 +129,7 @@ public class SocketServer implements Iterable<SocketClient>
 					{
 					}
 					
-					public void disconect()
+					public void disconnect()
 					{
 						stopReceivingAnything = true;
 						receivedIntegerBuffer = null;
@@ -135,7 +152,7 @@ public class SocketServer implements Iterable<SocketClient>
 							}
 							if(receivedIntegerBuffer.position() < 4)
 							{
-								// not enough bytes to get the packet size integer
+								// not enough bytes to get an integer
 								return false;
 							}
 							receivedIntegerBuffer.flip();
@@ -143,7 +160,7 @@ public class SocketServer implements Iterable<SocketClient>
 						}
 						else if(data.remaining() < 4)
 						{
-							// not enough bytes to get the packet size integer
+							// not enough bytes to get an integer
 							receivedIntegerBuffer.put(data);
 							return false;
 						}
@@ -185,9 +202,10 @@ public class SocketServer implements Iterable<SocketClient>
 										{
 											receivingStage = ReceivingStage.RECEIVE_FUNCTION_CALL_ID;
 										}
-										else // received invalid type
+										else
 										{
-											disconect();
+											// received invalid type
+											disconnect();
 											return;
 										}
 									}
@@ -224,7 +242,7 @@ public class SocketServer implements Iterable<SocketClient>
 									if(receivingPacketSize < 0)
 									{
 										// received invalid packet size integer, disconnect
-										disconect();
+										disconnect();
 										return;
 									}
 									else
@@ -240,7 +258,7 @@ public class SocketServer implements Iterable<SocketClient>
 										}
 										if(!startReceiving) // received invalid type or it got declined
 										{
-											disconect();
+											disconnect();
 											return;
 										}
 										
@@ -281,9 +299,10 @@ public class SocketServer implements Iterable<SocketClient>
 											byte[] returnBytes = socketListener.receivedFunctionCall(socketServer, socketClient, bytes);
 											socketClient.sendFunctionCallResponse(receivingFunctionCallId, returnBytes);
 										}
-										else // received invalid type
+										else
 										{
-											disconect();
+											// received invalid type
+											disconnect();
 											return;
 										}
 										
@@ -300,7 +319,7 @@ public class SocketServer implements Iterable<SocketClient>
 			}
 		});
 	}
-	
+
 	
 	/**
 	 * Executes pending tasks.
@@ -308,6 +327,36 @@ public class SocketServer implements Iterable<SocketClient>
 	public void listen()
 	{
 		selector.select(100);
+	}
+	
+	/**
+	 * Executes pending tasks.
+	 */
+	public void listen(long eventTimeout)
+	{
+		selector.select(eventTimeout);
+	}
+	
+	
+	/**
+	 * Closes the server socket. This will only prevent new connections from being made, the existing connections will stay open.
+	 */
+	public void close()
+	{
+		selector.scheduleTask(new Runnable()
+		{
+			@Override
+			public void run()
+			{
+				try
+				{
+					server.close();
+				}
+				catch(IOException e)
+				{
+				}
+			}
+		});
 	}
 	
 	/**
@@ -400,7 +449,7 @@ public class SocketServer implements Iterable<SocketClient>
 	}
 	
 	/**
-	 * Returns the amount of connected client.
+	 * Returns the amount of connected clients.
 	 */
 	public int getClientCount()
 	{
