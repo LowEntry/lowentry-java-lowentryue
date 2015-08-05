@@ -32,7 +32,7 @@ public class SocketConnection
 	public interface FunctionCallListener
 	{
 		public void receivedResponse(final SocketConnection connection, final byte[] bytes);
-		public void timedOut(final SocketConnection connection);
+		public void failed(final SocketConnection connection);
 	};
 	
 	
@@ -386,7 +386,7 @@ public class SocketConnection
 		}
 		for(FunctionCallListener listener : functionCallListeners)
 		{
-			listener.timedOut(this);
+			listener.failed(this);
 		}
 	}
 	
@@ -412,7 +412,7 @@ public class SocketConnection
 		}
 		for(FunctionCallListener listener : functionCallListeners)
 		{
-			listener.timedOut(this);
+			listener.failed(this);
 		}
 	}
 	

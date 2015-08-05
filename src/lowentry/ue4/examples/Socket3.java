@@ -51,17 +51,17 @@ public class Socket3
 		connection.sendFunctionCall(LowEntry.stringToBytesUtf8("test function call"), new FunctionCallListener()
 		{
 			@Override
-			public void timedOut(SocketConnection connection)
-			{
-				// this function is called when your function call times out
-				System.out.println("function call timed out");
-			}
-			
-			@Override
 			public void receivedResponse(SocketConnection connection, byte[] bytes)
 			{
 				// this function is called when your function call receives a response
 				System.out.println("Received Function Call Response: \"" + LowEntry.bytesToStringUtf8(bytes) + "\"");
+			}
+			
+			@Override
+			public void failed(SocketConnection connection)
+			{
+				// this function is called when your function call fails, by for example timing out or by the connection closing
+				System.out.println("Function call failed");
 			}
 		});
 		
