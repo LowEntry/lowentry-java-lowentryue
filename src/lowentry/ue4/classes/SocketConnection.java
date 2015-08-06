@@ -77,7 +77,7 @@ public class SocketConnection
 		try
 		{
 			connection = selector.connect(address);
-			connection.setKeepAlive(false);
+			connection.setKeepAlive(true);
 			connection.setLinger(false, 0);
 			if(connection.isDisconnected())
 			{

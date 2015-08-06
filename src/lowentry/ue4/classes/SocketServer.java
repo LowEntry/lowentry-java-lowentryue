@@ -72,7 +72,7 @@ public class SocketServer implements Iterable<SocketClient>
 			{
 				try
 				{
-					client.setKeepAlive(false);
+					client.setKeepAlive(true);
 					client.setLinger(false, 0);
 				}
 				catch(Throwable e)
