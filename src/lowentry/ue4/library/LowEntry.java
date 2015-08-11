@@ -71,7 +71,96 @@ public class LowEntry
 		{
 		}
 	}
+
 	
+	/**
+	 * Splits the given bytes into two byte arrays.<br>
+	 * <br>
+	 * Access the return values as such:<br><code>
+	 *  byte[][] split = LowEntry.splitBytes(bytes, 4);<br>
+	 *  byte[] a = split[0];<br>
+	 *  byte[] b = split[1];<br>
+	 * </code><br>
+	 * Mimics the UE4 blueprint.
+	 */
+	public static byte[][] splitBytes(byte[] bytes, int firstArrayLength)
+	{
+		if(bytes == null)
+		{
+			return new byte[][]{new byte[0], new byte[0]};
+		}
+		if(firstArrayLength <= 0)
+		{
+			return new byte[][]{new byte[0], bytes};
+		}
+		if(firstArrayLength >= bytes.length)
+		{
+			return new byte[][]{bytes, new byte[0]};
+		}
+		
+		byte[] a = new byte[firstArrayLength];
+		byte[] b = new byte[bytes.length - firstArrayLength];
+		System.arraycopy(bytes, 0, a, 0, a.length);
+		System.arraycopy(bytes, a.length, b, 0, b.length);
+		return new byte[][]{a, b};
+	}
+	
+	/**
+	 * Merges two byte arrays into one.<br>
+	 * <br>
+	 * Mimics the UE4 blueprint.
+	 */
+	public static byte[] mergeBytes(byte[] a, byte[] b)
+	{
+		if(a == null)
+		{
+			if(b == null)
+			{
+				return new byte[0];
+			}
+			return b;
+		}
+		if(b == null)
+		{
+			return a;
+		}
+		
+		byte[] c = new byte[a.length + b.length];
+		System.arraycopy(a, 0, c, 0, a.length);
+		System.arraycopy(b, 0, c, a.length, b.length);
+		return c;
+	}
+	
+	/**
+	 * Returns the values of the given bytes of the given index and length.<br>
+	 * <br>
+	 * Mimics the UE4 blueprint.
+	 */
+	public static byte[] bytesSubArray(byte[] bytes, int index, int length)
+	{
+		if(bytes == null)
+		{
+			return new byte[0];
+		}
+		if(index < 0)
+		{
+			length += index;
+			index = 0;
+		}
+		if(length > (bytes.length - index))
+		{
+			length = bytes.length - index;
+		}
+		if(length <= 0)
+		{
+			return new byte[0];
+		}
+		
+		byte[] c = new byte[length];
+		System.arraycopy(bytes, index, c, 0, c.length);
+		return c;
+	}
+
 	
 	/**
 	 * Creates a string with the given length.<br>
