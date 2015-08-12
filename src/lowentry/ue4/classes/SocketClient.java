@@ -46,6 +46,14 @@ public class SocketClient
 		return client.<T>attachment();
 	}
 	
+	/**
+	 * Returns true if the client has an attachment.
+	 */
+	public boolean hasAttachment()
+	{
+		return (client.attachment() != null);
+	}
+	
 	
 	/**
 	 * Returns the local socket address (host and port).

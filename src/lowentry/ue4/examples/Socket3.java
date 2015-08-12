@@ -14,7 +14,7 @@ public class Socket3
 		SocketConnectionListener listener = new SocketConnectionListener()
 		{
 			@Override
-			public void connected(SocketConnection connection)
+			public void connected(final SocketConnection connection)
 			{
 				// this function is called when the connection opens
 				System.out.println("Connected: " + connection);
@@ -22,14 +22,14 @@ public class Socket3
 			}
 			
 			@Override
-			public void disconnected(SocketConnection connection)
+			public void disconnected(final SocketConnection connection)
 			{
 				// this function is called after the connection closes
 				System.out.println("Disconnected: " + connection);
 			}
 			
 			@Override
-			public void receivedMessage(SocketConnection connection, byte[] bytes)
+			public void receivedMessage(final SocketConnection connection, final byte[] bytes)
 			{
 				// this function is called when you have received a message packet
 				System.out.println("Received Message: \"" + LowEntry.bytesToStringUtf8(bytes) + "\"");
@@ -51,14 +51,14 @@ public class Socket3
 		connection.sendFunctionCall(LowEntry.stringToBytesUtf8("test function call"), new FunctionCallListener()
 		{
 			@Override
-			public void receivedResponse(SocketConnection connection, byte[] bytes)
+			public void receivedResponse(final SocketConnection connection, final byte[] bytes)
 			{
 				// this function is called when your function call receives a response
 				System.out.println("Received Function Call Response: \"" + LowEntry.bytesToStringUtf8(bytes) + "\"");
 			}
 			
 			@Override
-			public void failed(SocketConnection connection)
+			public void failed(final SocketConnection connection)
 			{
 				// this function is called when your function call fails, by for example timing out or by the connection closing
 				System.out.println("Function call failed");
