@@ -6,12 +6,16 @@ import java.nio.ByteBuffer;
 
 import jawnae.pyronet.PyroClient;
 import jawnae.pyronet.PyroException;
+import jawnae.pyronet.PyroSelector;
 
 
 public class SocketClient
 {
 	protected final SocketServer	server;
 	protected final PyroClient		client;
+	
+	private Object					attachment;
+	private final Object			attachmentSynchronizer	= new Object();
 	
 	
 	public SocketClient(SocketServer server, PyroClient client)
@@ -27,7 +31,10 @@ public class SocketClient
 	 */
 	public void setAttachment(Object attachment)
 	{
-		client.attach(attachment);
+		synchronized(attachmentSynchronizer)
+		{
+			this.attachment = attachment;
+		}
 	}
 	
 	/**
@@ -41,9 +48,13 @@ public class SocketClient
 	 * <br>
 	 * <code>YourClass object = client.&lt;YourClass&gt;getAttachment();</code>
 	 */
+	@SuppressWarnings("unchecked")
 	public <T> T getAttachment()
 	{
-		return client.<T>attachment();
+		synchronized(attachmentSynchronizer)
+		{
+			return (T) attachment;
+		}
 	}
 	
 	/**
@@ -51,7 +62,10 @@ public class SocketClient
 	 */
 	public boolean hasAttachment()
 	{
-		return (client.attachment() != null);
+		synchronized(attachmentSynchronizer)
+		{
+			return (attachment != null);
+		}
 	}
 	
 	
@@ -73,40 +87,61 @@ public class SocketClient
 	
 	
 	/**
+	 * Returns a timestamp in milliseconds.<br>
+	 * This function just returns {@link SocketServer#time()}
+	 */
+	public long time()
+	{
+		return server.time();
+	}
+	
+	
+	/**
 	 * Will enqueue the bytes to send them.
 	 */
 	public void sendMessage(final byte[] bytes)
 	{
-		client.selector().scheduleTask(new Runnable()
+		if(client.selector().isNetworkThread())
 		{
-			@Override
-			public void run()
+			sendMessageCode(bytes);
+		}
+		else
+		{
+			client.selector().scheduleTask(new Runnable()
 			{
-				ByteBuffer metaBytes = ByteBuffer.allocate(5); // 1 + 4
-				metaBytes.put((byte) 1);
-				if(bytes == null)
+				@Override
+				public void run()
 				{
-					metaBytes.putInt(0);
+					sendMessageCode(bytes);
 				}
-				else
-				{
-					metaBytes.putInt(bytes.length);
-				}
-				metaBytes.flip();
-				
-				try
-				{
-					client.write(metaBytes);
-					if(bytes != null)
-					{
-						client.write(ByteBuffer.wrap(bytes));
-					}
-				}
-				catch(PyroException e)
-				{
-				}
+			});
+		}
+	}
+	private void sendMessageCode(final byte[] bytes)
+	{
+		ByteBuffer metaBytes = ByteBuffer.allocate(5); // 1 + 4
+		metaBytes.put((byte) 1);
+		if(bytes == null)
+		{
+			metaBytes.putInt(0);
+		}
+		else
+		{
+			metaBytes.putInt(bytes.length);
+		}
+		metaBytes.flip();
+		
+		try
+		{
+			client.write(metaBytes);
+			if(bytes != null)
+			{
+				client.write(ByteBuffer.wrap(bytes));
 			}
-		});
+		}
+		catch(PyroException e)
+		{
+		}
 	}
 	
 	/**
@@ -114,37 +149,48 @@ public class SocketClient
 	 */
 	protected void sendFunctionCallResponse(final int functionCallId, final byte[] bytes)
 	{
-		client.selector().scheduleTask(new Runnable()
+		if(client.selector().isNetworkThread())
 		{
-			@Override
-			public void run()
+			sendFunctionCallResponseCode(functionCallId, bytes);
+		}
+		else
+		{
+			client.selector().scheduleTask(new Runnable()
 			{
-				ByteBuffer metaBytes = ByteBuffer.allocate(9); // 1 + 4 + 4
-				metaBytes.put((byte) 3);
-				metaBytes.putInt(functionCallId);
-				if(bytes == null)
+				@Override
+				public void run()
 				{
-					metaBytes.putInt(0);
+					sendFunctionCallResponseCode(functionCallId, bytes);
 				}
-				else
-				{
-					metaBytes.putInt(bytes.length);
-				}
-				metaBytes.flip();
-				
-				try
-				{
-					client.write(metaBytes);
-					if(bytes != null)
-					{
-						client.write(ByteBuffer.wrap(bytes));
-					}
-				}
-				catch(PyroException e)
-				{
-				}
+			});
+		}
+	}
+	private void sendFunctionCallResponseCode(final int functionCallId, final byte[] bytes)
+	{
+		ByteBuffer metaBytes = ByteBuffer.allocate(9); // 1 + 4 + 4
+		metaBytes.put((byte) 3);
+		metaBytes.putInt(functionCallId);
+		if(bytes == null)
+		{
+			metaBytes.putInt(0);
+		}
+		else
+		{
+			metaBytes.putInt(bytes.length);
+		}
+		metaBytes.flip();
+		
+		try
+		{
+			client.write(metaBytes);
+			if(bytes != null)
+			{
+				client.write(ByteBuffer.wrap(bytes));
 			}
-		});
+		}
+		catch(PyroException e)
+		{
+		}
 	}
 	
 	
@@ -155,14 +201,21 @@ public class SocketClient
 	 */
 	public void disconnect()
 	{
-		client.selector().scheduleTask(new Runnable()
+		if(client.selector().isNetworkThread())
 		{
-			@Override
-			public void run()
+			client.shutdown();
+		}
+		else
+		{
+			client.selector().scheduleTask(new Runnable()
 			{
-				client.shutdown();
-			}
-		});
+				@Override
+				public void run()
+				{
+					client.shutdown();
+				}
+			});
+		}
 	}
 	
 	/**
@@ -172,18 +225,27 @@ public class SocketClient
 	 */
 	public void disconnectImmediately()
 	{
-		client.selector().scheduleTask(new Runnable()
+		if(client.selector().isNetworkThread())
 		{
-			@Override
-			public void run()
+			client.dropConnection();
+		}
+		else
+		{
+			client.selector().scheduleTask(new Runnable()
 			{
-				client.dropConnection();
-			}
-		});
+				@Override
+				public void run()
+				{
+					client.dropConnection();
+				}
+			});
+		}
 	}
 	
 	/**
-	 * Returns true when the client is connected.
+	 * Returns true when the client is connected.<br>
+	 * <br>
+	 * <b>WARNING:</b> Only call this on the same thread this object was created in! Use {@link #execute(Runnable)} in case of doubt.<br>
 	 */
 	public boolean isConnected()
 	{
@@ -191,14 +253,44 @@ public class SocketClient
 	}
 	
 	
-	public PyroClient getPyroClient()
+	/**
+	 * Returns the PyroNet object of this wrapper.
+	 */
+	public PyroClient pyro()
 	{
 		return client;
 	}
 	
-	public SocketServer getSocketServer()
+	/**
+	 * Returns the server this client is connected to.
+	 */
+	public SocketServer server()
 	{
 		return server;
+	}
+	
+	/**
+	 * Returns the selector.
+	 */
+	public PyroSelector selector()
+	{
+		return client.selector();
+	}
+	
+	
+	/**
+	 * This function will execute the given runnable on the thread this object was created in.
+	 */
+	public void execute(Runnable runnable)
+	{
+		if(client.selector().isNetworkThread())
+		{
+			runnable.run();
+		}
+		else
+		{
+			client.selector().scheduleTask(runnable);
+		}
 	}
 	
 	

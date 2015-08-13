@@ -19,6 +19,14 @@ public class Socket1
 				// this function is called when a client connects
 				System.out.println("ClientConnected: " + client);
 				client.sendMessage(LowEntry.stringToBytesUtf8("hello newly connected client!"));
+				
+				for(SocketClient c : server)
+				{
+					if(client != c)
+					{
+						c.sendMessage(LowEntry.stringToBytesUtf8("another client connected!"));
+					}
+				}
 			}
 			
 			@Override
@@ -26,6 +34,11 @@ public class Socket1
 			{
 				// this function is called after a client disconnects
 				System.out.println("ClientDisconnected: " + client);
+				
+				for(SocketClient c : server)
+				{
+					c.sendMessage(LowEntry.stringToBytesUtf8("another client disconnected!"));
+				}
 			}
 			
 			

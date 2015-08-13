@@ -42,11 +42,13 @@ public class SocketConnection
 	
 	protected PyroClient							connection;
 	private Object									attachment;
+	private final Object							attachmentSynchronizer			= new Object();
 	
-	protected int									nextFunctionCallId	= 0;
-	protected final HashMap<Integer,FunctionCall>	functionCalls		= new HashMap<Integer,SocketConnection.FunctionCall>();
+	protected int									nextFunctionCallId				= 0;
+	protected final HashMap<Integer,FunctionCall>	functionCalls					= new HashMap<Integer,SocketConnection.FunctionCall>();
 	
-	protected long									time				= (System.nanoTime() / 1000000);
+	protected long									time							= (System.nanoTime() / 1000000);
+	protected long									lastFunctionCallTimeoutCheck	= time;
 	
 	
 	public SocketConnection(String host, int port, SocketConnectionListener listener)
@@ -65,7 +67,9 @@ public class SocketConnection
 	
 	
 	/**
-	 * Tries to connect, returns true if the connection was successful.
+	 * Tries to connect, returns true if the connection was successful.<br>
+	 * <br>
+	 * <b>WARNING:</b> Only call this on the same thread this object was created in! Use {@link #execute(Runnable)} in case of doubt.<br>
 	 */
 	public boolean connect()
 	{
@@ -334,7 +338,9 @@ public class SocketConnection
 	
 	
 	/**
-	 * Executes pending tasks.
+	 * Executes pending tasks.<br>
+	 * <br>
+	 * <b>WARNING:</b> Only call this on the same thread this object was created in! Use {@link #execute(Runnable)} in case of doubt.<br>
 	 */
 	public void listen()
 	{
@@ -344,7 +350,9 @@ public class SocketConnection
 	}
 	
 	/**
-	 * Executes pending tasks.
+	 * Executes pending tasks.<br>
+	 * <br>
+	 * <b>WARNING:</b> Only call this on the same thread this object was created in! Use {@link #execute(Runnable)} in case of doubt.<br>
 	 */
 	public void listen(long eventTimeout)
 	{
@@ -357,16 +365,32 @@ public class SocketConnection
 	/**
 	 * Takes care of the timeout functionality of the function calls.
 	 */
-	public void updateTime()
+	protected void updateTime()
 	{
 		time = (System.nanoTime() / 1000000);
 	}
 	
 	/**
+	 * Returns a timestamp in milliseconds.<br>
+	 * This value is updated by the {@link #listen()} and {@link #listen(long)} function.
+	 */
+	public long time()
+	{
+		return time;
+	}
+	
+	
+	/**
 	 * Takes care of the timeout functionality of the function calls.
 	 */
-	public void handleFunctionCallTimeouts()
+	protected void handleFunctionCallTimeouts()
 	{
+		if(time < (lastFunctionCallTimeoutCheck + 1000))
+		{
+			return;
+		}
+		lastFunctionCallTimeoutCheck = time;
+		
 		LinkedList<FunctionCallListener> functionCallListeners = new LinkedList<FunctionCallListener>();
 		synchronized(functionCalls)
 		{
@@ -423,7 +447,10 @@ public class SocketConnection
 	 */
 	public void setAttachment(Object attachment)
 	{
-		this.attachment = attachment;
+		synchronized(attachmentSynchronizer)
+		{
+			this.attachment = attachment;
+		}
 	}
 	
 	/**
@@ -440,7 +467,21 @@ public class SocketConnection
 	@SuppressWarnings("unchecked")
 	public <T> T getAttachment()
 	{
-		return (T) this.attachment;
+		synchronized(attachmentSynchronizer)
+		{
+			return (T) attachment;
+		}
+	}
+	
+	/**
+	 * Returns true if the connection has an attachment.
+	 */
+	public boolean hasAttachment()
+	{
+		synchronized(attachmentSynchronizer)
+		{
+			return (attachment != null);
+		}
 	}
 	
 	
@@ -474,40 +515,52 @@ public class SocketConnection
 	 */
 	public void sendMessage(final byte[] bytes)
 	{
+		if(selector.isNetworkThread())
+		{
+			sendMessageCode(bytes);
+		}
+		else
+		{
+			selector.scheduleTask(new Runnable()
+			{
+				@Override
+				public void run()
+				{
+					sendMessageCode(bytes);
+				}
+			});
+		}
+	}
+	private void sendMessageCode(final byte[] bytes)
+	{
 		if(!isConnected())
 		{
 			return;
 		}
-		selector.scheduleTask(new Runnable()
+		
+		ByteBuffer metaBytes = ByteBuffer.allocate(5); // 1 + 4
+		metaBytes.put((byte) 1);
+		if(bytes == null)
 		{
-			@Override
-			public void run()
+			metaBytes.putInt(0);
+		}
+		else
+		{
+			metaBytes.putInt(bytes.length);
+		}
+		metaBytes.flip();
+		
+		try
+		{
+			connection.write(metaBytes);
+			if(bytes != null)
 			{
-				ByteBuffer metaBytes = ByteBuffer.allocate(5); // 1 + 4
-				metaBytes.put((byte) 1);
-				if(bytes == null)
-				{
-					metaBytes.putInt(0);
-				}
-				else
-				{
-					metaBytes.putInt(bytes.length);
-				}
-				metaBytes.flip();
-				
-				try
-				{
-					connection.write(metaBytes);
-					if(bytes != null)
-					{
-						connection.write(ByteBuffer.wrap(bytes));
-					}
-				}
-				catch(PyroException e)
-				{
-				}
+				connection.write(ByteBuffer.wrap(bytes));
 			}
-		});
+		}
+		catch(PyroException e)
+		{
+		}
 	}
 	
 	/**
@@ -523,67 +576,79 @@ public class SocketConnection
 	 */
 	public void sendFunctionCall(final byte[] bytes, final int timeout, final FunctionCallListener functionCallListener)
 	{
+		if(selector.isNetworkThread())
+		{
+			sendFunctionCallCode(bytes, timeout, functionCallListener);
+		}
+		else
+		{
+			selector.scheduleTask(new Runnable()
+			{
+				@Override
+				public void run()
+				{
+					sendFunctionCallCode(bytes, timeout, functionCallListener);
+				}
+			});
+		}
+	}
+	private void sendFunctionCallCode(final byte[] bytes, final int timeout, final FunctionCallListener functionCallListener)
+	{
 		if(!isConnected())
 		{
 			return;
 		}
-		selector.scheduleTask(new Runnable()
-		{
-			@Override
-			public void run()
+		
+		FunctionCall functionCall = new FunctionCall();
+		functionCall.listener = functionCallListener;
+		functionCall.timeoutTime = time + (timeout * 1000);
+		
+		int functionCallId = 0;
+		
+		{// reserve function call id >>
+			synchronized(functionCalls)
 			{
-				FunctionCall functionCall = new FunctionCall();
-				functionCall.listener = functionCallListener;
-				functionCall.timeoutTime = time + (timeout * 1000);
-				
-				int functionCallId = 0;
-				
-				{// reserve function call id >>
-					synchronized(functionCalls)
+				while(true)
+				{
+					if(nextFunctionCallId >= Integer.MAX_VALUE)
 					{
-						while(true)
-						{
-							if(nextFunctionCallId >= Integer.MAX_VALUE)
-							{
-								nextFunctionCallId = 0;
-							}
-							nextFunctionCallId++;
-							if(!functionCalls.containsKey(nextFunctionCallId))
-							{
-								functionCallId = nextFunctionCallId;
-								functionCalls.put(functionCallId, functionCall);
-								break;
-							}
-						}
+						nextFunctionCallId = 0;
 					}
-				}// reserve function call id <<
-				
-				ByteBuffer metaBytes = ByteBuffer.allocate(9); // 1 + 4 + 4
-				metaBytes.put((byte) 2);
-				metaBytes.putInt(functionCallId);
-				if(bytes == null)
-				{
-					metaBytes.putInt(0);
-				}
-				else
-				{
-					metaBytes.putInt(bytes.length);
-				}
-				metaBytes.flip();
-				
-				try
-				{
-					connection.write(metaBytes);
-					if(bytes != null)
+					nextFunctionCallId++;
+					if(!functionCalls.containsKey(nextFunctionCallId))
 					{
-						connection.write(ByteBuffer.wrap(bytes));
+						functionCallId = nextFunctionCallId;
+						functionCalls.put(functionCallId, functionCall);
+						break;
 					}
-				}
-				catch(PyroException e)
-				{
 				}
 			}
-		});
+		}// reserve function call id <<
+		
+		ByteBuffer metaBytes = ByteBuffer.allocate(9); // 1 + 4 + 4
+		metaBytes.put((byte) 2);
+		metaBytes.putInt(functionCallId);
+		if(bytes == null)
+		{
+			metaBytes.putInt(0);
+		}
+		else
+		{
+			metaBytes.putInt(bytes.length);
+		}
+		metaBytes.flip();
+		
+		try
+		{
+			connection.write(metaBytes);
+			if(bytes != null)
+			{
+				connection.write(ByteBuffer.wrap(bytes));
+			}
+		}
+		catch(PyroException e)
+		{
+		}
 	}
 	
 	
@@ -594,19 +659,33 @@ public class SocketConnection
 	 */
 	public void disconnect()
 	{
-		if(!isConnected())
+		if(selector.isNetworkThread())
 		{
-			return;
-		}
-		selector.scheduleTask(new Runnable()
-		{
-			@Override
-			public void run()
+			if(!isConnected())
 			{
-				connection.shutdown();
-				connection = null;
+				return;
 			}
-		});
+			
+			connection.shutdown();
+			connection = null;
+		}
+		else
+		{
+			selector.scheduleTask(new Runnable()
+			{
+				@Override
+				public void run()
+				{
+					if(!isConnected())
+					{
+						return;
+					}
+					
+					connection.shutdown();
+					connection = null;
+				}
+			});
+		}
 	}
 	
 	/**
@@ -616,23 +695,39 @@ public class SocketConnection
 	 */
 	public void disconnectImmediately()
 	{
-		if(!isConnected())
+		if(selector.isNetworkThread())
 		{
-			return;
-		}
-		selector.scheduleTask(new Runnable()
-		{
-			@Override
-			public void run()
+			if(!isConnected())
 			{
-				connection.dropConnection();
-				connection = null;
+				return;
 			}
-		});
+			
+			connection.dropConnection();
+			connection = null;
+		}
+		else
+		{
+			selector.scheduleTask(new Runnable()
+			{
+				@Override
+				public void run()
+				{
+					if(!isConnected())
+					{
+						return;
+					}
+					
+					connection.dropConnection();
+					connection = null;
+				}
+			});
+		}
 	}
 	
 	/**
-	 * Returns true when the connection is open.
+	 * Returns true when the connection is open.<br>
+	 * <br>
+	 * <b>WARNING:</b> Only call this on the same thread this object was created in! Use {@link #execute(Runnable)} in case of doubt.<br>
 	 */
 	public boolean isConnected()
 	{
@@ -640,24 +735,42 @@ public class SocketConnection
 	}
 	
 	
-	public PyroSelector getPyroSelector()
+	/**
+	 * Returns the PyroNet object of this wrapper.
+	 */
+	public PyroClient pyro()
+	{
+		return connection;
+	}
+	
+	/**
+	 * Returns the selector.
+	 */
+	public PyroSelector selector()
 	{
 		return selector;
 	}
 	
-	public PyroClient getPyroClient()
+	
+	/**
+	 * This function will execute the given runnable on the thread this object was created in.
+	 */
+	public void execute(Runnable runnable)
 	{
-		return connection;
+		if(selector.isNetworkThread())
+		{
+			runnable.run();
+		}
+		else
+		{
+			selector.scheduleTask(runnable);
+		}
 	}
 	
 	
 	@Override
 	public int hashCode()
 	{
-		if(connection != null)
-		{
-			return connection.hashCode();
-		}
 		return super.hashCode();
 	}
 	
