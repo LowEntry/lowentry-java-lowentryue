@@ -12,12 +12,14 @@ import com.fasterxml.jackson.databind.JsonNode;
 
 public class Json
 {
-	public static void main(final String[] args) throws Exception
+	public static void main(final String[] args) throws Throwable
 	{
 		String jsonString;
 		
 		
 		{// example data to JSON >>
+			System.out.println("##### example data to JSON #####");
+			
 			HashMap<String,Object> root = new HashMap<String,Object>();
 			root.put("version", "1.0.0");
 			root.put("version_array", new int[]{1, 0, 0});
@@ -38,62 +40,70 @@ public class Json
 		
 		
 		{// example parse and data retrieval >>
+			System.out.println("##### example parse and data retrieval #####");
+			
 			JsonNode root = LowEntry.parseJsonString(jsonString);
-			
-			JsonNode actionNode = root.get("action");
-			if(actionNode != null)
+			if(root == null)
 			{
-				String action = actionNode.textValue();
-				System.out.println("action: " + action);
+				System.out.println("parsing failed");
 			}
-			
-			JsonNode versionNode = root.get("version");
-			if(versionNode != null)
+			else
 			{
-				String version = versionNode.textValue();
-				System.out.println("version: " + version);
-			}
-			
-			JsonNode versionArrayNode = root.get("version_array");
-			if(versionArrayNode != null)
-			{
-				JsonNode versionArrayNode0 = versionArrayNode.get(0);
-				if(versionArrayNode0 != null)
+				JsonNode actionNode = root.get("action");
+				if(actionNode != null)
 				{
-					int versionArray0 = versionArrayNode0.asInt();
-					System.out.println("version array 0: " + versionArray0);
+					String action = actionNode.textValue();
+					System.out.println("action: " + action);
 				}
 				
-				JsonNode versionArrayNode1 = versionArrayNode.get(1);
-				if(versionArrayNode1 != null)
+				JsonNode versionNode = root.get("version");
+				if(versionNode != null)
 				{
-					int versionArray1 = versionArrayNode1.asInt();
-					System.out.println("version array 1: " + versionArray1);
+					String version = versionNode.textValue();
+					System.out.println("version: " + version);
 				}
 				
-				JsonNode versionArrayNode2 = versionArrayNode.get(2);
-				if(versionArrayNode2 != null)
+				JsonNode versionArrayNode = root.get("version_array");
+				if(versionArrayNode != null)
 				{
-					int versionArray2 = versionArrayNode2.asInt();
-					System.out.println("version array 2: " + versionArray2);
-				}
-			}
-			
-			JsonNode dataNode = root.get("data");
-			if(dataNode != null)
-			{
-				JsonNode dataUsernameNode = dataNode.get("username");
-				if(dataUsernameNode != null)
-				{
-					String dataUsername = dataUsernameNode.textValue();
-					System.out.println("data username: " + dataUsername);
+					JsonNode versionArrayNode0 = versionArrayNode.get(0);
+					if(versionArrayNode0 != null)
+					{
+						int versionArray0 = versionArrayNode0.asInt();
+						System.out.println("version array 0: " + versionArray0);
+					}
+					
+					JsonNode versionArrayNode1 = versionArrayNode.get(1);
+					if(versionArrayNode1 != null)
+					{
+						int versionArray1 = versionArrayNode1.asInt();
+						System.out.println("version array 1: " + versionArray1);
+					}
+					
+					JsonNode versionArrayNode2 = versionArrayNode.get(2);
+					if(versionArrayNode2 != null)
+					{
+						int versionArray2 = versionArrayNode2.asInt();
+						System.out.println("version array 2: " + versionArray2);
+					}
 				}
 				
-				JsonNode dataPasswordNode = dataNode.get("password");
-				if(dataPasswordNode != null)
+				JsonNode dataNode = root.get("data");
+				if(dataNode != null)
 				{
-					String dataPassword = dataPasswordNode.textValue();
-					System.out.println("data password: " + dataPassword);
+					JsonNode dataUsernameNode = dataNode.get("username");
+					if(dataUsernameNode != null)
+					{
+						String dataUsername = dataUsernameNode.textValue();
+						System.out.println("data username: " + dataUsername);
+					}
+					
+					JsonNode dataPasswordNode = dataNode.get("password");
+					if(dataPasswordNode != null)
+					{
+						String dataPassword = dataPasswordNode.textValue();
+						System.out.println("data password: " + dataPassword);
+					}
 				}
 			}
 		}// example parse and data retrieval <<
@@ -103,8 +113,14 @@ public class Json
 		
 		
 		{// example parse and iterate >>
+			System.out.println("##### example parse and iterate #####");
+			
 			JsonNode root = LowEntry.parseJsonString(jsonString);
-			if(root.isArray())
+			if(root == null)
+			{
+				System.out.println("parsing failed");
+			}
+			else if(root.isArray())
 			{
 				for(JsonArrayItem node : LowEntry.getArrayNodes(root))
 				{

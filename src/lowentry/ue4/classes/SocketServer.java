@@ -16,7 +16,7 @@ import jawnae.pyronet.events.PyroServerListener;
 
 public class SocketServer implements Iterable<SocketClient>
 {
-	public enum ReceivingStage
+	protected static enum ReceivingStage
 	{
 		RECEIVE_TYPE, RECEIVE_FUNCTION_CALL_ID, RECEIVE_PACKET_SIZE, RECEIVE_PACKET
 	};
@@ -318,12 +318,6 @@ public class SocketServer implements Iterable<SocketClient>
 		}
 	}
 	
-	
-	@Override
-	public int hashCode()
-	{
-		return server.hashCode();
-	}
 	
 	@Override
 	public String toString()

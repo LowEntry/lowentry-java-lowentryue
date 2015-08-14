@@ -2,7 +2,6 @@ package lowentry.ue4.library;
 
 
 import java.io.ByteArrayOutputStream;
-import java.io.IOException;
 import java.io.PrintStream;
 import java.security.MessageDigest;
 import java.util.ArrayList;
@@ -408,7 +407,7 @@ public class LowEntry
 		}
 		return padHexString(hex);
 	}
-	private static String padHexString(String hex)
+	protected static String padHexString(String hex)
 	{
 		StringBuilder stringBuilder = new StringBuilder((hex.length() / 2) * 3);
 		char[] chars = hex.toCharArray();
@@ -853,26 +852,44 @@ public class LowEntry
 	
 	
 	/**
-	 * Parses the given JSON string into a JsonNode, which can be used to traverse the JSON data.
+	 * Parses the given JSON string into a JsonNode, which can be used to traverse the JSON data.<br>
+	 * <br>
+	 * Returns null on failure.
 	 */
-	public static JsonNode parseJsonString(String json) throws IOException
+	public static JsonNode parseJsonString(String json)
 	{
 		ObjectMapper mapper = new ObjectMapper(FACTORY);
-		return mapper.readTree(json);
+		try
+		{
+			return mapper.readTree(json);
+		}
+		catch(Exception e)
+		{
+			return null;
+		}
 	}
 	
 	/**
 	 * Serializes the given object into JSON.<br>
-	 * The given object could be anything, usually it is a HashMap or an array.
+	 * The given object could be anything, usually it is a HashMap or an array.<br>
+	 * <br>
+	 * Returns an empty string on failure.
 	 */
-	public static String toJsonString(Object object, boolean prettyPrint) throws IOException
+	public static String toJsonString(Object object, boolean prettyPrint)
 	{
 		ObjectMapper mapper = new ObjectMapper(FACTORY);
 		mapper.configure(SerializationFeature.INDENT_OUTPUT, prettyPrint);
 		mapper.configure(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS, true);
 		mapper.configure(SerializationFeature.WRITE_EMPTY_JSON_ARRAYS, true);
 		mapper.configure(SerializationFeature.WRITE_NULL_MAP_VALUES, true);
-		return mapper.writeValueAsString(object);
+		try
+		{
+			return mapper.writeValueAsString(object);
+		}
+		catch(Exception e)
+		{
+			return "";
+		}
 	}
 	
 	/**
@@ -931,13 +948,7 @@ public class LowEntry
 	 */
 	public static void printNodeTree(JsonNode node)
 	{
-		try
-		{
-			System.out.println(toJsonString(node, true));
-		}
-		catch(Exception e)
-		{
-		}
+		System.out.println(toJsonString(node, true));
 	}
 	
 	

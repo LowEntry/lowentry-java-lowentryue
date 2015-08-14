@@ -6,7 +6,7 @@ import lowentry.ue4.library.LowEntry;
 
 public class Encryption
 {
-	public static void main(String[] args) throws Exception
+	public static void main(String[] args) throws Throwable
 	{
 		byte[] key = LowEntry.stringToBytesUtf8("key");
 		System.out.println("key: " + LowEntry.bytesToHex(key));

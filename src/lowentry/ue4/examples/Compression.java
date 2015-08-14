@@ -6,7 +6,7 @@ import lowentry.ue4.library.LowEntry;
 
 public class Compression
 {
-	public static void main(String[] args) throws Exception
+	public static void main(String[] args) throws Throwable
 	{
 		byte[] data = LowEntry.stringToBytesUtf8("test aaaaaaaadsfdsfgaaaaaaaa test aaaaaaaaaaaaaaedsfdsfgaaaaasdgsdgaaaaaa");
 		System.out.println("data (" + data.length + "): " + LowEntry.bytesToHex(data));

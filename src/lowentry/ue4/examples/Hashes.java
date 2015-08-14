@@ -6,7 +6,7 @@ import lowentry.ue4.library.LowEntry;
 
 public class Hashes
 {
-	public static void main(String[] args) throws Exception
+	public static void main(String[] args) throws Throwable
 	{
 		byte[] bytes = LowEntry.stringToBytesUtf8("example data");
 		System.out.println("bytes: " + LowEntry.bytesToHex(bytes));

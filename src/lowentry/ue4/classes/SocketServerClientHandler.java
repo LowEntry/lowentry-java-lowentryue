@@ -11,20 +11,20 @@ import lowentry.ue4.classes.SocketServer.ReceivingStage;
 
 public class SocketServerClientHandler implements PyroClientListener
 {
-	private final SocketServerListener	socketListener;
-	private final SocketServer			socketServer;
-	private final SocketClient			socketClient;
+	protected final SocketServerListener	socketListener;
+	protected final SocketServer			socketServer;
+	protected final SocketClient			socketClient;
 	
 	
-	public boolean						stopReceivingAnything	= false;
+	public boolean							stopReceivingAnything	= false;
 	
-	public ReceivingStage				receivingStage			= ReceivingStage.RECEIVE_TYPE;
-	public byte							receivingType			= 0;
-	public int							receivingFunctionCallId	= 0;
-	public int							receivingPacketSize		= 0;
-	public ByteBuffer					receivingPacket			= null;
+	public ReceivingStage					receivingStage			= ReceivingStage.RECEIVE_TYPE;
+	public byte								receivingType			= 0;
+	public int								receivingFunctionCallId	= 0;
+	public int								receivingPacketSize		= 0;
+	public ByteBuffer						receivingPacket			= null;
 	
-	public ByteBuffer					receivedIntegerBuffer	= ByteBuffer.allocate(4);
+	public ByteBuffer						receivedIntegerBuffer	= ByteBuffer.allocate(4);
 	
 	
 	public SocketServerClientHandler(SocketServerListener socketListener, SocketServer socketServer, SocketClient socketClient)

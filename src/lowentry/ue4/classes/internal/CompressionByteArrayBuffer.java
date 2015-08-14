@@ -6,8 +6,8 @@ import java.util.Arrays;
 
 public class CompressionByteArrayBuffer
 {
-	private byte[]	buffer	= null;
-	private int		length	= 0;
+	protected byte[]	buffer	= null;
+	protected int		length	= 0;
 	
 	
 	public CompressionByteArrayBuffer()
@@ -27,7 +27,7 @@ public class CompressionByteArrayBuffer
 	}
 	
 	
-	private void access(int index)
+	protected void access(int index)
 	{
 		if(index >= buffer.length)
 		{

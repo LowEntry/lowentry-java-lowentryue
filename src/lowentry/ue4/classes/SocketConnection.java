@@ -17,19 +17,19 @@ import jawnae.pyronet.events.PyroClientListener;
 
 public class SocketConnection
 {
-	public enum ReceivingStage
+	protected enum ReceivingStage
 	{
 		RECEIVE_TYPE, RECEIVE_FUNCTION_CALL_ID, RECEIVE_PACKET_SIZE, RECEIVE_PACKET
 	};
 	
 	
-	public class FunctionCall
+	protected static class FunctionCall
 	{
 		FunctionCallListener	listener;
 		long					timeoutTime;
 	};
 	
-	public interface FunctionCallListener
+	public static interface FunctionCallListener
 	{
 		public void receivedResponse(final SocketConnection connection, final byte[] bytes);
 		public void failed(final SocketConnection connection);
@@ -41,8 +41,8 @@ public class SocketConnection
 	protected final SocketConnectionListener		socketListener;
 	
 	protected PyroClient							connection;
-	private Object									attachment;
-	private final Object							attachmentSynchronizer			= new Object();
+	protected Object								attachment;
+	protected final Object							attachmentSynchronizer			= new Object();
 	
 	protected int									nextFunctionCallId				= 0;
 	protected final HashMap<Integer,FunctionCall>	functionCalls					= new HashMap<Integer,SocketConnection.FunctionCall>();
@@ -531,7 +531,7 @@ public class SocketConnection
 			});
 		}
 	}
-	private void sendMessageCode(final byte[] bytes)
+	protected void sendMessageCode(final byte[] bytes)
 	{
 		if(!isConnected())
 		{
@@ -568,13 +568,15 @@ public class SocketConnection
 	 */
 	public void sendFunctionCall(final byte[] bytes, final FunctionCallListener functionCallListener)
 	{
-		sendFunctionCall(bytes, 30, functionCallListener);
+		sendFunctionCall(30, bytes, functionCallListener);
 	}
 	
 	/**
-	 * Will enqueue the bytes to send them.
+	 * Will enqueue the bytes to send them.<br>
+	 * <br>
+	 * Timeout is the timeout in seconds.
 	 */
-	public void sendFunctionCall(final byte[] bytes, final int timeout, final FunctionCallListener functionCallListener)
+	public void sendFunctionCall(final float timeout, final byte[] bytes, final FunctionCallListener functionCallListener)
 	{
 		if(selector.isNetworkThread())
 		{
@@ -592,7 +594,7 @@ public class SocketConnection
 			});
 		}
 	}
-	private void sendFunctionCallCode(final byte[] bytes, final int timeout, final FunctionCallListener functionCallListener)
+	protected void sendFunctionCallCode(final byte[] bytes, final float timeout, final FunctionCallListener functionCallListener)
 	{
 		if(!isConnected())
 		{
@@ -601,7 +603,7 @@ public class SocketConnection
 		
 		FunctionCall functionCall = new FunctionCall();
 		functionCall.listener = functionCallListener;
-		functionCall.timeoutTime = time + (timeout * 1000);
+		functionCall.timeoutTime = time + (long) (timeout * 1000);
 		
 		int functionCallId = 0;
 		
@@ -767,12 +769,6 @@ public class SocketConnection
 		}
 	}
 	
-	
-	@Override
-	public int hashCode()
-	{
-		return super.hashCode();
-	}
 	
 	@Override
 	public String toString()

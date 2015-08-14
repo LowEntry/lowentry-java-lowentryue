@@ -14,8 +14,8 @@ public class SocketClient
 	protected final SocketServer	server;
 	protected final PyroClient		client;
 	
-	private Object					attachment;
-	private final Object			attachmentSynchronizer	= new Object();
+	protected Object				attachment;
+	protected final Object			attachmentSynchronizer	= new Object();
 	
 	
 	public SocketClient(SocketServer server, PyroClient client)
@@ -117,7 +117,7 @@ public class SocketClient
 			});
 		}
 	}
-	private void sendMessageCode(final byte[] bytes)
+	protected void sendMessageCode(final byte[] bytes)
 	{
 		ByteBuffer metaBytes = ByteBuffer.allocate(5); // 1 + 4
 		metaBytes.put((byte) 1);
@@ -165,7 +165,7 @@ public class SocketClient
 			});
 		}
 	}
-	private void sendFunctionCallResponseCode(final int functionCallId, final byte[] bytes)
+	protected void sendFunctionCallResponseCode(final int functionCallId, final byte[] bytes)
 	{
 		ByteBuffer metaBytes = ByteBuffer.allocate(9); // 1 + 4 + 4
 		metaBytes.put((byte) 3);
@@ -293,12 +293,6 @@ public class SocketClient
 		}
 	}
 	
-	
-	@Override
-	public int hashCode()
-	{
-		return client.hashCode();
-	}
 	
 	@Override
 	public String toString()
