@@ -71,12 +71,13 @@ public class LowEntry
 		{
 		}
 	}
-
+	
 	
 	/**
 	 * Splits the given bytes into two byte arrays.<br>
 	 * <br>
-	 * Access the return values as such:<br><code>
+	 * Access the return values as such:<br>
+	 * <code>
 	 *  byte[][] split = LowEntry.splitBytes(bytes, 4);<br>
 	 *  byte[] a = split[0];<br>
 	 *  byte[] b = split[1];<br>
@@ -85,7 +86,7 @@ public class LowEntry
 	 */
 	public static byte[][] splitBytes(byte[] bytes, int firstArrayLength)
 	{
-		if(bytes == null)
+		if((bytes == null) || (bytes.length <= 0))
 		{
 			return new byte[][]{new byte[0], new byte[0]};
 		}
@@ -106,29 +107,39 @@ public class LowEntry
 	}
 	
 	/**
-	 * Merges two byte arrays into one.<br>
+	 * Merges byte arrays into one.<br>
 	 * <br>
 	 * Mimics the UE4 blueprint.
 	 */
-	public static byte[] mergeBytes(byte[] a, byte[] b)
+	public static byte[] mergeBytes(byte[]... arrays)
 	{
-		if(a == null)
+		if((arrays == null) || (arrays.length <= 0))
 		{
-			if(b == null)
+			return new byte[0];
+		}
+		int length = 0;
+		for(byte[] array : arrays)
+		{
+			if(array != null)
 			{
-				return new byte[0];
+				length += array.length;
 			}
-			return b;
 		}
-		if(b == null)
+		if(length <= 0)
 		{
-			return a;
+			return new byte[0];
 		}
-		
-		byte[] c = new byte[a.length + b.length];
-		System.arraycopy(a, 0, c, 0, a.length);
-		System.arraycopy(b, 0, c, a.length, b.length);
-		return c;
+		byte[] merged = new byte[length];
+		int index = 0;
+		for(byte[] array : arrays)
+		{
+			if(array != null)
+			{
+				System.arraycopy(array, 0, merged, index, array.length);
+				index += array.length;
+			}
+		}
+		return merged;
 	}
 	
 	/**
@@ -138,10 +149,11 @@ public class LowEntry
 	 */
 	public static byte[] bytesSubArray(byte[] bytes, int index, int length)
 	{
-		if(bytes == null)
+		if((bytes == null) || (bytes.length <= 0))
 		{
 			return new byte[0];
 		}
+		
 		if(index < 0)
 		{
 			length += index;
@@ -156,49 +168,13 @@ public class LowEntry
 			return new byte[0];
 		}
 		
+		if((index == 0) && (length == bytes.length))
+		{
+			return bytes;
+		}
 		byte[] c = new byte[length];
 		System.arraycopy(bytes, index, c, 0, c.length);
 		return c;
-	}
-
-	
-	/**
-	 * Creates a string with the given length.<br>
-	 * <br>
-	 * Mimics the UE4 blueprint.
-	 */
-	public static String createString(int length, String filler)
-	{
-		if(length <= 0)
-		{
-			return "";
-		}
-		
-		int steps = filler.length();
-		if(steps <= 0)
-		{
-			filler = " ";
-			steps = filler.length();
-		}
-		int overflow = (steps - (length % steps)) % steps;
-		
-		StringBuilder stringBuilder = new StringBuilder();
-		if(overflow <= 0)
-		{
-			for(int i = 0; i < length; i += steps)
-			{
-				stringBuilder.append(filler);
-			}
-		}
-		else
-		{
-			for(int i = steps; i < length; i += steps)
-			{
-				stringBuilder.append(filler);
-			}
-			stringBuilder.append(filler.substring(0, (steps - overflow)));
-		}
-		return stringBuilder.toString();
 	}
 	
 	
@@ -217,6 +193,42 @@ public class LowEntry
 		try
 		{
 			return new String(bytes, "UTF-8");
+		}
+		catch(Exception e)
+		{
+			return "";
+		}
+	}
+	/**
+	 * Tries to convert the given bytes into a string, returns null if it fails.<br>
+	 * This method will fail if the given bytes are not a UTF-8 encoded string.<br>
+	 * <br>
+	 * Mimics the UE4 blueprint.
+	 */
+	public static String bytesToStringUtf8(byte[] bytes, int index, int length)
+	{
+		if((bytes == null) || (bytes.length <= 0))
+		{
+			return "";
+		}
+		
+		if(index < 0)
+		{
+			length += index;
+			index = 0;
+		}
+		if(length > (bytes.length - index))
+		{
+			length = bytes.length - index;
+		}
+		if(length <= 0)
+		{
+			return "";
+		}
+		
+		try
+		{
+			return new String(bytes, index, length, "UTF-8");
 		}
 		catch(Exception e)
 		{
@@ -259,6 +271,38 @@ public class LowEntry
 		}
 		return Base64.getEncoder().encodeToString(bytes);
 	}
+	/**
+	 * Converts the given bytes into a Base64 string.<br>
+	 * <br>
+	 * Mimics the UE4 blueprint.
+	 */
+	public static String bytesToBase64(byte[] bytes, int index, int length)
+	{
+		if((bytes == null) || (bytes.length <= 0))
+		{
+			return "";
+		}
+		
+		if(index < 0)
+		{
+			length += index;
+			index = 0;
+		}
+		if(length > (bytes.length - index))
+		{
+			length = bytes.length - index;
+		}
+		if(length <= 0)
+		{
+			return "";
+		}
+		
+		if((index == 0) && (length == bytes.length))
+		{
+			return Base64.getEncoder().encodeToString(bytes);
+		}
+		return Base64.getEncoder().encodeToString(bytesSubArray(bytes, index, length));
+	}
 	
 	/**
 	 * Tries to convert the given Base64 string into bytes, returns an empty array if it fails.<br>
@@ -292,7 +336,6 @@ public class LowEntry
 	{
 		return bytesToHex(bytes, false);
 	}
-	
 	/**
 	 * Converts the given bytes into a Hexadecimal (Base16) string.<br>
 	 * <br>
@@ -311,12 +354,68 @@ public class LowEntry
 		{
 			return hex;
 		}
+		return padHexString(hex);
+	}
+	/**
+	 * Converts the given bytes into a Hexadecimal (Base16) string, without spaces.<br>
+	 * <br>
+	 * Mimics the UE4 blueprint.
+	 */
+	public static String bytesToHex(byte[] bytes, int index, int length)
+	{
+		return bytesToHex(bytes, index, length, false);
+	}
+	/**
+	 * Converts the given bytes into a Hexadecimal (Base16) string.<br>
+	 * <br>
+	 * If addSpaces is true, it will add a space after every byte (except the last one).<br>
+	 * <br>
+	 * Mimics the UE4 blueprint.
+	 */
+	public static String bytesToHex(byte[] bytes, int index, int length, boolean addSpaces)
+	{
+		if((bytes == null) || (bytes.length <= 0))
+		{
+			return "";
+		}
+		
+		if(index < 0)
+		{
+			length += index;
+			index = 0;
+		}
+		if(length > (bytes.length - index))
+		{
+			length = bytes.length - index;
+		}
+		if(length <= 0)
+		{
+			return "";
+		}
+		
+		String hex = null;
+		if((index == 0) && (length == bytes.length))
+		{
+			hex = DatatypeConverter.printHexBinary(bytes);
+		}
+		else
+		{
+			hex = DatatypeConverter.printHexBinary(bytesSubArray(bytes, index, length));
+		}
+		if(!addSpaces)
+		{
+			return hex;
+		}
+		return padHexString(hex);
+	}
+	private static String padHexString(String hex)
+	{
 		StringBuilder stringBuilder = new StringBuilder((hex.length() / 2) * 3);
 		char[] chars = hex.toCharArray();
 		for(int i = 1; i <= chars.length; i++)
 		{
 			stringBuilder.append(chars[i - 1]);
-			if(((i % 2) == 0) && (i < chars.length))
+			if(((i % 2) == 0) && (i < (chars.length - 1)))
 			{
 				stringBuilder.append(" ");
 			}
@@ -356,7 +455,6 @@ public class LowEntry
 	{
 		return bytesToBinary(bytes, false);
 	}
-	
 	/**
 	 * Converts the given bytes into a Binary (Base2) string.<br>
 	 * <br>
@@ -391,6 +489,64 @@ public class LowEntry
 		}
 		return stringBuilder.toString();
 	}
+	/**
+	 * Converts the given bytes into a Binary (Base2) string, without spaces.<br>
+	 * <br>
+	 * Mimics the UE4 blueprint.
+	 */
+	public static String bytesToBinary(byte[] bytes, int index, int length)
+	{
+		return bytesToBinary(bytes, index, length, false);
+	}
+	/**
+	 * Converts the given bytes into a Binary (Base2) string.<br>
+	 * <br>
+	 * If addSpaces is true, it will add a space after every byte (except the last one).<br>
+	 * <br>
+	 * Mimics the UE4 blueprint.
+	 */
+	public static String bytesToBinary(byte[] bytes, int index, int length, boolean addSpaces)
+	{
+		if((bytes == null) || (bytes.length <= 0))
+		{
+			return "";
+		}
+		
+		if(index < 0)
+		{
+			length += index;
+			index = 0;
+		}
+		if(length > (bytes.length - index))
+		{
+			length = bytes.length - index;
+		}
+		if(length <= 0)
+		{
+			return "";
+		}
+		
+		StringBuilder stringBuilder = new StringBuilder(length * (addSpaces ? 9 : 8));
+		for(int i = 1; i <= length; i++)
+		{
+			for(int j = 7; j >= 0; j--)
+			{
+				if((bytes[index + (i - 1)] & (1 << j)) > 0)
+				{
+					stringBuilder.append("1");
+				}
+				else
+				{
+					stringBuilder.append("0");
+				}
+			}
+			if(addSpaces && (i < length))
+			{
+				stringBuilder.append(" ");
+			}
+		}
+		return stringBuilder.toString();
+	}
 	
 	/**
 	 * Tries to convert the given Binary (Base2) string into bytes, returns an empty array if it fails.<br>
@@ -412,7 +568,7 @@ public class LowEntry
 		char[] bits = binary.toCharArray();
 		byte[] bytes = new byte[binary.length() / 8];
 		int index = 0;
-		for(int i = 0; i < binary.length(); i+=8)
+		for(int i = 0; i < binary.length(); i += 8)
 		{
 			byte b = 0;
 			for(int j = 0; j < 8; j++)
@@ -423,7 +579,7 @@ public class LowEntry
 				}
 				else if(bits[i + j] == '1')
 				{
-					b += (1 << (7-j));
+					b += (1 << (7 - j));
 				}
 				else
 				{
@@ -454,17 +610,60 @@ public class LowEntry
 		}
 		if(bytes.length <= 1)
 		{
-			return (bytes[3] & 0xFF);
+			return (bytes[0] & 0xFF);
 		}
 		if(bytes.length <= 2)
 		{
-			return ((bytes[2] & 0xFF) << 8) | (bytes[3] & 0xFF);
+			return ((bytes[0] & 0xFF) << 8) | (bytes[1] & 0xFF);
 		}
 		if(bytes.length <= 3)
 		{
-			return ((bytes[1] & 0xFF) << 16) | ((bytes[2] & 0xFF) << 8) | (bytes[3] & 0xFF);
+			return ((bytes[0] & 0xFF) << 16) | ((bytes[1] & 0xFF) << 8) | (bytes[2] & 0xFF);
 		}
 		return (bytes[0] << 24) | ((bytes[1] & 0xFF) << 16) | ((bytes[2] & 0xFF) << 8) | (bytes[3] & 0xFF);
+	}
+	/**
+	 * Convert the given bytes into an integer.<br>
+	 * If there are more than 4 bytes given, it will only convert the first 4 bytes to an integer.<br>
+	 * If there are less than 4 bytes given, it will prefix the bytes with 0 value bytes (so 01010101 01010101 01010101 turns into 00000000 01010101 01010101 01010101).<br>
+	 * If there are no bytes given, it will return 0.<br>
+	 * <br>
+	 * Mimics the UE4 blueprint.
+	 */
+	public static int bytesToInteger(byte[] bytes, int index, int length)
+	{
+		if((bytes == null) || (bytes.length <= 0))
+		{
+			return 0;
+		}
+		
+		if(index < 0)
+		{
+			length += index;
+			index = 0;
+		}
+		if(length > (bytes.length - index))
+		{
+			length = bytes.length - index;
+		}
+		if(length <= 0)
+		{
+			return 0;
+		}
+		
+		if(length <= 1)
+		{
+			return (bytes[index + 0] & 0xFF);
+		}
+		if(length <= 2)
+		{
+			return ((bytes[index + 0] & 0xFF) << 8) | (bytes[index + 1] & 0xFF);
+		}
+		if(length <= 3)
+		{
+			return ((bytes[index + 0] & 0xFF) << 16) | ((bytes[index + 1] & 0xFF) << 8) | (bytes[index + 2] & 0xFF);
+		}
+		return (bytes[index + 0] << 24) | ((bytes[index + 1] & 0xFF) << 16) | ((bytes[index + 2] & 0xFF) << 8) | (bytes[index + 3] & 0xFF);
 	}
 	
 	/**
@@ -490,6 +689,18 @@ public class LowEntry
 	{
 		return Float.intBitsToFloat(bytesToInteger(bytes));
 	}
+	/**
+	 * Convert the given bytes into a float.<br>
+	 * If there are more than 4 bytes given, it will only convert the first 4 bytes to a float.<br>
+	 * If there are less than 4 bytes given, it will prefix the bytes with 0 value bytes (so 01010101 01010101 01010101 turns into 00000000 01010101 01010101 01010101).<br>
+	 * If there are no bytes given, it will return 0.<br>
+	 * <br>
+	 * Mimics the UE4 blueprint.
+	 */
+	public static float bytesToFloat(byte[] bytes, int index, int length)
+	{
+		return Float.intBitsToFloat(bytesToInteger(bytes, index, length));
+	}
 	
 	/**
 	 * Converts the given float into 4 bytes.<br>
@@ -509,18 +720,16 @@ public class LowEntry
 	 */
 	public static byte[] md5(byte[] bytes)
 	{
-		if(bytes == null)
-		{
-			bytes = new byte[0];
-		}
-		try
-		{
-			return MessageDigest.getInstance("MD5").digest(bytes);
-		}
-		catch(Exception e)
-		{
-			return new byte[0];
-		}
+		return hash("MD5", bytes);
+	}
+	/**
+	 * Generates a MD5 hash, always returns 16 bytes.<br>
+	 * <br>
+	 * Mimics the UE4 blueprint.
+	 */
+	public static byte[] md5(byte[] bytes, int index, int length)
+	{
+		return hash("MD5", bytes, index, length);
 	}
 	
 	/**
@@ -530,18 +739,116 @@ public class LowEntry
 	 */
 	public static byte[] sha1(byte[] bytes)
 	{
-		if(bytes == null)
-		{
-			bytes = new byte[0];
-		}
+		return hash("SHA1", bytes);
+	}
+	/**
+	 * Generates a SHA1 hash, always returns 20 bytes.<br>
+	 * <br>
+	 * Mimics the UE4 blueprint.
+	 */
+	public static byte[] sha1(byte[] bytes, int index, int length)
+	{
+		return hash("SHA1", bytes, index, length);
+	}
+	
+	/**
+	 * Generates a hash, returns 0 bytes on failure.<br>
+	 * <br>
+	 * It is advised to use {@link #md5(byte[])} or {@link #sha1(byte[])} instead, since they should always work.
+	 */
+	public static byte[] hash(String algorithm, byte[] bytes)
+	{
 		try
 		{
-			return MessageDigest.getInstance("SHA1").digest(bytes);
+			MessageDigest hasher = MessageDigest.getInstance(algorithm);
+			if((bytes != null) && (bytes.length > 0))
+			{
+				hasher.update(bytes);
+			}
+			return hasher.digest();
 		}
 		catch(Exception e)
 		{
 			return new byte[0];
 		}
+	}
+	/**
+	 * Generates a hash, returns 0 bytes on failure.<br>
+	 * <br>
+	 * It is advised to use {@link #md5(byte[], int, int)} or {@link #sha1(byte[], int, int)} instead, since they should always work.
+	 */
+	public static byte[] hash(String algorithm, byte[] bytes, int index, int length)
+	{
+		if(bytes == null)
+		{
+			length = 0;
+		}
+		else
+		{
+			if(index < 0)
+			{
+				length += index;
+				index = 0;
+			}
+			if(length > (bytes.length - index))
+			{
+				length = bytes.length - index;
+			}
+		}
+		
+		try
+		{
+			MessageDigest hasher = MessageDigest.getInstance(algorithm);
+			if(length > 0)
+			{
+				hasher.update(bytes, index, length);
+			}
+			return hasher.digest();
+		}
+		catch(Exception e)
+		{
+			return new byte[0];
+		}
+	}
+	
+	
+	/**
+	 * Creates a string with the given length.<br>
+	 * <br>
+	 * Mimics the UE4 blueprint.
+	 */
+	public static String createString(int length, String filler)
+	{
+		if(length <= 0)
+		{
+			return "";
+		}
+		
+		int steps = filler.length();
+		if(steps <= 0)
+		{
+			filler = " ";
+			steps = filler.length();
+		}
+		int overflow = (steps - (length % steps)) % steps;
+		
+		StringBuilder stringBuilder = new StringBuilder();
+		if(overflow <= 0)
+		{
+			for(int i = 0; i < length; i += steps)
+			{
+				stringBuilder.append(filler);
+			}
+		}
+		else
+		{
+			for(int i = steps; i < length; i += steps)
+			{
+				stringBuilder.append(filler);
+			}
+			stringBuilder.append(filler.substring(0, (steps - overflow)));
+		}
+		return stringBuilder.toString();
 	}
 	
 	
