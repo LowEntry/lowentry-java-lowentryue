@@ -328,7 +328,7 @@ public class LowEntry
 			return new byte[0];
 		}
 		
-		int length = (Math.abs(SECURE_RANDOM.nextInt()) % (diff + 1)) + min;
+		int length = SECURE_RANDOM.nextInt(diff + 1) + min;
 		if(length <= 0)
 		{
 			return new byte[0];
