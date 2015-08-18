@@ -288,7 +288,7 @@ public class LowEntry
 	
 	
 	/**
-	 * Tries to convert the given bytes into a string, returns null if it fails.<br>
+	 * Tries to convert the given bytes into a string, returns an empty string if it fails.<br>
 	 * This method will fail if the given bytes are not a UTF-8 encoded string.<br>
 	 * <br>
 	 * Mimics the UE4 blueprint.
@@ -309,7 +309,7 @@ public class LowEntry
 		}
 	}
 	/**
-	 * Tries to convert the given bytes into a string, returns null if it fails.<br>
+	 * Tries to convert the given bytes into a string, returns an empty string if it fails.<br>
 	 * This method will fail if the given bytes are not a UTF-8 encoded string.<br>
 	 * <br>
 	 * Mimics the UE4 blueprint.
