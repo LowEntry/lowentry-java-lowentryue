@@ -4,6 +4,7 @@ package lowentry.ue4.library;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.security.MessageDigest;
+import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Iterator;
@@ -24,7 +25,8 @@ import com.fasterxml.jackson.databind.SerializationFeature;
 
 public class LowEntry
 {
-	public static final JsonFactory	FACTORY	= new JsonFactory();
+	public static final JsonFactory		JSON_FACTORY	= new JsonFactory();
+	public static final SecureRandom	SECURE_RANDOM	= new SecureRandom();
 	
 	
 	/**
@@ -174,6 +176,24 @@ public class LowEntry
 		byte[] c = new byte[length];
 		System.arraycopy(bytes, index, c, 0, c.length);
 		return c;
+	}
+	
+	
+	/**
+	 * Returns random bytes.<br>
+	 * <br>
+	 * Mimics the UE4 blueprint.
+	 */
+	public static byte[] generateRandomBytes(int length)
+	{
+		if(length <= 0)
+		{
+			return new byte[0];
+		}
+		
+		byte[] bytes = new byte[length];
+		SECURE_RANDOM.nextBytes(bytes);
+		return bytes;
 	}
 	
 	
@@ -858,7 +878,7 @@ public class LowEntry
 	 */
 	public static JsonNode parseJsonString(String json)
 	{
-		ObjectMapper mapper = new ObjectMapper(FACTORY);
+		ObjectMapper mapper = new ObjectMapper(JSON_FACTORY);
 		try
 		{
 			return mapper.readTree(json);
@@ -877,7 +897,7 @@ public class LowEntry
 	 */
 	public static String toJsonString(Object object, boolean prettyPrint)
 	{
-		ObjectMapper mapper = new ObjectMapper(FACTORY);
+		ObjectMapper mapper = new ObjectMapper(JSON_FACTORY);
 		mapper.configure(SerializationFeature.INDENT_OUTPUT, prettyPrint);
 		mapper.configure(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS, true);
 		mapper.configure(SerializationFeature.WRITE_EMPTY_JSON_ARRAYS, true);
