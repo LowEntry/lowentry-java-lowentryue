@@ -883,6 +883,10 @@ public class LowEntry
 		{
 			return mapper.readTree(json);
 		}
+		catch(RuntimeException e)
+		{
+			return null;
+		}
 		catch(Exception e)
 		{
 			return null;
