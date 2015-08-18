@@ -286,6 +286,59 @@ public class LowEntry
 		return bytes;
 	}
 	
+	/**
+	 * Returns random bytes.<br>
+	 * <br>
+	 * Mimics the UE4 blueprint.
+	 */
+	public static byte[] generateRandomBytes(int minLength, int maxLength)
+	{
+		if(minLength < 0)
+		{
+			minLength = 0;
+		}
+		if(maxLength < 0)
+		{
+			maxLength = 0;
+		}
+		
+		int diff = 0;
+		int min = 0;
+		if(maxLength >= minLength)
+		{
+			diff = maxLength - minLength;
+			min = minLength;
+		}
+		else
+		{
+			diff = minLength - maxLength;
+			min = maxLength;
+		}
+		if(min < 0)
+		{
+			min = 0;
+		}
+		if(diff < 0)
+		{
+			diff = 0;
+		}
+		
+		if((min == 0) && (diff == 0))
+		{
+			return new byte[0];
+		}
+		
+		int length = (Math.abs(SECURE_RANDOM.nextInt()) % (diff + 1)) + min;
+		if(length <= 0)
+		{
+			return new byte[0];
+		}
+		
+		byte[] bytes = new byte[length];
+		SECURE_RANDOM.nextBytes(bytes);
+		return bytes;
+	}
+	
 	
 	/**
 	 * Tries to convert the given bytes into a string, returns an empty string if it fails.<br>
