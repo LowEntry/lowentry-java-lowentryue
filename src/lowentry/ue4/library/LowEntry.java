@@ -75,6 +75,96 @@ public class LowEntry
 	
 	
 	/**
+	 * Returns true if the two arrays contain the same data.<br>
+	 * <br>
+	 * Will always return false when one or both arrays are null.<br>
+	 * <br>
+	 * Mimics the UE4 blueprint.
+	 */
+	public static boolean areBytesEqual(byte[] a, byte[] b)
+	{
+		if((a == null) || (b == null))
+		{
+			return false;
+		}
+		if(a == b)
+		{
+			return true;
+		}
+		if(a.length != b.length)
+		{
+			return false;
+		}
+		
+		for(int i = 0; i < a.length; i++)
+		{
+			if(a[i] != b[i])
+			{
+				return false;
+			}
+		}
+		return true;
+	}
+	
+	/**
+	 * Returns true if the two arrays contain the same data.<br>
+	 * <br>
+	 * Will always return false when one or both arrays are null.<br>
+	 * <br>
+	 * Mimics the UE4 blueprint.
+	 */
+	public static boolean areBytesEqual(byte[] a, int indexA, int lengthA, byte[] b, int indexB, int lengthB)
+	{
+		if((a == null) || (b == null))
+		{
+			return false;
+		}
+		
+		if(indexA < 0)
+		{
+			lengthA += indexA;
+			indexA = 0;
+		}
+		if(lengthA > (a.length - indexA))
+		{
+			lengthA = a.length - indexA;
+		}
+		if(lengthA < 0)
+		{
+			lengthA = 0;
+		}
+		
+		if(indexB < 0)
+		{
+			lengthB += indexB;
+			indexB = 0;
+		}
+		if(lengthB > (b.length - indexB))
+		{
+			lengthB = b.length - indexB;
+		}
+		if(lengthB < 0)
+		{
+			lengthB = 0;
+		}
+		
+		if(lengthA != lengthB)
+		{
+			return false;
+		}
+		
+		for(int i = 0; i < lengthA; i++)
+		{
+			if(a[indexA + i] != b[indexB + i])
+			{
+				return false;
+			}
+		}
+		return true;
+	}
+	
+	
+	/**
 	 * Splits the given bytes into two byte arrays.<br>
 	 * <br>
 	 * Access the return values as such:<br>
