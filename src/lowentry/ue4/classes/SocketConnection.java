@@ -8,6 +8,9 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.LinkedList;
 import java.util.Map.Entry;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
 
 import jawnae.pyronet.PyroClient;
 import jawnae.pyronet.PyroException;
@@ -41,14 +44,14 @@ public class SocketConnection
 	protected final SocketConnectionListener		socketListener;
 	
 	protected PyroClient							connection;
-	protected Object								attachment;
-	protected final Object							attachmentSynchronizer			= new Object();
+	protected final AtomicReference<Object>			attachment						= new AtomicReference<Object>();
+	protected final AtomicBoolean					isDisconnecting					= new AtomicBoolean(false);
 	
 	protected int									nextFunctionCallId				= 0;
 	protected final HashMap<Integer,FunctionCall>	functionCalls					= new HashMap<Integer,SocketConnection.FunctionCall>();
 	
-	protected long									time							= (System.nanoTime() / 1000000);
-	protected long									lastFunctionCallTimeoutCheck	= time;
+	protected AtomicLong							time							= new AtomicLong(System.nanoTime() / 1000000);
+	protected long									lastFunctionCallTimeoutCheck	= time.get();
 	
 	
 	public SocketConnection(String host, int port, SocketConnectionListener listener)
@@ -80,6 +83,7 @@ public class SocketConnection
 		failAllFunctionCalls();
 		try
 		{
+			isDisconnecting.set(false);
 			connection = selector.connect(address);
 			connection.setKeepAlive(true);
 			connection.setLinger(false, 0);
@@ -367,7 +371,7 @@ public class SocketConnection
 	 */
 	protected void updateTime()
 	{
-		time = (System.nanoTime() / 1000000);
+		time.set(System.nanoTime() / 1000000);
 	}
 	
 	/**
@@ -376,7 +380,7 @@ public class SocketConnection
 	 */
 	public long time()
 	{
-		return time;
+		return time.get();
 	}
 	
 	
@@ -385,6 +389,7 @@ public class SocketConnection
 	 */
 	protected void handleFunctionCallTimeouts()
 	{
+		long time = this.time.get();
 		if(time < (lastFunctionCallTimeoutCheck + 1000))
 		{
 			return;
@@ -447,10 +452,7 @@ public class SocketConnection
 	 */
 	public void setAttachment(Object attachment)
 	{
-		synchronized(attachmentSynchronizer)
-		{
-			this.attachment = attachment;
-		}
+		this.attachment.set(attachment);
 	}
 	
 	/**
@@ -467,10 +469,7 @@ public class SocketConnection
 	@SuppressWarnings("unchecked")
 	public <T> T getAttachment()
 	{
-		synchronized(attachmentSynchronizer)
-		{
-			return (T) attachment;
-		}
+		return (T) this.attachment.get();
 	}
 	
 	/**
@@ -478,10 +477,7 @@ public class SocketConnection
 	 */
 	public boolean hasAttachment()
 	{
-		synchronized(attachmentSynchronizer)
-		{
-			return (attachment != null);
-		}
+		return (attachment.get() != null);
 	}
 	
 	
@@ -603,7 +599,7 @@ public class SocketConnection
 		
 		FunctionCall functionCall = new FunctionCall();
 		functionCall.listener = functionCallListener;
-		functionCall.timeoutTime = time + (long) (timeout * 1000);
+		functionCall.timeoutTime = time.get() + (long) (timeout * 1000);
 		
 		int functionCallId = 0;
 		
@@ -661,6 +657,7 @@ public class SocketConnection
 	 */
 	public void disconnect()
 	{
+		isDisconnecting.set(true);
 		if(selector.isNetworkThread())
 		{
 			if(!isConnected())
@@ -697,6 +694,7 @@ public class SocketConnection
 	 */
 	public void disconnectImmediately()
 	{
+		isDisconnecting.set(true);
 		if(selector.isNetworkThread())
 		{
 			if(!isConnected())
@@ -733,7 +731,19 @@ public class SocketConnection
 	 */
 	public boolean isConnected()
 	{
+		if(isDisconnecting.get())
+		{
+			return false;
+		}
 		return ((connection != null) && !connection.isDisconnected());
+	}
+	
+	/**
+	 * Returns true when disconnect() or disconnectImmediately() has been called.<br>
+	 */
+	public boolean isDisconnecting()
+	{
+		return isDisconnecting.get();
 	}
 	
 	

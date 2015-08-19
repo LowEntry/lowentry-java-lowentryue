@@ -3,6 +3,8 @@ package lowentry.ue4.classes;
 
 import java.net.InetSocketAddress;
 import java.nio.ByteBuffer;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
 import jawnae.pyronet.PyroClient;
 import jawnae.pyronet.PyroException;
@@ -11,11 +13,12 @@ import jawnae.pyronet.PyroSelector;
 
 public class SocketClient
 {
-	protected final SocketServer	server;
-	protected final PyroClient		client;
+	protected final SocketServer			server;
+	protected final PyroClient				client;
 	
-	protected Object				attachment;
-	protected final Object			attachmentSynchronizer	= new Object();
+	protected final AtomicReference<Object>	attachment		= new AtomicReference<Object>();
+	
+	protected final AtomicBoolean			isDisconnecting	= new AtomicBoolean(false);
 	
 	
 	public SocketClient(SocketServer server, PyroClient client)
@@ -31,10 +34,7 @@ public class SocketClient
 	 */
 	public void setAttachment(Object attachment)
 	{
-		synchronized(attachmentSynchronizer)
-		{
-			this.attachment = attachment;
-		}
+		this.attachment.set(attachment);
 	}
 	
 	/**
@@ -51,10 +51,7 @@ public class SocketClient
 	@SuppressWarnings("unchecked")
 	public <T> T getAttachment()
 	{
-		synchronized(attachmentSynchronizer)
-		{
-			return (T) attachment;
-		}
+		return (T) this.attachment.get();
 	}
 	
 	/**
@@ -62,10 +59,7 @@ public class SocketClient
 	 */
 	public boolean hasAttachment()
 	{
-		synchronized(attachmentSynchronizer)
-		{
-			return (attachment != null);
-		}
+		return (attachment.get() != null);
 	}
 	
 	
@@ -201,6 +195,7 @@ public class SocketClient
 	 */
 	public void disconnect()
 	{
+		isDisconnecting.set(true);
 		if(client.selector().isNetworkThread())
 		{
 			client.shutdown();
@@ -225,6 +220,7 @@ public class SocketClient
 	 */
 	public void disconnectImmediately()
 	{
+		isDisconnecting.set(true);
 		if(client.selector().isNetworkThread())
 		{
 			client.dropConnection();
@@ -249,7 +245,19 @@ public class SocketClient
 	 */
 	public boolean isConnected()
 	{
+		if(isDisconnecting.get())
+		{
+			return false;
+		}
 		return !client.isDisconnected();
+	}
+	
+	/**
+	 * Returns true when disconnect() or disconnectImmediately() has been called.<br>
+	 */
+	public boolean isDisconnecting()
+	{
+		return isDisconnecting.get();
 	}
 	
 	
