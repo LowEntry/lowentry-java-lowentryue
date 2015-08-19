@@ -28,7 +28,7 @@ public class SocketServer implements Iterable<SocketClient>
 	
 	protected final SocketServerListener	socketListener;
 	
-	protected AtomicLong					time	= new AtomicLong(System.nanoTime() / 1000000);
+	protected final AtomicLong				time	= new AtomicLong(System.nanoTime() / 1000000);
 	
 	
 	public SocketServer(int port, SocketServerListener listener) throws Throwable

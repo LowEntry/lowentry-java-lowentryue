@@ -50,7 +50,7 @@ public class SocketConnection
 	protected int									nextFunctionCallId				= 0;
 	protected final HashMap<Integer,FunctionCall>	functionCalls					= new HashMap<Integer,SocketConnection.FunctionCall>();
 	
-	protected AtomicLong							time							= new AtomicLong(System.nanoTime() / 1000000);
+	protected final AtomicLong						time							= new AtomicLong(System.nanoTime() / 1000000);
 	protected long									lastFunctionCallTimeoutCheck	= time.get();
 	
 	
