@@ -97,8 +97,7 @@ public class SocketServer implements Iterable<SocketClient>
 	 */
 	public void listen()
 	{
-		updateTime();
-		server.selector().select(100);
+		listen(100);
 	}
 	
 	/**
@@ -109,7 +108,13 @@ public class SocketServer implements Iterable<SocketClient>
 	public void listen(long eventTimeout)
 	{
 		updateTime();
-		server.selector().select(eventTimeout);
+		try
+		{
+			server.selector().select(eventTimeout);
+		}
+		catch(Throwable e)
+		{
+		}
 	}
 	
 	

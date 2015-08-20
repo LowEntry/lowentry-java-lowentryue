@@ -348,9 +348,7 @@ public class SocketConnection
 	 */
 	public void listen()
 	{
-		updateTime();
-		handleFunctionCallTimeouts();
-		selector.select(100);
+		listen(100);
 	}
 	
 	/**
@@ -362,7 +360,13 @@ public class SocketConnection
 	{
 		updateTime();
 		handleFunctionCallTimeouts();
-		selector.select(eventTimeout);
+		try
+		{
+			selector.select(eventTimeout);
+		}
+		catch(Throwable e)
+		{
+		}
 	}
 	
 	
