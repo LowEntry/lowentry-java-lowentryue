@@ -30,9 +30,9 @@ public class LowEntry
 	
 	
 	/**
-	 * Prints the stack trace from the Exception immediately, instead of doing it non-blocking / async.
+	 * Prints the stack trace from the Exception as one text, instead of printing each line async.
 	 */
-	public static void printStackTrace(Exception e)
+	public static void printStackTrace(Throwable e)
 	{
 		if(e == null)
 		{
