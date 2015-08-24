@@ -20,13 +20,37 @@ import lowentry.ue4.classes.internal.EncryptionAes;
 import com.fasterxml.jackson.core.JsonFactory;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.ObjectReader;
+import com.fasterxml.jackson.databind.ObjectWriter;
 import com.fasterxml.jackson.databind.SerializationFeature;
 
 
 public class LowEntry
 {
-	public static final JsonFactory		JSON_FACTORY	= new JsonFactory();
 	public static final SecureRandom	SECURE_RANDOM	= new SecureRandom();
+	
+	public static final ObjectReader	JSON_READER;
+	public static final ObjectWriter	JSON_WRITER_PERFORMANCE;
+	public static final ObjectWriter	JSON_WRITER_READABILITY;
+	
+	
+	static
+	{
+		JsonFactory jsonFactory = new JsonFactory();
+		
+		ObjectMapper mapper = new ObjectMapper(jsonFactory);
+		JSON_READER = mapper.reader();
+		
+		mapper.configure(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS, true);
+		mapper.configure(SerializationFeature.WRITE_EMPTY_JSON_ARRAYS, true);
+		mapper.configure(SerializationFeature.WRITE_NULL_MAP_VALUES, true);
+		
+		mapper.configure(SerializationFeature.INDENT_OUTPUT, false);
+		JSON_WRITER_PERFORMANCE = mapper.writer();
+		
+		mapper.configure(SerializationFeature.INDENT_OUTPUT, true);
+		JSON_WRITER_READABILITY = mapper.writer();
+	}
 	
 	
 	/**
@@ -1021,39 +1045,36 @@ public class LowEntry
 	 */
 	public static JsonNode parseJsonString(String json)
 	{
-		ObjectMapper mapper = new ObjectMapper(JSON_FACTORY);
 		try
 		{
-			return mapper.readTree(json);
+			return JSON_READER.readTree(json);
 		}
-		catch(RuntimeException e)
-		{
-			return null;
-		}
-		catch(Exception e)
+		catch(Throwable e)
 		{
 			return null;
 		}
 	}
 	
 	/**
-	 * Serializes the given object into JSON.<br>
+	 * Serializes the given object into a JSON string.<br>
 	 * The given object could be anything, usually it is a HashMap or an array.<br>
 	 * <br>
 	 * Returns an empty string on failure.
 	 */
 	public static String toJsonString(Object object, boolean prettyPrint)
 	{
-		ObjectMapper mapper = new ObjectMapper(JSON_FACTORY);
-		mapper.configure(SerializationFeature.INDENT_OUTPUT, prettyPrint);
-		mapper.configure(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS, true);
-		mapper.configure(SerializationFeature.WRITE_EMPTY_JSON_ARRAYS, true);
-		mapper.configure(SerializationFeature.WRITE_NULL_MAP_VALUES, true);
 		try
 		{
-			return mapper.writeValueAsString(object);
+			if(prettyPrint)
+			{
+				return JSON_WRITER_READABILITY.writeValueAsString(object);
+			}
+			else
+			{
+				return JSON_WRITER_PERFORMANCE.writeValueAsString(object);
+			}
 		}
-		catch(Exception e)
+		catch(Throwable e)
 		{
 			return "";
 		}
