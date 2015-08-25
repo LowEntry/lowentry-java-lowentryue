@@ -238,6 +238,7 @@ public class SocketConnectionHandler implements PyroClientListener
 						
 						receivingStage = ReceivingStage.RECEIVE_TYPE;
 						receivingPacket = null;
+						receivingPacketPosition = 0;
 					}
 				}
 			}// receiving packet <<

@@ -80,9 +80,11 @@ public class Socket4
 		};
 		
 		
+		int loops = 0;
 		while(connections.size() > 0)
 		{
-			System.out.println(connections.size() + " connected");
+			loops++;
+			System.out.println("[" + loops + "] " + connections.size() + " connected");
 			Iterator<SocketConnection> iterator = connections.iterator();
 			while(iterator.hasNext())
 			{
