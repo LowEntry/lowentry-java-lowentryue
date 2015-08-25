@@ -1,0 +1,102 @@
+package lowentry.ue4.examples;
+
+
+import java.util.ArrayList;
+import java.util.Iterator;
+
+import lowentry.ue4.classes.SocketConnection;
+import lowentry.ue4.classes.SocketConnection.FunctionCallListener;
+import lowentry.ue4.classes.SocketConnectionListener;
+import lowentry.ue4.library.LowEntry;
+
+
+public class Socket4
+{
+	public static void main(final String[] args) throws Throwable
+	{
+		/**
+		 * This examples tries to overload your server by making up to 10.000 connections and massively sending the packet defined below.
+		 */
+		byte[] packet = LowEntry.mergeBytes(LowEntry.integerToBytes(201), LowEntry.integerToBytes(5));
+		
+		
+		SocketConnectionListener listener = new SocketConnectionListener()
+		{
+			@Override
+			public void connected(final SocketConnection connection)
+			{
+			}
+			
+			@Override
+			public void disconnected(final SocketConnection connection)
+			{
+				System.out.println("Disconnected: " + connection);
+			}
+			
+			@Override
+			public void receivedMessage(final SocketConnection connection, final byte[] bytes)
+			{
+			}
+		};
+		
+		
+		ArrayList<SocketConnection> connections = new ArrayList<SocketConnection>();
+		for(int i = 1; i <= 10000; i++)
+		{
+			try
+			{
+				SocketConnection connection = new SocketConnection("localhost", 7780, listener);
+				if(connection.connect())
+				{
+					connections.add(connection);
+				}
+				else
+				{
+					System.out.println("Failed to connect");
+				}
+			}
+			catch(Throwable e)
+			{
+				System.out.println("Failed to connect");
+			}
+			LowEntry.sleep(10);
+			if((i % 50) == 0)
+			{
+				System.out.println(connections.size() + " connected");
+			}
+		}
+		
+		
+		FunctionCallListener functionCallListener = new FunctionCallListener()
+		{
+			@Override
+			public void receivedResponse(SocketConnection connection, byte[] bytes)
+			{
+			}
+			@Override
+			public void failed(SocketConnection connection)
+			{
+			}
+		};
+		
+		
+		while(connections.size() > 0)
+		{
+			System.out.println(connections.size() + " connected");
+			Iterator<SocketConnection> iterator = connections.iterator();
+			while(iterator.hasNext())
+			{
+				SocketConnection connection = iterator.next();
+				if(connection.isConnected())
+				{
+					connection.sendFunctionCall(packet, functionCallListener);
+					connection.listen(1);
+				}
+				else
+				{
+					iterator.remove();
+				}
+			}
+		}
+	}
+}

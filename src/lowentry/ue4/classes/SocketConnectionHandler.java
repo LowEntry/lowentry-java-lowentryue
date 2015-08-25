@@ -22,7 +22,8 @@ public class SocketConnectionHandler implements PyroClientListener
 	protected byte								receivingType			= 0;
 	protected int								receivingFunctionCallId	= 0;
 	protected int								receivingPacketSize		= 0;
-	protected ByteBuffer						receivingPacket			= null;
+	public byte[]								receivingPacket			= null;
+	public int									receivingPacketPosition	= 0;
 	
 	protected ByteBuffer						receivedIntegerBuffer	= ByteBuffer.allocate(4);
 	
@@ -49,9 +50,8 @@ public class SocketConnectionHandler implements PyroClientListener
 	public void droppedClient(final PyroClient client, final IOException cause)
 	{
 		stopReceivingAnything = true;
-		receivedIntegerBuffer = null;
 		receivingPacket = null;
-		receivingStage = ReceivingStage.RECEIVE_TYPE;
+		receivedIntegerBuffer = null;
 		socketListener.disconnected(connection);
 		connection.failAllFunctionCalls();
 	}
@@ -60,9 +60,8 @@ public class SocketConnectionHandler implements PyroClientListener
 	public void disconnectedClient(final PyroClient client)
 	{
 		stopReceivingAnything = true;
-		receivedIntegerBuffer = null;
 		receivingPacket = null;
-		receivingStage = ReceivingStage.RECEIVE_TYPE;
+		receivedIntegerBuffer = null;
 		socketListener.disconnected(connection);
 		connection.failAllFunctionCalls();
 	}
@@ -75,9 +74,8 @@ public class SocketConnectionHandler implements PyroClientListener
 	public void disconnect()
 	{
 		stopReceivingAnything = true;
-		receivedIntegerBuffer = null;
 		receivingPacket = null;
-		receivingStage = ReceivingStage.RECEIVE_TYPE;
+		receivedIntegerBuffer = null;
 		connection.disconnect();
 	}
 	
@@ -190,7 +188,7 @@ public class SocketConnectionHandler implements PyroClientListener
 					}
 					else
 					{
-						receivingPacket = ByteBuffer.allocate(receivingPacketSize);
+						receivingPacket = new byte[receivingPacketSize];
 						receivingStage = ReceivingStage.RECEIVE_PACKET;
 					}
 				}
@@ -199,28 +197,25 @@ public class SocketConnectionHandler implements PyroClientListener
 			{// receiving packet >>
 				if(receivingStage == ReceivingStage.RECEIVE_PACKET)
 				{
-					int packetBytesRemaining = receivingPacketSize - receivingPacket.position();
+					int packetBytesRemaining = receivingPacketSize - receivingPacketPosition;
 					if(data.remaining() <= packetBytesRemaining)
 					{
-						receivingPacket.put(data);
+						int length = data.remaining();
+						data.get(receivingPacket, receivingPacketPosition, length);
+						receivingPacketPosition += length;
 					}
 					else
 					{
-						while(receivingPacket.position() < receivingPacketSize) // packetBytesRemaining > 0
-						{
-							receivingPacket.put(data.get());
-						}
+						int length = packetBytesRemaining;
+						data.get(receivingPacket, receivingPacketPosition, length);
+						receivingPacketPosition += length;
 					}
 					
-					if(receivingPacket.position() >= receivingPacketSize) // packetBytesRemaining <= 0
+					if(receivingPacketPosition >= receivingPacketSize) // packetBytesRemaining <= 0
 					{
-						byte[] bytes = new byte[receivingPacket.position()];
-						receivingPacket.flip();
-						receivingPacket.get(bytes);
-						
 						if(receivingType == (byte) 1) // message
 						{
-							socketListener.receivedMessage(connection, bytes);
+							socketListener.receivedMessage(connection, receivingPacket);
 						}
 						else if(receivingType == (byte) 3) // function call response
 						{
@@ -231,7 +226,7 @@ public class SocketConnectionHandler implements PyroClientListener
 							}
 							if((functionCall != null) && (functionCall.listener != null))
 							{
-								functionCall.listener.receivedResponse(connection, bytes);
+								functionCall.listener.receivedResponse(connection, receivingPacket);
 							}
 						}
 						else
