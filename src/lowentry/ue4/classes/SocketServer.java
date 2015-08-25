@@ -3,8 +3,8 @@ package lowentry.ue4.classes;
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
+import java.util.ArrayList;
 import java.util.Iterator;
-import java.util.LinkedList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
@@ -24,7 +24,7 @@ public class SocketServer implements Iterable<SocketClient>
 	
 	
 	protected final PyroServer				server;
-	protected final List<SocketClient>		clients	= new LinkedList<SocketClient>();
+	protected final List<SocketClient>		clients	= new ArrayList<SocketClient>();
 	
 	protected final SocketServerListener	socketListener;
 	
@@ -119,7 +119,7 @@ public class SocketServer implements Iterable<SocketClient>
 	
 	
 	/**
-	 * Takes care of the timeout functionality of the function calls.
+	 * Updates the time() value.
 	 */
 	protected void updateTime()
 	{
@@ -265,7 +265,12 @@ public class SocketServer implements Iterable<SocketClient>
 	@Override
 	public Iterator<SocketClient> iterator()
 	{
-		return clients.iterator();
+		List<SocketClient> copy = new ArrayList<SocketClient>();
+		synchronized(clients)
+		{
+			copy.addAll(clients);
+		}
+		return copy.iterator();
 	}
 	
 	/**

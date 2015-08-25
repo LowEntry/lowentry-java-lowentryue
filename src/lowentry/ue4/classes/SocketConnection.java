@@ -1,7 +1,6 @@
 package lowentry.ue4.classes;
 
 
-import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.ByteBuffer;
 import java.util.HashMap;
@@ -15,7 +14,6 @@ import java.util.concurrent.atomic.AtomicReference;
 import jawnae.pyronet.PyroClient;
 import jawnae.pyronet.PyroException;
 import jawnae.pyronet.PyroSelector;
-import jawnae.pyronet.events.PyroClientListener;
 
 
 public class SocketConnection
@@ -109,235 +107,8 @@ public class SocketConnection
 		{
 			return;
 		}
-		final SocketConnection connection = SocketConnection.this;
-		final PyroClientListener listener = new PyroClientListener()
-		{
-			protected boolean			stopReceivingAnything	= false;
-			
-			protected ReceivingStage	receivingStage			= ReceivingStage.RECEIVE_TYPE;
-			protected byte				receivingType			= 0;
-			protected int				receivingFunctionCallId	= 0;
-			protected int				receivingPacketSize		= 0;
-			protected ByteBuffer		receivingPacket			= null;
-			
-			protected ByteBuffer		receivedIntegerBuffer	= ByteBuffer.allocate(4);
-			
-			@Override
-			public void unconnectableClient(final PyroClient client)
-			{
-			}
-			
-			@Override
-			public void connectedClient(final PyroClient client)
-			{
-				socketListener.connected(connection);
-			}
-			
-			@Override
-			public void droppedClient(final PyroClient client, final IOException cause)
-			{
-				stopReceivingAnything = true;
-				receivedIntegerBuffer = null;
-				receivingPacket = null;
-				receivingStage = ReceivingStage.RECEIVE_TYPE;
-				socketListener.disconnected(connection);
-				failAllFunctionCalls();
-			}
-			
-			@Override
-			public void disconnectedClient(final PyroClient client)
-			{
-				stopReceivingAnything = true;
-				receivedIntegerBuffer = null;
-				receivingPacket = null;
-				receivingStage = ReceivingStage.RECEIVE_TYPE;
-				socketListener.disconnected(connection);
-				failAllFunctionCalls();
-			}
-			
-			@Override
-			public void sentData(final PyroClient client, final int bytes)
-			{
-			}
-			
-			public void disconnect()
-			{
-				stopReceivingAnything = true;
-				receivedIntegerBuffer = null;
-				receivingPacket = null;
-				receivingStage = ReceivingStage.RECEIVE_TYPE;
-				connection.disconnect();
-			}
-			
-			protected boolean receiveInteger(final ByteBuffer data)
-			{
-				if(receivedIntegerBuffer.position() > 0)
-				{
-					for(int i = receivedIntegerBuffer.position(); i < 4; i++)
-					{
-						if(!data.hasRemaining())
-						{
-							break;
-						}
-						receivedIntegerBuffer.put(data.get());
-					}
-					if(receivedIntegerBuffer.position() < 4)
-					{
-						// not enough bytes to get the an integer
-						return false;
-					}
-					receivedIntegerBuffer.flip();
-					return true;
-				}
-				else if(data.remaining() < 4)
-				{
-					// not enough bytes to get the an integer
-					receivedIntegerBuffer.put(data);
-					return false;
-				}
-				else
-				{
-					receivedIntegerBuffer.putInt(data.getInt());
-					receivedIntegerBuffer.flip();
-					return true;
-				}
-			}
-			protected int getReceivedInteger()
-			{
-				int integer = receivedIntegerBuffer.getInt();
-				receivedIntegerBuffer.clear();
-				return integer;
-			}
-			
-			@Override
-			public void receivedData(final PyroClient client, final ByteBuffer data)
-			{
-				if(stopReceivingAnything)
-				{
-					return;
-				}
-				while(data.hasRemaining())
-				{
-					{// get type >>
-						if(receivingStage == ReceivingStage.RECEIVE_TYPE)
-						{
-							if(data.remaining() >= 1)
-							{
-								receivingType = data.get();
-								
-								if(receivingType == (byte) 1) // message
-								{
-									receivingStage = ReceivingStage.RECEIVE_PACKET_SIZE;
-								}
-								else if(receivingType == (byte) 3) // function call response
-								{
-									receivingStage = ReceivingStage.RECEIVE_FUNCTION_CALL_ID;
-								}
-								else
-								{
-									// received invalid type
-									disconnect();
-									return;
-								}
-							}
-							else
-							{
-								// not enough bytes to get the type byte
-								return;
-							}
-						}
-					}// get type <<
-					
-					{// get function call id >>
-						if(receivingStage == ReceivingStage.RECEIVE_FUNCTION_CALL_ID)
-						{
-							if(!receiveInteger(data))
-							{
-								return;
-							}
-							receivingFunctionCallId = getReceivedInteger();
-							
-							receivingStage = ReceivingStage.RECEIVE_PACKET_SIZE;
-						}
-					}// get function call id <<
-					
-					{// get packet size >>
-						if(receivingStage == ReceivingStage.RECEIVE_PACKET_SIZE)
-						{
-							if(!receiveInteger(data))
-							{
-								return;
-							}
-							receivingPacketSize = getReceivedInteger();
-							
-							if(receivingPacketSize < 0)
-							{
-								// received invalid packet size integer, disconnect
-								disconnect();
-								return;
-							}
-							else
-							{
-								receivingPacket = ByteBuffer.allocate(receivingPacketSize);
-								receivingStage = ReceivingStage.RECEIVE_PACKET;
-							}
-						}
-					}// get packet size <<
-					
-					{// receiving packet >>
-						if(receivingStage == ReceivingStage.RECEIVE_PACKET)
-						{
-							int packetBytesRemaining = receivingPacketSize - receivingPacket.position();
-							if(data.remaining() <= packetBytesRemaining)
-							{
-								receivingPacket.put(data);
-							}
-							else
-							{
-								while(receivingPacket.position() < receivingPacketSize) // packetBytesRemaining > 0
-								{
-									receivingPacket.put(data.get());
-								}
-							}
-							
-							if(receivingPacket.position() >= receivingPacketSize) // packetBytesRemaining <= 0
-							{
-								byte[] bytes = new byte[receivingPacket.position()];
-								receivingPacket.flip();
-								receivingPacket.get(bytes);
-								
-								if(receivingType == (byte) 1) // message
-								{
-									socketListener.receivedMessage(connection, bytes);
-								}
-								else if(receivingType == (byte) 3) // function call response
-								{
-									FunctionCall functionCall = null;
-									synchronized(functionCalls)
-									{
-										functionCall = functionCalls.remove(receivingFunctionCallId);
-									}
-									if((functionCall != null) && (functionCall.listener != null))
-									{
-										functionCall.listener.receivedResponse(connection, bytes);
-									}
-								}
-								else
-								{
-									// received invalid type
-									disconnect();
-									return;
-								}
-								
-								receivingStage = ReceivingStage.RECEIVE_TYPE;
-								receivingPacket = null;
-							}
-						}
-					}// receiving packet <<
-				}
-			}
-		};
-		connection.connection.addListener(listener);
+		SocketConnectionHandler handler = new SocketConnectionHandler(socketListener, this);
+		connection.addListener(handler);
 	}
 	
 	
@@ -371,7 +142,7 @@ public class SocketConnection
 	
 	
 	/**
-	 * Takes care of the timeout functionality of the function calls.
+	 * Updates the time() value.
 	 */
 	protected void updateTime()
 	{
