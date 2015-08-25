@@ -3,8 +3,6 @@ package lowentry.ue4.classes;
 
 import java.net.InetSocketAddress;
 import java.nio.ByteBuffer;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicReference;
 
 import jawnae.pyronet.PyroClient;
 import jawnae.pyronet.PyroException;
@@ -13,12 +11,12 @@ import jawnae.pyronet.PyroSelector;
 
 public class SocketClient
 {
-	protected final SocketServer			server;
-	protected final PyroClient				client;
+	protected final SocketServer	server;
+	protected final PyroClient		client;
 	
-	protected final AtomicReference<Object>	attachment		= new AtomicReference<Object>();
+	protected volatile Object		attachment;
 	
-	protected final AtomicBoolean			isDisconnecting	= new AtomicBoolean(false);
+	protected volatile boolean		isDisconnecting	= false;
 	
 	
 	public SocketClient(SocketServer server, PyroClient client)
@@ -34,7 +32,7 @@ public class SocketClient
 	 */
 	public void setAttachment(Object attachment)
 	{
-		this.attachment.set(attachment);
+		this.attachment = attachment;
 	}
 	
 	/**
@@ -51,7 +49,7 @@ public class SocketClient
 	@SuppressWarnings("unchecked")
 	public <T> T getAttachment()
 	{
-		return (T) this.attachment.get();
+		return (T) attachment;
 	}
 	
 	/**
@@ -59,7 +57,7 @@ public class SocketClient
 	 */
 	public boolean hasAttachment()
 	{
-		return (attachment.get() != null);
+		return (attachment != null);
 	}
 	
 	
@@ -195,7 +193,7 @@ public class SocketClient
 	 */
 	public void disconnect()
 	{
-		isDisconnecting.set(true);
+		isDisconnecting = true;
 		if(client.selector().isNetworkThread())
 		{
 			client.shutdown();
@@ -220,7 +218,7 @@ public class SocketClient
 	 */
 	public void disconnectImmediately()
 	{
-		isDisconnecting.set(true);
+		isDisconnecting = true;
 		if(client.selector().isNetworkThread())
 		{
 			client.dropConnection();
@@ -245,7 +243,7 @@ public class SocketClient
 	 */
 	public boolean isConnected()
 	{
-		if(isDisconnecting.get())
+		if(isDisconnecting)
 		{
 			return false;
 		}
@@ -257,7 +255,7 @@ public class SocketClient
 	 */
 	public boolean isDisconnecting()
 	{
-		return isDisconnecting.get();
+		return isDisconnecting;
 	}
 	
 	

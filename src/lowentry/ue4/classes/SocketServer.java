@@ -6,7 +6,6 @@ import java.net.InetSocketAddress;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
 
 import jawnae.pyronet.PyroClient;
@@ -28,7 +27,7 @@ public class SocketServer implements Iterable<SocketClient>
 	
 	protected final SocketServerListener	socketListener;
 	
-	protected final AtomicLong				time	= new AtomicLong(System.nanoTime() / 1000000);
+	protected volatile long					time	= (System.nanoTime() / 1000000);
 	
 	
 	public SocketServer(int port, SocketServerListener listener) throws Throwable
@@ -123,7 +122,7 @@ public class SocketServer implements Iterable<SocketClient>
 	 */
 	protected void updateTime()
 	{
-		time.set(System.nanoTime() / 1000000);
+		time = (System.nanoTime() / 1000000);
 	}
 	
 	/**
@@ -132,7 +131,7 @@ public class SocketServer implements Iterable<SocketClient>
 	 */
 	public long time()
 	{
-		return time.get();
+		return time;
 	}
 	
 	
