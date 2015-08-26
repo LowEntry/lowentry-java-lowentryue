@@ -70,7 +70,7 @@ public class SocketClient
 	}
 	
 	/**
-	 * Returns the remove socket address (host and port).
+	 * Returns the remote socket address (host and port).
 	 */
 	public InetSocketAddress getRemoteAddress()
 	{

@@ -15,7 +15,7 @@ public class Socket4
 	public static void main(final String[] args) throws Throwable
 	{
 		/**
-		 * This examples tries to overload your server by making up to 10.000 connections and massively sending the packet defined below.
+		 * This examples tries to overload your server by making up to 5.000 connections and massively sending the packet defined below.
 		 */
 		byte[] packet = LowEntry.mergeBytes(LowEntry.integerToBytes(201), LowEntry.integerToBytes(5));
 		
@@ -41,7 +41,7 @@ public class Socket4
 		
 		
 		ArrayList<SocketConnection> connections = new ArrayList<SocketConnection>();
-		for(int i = 1; i <= 10000; i++)
+		for(int i = 1; i <= 5000; i++)
 		{
 			try
 			{
