@@ -1,6 +1,7 @@
 package lowentry.ue4.classes;
 
 
+import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.ByteBuffer;
 
@@ -75,6 +76,20 @@ public class SocketClient
 	public InetSocketAddress getRemoteAddress()
 	{
 		return client.getRemoteAddress();
+	}
+	
+	
+	/**
+	 * Returns the IP, or null if it failed somehow.
+	 */
+	public InetAddress getIp()
+	{
+		InetSocketAddress address = getRemoteAddress();
+		if(address != null)
+		{
+			return address.getAddress();
+		}
+		return null;
 	}
 	
 	
