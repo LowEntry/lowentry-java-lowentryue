@@ -781,6 +781,70 @@ public class LowEntry
 	
 	
 	/**
+	 * Convert the given bytes into a boolean (00000001 will return true, everything else will return false).<br>
+	 * If there is more than 1 byte given, it will only convert the first byte to a boolean.<br>
+	 * If there are no bytes given, it will return false.<br>
+	 * <br>
+	 * Mimics the UE4 blueprint.
+	 */
+	public static boolean bytesToBoolean(byte[] bytes)
+	{
+		if((bytes == null) || (bytes.length <= 0))
+		{
+			return false;
+		}
+		return (bytes[0] == 0x01);
+	}
+	/**
+	 * Convert the given bytes into a boolean (00000001 will return true, everything else will return false).<br>
+	 * If there is more than 1 byte given, it will only convert the first byte to a boolean.<br>
+	 * If there are no bytes given, it will return false.<br>
+	 * <br>
+	 * Mimics the UE4 blueprint.
+	 */
+	public static boolean bytesToBoolean(byte[] bytes, int index, int length)
+	{
+		if((bytes == null) || (bytes.length <= 0))
+		{
+			return false;
+		}
+		
+		if(index < 0)
+		{
+			length += index;
+			index = 0;
+		}
+		if(length > (bytes.length - index))
+		{
+			length = bytes.length - index;
+		}
+		if(length <= 0)
+		{
+			return false;
+		}
+		
+		return (bytes[index] == 0x01);
+	}
+	
+	/**
+	 * Converts the given boolean into 1 byte.<br>
+	 * <br>
+	 * Mimics the UE4 blueprint.
+	 */
+	public static byte[] booleanToBytes(boolean value)
+	{
+		if(value)
+		{
+			return new byte[]{0x01};
+		}
+		else
+		{
+			return new byte[]{0x00};
+		}
+	}
+	
+	
+	/**
 	 * Convert the given bytes into an integer.<br>
 	 * If there are more than 4 bytes given, it will only convert the first 4 bytes to an integer.<br>
 	 * If there are less than 4 bytes given, it will prefix the bytes with 0 value bytes (so 01010101 01010101 01010101 turns into 00000000 01010101 01010101 01010101).<br>
