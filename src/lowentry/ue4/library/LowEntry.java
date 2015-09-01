@@ -1211,6 +1211,10 @@ public class LowEntry
 	 */
 	public static byte[] encryptAes(byte[] data, byte[] key)
 	{
+		if((data == null) || (key == null))
+		{
+			return new byte[0];
+		}
 		return EncryptionAes.encrypt(data, key);
 	}
 	
@@ -1221,6 +1225,10 @@ public class LowEntry
 	 */
 	public static byte[] decryptAes(byte[] data, byte[] key)
 	{
+		if((data == null) || (key == null))
+		{
+			return new byte[0];
+		}
 		return EncryptionAes.decrypt(data, key);
 	}
 	
@@ -1232,6 +1240,10 @@ public class LowEntry
 	 */
 	public static byte[] compressLzf(byte[] data)
 	{
+		if(data == null)
+		{
+			return new byte[0];
+		}
 		return CompressionLzf.compress(data);
 	}
 	
@@ -1243,6 +1255,10 @@ public class LowEntry
 	 */
 	public static byte[] decompressLzf(byte[] data)
 	{
+		if(data == null)
+		{
+			return new byte[0];
+		}
 		return CompressionLzf.decompress(data);
 	}
 }
