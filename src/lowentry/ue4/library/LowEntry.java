@@ -51,7 +51,7 @@ public class LowEntry
 		mapper.configure(SerializationFeature.INDENT_OUTPUT, true);
 		JSON_WRITER_READABILITY = mapper.writer();
 	}
-	
+
 	
 	/**
 	 * Prints the stack trace from the Exception as one text, instead of printing each line async.
@@ -62,24 +62,37 @@ public class LowEntry
 		{
 			return;
 		}
+		System.err.print(getStackTrace(e));
+	}
+	
+	/**
+	 * Prints the stack trace from the Exception as one text, instead of printing each line async.
+	 */
+	public static String getStackTrace(Throwable e)
+	{
+		if(e == null)
+		{
+			return "";
+		}
 		ByteArrayOutputStream baos = new ByteArrayOutputStream();
 		PrintStream ps = new PrintStream(baos);
 		e.printStackTrace(ps);
-		System.err.print(baos.toString());
+		String data = baos.toString();
 		try
 		{
 			ps.close();
 		}
-		catch(Exception e2)
+		catch(Throwable e2)
 		{
 		}
 		try
 		{
 			baos.close();
 		}
-		catch(Exception e2)
+		catch(Throwable e2)
 		{
 		}
+		return data;
 	}
 	
 	
