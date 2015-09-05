@@ -1138,6 +1138,16 @@ public class LowEntry
 	 * <br>
 	 * Returns an empty string on failure.
 	 */
+	public static String toJsonString(Object object)
+	{
+		return toJsonString(object, false);
+	}
+	/**
+	 * Serializes the given object into a JSON string.<br>
+	 * The given object could be anything, usually it is a HashMap or an array.<br>
+	 * <br>
+	 * Returns an empty string on failure.
+	 */
 	public static String toJsonString(Object object, boolean prettyPrint)
 	{
 		try
