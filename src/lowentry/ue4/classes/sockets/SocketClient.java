@@ -1,4 +1,4 @@
-package lowentry.ue4.classes;
+package lowentry.ue4.classes.sockets;
 
 
 import java.net.InetAddress;
@@ -127,7 +127,7 @@ public class SocketClient
 	protected void sendMessageCode(final byte[] bytes)
 	{
 		ByteBuffer metaBytes = ByteBuffer.allocate(5); // 1 + 4
-		metaBytes.put((byte) 1);
+		metaBytes.put(SocketMessageType.MESSAGE);
 		if(bytes == null)
 		{
 			metaBytes.putInt(0);
@@ -175,7 +175,7 @@ public class SocketClient
 	protected void sendFunctionCallResponseCode(final int functionCallId, final byte[] bytes)
 	{
 		ByteBuffer metaBytes = ByteBuffer.allocate(9); // 1 + 4 + 4
-		metaBytes.put((byte) 3);
+		metaBytes.put(SocketMessageType.FUNCTION_CALL_RESPONSE);
 		metaBytes.putInt(functionCallId);
 		if(bytes == null)
 		{
@@ -194,6 +194,92 @@ public class SocketClient
 			{
 				client.write(ByteBuffer.wrap(bytes));
 			}
+		}
+		catch(PyroException e)
+		{
+		}
+	}
+	
+	/**
+	 * Will enqueue the bytes to send them.
+	 */
+	protected void sendLatentFunctionCallResponse(final int functionCallId, final byte[] bytes)
+	{
+		if(client.selector().isNetworkThread())
+		{
+			sendLatentFunctionCallResponseCode(functionCallId, bytes);
+		}
+		else
+		{
+			client.selector().scheduleTask(new Runnable()
+			{
+				@Override
+				public void run()
+				{
+					sendLatentFunctionCallResponseCode(functionCallId, bytes);
+				}
+			});
+		}
+	}
+	protected void sendLatentFunctionCallResponseCode(final int functionCallId, final byte[] bytes)
+	{
+		ByteBuffer metaBytes = ByteBuffer.allocate(9); // 1 + 4 + 4
+		metaBytes.put(SocketMessageType.LATENT_FUNCTION_CALL_RESPONSE);
+		metaBytes.putInt(functionCallId);
+		if(bytes == null)
+		{
+			metaBytes.putInt(0);
+		}
+		else
+		{
+			metaBytes.putInt(bytes.length);
+		}
+		metaBytes.flip();
+		
+		try
+		{
+			client.write(metaBytes);
+			if(bytes != null)
+			{
+				client.write(ByteBuffer.wrap(bytes));
+			}
+		}
+		catch(PyroException e)
+		{
+		}
+	}
+	
+	/**
+	 * Will enqueue the bytes to send them.
+	 */
+	protected void sendLatentFunctionCallCancel(final int functionCallId)
+	{
+		if(client.selector().isNetworkThread())
+		{
+			sendLatentFunctionCallCancelCode(functionCallId);
+		}
+		else
+		{
+			client.selector().scheduleTask(new Runnable()
+			{
+				@Override
+				public void run()
+				{
+					sendLatentFunctionCallCancelCode(functionCallId);
+				}
+			});
+		}
+	}
+	protected void sendLatentFunctionCallCancelCode(final int functionCallId)
+	{
+		ByteBuffer metaBytes = ByteBuffer.allocate(5); // 1 + 4
+		metaBytes.put(SocketMessageType.LATENT_FUNCTION_CALL_CANCELED);
+		metaBytes.putInt(functionCallId);
+		metaBytes.flip();
+		
+		try
+		{
+			client.write(metaBytes);
 		}
 		catch(PyroException e)
 		{

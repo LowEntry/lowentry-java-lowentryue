@@ -4,9 +4,9 @@ package lowentry.ue4.examples;
 import java.util.ArrayList;
 import java.util.Iterator;
 
-import lowentry.ue4.classes.SocketConnection;
-import lowentry.ue4.classes.SocketConnection.FunctionCallListener;
-import lowentry.ue4.classes.SocketConnectionListener;
+import lowentry.ue4.classes.sockets.SocketConnection;
+import lowentry.ue4.classes.sockets.SocketConnectionListener;
+import lowentry.ue4.classes.sockets.SocketConnection.FunctionCallListener;
 import lowentry.ue4.library.LowEntry;
 
 

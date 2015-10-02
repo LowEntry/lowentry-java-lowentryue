@@ -1,9 +1,10 @@
 package lowentry.ue4.examples;
 
 
-import lowentry.ue4.classes.SocketClient;
-import lowentry.ue4.classes.SocketServer;
-import lowentry.ue4.classes.SocketServerListener;
+import lowentry.ue4.classes.sockets.LatentResponse;
+import lowentry.ue4.classes.sockets.SocketClient;
+import lowentry.ue4.classes.sockets.SocketServer;
+import lowentry.ue4.classes.sockets.SocketServerListener;
 
 
 public class Socket2
@@ -17,7 +18,7 @@ public class Socket2
 	 */
 	public static class ClientSession
 	{
-		public boolean isAuthenticated = false;
+		public boolean	isAuthenticated	= false;
 	}
 	
 	
@@ -76,6 +77,26 @@ public class Socket2
 			public byte[] receivedFunctionCall(final SocketServer server, final SocketClient client, final byte[] bytes)
 			{
 				return null;
+			}
+			
+			
+			@Override
+			public boolean startReceivingLatentFunctionCall(SocketServer server, SocketClient client, int bytes)
+			{
+				// only allow 200B and less when the client hasn't authenticated yet
+				
+				ClientSession session = client.getAttachment();
+				if(!session.isAuthenticated)
+				{
+					return (bytes <= 200); // this will only allow packets of 200B and less
+				}
+				
+				return (bytes <= (10 * 1024)); // this will only allow packets of 10KB and less
+			}
+			
+			@Override
+			public void receivedLatentFunctionCall(SocketServer server, SocketClient client, byte[] bytes, final LatentResponse response)
+			{
 			}
 		};
 		

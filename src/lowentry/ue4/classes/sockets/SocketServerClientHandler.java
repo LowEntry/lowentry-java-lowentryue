@@ -1,31 +1,38 @@
-package lowentry.ue4.classes;
+package lowentry.ue4.classes.sockets;
 
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
+import java.util.HashMap;
 
 import jawnae.pyronet.PyroClient;
 import jawnae.pyronet.events.PyroClientListener;
-import lowentry.ue4.classes.SocketServer.ReceivingStage;
 
 
 public class SocketServerClientHandler implements PyroClientListener
 {
-	protected final SocketServerListener	socketListener;
-	protected final SocketServer			socketServer;
-	protected final SocketClient			socketClient;
+	protected static enum ReceivingStage
+	{
+		RECEIVE_TYPE, RECEIVE_FUNCTION_CALL_ID, RECEIVE_PACKET_SIZE, RECEIVE_PACKET
+	};
 	
 	
-	public boolean							stopReceivingAnything	= false;
+	protected final SocketServerListener			socketListener;
+	protected final SocketServer					socketServer;
+	protected final SocketClient					socketClient;
 	
-	public ReceivingStage					receivingStage			= ReceivingStage.RECEIVE_TYPE;
-	public byte								receivingType			= 0;
-	public int								receivingFunctionCallId	= 0;
-	public int								receivingPacketSize		= 0;
-	public byte[]							receivingPacket			= null;
-	public int								receivingPacketPosition	= 0;
+	protected final HashMap<Integer,LatentResponse>	latentResponses			= new HashMap<Integer,LatentResponse>();
 	
-	public ByteBuffer						receivedIntegerBuffer	= ByteBuffer.allocate(4);
+	public boolean									stopReceivingAnything	= false;
+	
+	public ReceivingStage							receivingStage			= ReceivingStage.RECEIVE_TYPE;
+	public byte										receivingType			= 0;
+	public int										receivingFunctionCallId	= 0;
+	public int										receivingPacketSize		= 0;
+	public byte[]									receivingPacket			= null;
+	public int										receivingPacketPosition	= 0;
+	
+	public ByteBuffer								receivedIntegerBuffer	= ByteBuffer.allocate(4);
 	
 	
 	public SocketServerClientHandler(SocketServerListener socketListener, SocketServer socketServer, SocketClient socketClient)
@@ -54,18 +61,14 @@ public class SocketServerClientHandler implements PyroClientListener
 	@Override
 	public void droppedClient(final PyroClient client, final IOException cause)
 	{
-		synchronized(socketServer.clients)
-		{
-			socketServer.clients.remove(socketClient);
-		}
-		stopReceivingAnything = true;
-		receivingPacket = null;
-		receivedIntegerBuffer = null;
-		socketListener.clientDisconnected(socketServer, socketClient);
+		hasDisconnected();
 	}
-	
 	@Override
 	public void disconnectedClient(final PyroClient client)
+	{
+		hasDisconnected();
+	}
+	public void hasDisconnected()
 	{
 		synchronized(socketServer.clients)
 		{
@@ -74,6 +77,27 @@ public class SocketServerClientHandler implements PyroClientListener
 		stopReceivingAnything = true;
 		receivingPacket = null;
 		receivedIntegerBuffer = null;
+		
+		{// canceling all latent function calls >>
+			LatentResponse[] latentResponsesArray = null;
+			synchronized(latentResponses)
+			{
+				if(latentResponses.size() > 0)
+				{
+					latentResponsesArray = new LatentResponse[latentResponses.size()];
+					latentResponsesArray = latentResponses.values().toArray(latentResponsesArray);
+					latentResponses.clear();
+				}
+			}
+			if(latentResponsesArray != null)
+			{
+				for(LatentResponse response : latentResponsesArray)
+				{
+					response.canceledByDisconnecting();
+				}
+			}
+		}// canceling all latent function calls <<
+		
 		socketListener.clientDisconnected(socketServer, socketClient);
 	}
 	
@@ -146,11 +170,19 @@ public class SocketServerClientHandler implements PyroClientListener
 					{
 						receivingType = data.get();
 						
-						if(receivingType == (byte) 1) // message
+						if(receivingType == SocketMessageType.MESSAGE)
 						{
 							receivingStage = ReceivingStage.RECEIVE_PACKET_SIZE;
 						}
-						else if(receivingType == (byte) 2) // function call
+						else if(receivingType == SocketMessageType.FUNCTION_CALL)
+						{
+							receivingStage = ReceivingStage.RECEIVE_FUNCTION_CALL_ID;
+						}
+						else if(receivingType == SocketMessageType.LATENT_FUNCTION_CALL)
+						{
+							receivingStage = ReceivingStage.RECEIVE_FUNCTION_CALL_ID;
+						}
+						else if(receivingType == SocketMessageType.LATENT_FUNCTION_CALL_CANCELED)
 						{
 							receivingStage = ReceivingStage.RECEIVE_FUNCTION_CALL_ID;
 						}
@@ -178,7 +210,26 @@ public class SocketServerClientHandler implements PyroClientListener
 					}
 					receivingFunctionCallId = getReceivedInteger();
 					
-					receivingStage = ReceivingStage.RECEIVE_PACKET_SIZE;
+					if(receivingType == SocketMessageType.LATENT_FUNCTION_CALL_CANCELED)
+					{
+						{// cancel latent response >>
+							LatentResponse response;
+							synchronized(latentResponses)
+							{
+								response = latentResponses.remove(receivingFunctionCallId);
+							}
+							if(response != null)
+							{
+								response.canceledByClient();
+							}
+						}// cancel latent response <<
+						
+						receivingStage = ReceivingStage.RECEIVE_TYPE;
+					}
+					else
+					{
+						receivingStage = ReceivingStage.RECEIVE_PACKET_SIZE;
+					}
 				}
 			}// get function call id <<
 			
@@ -200,13 +251,17 @@ public class SocketServerClientHandler implements PyroClientListener
 					else
 					{
 						boolean startReceiving = false;
-						if(receivingType == (byte) 1) // message
+						if(receivingType == SocketMessageType.MESSAGE)
 						{
 							startReceiving = socketListener.startReceivingMessage(socketServer, socketClient, receivingPacketSize);
 						}
-						else if(receivingType == (byte) 2) // function call
+						else if(receivingType == SocketMessageType.FUNCTION_CALL)
 						{
 							startReceiving = socketListener.startReceivingFunctionCall(socketServer, socketClient, receivingPacketSize);
+						}
+						else if(receivingType == SocketMessageType.LATENT_FUNCTION_CALL)
+						{
+							startReceiving = socketListener.startReceivingLatentFunctionCall(socketServer, socketClient, receivingPacketSize);
 						}
 						if(!startReceiving) // received invalid type or it got declined
 						{
@@ -239,14 +294,18 @@ public class SocketServerClientHandler implements PyroClientListener
 					
 					if(receivingPacketPosition >= receivingPacketSize) // packetBytesRemaining <= 0
 					{
-						if(receivingType == (byte) 1) // message
+						if(receivingType == SocketMessageType.MESSAGE)
 						{
 							socketListener.receivedMessage(socketServer, socketClient, receivingPacket);
 						}
-						else if(receivingType == (byte) 2) // function call
+						else if(receivingType == SocketMessageType.FUNCTION_CALL)
 						{
 							byte[] returnBytes = socketListener.receivedFunctionCall(socketServer, socketClient, receivingPacket);
 							socketClient.sendFunctionCallResponse(receivingFunctionCallId, returnBytes);
+						}
+						else if(receivingType == SocketMessageType.LATENT_FUNCTION_CALL)
+						{
+							socketListener.receivedLatentFunctionCall(socketServer, socketClient, receivingPacket, new LatentResponse(latentResponses, socketClient, receivingFunctionCallId));
 						}
 						else
 						{

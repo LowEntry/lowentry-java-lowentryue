@@ -1,4 +1,4 @@
-package lowentry.ue4.classes;
+package lowentry.ue4.classes.sockets;
 
 
 public interface SocketServerListener
@@ -48,4 +48,16 @@ public interface SocketServerListener
 	 * This function is called when you have received a function call packet.
 	 */
 	public byte[] receivedFunctionCall(final SocketServer server, final SocketClient client, final byte[] bytes);
+	
+	
+	/**
+	 * This function is called when you start receiving a latent function call packet.<br>
+	 * Return true to start receiving the packet, return false to disconnect the client.
+	 */
+	public boolean startReceivingLatentFunctionCall(final SocketServer server, final SocketClient client, final int bytes);
+	
+	/**
+	 * This function is called when you have received a latent function call packet.
+	 */
+	public void receivedLatentFunctionCall(final SocketServer server, final SocketClient client, final byte[] bytes, final LatentResponse response);
 }

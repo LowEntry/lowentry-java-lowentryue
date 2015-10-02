@@ -1,9 +1,10 @@
 package lowentry.ue4.examples;
 
 
-import lowentry.ue4.classes.SocketClient;
-import lowentry.ue4.classes.SocketServer;
-import lowentry.ue4.classes.SocketServerListener;
+import lowentry.ue4.classes.sockets.LatentResponse;
+import lowentry.ue4.classes.sockets.SocketClient;
+import lowentry.ue4.classes.sockets.SocketServer;
+import lowentry.ue4.classes.sockets.SocketServerListener;
 import lowentry.ue4.library.LowEntry;
 
 
@@ -72,6 +73,23 @@ public class Socket1
 				// this function is called when you have received a function call packet
 				System.out.println("Received Function Call: \"" + LowEntry.bytesToStringUtf8(bytes) + "\"");
 				return null;
+			}
+			
+			
+			@Override
+			public boolean startReceivingLatentFunctionCall(final SocketServer server, final SocketClient client, final int bytes)
+			{
+				// this function is called when you start receiving a latent function call packet
+				// return true to start receiving the packet, return false to disconnect the client
+				return (bytes <= (10 * 1024)); // this will only allow packets of 10KB and less
+			}
+			
+			@Override
+			public void receivedLatentFunctionCall(final SocketServer server, final SocketClient client, final byte[] bytes, final LatentResponse response)
+			{
+				// this function is called when you have received a latent function call packet
+				System.out.println("Received Latent Function Call: \"" + LowEntry.bytesToStringUtf8(bytes) + "\"");
+				response.done(null);
 			}
 		};
 		

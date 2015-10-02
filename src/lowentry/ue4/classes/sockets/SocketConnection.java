@@ -1,0 +1,805 @@
+package lowentry.ue4.classes.sockets;
+
+
+import java.net.InetSocketAddress;
+import java.nio.ByteBuffer;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.LinkedList;
+import java.util.Map.Entry;
+
+import jawnae.pyronet.PyroClient;
+import jawnae.pyronet.PyroException;
+import jawnae.pyronet.PyroSelector;
+
+
+public class SocketConnection
+{
+	protected static class InternalFunctionCall
+	{
+		FunctionCallListener	listener;
+		long					timeoutTime;
+	};
+	
+	public static interface FunctionCallListener
+	{
+		public void receivedResponse(final SocketConnection connection, final byte[] bytes);
+		public void failed(final SocketConnection connection);
+	};
+	
+	
+	protected static class InternalLatentFunctionCall
+	{
+		LatentFunctionCall			latentAction;
+		LatentFunctionCallListener	listener;
+		long						timeoutTime;
+	};
+	
+	public static interface LatentFunctionCallListener
+	{
+		public void receivedResponse(final SocketConnection connection, final byte[] bytes);
+		public void canceled(final SocketConnection connection);
+		public void failed(final SocketConnection connection);
+	};
+	
+	
+	protected final PyroSelector								selector;
+	protected final InetSocketAddress							address;
+	protected final SocketConnectionListener					socketListener;
+	
+	protected PyroClient										connection;
+	protected volatile Object									attachment;
+	protected volatile boolean									isDisconnecting;
+	
+	protected int												nextFunctionCallId				= 0;
+	protected final HashMap<Integer,InternalFunctionCall>		functionCalls					= new HashMap<Integer,InternalFunctionCall>();
+	
+	protected int												nextLatentFunctionCallId		= 0;
+	protected final HashMap<Integer,InternalLatentFunctionCall>	latentFunctionCalls				= new HashMap<Integer,InternalLatentFunctionCall>();
+	
+	protected volatile long										time							= (System.nanoTime() / 1000000);
+	protected long												lastFunctionCallTimeoutCheck	= time;
+	
+	
+	public SocketConnection(String host, int port, SocketConnectionListener listener)
+	{
+		this.socketListener = listener;
+		selector = new PyroSelector();
+		address = new InetSocketAddress(host, port);
+	}
+	
+	public SocketConnection(InetSocketAddress end, SocketConnectionListener listener)
+	{
+		this.socketListener = listener;
+		selector = new PyroSelector();
+		address = end;
+	}
+	
+	
+	/**
+	 * Tries to connect, returns true if the connection was successful.<br>
+	 * <br>
+	 * <b>WARNING:</b> Only call this on the same thread this object was created in! Use {@link #execute(Runnable)} in case of doubt.<br>
+	 */
+	public boolean connect()
+	{
+		if(isConnected())
+		{
+			disconnect();
+		}
+		failAllFunctionCalls();
+		try
+		{
+			isDisconnecting = false;
+			connection = selector.connect(address);
+			connection.setKeepAlive(true);
+			connection.setLinger(false, 0);
+			if(connection.isDisconnected())
+			{
+				disconnect();
+				return false;
+			}
+		}
+		catch(Throwable e)
+		{
+			return false;
+		}
+		setupListeners();
+		listen();
+		return true;
+	}
+	
+	
+	protected void setupListeners()
+	{
+		if(connection == null)
+		{
+			return;
+		}
+		SocketConnectionHandler handler = new SocketConnectionHandler(socketListener, this);
+		connection.addListener(handler);
+	}
+	
+	
+	/**
+	 * Executes pending tasks.<br>
+	 * <br>
+	 * <b>WARNING:</b> Only call this on the same thread this object was created in! Use {@link #execute(Runnable)} in case of doubt.<br>
+	 */
+	public void listen()
+	{
+		listen(100);
+	}
+	
+	/**
+	 * Executes pending tasks.<br>
+	 * <br>
+	 * <b>WARNING:</b> Only call this on the same thread this object was created in! Use {@link #execute(Runnable)} in case of doubt.<br>
+	 */
+	public void listen(long eventTimeout)
+	{
+		updateTime();
+		handleFunctionCallTimeouts();
+		try
+		{
+			selector.select(eventTimeout);
+		}
+		catch(Throwable e)
+		{
+		}
+	}
+	
+	
+	/**
+	 * Updates the time() value.
+	 */
+	protected void updateTime()
+	{
+		time = (System.nanoTime() / 1000000);
+	}
+	
+	/**
+	 * Returns a timestamp in milliseconds.<br>
+	 * This value is updated by the {@link #listen()} and {@link #listen(long)} function.
+	 */
+	public long time()
+	{
+		return time;
+	}
+	
+	
+	/**
+	 * Takes care of the timeout functionality of the function calls.
+	 */
+	protected void handleFunctionCallTimeouts()
+	{
+		long time = this.time;
+		if(time < (lastFunctionCallTimeoutCheck + 1000))
+		{
+			return;
+		}
+		lastFunctionCallTimeoutCheck = time;
+		
+		
+		{// function calls >>
+			LinkedList<FunctionCallListener> functionCallListeners = new LinkedList<FunctionCallListener>();
+			synchronized(functionCalls)
+			{
+				for(Iterator<Entry<Integer,InternalFunctionCall>> iterator = functionCalls.entrySet().iterator(); iterator.hasNext();)
+				{
+					Entry<Integer,InternalFunctionCall> entry = iterator.next();
+					InternalFunctionCall functionCall = entry.getValue();
+					if(time >= functionCall.timeoutTime)
+					{
+						iterator.remove();
+						if(functionCall.listener != null)
+						{
+							functionCallListeners.add(functionCall.listener);
+						}
+					}
+				}
+			}
+			for(FunctionCallListener listener : functionCallListeners)
+			{
+				listener.failed(this);
+			}
+		}// function calls <<
+		
+		
+		{// latent function calls >>
+			LinkedList<InternalLatentFunctionCall> functionCallListeners = new LinkedList<InternalLatentFunctionCall>();
+			synchronized(latentFunctionCalls)
+			{
+				for(Iterator<Entry<Integer,InternalLatentFunctionCall>> iterator = latentFunctionCalls.entrySet().iterator(); iterator.hasNext();)
+				{
+					Entry<Integer,InternalLatentFunctionCall> entry = iterator.next();
+					InternalLatentFunctionCall functionCall = entry.getValue();
+					if(time >= functionCall.timeoutTime)
+					{
+						iterator.remove();
+						if(functionCall.listener != null)
+						{
+							functionCallListeners.add(functionCall);
+						}
+					}
+				}
+			}
+			for(InternalLatentFunctionCall functionCall : functionCallListeners)
+			{
+				if(functionCall.latentAction != null)
+				{
+					functionCall.latentAction.canceledByTimeout();
+				}
+				if(functionCall.listener != null)
+				{
+					functionCall.listener.failed(this);
+				}
+			}
+		}// latent function calls <<
+	}
+	
+	
+	/**
+	 * Fails all remaining function calls.
+	 */
+	public void failAllFunctionCalls()
+	{
+		{// function calls >>
+			LinkedList<FunctionCallListener> functionCallListeners = new LinkedList<FunctionCallListener>();
+			synchronized(functionCalls)
+			{
+				for(Iterator<Entry<Integer,InternalFunctionCall>> iterator = functionCalls.entrySet().iterator(); iterator.hasNext();)
+				{
+					Entry<Integer,InternalFunctionCall> entry = iterator.next();
+					InternalFunctionCall functionCall = entry.getValue();
+					if(functionCall.listener != null)
+					{
+						functionCallListeners.add(functionCall.listener);
+					}
+				}
+				functionCalls.clear();
+			}
+			for(FunctionCallListener listener : functionCallListeners)
+			{
+				listener.failed(this);
+			}
+		}// function calls <<
+		
+		
+		{// latent function calls >>
+			LinkedList<InternalLatentFunctionCall> functionCallListeners = new LinkedList<InternalLatentFunctionCall>();
+			synchronized(latentFunctionCalls)
+			{
+				for(Iterator<Entry<Integer,InternalLatentFunctionCall>> iterator = latentFunctionCalls.entrySet().iterator(); iterator.hasNext();)
+				{
+					Entry<Integer,InternalLatentFunctionCall> entry = iterator.next();
+					InternalLatentFunctionCall functionCall = entry.getValue();
+					if(functionCall.listener != null)
+					{
+						functionCallListeners.add(functionCall);
+					}
+				}
+				latentFunctionCalls.clear();
+			}
+			for(InternalLatentFunctionCall functionCall : functionCallListeners)
+			{
+				if(functionCall.latentAction != null)
+				{
+					functionCall.latentAction.canceledByDisconnecting();
+				}
+				if(functionCall.listener != null)
+				{
+					functionCall.listener.failed(this);
+				}
+			}
+		}// latent function calls <<
+	}
+	
+	
+	/**
+	 * Returns the next unused function call id.
+	 */
+	protected int reserveFunctionCallId(InternalFunctionCall functionCall)
+	{
+		synchronized(functionCalls)
+		{
+			while(true)
+			{
+				if(nextFunctionCallId >= Integer.MAX_VALUE)
+				{
+					nextFunctionCallId = 0;
+				}
+				nextFunctionCallId++;
+				if(!functionCalls.containsKey(nextFunctionCallId))
+				{
+					int functionCallId = nextFunctionCallId;
+					functionCalls.put(functionCallId, functionCall);
+					return functionCallId;
+				}
+			}
+		}
+	}
+	
+	/**
+	 * Returns the next unused latent function call id.
+	 */
+	protected int reserveLatentFunctionCallId(InternalLatentFunctionCall functionCall)
+	{
+		synchronized(latentFunctionCalls)
+		{
+			while(true)
+			{
+				if(nextLatentFunctionCallId >= Integer.MAX_VALUE)
+				{
+					nextLatentFunctionCallId = 0;
+				}
+				nextLatentFunctionCallId++;
+				if(!latentFunctionCalls.containsKey(nextLatentFunctionCallId))
+				{
+					int functionCallId = nextLatentFunctionCallId;
+					latentFunctionCalls.put(functionCallId, functionCall);
+					return functionCallId;
+				}
+			}
+		}
+	}
+	
+	
+	/**
+	 * Attach any object to the connection, for example to store session information.<br>
+	 * Only one object can be attached at a time!
+	 */
+	public void setAttachment(Object attachment)
+	{
+		this.attachment = attachment;
+	}
+	
+	/**
+	 * Returns the previously attached object, or <code>null</code> if none is set.<br>
+	 * Call this function like this:<br>
+	 * <br>
+	 * <code>YourClass object = connection.getAttachment();</code><br>
+	 * <br>
+	 * This will automatically take the type that the compiler thinks it has to be.<br>
+	 * To control the type manually, call this function like this:<br>
+	 * <br>
+	 * <code>YourClass object = connection.&lt;YourClass&gt;getAttachment();</code>
+	 */
+	@SuppressWarnings("unchecked")
+	public <T> T getAttachment()
+	{
+		return (T) attachment;
+	}
+	
+	/**
+	 * Returns true if the connection has an attachment.
+	 */
+	public boolean hasAttachment()
+	{
+		return (attachment != null);
+	}
+	
+	
+	/**
+	 * Returns the local socket address (host and port).
+	 */
+	public InetSocketAddress getLocalAddress()
+	{
+		if(connection == null)
+		{
+			return null;
+		}
+		return connection.getLocalAddress();
+	}
+	
+	/**
+	 * Returns the remote socket address (host and port).
+	 */
+	public InetSocketAddress getRemoteAddress()
+	{
+		if(connection == null)
+		{
+			return null;
+		}
+		return connection.getRemoteAddress();
+	}
+	
+	
+	/**
+	 * Will enqueue the bytes to send them.
+	 */
+	public void sendMessage(final byte[] bytes)
+	{
+		if(selector.isNetworkThread())
+		{
+			sendMessageCode(bytes);
+		}
+		else
+		{
+			selector.scheduleTask(new Runnable()
+			{
+				@Override
+				public void run()
+				{
+					sendMessageCode(bytes);
+				}
+			});
+		}
+	}
+	protected void sendMessageCode(final byte[] bytes)
+	{
+		if(!isConnected())
+		{
+			return;
+		}
+		
+		ByteBuffer metaBytes = ByteBuffer.allocate(5); // 1 + 4
+		metaBytes.put(SocketMessageType.MESSAGE);
+		if(bytes == null)
+		{
+			metaBytes.putInt(0);
+		}
+		else
+		{
+			metaBytes.putInt(bytes.length);
+		}
+		metaBytes.flip();
+		
+		try
+		{
+			connection.write(metaBytes);
+			if(bytes != null)
+			{
+				connection.write(ByteBuffer.wrap(bytes));
+			}
+		}
+		catch(PyroException e)
+		{
+		}
+	}
+	
+	
+	/**
+	 * Will enqueue the bytes to send them.
+	 */
+	public void sendFunctionCall(final byte[] bytes, final FunctionCallListener functionCallListener)
+	{
+		sendFunctionCall(30, bytes, functionCallListener);
+	}
+	
+	/**
+	 * Will enqueue the bytes to send them.<br>
+	 * <br>
+	 * Timeout is the timeout in seconds.
+	 */
+	public void sendFunctionCall(final float timeout, final byte[] bytes, final FunctionCallListener functionCallListener)
+	{
+		if(selector.isNetworkThread())
+		{
+			sendFunctionCallCode(bytes, timeout, functionCallListener);
+		}
+		else
+		{
+			selector.scheduleTask(new Runnable()
+			{
+				@Override
+				public void run()
+				{
+					sendFunctionCallCode(bytes, timeout, functionCallListener);
+				}
+			});
+		}
+	}
+	protected void sendFunctionCallCode(final byte[] bytes, final float timeout, final FunctionCallListener functionCallListener)
+	{
+		if(!isConnected())
+		{
+			return;
+		}
+		
+		
+		InternalFunctionCall functionCall = new InternalFunctionCall();
+		functionCall.listener = functionCallListener;
+		functionCall.timeoutTime = time + (long) (timeout * 1000.0);
+		
+		int functionCallId = reserveFunctionCallId(functionCall);
+		
+		
+		ByteBuffer metaBytes = ByteBuffer.allocate(9); // 1 + 4 + 4
+		metaBytes.put(SocketMessageType.FUNCTION_CALL);
+		metaBytes.putInt(functionCallId);
+		if(bytes == null)
+		{
+			metaBytes.putInt(0);
+		}
+		else
+		{
+			metaBytes.putInt(bytes.length);
+		}
+		metaBytes.flip();
+		
+		try
+		{
+			connection.write(metaBytes);
+			if(bytes != null)
+			{
+				connection.write(ByteBuffer.wrap(bytes));
+			}
+		}
+		catch(PyroException e)
+		{
+		}
+	}
+	
+	
+	/**
+	 * Will enqueue the bytes to send them.
+	 */
+	public LatentFunctionCall sendLatentFunctionCall(final byte[] bytes, final LatentFunctionCallListener functionCallListener)
+	{
+		return sendLatentFunctionCall(600, bytes, functionCallListener);
+	}
+	
+	/**
+	 * Will enqueue the bytes to send them.<br>
+	 * <br>
+	 * Timeout is the timeout in seconds.
+	 */
+	public LatentFunctionCall sendLatentFunctionCall(final float timeout, final byte[] bytes, final LatentFunctionCallListener functionCallListener)
+	{
+		if(!isConnected())
+		{
+			return new LatentFunctionCall(this, true);
+		}
+		
+		final LatentFunctionCall latentAction = new LatentFunctionCall(this);
+		latentAction.listener = functionCallListener;
+		
+		InternalLatentFunctionCall functionCall = new InternalLatentFunctionCall();
+		functionCall.latentAction = latentAction;
+		functionCall.listener = functionCallListener;
+		functionCall.timeoutTime = time + (long) (timeout * 1000.0);
+		
+		latentAction.functionCallId = reserveLatentFunctionCallId(functionCall);
+		
+		{// send latent function call >>
+			if(selector.isNetworkThread())
+			{
+				sendLatentFunctionCallCode(latentAction, bytes, timeout, functionCallListener);
+			}
+			else
+			{
+				selector.scheduleTask(new Runnable()
+				{
+					@Override
+					public void run()
+					{
+						sendLatentFunctionCallCode(latentAction, bytes, timeout, functionCallListener);
+					}
+				});
+			}
+		}// send latent function call <<
+		
+		return latentAction;
+	}
+	protected void sendLatentFunctionCallCode(final LatentFunctionCall latentAction, final byte[] bytes, final float timeout, final LatentFunctionCallListener functionCallListener)
+	{
+		if(!isConnected())
+		{
+			return;
+		}
+		if(latentAction.isDone() || latentAction.isCanceled() || latentAction.isFailed())
+		{
+			return;
+		}
+		
+		ByteBuffer metaBytes = ByteBuffer.allocate(9); // 1 + 4 + 4
+		metaBytes.put(SocketMessageType.LATENT_FUNCTION_CALL);
+		metaBytes.putInt(latentAction.functionCallId);
+		if(bytes == null)
+		{
+			metaBytes.putInt(0);
+		}
+		else
+		{
+			metaBytes.putInt(bytes.length);
+		}
+		metaBytes.flip();
+		
+		try
+		{
+			connection.write(metaBytes);
+			if(bytes != null)
+			{
+				connection.write(ByteBuffer.wrap(bytes));
+			}
+		}
+		catch(PyroException e)
+		{
+		}
+	}
+	
+	
+	/**
+	 * Will enqueue the bytes to send them.
+	 */
+	protected void sendLatentFunctionCallCancel(final int functionCallId)
+	{
+		if(selector.isNetworkThread())
+		{
+			sendLatentFunctionCallCancelCode(functionCallId);
+		}
+		else
+		{
+			selector.scheduleTask(new Runnable()
+			{
+				@Override
+				public void run()
+				{
+					sendLatentFunctionCallCancelCode(functionCallId);
+				}
+			});
+		}
+	}
+	protected void sendLatentFunctionCallCancelCode(final int functionCallId)
+	{
+		if(!isConnected())
+		{
+			return;
+		}
+		
+		ByteBuffer metaBytes = ByteBuffer.allocate(5); // 1 + 4
+		metaBytes.put(SocketMessageType.LATENT_FUNCTION_CALL_CANCELED);
+		metaBytes.putInt(functionCallId);
+		metaBytes.flip();
+		
+		try
+		{
+			connection.write(metaBytes);
+		}
+		catch(PyroException e)
+		{
+		}
+	}
+	
+	
+	/**
+	 * Gracefully shuts down the connection. The connection
+	 * is closed after the last outbound bytes are sent.
+	 * Enqueuing new bytes after shutdown will not do anything.
+	 */
+	public void disconnect()
+	{
+		isDisconnecting = true;
+		if(selector.isNetworkThread())
+		{
+			if(!isConnected())
+			{
+				return;
+			}
+			
+			connection.shutdown();
+			connection = null;
+		}
+		else
+		{
+			selector.scheduleTask(new Runnable()
+			{
+				@Override
+				public void run()
+				{
+					if(!isConnected())
+					{
+						return;
+					}
+					
+					connection.shutdown();
+					connection = null;
+				}
+			});
+		}
+	}
+	
+	/**
+	 * Immediately drop the connection, regardless of any
+	 * pending outbound bytes. Actual behavior depends on
+	 * the socket linger settings.
+	 */
+	public void disconnectImmediately()
+	{
+		isDisconnecting = true;
+		if(selector.isNetworkThread())
+		{
+			if(!isConnected())
+			{
+				return;
+			}
+			
+			connection.dropConnection();
+			connection = null;
+		}
+		else
+		{
+			selector.scheduleTask(new Runnable()
+			{
+				@Override
+				public void run()
+				{
+					if(!isConnected())
+					{
+						return;
+					}
+					
+					connection.dropConnection();
+					connection = null;
+				}
+			});
+		}
+	}
+	
+	/**
+	 * Returns true when the connection is open.<br>
+	 * <br>
+	 * <b>WARNING:</b> Only call this on the same thread this object was created in! Use {@link #execute(Runnable)} in case of doubt.<br>
+	 */
+	public boolean isConnected()
+	{
+		if(isDisconnecting)
+		{
+			return false;
+		}
+		return ((connection != null) && !connection.isDisconnected());
+	}
+	
+	/**
+	 * Returns true when disconnect() or disconnectImmediately() has been called.<br>
+	 */
+	public boolean isDisconnecting()
+	{
+		return isDisconnecting;
+	}
+	
+	
+	/**
+	 * Returns the PyroNet object of this wrapper.
+	 */
+	public PyroClient pyro()
+	{
+		return connection;
+	}
+	
+	/**
+	 * Returns the selector.
+	 */
+	public PyroSelector selector()
+	{
+		return selector;
+	}
+	
+	
+	/**
+	 * This function will execute the given runnable on the thread this object was created in.
+	 */
+	public void execute(Runnable runnable)
+	{
+		if(selector.isNetworkThread())
+		{
+			runnable.run();
+		}
+		else
+		{
+			selector.scheduleTask(runnable);
+		}
+	}
+	
+	
+	@Override
+	public String toString()
+	{
+		if(connection != null)
+		{
+			return connection.toString();
+		}
+		return super.toString();
+	}
+}

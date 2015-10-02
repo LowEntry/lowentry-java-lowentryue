@@ -1,9 +1,11 @@
 package lowentry.ue4.examples;
 
 
-import lowentry.ue4.classes.SocketConnection;
-import lowentry.ue4.classes.SocketConnection.FunctionCallListener;
-import lowentry.ue4.classes.SocketConnectionListener;
+import lowentry.ue4.classes.sockets.LatentFunctionCall;
+import lowentry.ue4.classes.sockets.SocketConnection;
+import lowentry.ue4.classes.sockets.SocketConnection.FunctionCallListener;
+import lowentry.ue4.classes.sockets.SocketConnection.LatentFunctionCallListener;
+import lowentry.ue4.classes.sockets.SocketConnectionListener;
 import lowentry.ue4.library.LowEntry;
 
 
@@ -61,9 +63,44 @@ public class Socket3
 			public void failed(final SocketConnection connection)
 			{
 				// this function is called when your function call fails, by for example timing out or by the connection closing
-				System.out.println("Function call failed");
+				System.out.println("Function Call failed");
 			}
 		});
+		
+		
+		final LatentFunctionCall latentFunctionCall = connection.sendLatentFunctionCall(LowEntry.stringToBytesUtf8("test latent function call"), new LatentFunctionCallListener()
+		{
+			@Override
+			public void receivedResponse(final SocketConnection connection, final byte[] bytes)
+			{
+				// this function is called when your function call receives a response
+				System.out.println("Received Latent Function Call Response: \"" + LowEntry.bytesToStringUtf8(bytes) + "\"");
+			}
+			
+			@Override
+			public void canceled(SocketConnection connection)
+			{
+				// this function is called when your function call has been canceled
+				System.out.println("Latent Function Call canceled");
+			}
+			
+			@Override
+			public void failed(final SocketConnection connection)
+			{
+				// this function is called when your function call fails, by for example timing out or by the connection closing
+				System.out.println("Latent Function Call failed");
+			}
+		});
+		
+		new Thread()
+		{
+			@Override
+			public void run()
+			{
+				LowEntry.sleep(10 * 1000); // 10 seconds
+				latentFunctionCall.cancel();
+			}
+		}.start();
 		
 		
 		while(connection.isConnected())

@@ -1,4 +1,4 @@
-package lowentry.ue4.classes;
+package lowentry.ue4.classes.sockets;
 
 
 import java.io.IOException;
@@ -6,12 +6,18 @@ import java.nio.ByteBuffer;
 
 import jawnae.pyronet.PyroClient;
 import jawnae.pyronet.events.PyroClientListener;
-import lowentry.ue4.classes.SocketConnection.FunctionCall;
-import lowentry.ue4.classes.SocketConnection.ReceivingStage;
+import lowentry.ue4.classes.sockets.SocketConnection.InternalFunctionCall;
+import lowentry.ue4.classes.sockets.SocketConnection.InternalLatentFunctionCall;
 
 
 public class SocketConnectionHandler implements PyroClientListener
 {
+	protected static enum ReceivingStage
+	{
+		RECEIVE_TYPE, RECEIVE_FUNCTION_CALL_ID, RECEIVE_PACKET_SIZE, RECEIVE_PACKET
+	};
+	
+	
 	protected final SocketConnectionListener	socketListener;
 	protected final SocketConnection			connection;
 	
@@ -135,11 +141,19 @@ public class SocketConnectionHandler implements PyroClientListener
 					{
 						receivingType = data.get();
 						
-						if(receivingType == (byte) 1) // message
+						if(receivingType == SocketMessageType.MESSAGE)
 						{
 							receivingStage = ReceivingStage.RECEIVE_PACKET_SIZE;
 						}
-						else if(receivingType == (byte) 3) // function call response
+						else if(receivingType == SocketMessageType.FUNCTION_CALL_RESPONSE)
+						{
+							receivingStage = ReceivingStage.RECEIVE_FUNCTION_CALL_ID;
+						}
+						else if(receivingType == SocketMessageType.LATENT_FUNCTION_CALL_RESPONSE)
+						{
+							receivingStage = ReceivingStage.RECEIVE_FUNCTION_CALL_ID;
+						}
+						else if(receivingType == SocketMessageType.LATENT_FUNCTION_CALL_CANCELED)
 						{
 							receivingStage = ReceivingStage.RECEIVE_FUNCTION_CALL_ID;
 						}
@@ -167,7 +181,31 @@ public class SocketConnectionHandler implements PyroClientListener
 					}
 					receivingFunctionCallId = getReceivedInteger();
 					
-					receivingStage = ReceivingStage.RECEIVE_PACKET_SIZE;
+					if(receivingType == SocketMessageType.LATENT_FUNCTION_CALL_CANCELED)
+					{
+						InternalLatentFunctionCall functionCall = null;
+						synchronized(connection.latentFunctionCalls)
+						{
+							functionCall = connection.latentFunctionCalls.remove(receivingFunctionCallId);
+						}
+						if(functionCall != null)
+						{
+							if(functionCall.latentAction != null)
+							{
+								functionCall.latentAction.canceledByServer();
+							}
+							if(functionCall.listener != null)
+							{
+								functionCall.listener.canceled(connection);
+							}
+						}
+						
+						receivingStage = ReceivingStage.RECEIVE_TYPE;
+					}
+					else
+					{
+						receivingStage = ReceivingStage.RECEIVE_PACKET_SIZE;
+					}
 				}
 			}// get function call id <<
 			
@@ -213,13 +251,13 @@ public class SocketConnectionHandler implements PyroClientListener
 					
 					if(receivingPacketPosition >= receivingPacketSize) // packetBytesRemaining <= 0
 					{
-						if(receivingType == (byte) 1) // message
+						if(receivingType == SocketMessageType.MESSAGE)
 						{
 							socketListener.receivedMessage(connection, receivingPacket);
 						}
-						else if(receivingType == (byte) 3) // function call response
+						else if(receivingType == SocketMessageType.FUNCTION_CALL_RESPONSE)
 						{
-							FunctionCall functionCall = null;
+							InternalFunctionCall functionCall = null;
 							synchronized(connection.functionCalls)
 							{
 								functionCall = connection.functionCalls.remove(receivingFunctionCallId);
@@ -227,6 +265,25 @@ public class SocketConnectionHandler implements PyroClientListener
 							if((functionCall != null) && (functionCall.listener != null))
 							{
 								functionCall.listener.receivedResponse(connection, receivingPacket);
+							}
+						}
+						else if(receivingType == SocketMessageType.LATENT_FUNCTION_CALL_RESPONSE)
+						{
+							InternalLatentFunctionCall functionCall = null;
+							synchronized(connection.latentFunctionCalls)
+							{
+								functionCall = connection.latentFunctionCalls.remove(receivingFunctionCallId);
+							}
+							if(functionCall != null)
+							{
+								if(functionCall.latentAction != null)
+								{
+									functionCall.latentAction.done();
+								}
+								if(functionCall.listener != null)
+								{
+									functionCall.listener.receivedResponse(connection, receivingPacket);
+								}
 							}
 						}
 						else

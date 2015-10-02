@@ -1,4 +1,4 @@
-package lowentry.ue4.classes;
+package lowentry.ue4.classes.sockets;
 
 
 import java.io.IOException;
@@ -16,12 +16,6 @@ import jawnae.pyronet.events.PyroServerListener;
 
 public class SocketServer implements Iterable<SocketClient>
 {
-	protected static enum ReceivingStage
-	{
-		RECEIVE_TYPE, RECEIVE_FUNCTION_CALL_ID, RECEIVE_PACKET_SIZE, RECEIVE_PACKET
-	};
-	
-	
 	protected final PyroServer				server;
 	protected final List<SocketClient>		clients	= new ArrayList<SocketClient>();
 	

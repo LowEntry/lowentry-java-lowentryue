@@ -1,4 +1,4 @@
-package lowentry.ue4.classes;
+package lowentry.ue4.classes.sockets;
 
 
 public interface SocketConnectionListener
