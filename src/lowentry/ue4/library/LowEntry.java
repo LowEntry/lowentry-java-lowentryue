@@ -51,7 +51,7 @@ public class LowEntry
 		mapper.configure(SerializationFeature.INDENT_OUTPUT, true);
 		JSON_WRITER_READABILITY = mapper.writer();
 	}
-
+	
 	
 	/**
 	 * Prints the stack trace from the Exception as one text, instead of printing each line async.
@@ -840,7 +840,7 @@ public class LowEntry
 	}
 	
 	/**
-	 * Converts the given boolean into 1 byte.<br>
+	 * Converts the given boolean to 1 byte.<br>
 	 * <br>
 	 * Mimics the UE4 blueprint.
 	 */
@@ -858,7 +858,7 @@ public class LowEntry
 	
 	
 	/**
-	 * Convert the given bytes into an integer.<br>
+	 * Convert the given bytes to an integer.<br>
 	 * If there are more than 4 bytes given, it will only convert the first 4 bytes to an integer.<br>
 	 * If there are less than 4 bytes given, it will prefix the bytes with 0 value bytes (so 01010101 01010101 01010101 turns into 00000000 01010101 01010101 01010101).<br>
 	 * If there are no bytes given, it will return 0.<br>
@@ -883,10 +883,10 @@ public class LowEntry
 		{
 			return ((bytes[0] & 0xFF) << 16) | ((bytes[1] & 0xFF) << 8) | (bytes[2] & 0xFF);
 		}
-		return (bytes[0] << 24) | ((bytes[1] & 0xFF) << 16) | ((bytes[2] & 0xFF) << 8) | (bytes[3] & 0xFF);
+		return ((bytes[0] & 0xFF) << 24) | ((bytes[1] & 0xFF) << 16) | ((bytes[2] & 0xFF) << 8) | (bytes[3] & 0xFF);
 	}
 	/**
-	 * Convert the given bytes into an integer.<br>
+	 * Convert the given bytes to an integer.<br>
 	 * If there are more than 4 bytes given, it will only convert the first 4 bytes to an integer.<br>
 	 * If there are less than 4 bytes given, it will prefix the bytes with 0 value bytes (so 01010101 01010101 01010101 turns into 00000000 01010101 01010101 01010101).<br>
 	 * If there are no bytes given, it will return 0.<br>
@@ -926,11 +926,11 @@ public class LowEntry
 		{
 			return ((bytes[index + 0] & 0xFF) << 16) | ((bytes[index + 1] & 0xFF) << 8) | (bytes[index + 2] & 0xFF);
 		}
-		return (bytes[index + 0] << 24) | ((bytes[index + 1] & 0xFF) << 16) | ((bytes[index + 2] & 0xFF) << 8) | (bytes[index + 3] & 0xFF);
+		return ((bytes[index + 0] & 0xFF) << 24) | ((bytes[index + 1] & 0xFF) << 16) | ((bytes[index + 2] & 0xFF) << 8) | (bytes[index + 3] & 0xFF);
 	}
 	
 	/**
-	 * Converts the given integer into 4 bytes.<br>
+	 * Converts the given integer to 4 bytes.<br>
 	 * <br>
 	 * Mimics the UE4 blueprint.
 	 */
@@ -941,7 +941,7 @@ public class LowEntry
 	
 	
 	/**
-	 * Convert the given bytes into a float.<br>
+	 * Convert the given bytes to a float.<br>
 	 * If there are more than 4 bytes given, it will only convert the first 4 bytes to a float.<br>
 	 * If there are less than 4 bytes given, it will prefix the bytes with 0 value bytes (so 01010101 01010101 01010101 turns into 00000000 01010101 01010101 01010101).<br>
 	 * If there are no bytes given, it will return 0.<br>
@@ -953,7 +953,7 @@ public class LowEntry
 		return Float.intBitsToFloat(bytesToInteger(bytes));
 	}
 	/**
-	 * Convert the given bytes into a float.<br>
+	 * Convert the given bytes to a float.<br>
 	 * If there are more than 4 bytes given, it will only convert the first 4 bytes to a float.<br>
 	 * If there are less than 4 bytes given, it will prefix the bytes with 0 value bytes (so 01010101 01010101 01010101 turns into 00000000 01010101 01010101 01010101).<br>
 	 * If there are no bytes given, it will return 0.<br>
@@ -966,13 +966,152 @@ public class LowEntry
 	}
 	
 	/**
-	 * Converts the given float into 4 bytes.<br>
+	 * Converts the given float to 4 bytes.<br>
 	 * <br>
 	 * Mimics the UE4 blueprint.
 	 */
 	public static byte[] floatToBytes(float value)
 	{
 		return integerToBytes(Float.floatToIntBits(value));
+	}
+	
+	
+	/**
+	 * Convert the given bytes to a long.<br>
+	 * If there are more than 8 bytes given, it will only convert the first 8 bytes to a long.<br>
+	 * If there are less than 8 bytes given, it will prefix the bytes with 0 value bytes (so 01010101 01010101 01010101 01010101 01010101 01010101 turns into 00000000 00000000 01010101 01010101 01010101 01010101 01010101 01010101).<br>
+	 * If there are no bytes given, it will return 0.
+	 */
+	public static long bytesToLong(byte[] bytes)
+	{
+		if((bytes == null) || (bytes.length <= 0))
+		{
+			return 0;
+		}
+		if(bytes.length <= 1)
+		{
+			return ((long) bytes[0] & 0xFF);
+		}
+		if(bytes.length <= 2)
+		{
+			return (((long) bytes[0] & 0xFF) << 8) | ((long) bytes[1] & 0xFF);
+		}
+		if(bytes.length <= 3)
+		{
+			return (((long) bytes[0] & 0xFF) << 16) | (((long) bytes[1] & 0xFF) << 8) | ((long) bytes[2] & 0xFF);
+		}
+		if(bytes.length <= 4)
+		{
+			return (((long) bytes[0] & 0xFF) << 24) | (((long) bytes[1] & 0xFF) << 16) | (((long) bytes[2] & 0xFF) << 8) | ((long) bytes[3] & 0xFF);
+		}
+		if(bytes.length <= 5)
+		{
+			return (((long) bytes[0] & 0xFF) << 32) | (((long) bytes[1] & 0xFF) << 24) | (((long) bytes[2] & 0xFF) << 16) | (((long) bytes[3] & 0xFF) << 8) | ((long) bytes[4] & 0xFF);
+		}
+		if(bytes.length <= 6)
+		{
+			return (((long) bytes[0] & 0xFF) << 40) | (((long) bytes[1] & 0xFF) << 32) | (((long) bytes[2] & 0xFF) << 24) | (((long) bytes[3] & 0xFF) << 16) | (((long) bytes[4] & 0xFF) << 8) | ((long) bytes[5] & 0xFF);
+		}
+		if(bytes.length <= 7)
+		{
+			return (((long) bytes[0] & 0xFF) << 48) | (((long) bytes[1] & 0xFF) << 40) | (((long) bytes[2] & 0xFF) << 32) | (((long) bytes[3] & 0xFF) << 24) | (((long) bytes[4] & 0xFF) << 16) | (((long) bytes[5] & 0xFF) << 8) | ((long) bytes[6] & 0xFF);
+		}
+		return (((long) bytes[0] & 0xFF) << 56) | (((long) bytes[1] & 0xFF) << 48) | (((long) bytes[2] & 0xFF) << 40) | (((long) bytes[3] & 0xFF) << 32) | (((long) bytes[4] & 0xFF) << 24) | (((long) bytes[5] & 0xFF) << 16) | (((long) bytes[6] & 0xFF) << 8) | ((long) bytes[7] & 0xFF);
+	}
+	/**
+	 * Convert the given bytes to a long.<br>
+	 * If there are more than 8 bytes given, it will only convert the first 8 bytes to a long.<br>
+	 * If there are less than 8 bytes given, it will prefix the bytes with 0 value bytes (so 01010101 01010101 01010101 01010101 01010101 01010101 turns into 00000000 00000000 01010101 01010101 01010101 01010101 01010101 01010101).<br>
+	 * If there are no bytes given, it will return 0.
+	 */
+	public static long bytesToLong(byte[] bytes, int index, int length)
+	{
+		if((bytes == null) || (bytes.length <= 0))
+		{
+			return 0;
+		}
+		
+		if(index < 0)
+		{
+			length += index;
+			index = 0;
+		}
+		if(length > (bytes.length - index))
+		{
+			length = bytes.length - index;
+		}
+		if(length <= 0)
+		{
+			return 0;
+		}
+		
+		if(length <= 1)
+		{
+			return ((long) bytes[index + 0] & 0xFF);
+		}
+		if(length <= 2)
+		{
+			return (((long) bytes[index + 0] & 0xFF) << 8) | ((long) bytes[index + 1] & 0xFF);
+		}
+		if(length <= 3)
+		{
+			return (((long) bytes[index + 0] & 0xFF) << 16) | (((long) bytes[index + 1] & 0xFF) << 8) | ((long) bytes[index + 2] & 0xFF);
+		}
+		if(length <= 4)
+		{
+			return (((long) bytes[index + 0] & 0xFF) << 24) | (((long) bytes[index + 1] & 0xFF) << 16) | (((long) bytes[index + 2] & 0xFF) << 8) | ((long) bytes[index + 3] & 0xFF);
+		}
+		if(length <= 5)
+		{
+			return (((long) bytes[index + 0] & 0xFF) << 32) | (((long) bytes[index + 1] & 0xFF) << 24) | (((long) bytes[index + 2] & 0xFF) << 16) | (((long) bytes[index + 3] & 0xFF) << 8) | ((long) bytes[index + 4] & 0xFF);
+		}
+		if(length <= 6)
+		{
+			return (((long) bytes[index + 0] & 0xFF) << 40) | (((long) bytes[index + 1] & 0xFF) << 32) | (((long) bytes[index + 2] & 0xFF) << 24) | (((long) bytes[index + 3] & 0xFF) << 16) | (((long) bytes[index + 4] & 0xFF) << 8) | ((long) bytes[index + 5] & 0xFF);
+		}
+		if(length <= 7)
+		{
+			return (((long) bytes[index + 0] & 0xFF) << 48) | (((long) bytes[index + 1] & 0xFF) << 40) | (((long) bytes[index + 2] & 0xFF) << 32) | (((long) bytes[index + 3] & 0xFF) << 24) | (((long) bytes[index + 4] & 0xFF) << 16) | (((long) bytes[index + 5] & 0xFF) << 8) | ((long) bytes[index + 6] & 0xFF);
+		}
+		return (((long) bytes[index + 0] & 0xFF) << 56) | (((long) bytes[index + 1] & 0xFF) << 48) | (((long) bytes[index + 2] & 0xFF) << 40) | (((long) bytes[index + 3] & 0xFF) << 32) | (((long) bytes[index + 4] & 0xFF) << 24) | (((long) bytes[index + 5] & 0xFF) << 16) | (((long) bytes[index + 6] & 0xFF) << 8) | ((long) bytes[index + 7] & 0xFF);
+	}
+	
+	/**
+	 * Converts the given long to 8 bytes.
+	 */
+	public static byte[] longToBytes(long value)
+	{
+		return new byte[]{(byte) (value >> 56), (byte) (value >> 48), (byte) (value >> 40), (byte) (value >> 32), (byte) (value >> 24), (byte) (value >> 16), (byte) (value >> 8), (byte) (value)};
+	}
+	
+	
+	/**
+	 * Convert the given bytes to a double.<br>
+	 * If there are more than 8 bytes given, it will only convert the first 8 bytes to a double.<br>
+	 * If there are less than 8 bytes given, it will prefix the bytes with 0 value bytes (so 01010101 01010101 01010101 01010101 01010101 01010101 turns into 00000000 00000000 01010101 01010101 01010101 01010101 01010101 01010101).<br>
+	 * If there are no bytes given, it will return 0.
+	 */
+	public static double bytesToDouble(byte[] bytes)
+	{
+		return Double.longBitsToDouble(bytesToLong(bytes));
+	}
+	/**
+	 * Convert the given bytes to a double.<br>
+	 * If there are more than 8 bytes given, it will only convert the first 8 bytes to a double.<br>
+	 * If there are less than 8 bytes given, it will prefix the bytes with 0 value bytes (so 01010101 01010101 01010101 01010101 01010101 01010101 turns into 00000000 00000000 01010101 01010101 01010101 01010101 01010101 01010101).<br>
+	 * If there are no bytes given, it will return 0.
+	 */
+	public static double bytesToDouble(byte[] bytes, int index, int length)
+	{
+		return Double.longBitsToDouble(bytesToLong(bytes, index, length));
+	}
+	
+	/**
+	 * Converts the given double to 8 bytes.
+	 */
+	public static byte[] doubleToBytes(double value)
+	{
+		return longToBytes(Double.doubleToLongBits(value));
 	}
 	
 	
