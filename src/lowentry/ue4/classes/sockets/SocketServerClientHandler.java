@@ -186,6 +186,10 @@ public class SocketServerClientHandler implements PyroClientListener
 						{
 							receivingStage = ReceivingStage.RECEIVE_FUNCTION_CALL_ID;
 						}
+						else if(receivingType == SocketMessageType.CONNECTION_VALIDATION)
+						{
+							receivingStage = ReceivingStage.RECEIVE_FUNCTION_CALL_ID;
+						}
 						else
 						{
 							// received invalid type
@@ -224,6 +228,11 @@ public class SocketServerClientHandler implements PyroClientListener
 							}
 						}// cancel latent response <<
 						
+						receivingStage = ReceivingStage.RECEIVE_TYPE;
+					}
+					else if(receivingType == SocketMessageType.CONNECTION_VALIDATION)
+					{
+						socketClient.sendConnectionValidationResponse(receivingFunctionCallId);
 						receivingStage = ReceivingStage.RECEIVE_TYPE;
 					}
 					else

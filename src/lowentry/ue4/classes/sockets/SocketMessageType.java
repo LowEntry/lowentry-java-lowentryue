@@ -9,4 +9,6 @@ public class SocketMessageType
 	public static final byte	LATENT_FUNCTION_CALL			= 4;
 	public static final byte	LATENT_FUNCTION_CALL_RESPONSE	= 5;
 	public static final byte	LATENT_FUNCTION_CALL_CANCELED	= 6;
+	public static final byte	CONNECTION_VALIDATION			= 7;
+	public static final byte	CONNECTION_VALIDATION_RESPONSE	= 8;
 }

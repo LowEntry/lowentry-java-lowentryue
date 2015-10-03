@@ -60,6 +60,8 @@ public class Socket5
 			@Override
 			public void receivedLatentFunctionCall(final SocketServer server, final SocketClient client, final byte[] bytes, final LatentResponse response)
 			{
+				System.out.println("received a latent function call: \"" + LowEntry.bytesToStringUtf8(bytes) + "\"");
+				
 				response.setOnCanceled(new Runnable()
 				{
 					@Override

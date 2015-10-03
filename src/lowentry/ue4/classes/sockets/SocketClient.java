@@ -286,6 +286,43 @@ public class SocketClient
 		}
 	}
 	
+	/**
+	 * Will enqueue the bytes to send them.
+	 */
+	protected void sendConnectionValidationResponse(final int functionCallId)
+	{
+		if(client.selector().isNetworkThread())
+		{
+			sendConnectionValidationResponseCode(functionCallId);
+		}
+		else
+		{
+			client.selector().scheduleTask(new Runnable()
+			{
+				@Override
+				public void run()
+				{
+					sendConnectionValidationResponseCode(functionCallId);
+				}
+			});
+		}
+	}
+	protected void sendConnectionValidationResponseCode(final int functionCallId)
+	{
+		ByteBuffer metaBytes = ByteBuffer.allocate(5); // 1 + 4
+		metaBytes.put(SocketMessageType.CONNECTION_VALIDATION_RESPONSE);
+		metaBytes.putInt(functionCallId);
+		metaBytes.flip();
+		
+		try
+		{
+			client.write(metaBytes);
+		}
+		catch(PyroException e)
+		{
+		}
+	}
+	
 	
 	/**
 	 * Gracefully shuts down the connection. The connection
