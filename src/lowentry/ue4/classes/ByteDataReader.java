@@ -1,0 +1,240 @@
+package lowentry.ue4.classes;
+
+
+import lowentry.ue4.library.LowEntry;
+
+
+/**
+ * This class is NOT thread safe!
+ */
+public class ByteDataReader
+{
+	protected final byte[]	bytes;
+	protected int			position	= 0;
+	
+	
+	public ByteDataReader(byte[] bytes)
+	{
+		this.bytes = bytes;
+	}
+	
+	
+	protected int getAndIncreasePosition(int increasement)
+	{
+		int pos = position;
+		position = Math.min(bytes.length, position + increasement);
+		return pos;
+	}
+	
+	protected int remaining()
+	{
+		return bytes.length - position;
+	}
+	
+	protected int maxElementsRemaining(int minimumSizePerElement)
+	{
+		int remaining = remaining();
+		if(remaining <= 0)
+		{
+			return 0;
+		}
+		if(minimumSizePerElement <= 1)
+		{
+			return remaining;
+		}
+		int count = remaining / minimumSizePerElement;
+		if((remaining % minimumSizePerElement) > 0)
+		{
+			count++;
+		}
+		return count;
+	}
+	
+	
+	public byte getByte()
+	{
+		int pos = getAndIncreasePosition(1);
+		if(bytes.length <= pos)
+		{
+			return 0;
+		}
+		return bytes[pos];
+	}
+	
+	public int getInteger()
+	{
+		int pos = getAndIncreasePosition(4);
+		if(bytes.length <= pos)
+		{
+			return 0;
+		}
+		return LowEntry.bytesToInteger(bytes, pos, 4);
+	}
+	
+	public long getLong()
+	{
+		int pos = getAndIncreasePosition(8);
+		if(bytes.length <= pos)
+		{
+			return 0;
+		}
+		return LowEntry.bytesToLong(bytes, pos, 8);
+	}
+	
+	public float getFloat()
+	{
+		int pos = getAndIncreasePosition(4);
+		if(bytes.length <= pos)
+		{
+			return 0;
+		}
+		return LowEntry.bytesToFloat(bytes, pos, 4);
+	}
+	
+	public double getDouble()
+	{
+		int pos = getAndIncreasePosition(8);
+		if(bytes.length <= pos)
+		{
+			return 0;
+		}
+		return LowEntry.bytesToDouble(bytes, pos, 8);
+	}
+	
+	public boolean getBoolean()
+	{
+		int pos = getAndIncreasePosition(1);
+		if(bytes.length <= pos)
+		{
+			return false;
+		}
+		return LowEntry.bytesToBoolean(bytes, pos, 1);
+	}
+	
+	public String getStringUtf8()
+	{
+		int length = getInteger();
+		if(length <= 0)
+		{
+			return "";
+		}
+		int pos = getAndIncreasePosition(length);
+		if(bytes.length <= pos)
+		{
+			return "";
+		}
+		return LowEntry.bytesToStringUtf8(bytes, pos, length);
+	}
+	
+	
+	public byte[] getByteArray()
+	{
+		int length = getInteger();
+		if(length <= 0)
+		{
+			return new byte[0];
+		}
+		int pos = getAndIncreasePosition(length);
+		if(bytes.length <= pos)
+		{
+			return new byte[0];
+		}
+		return LowEntry.bytesSubArray(bytes, pos, length);
+	}
+	
+	public int[] getIntegerArray()
+	{
+		int length = getInteger();
+		length = Math.min(length, maxElementsRemaining(4));
+		if(length <= 0)
+		{
+			return new int[0];
+		}
+		int[] array = new int[length];
+		for(int i = 0; i < length; i++)
+		{
+			array[i] = getInteger();
+		}
+		return array;
+	}
+	
+	public long[] getLongArray()
+	{
+		int length = getInteger();
+		length = Math.min(length, maxElementsRemaining(8));
+		if(length <= 0)
+		{
+			return new long[0];
+		}
+		long[] array = new long[length];
+		for(int i = 0; i < length; i++)
+		{
+			array[i] = getLong();
+		}
+		return array;
+	}
+	
+	public float[] getFloatArray()
+	{
+		int length = getInteger();
+		length = Math.min(length, maxElementsRemaining(4));
+		if(length <= 0)
+		{
+			return new float[0];
+		}
+		float[] array = new float[length];
+		for(int i = 0; i < length; i++)
+		{
+			array[i] = getFloat();
+		}
+		return array;
+	}
+	
+	public double[] getDoubleArray()
+	{
+		int length = getInteger();
+		length = Math.min(length, maxElementsRemaining(8));
+		if(length <= 0)
+		{
+			return new double[0];
+		}
+		double[] array = new double[length];
+		for(int i = 0; i < length; i++)
+		{
+			array[i] = getDouble();
+		}
+		return array;
+	}
+	
+	public boolean[] getBooleanArray()
+	{
+		int length = getInteger();
+		length = Math.min(length, maxElementsRemaining(1));
+		if(length <= 0)
+		{
+			return new boolean[0];
+		}
+		boolean[] array = new boolean[length];
+		for(int i = 0; i < length; i++)
+		{
+			array[i] = getBoolean();
+		}
+		return array;
+	}
+	
+	public String[] getStringUtf8Array()
+	{
+		int length = getInteger();
+		length = Math.min(length, maxElementsRemaining(4));
+		if(length <= 0)
+		{
+			return new String[0];
+		}
+		String[] array = new String[length];
+		for(int i = 0; i < length; i++)
+		{
+			array[i] = getStringUtf8();
+		}
+		return array;
+	}
+}

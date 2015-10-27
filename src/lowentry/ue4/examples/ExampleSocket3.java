@@ -9,7 +9,7 @@ import lowentry.ue4.classes.sockets.SocketConnectionListener;
 import lowentry.ue4.library.LowEntry;
 
 
-public class Socket3
+public class ExampleSocket3
 {
 	public static void main(final String[] args) throws Throwable
 	{

@@ -10,7 +10,7 @@ import lowentry.ue4.library.LowEntry;
 import com.fasterxml.jackson.databind.JsonNode;
 
 
-public class Json
+public class ExampleJson
 {
 	public static void main(final String[] args) throws Throwable
 	{

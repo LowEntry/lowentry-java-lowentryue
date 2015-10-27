@@ -7,6 +7,7 @@ import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.Collection;
 import java.util.Iterator;
 import java.util.Map.Entry;
 
@@ -242,6 +243,41 @@ public class LowEntry
 	public static byte[] mergeBytes(byte[]... arrays)
 	{
 		if((arrays == null) || (arrays.length <= 0))
+		{
+			return new byte[0];
+		}
+		int length = 0;
+		for(byte[] array : arrays)
+		{
+			if(array != null)
+			{
+				length += array.length;
+			}
+		}
+		if(length <= 0)
+		{
+			return new byte[0];
+		}
+		byte[] merged = new byte[length];
+		int index = 0;
+		for(byte[] array : arrays)
+		{
+			if(array != null)
+			{
+				System.arraycopy(array, 0, merged, index, array.length);
+				index += array.length;
+			}
+		}
+		return merged;
+	}
+	/**
+	 * Merges byte arrays into one.<br>
+	 * <br>
+	 * Mimics the UE4 blueprint.
+	 */
+	public static byte[] mergeBytes(Collection<byte[]> arrays)
+	{
+		if((arrays == null) || (arrays.size() <= 0))
 		{
 			return new byte[0];
 		}

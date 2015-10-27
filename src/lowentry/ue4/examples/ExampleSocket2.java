@@ -7,7 +7,7 @@ import lowentry.ue4.classes.sockets.SocketServer;
 import lowentry.ue4.classes.sockets.SocketServerListener;
 
 
-public class Socket2
+public class ExampleSocket2
 {
 	/**
 	 * This is the class of the object that will be attached to every client.

@@ -4,7 +4,7 @@ package lowentry.ue4.examples;
 import lowentry.ue4.library.LowEntry;
 
 
-public class Hashes
+public class ExampleHashes
 {
 	public static void main(String[] args) throws Throwable
 	{
