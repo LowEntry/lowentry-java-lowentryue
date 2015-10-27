@@ -17,6 +17,10 @@ public class ByteDataReader
 	{
 		this.bytes = bytes;
 	}
+	public ByteDataReader(byte[] bytes, int index, int length)
+	{
+		this.bytes = LowEntry.bytesSubArray(bytes, index, length);
+	}
 	
 	
 	protected int getAndIncreasePosition(int increasement)
