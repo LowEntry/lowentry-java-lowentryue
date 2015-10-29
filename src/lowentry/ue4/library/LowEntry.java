@@ -53,7 +53,7 @@ public class LowEntry
 		JSON_WRITER_READABILITY = mapper.writer();
 	}
 	
-	
+
 	/**
 	 * Prints the stack trace from the Exception as one text, instead of printing each line async.
 	 */
@@ -96,7 +96,7 @@ public class LowEntry
 		return data;
 	}
 	
-	
+
 	/**
 	 * Calls Thread.sleep(millis) and handles any thrown Exceptions.
 	 */
@@ -105,6 +105,20 @@ public class LowEntry
 		try
 		{
 			Thread.sleep(millis);
+		}
+		catch(Exception e)
+		{
+		}
+	}
+	
+	/**
+	 * Calls Thread.sleep(millis) and handles any thrown Exceptions.
+	 */
+	public static void sleep(double millis)
+	{
+		try
+		{
+			Thread.sleep((long) millis);
 		}
 		catch(Exception e)
 		{
