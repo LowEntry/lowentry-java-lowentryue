@@ -1467,4 +1467,315 @@ public class LowEntry
 		}
 		return CompressionLzf.decompress(data);
 	}
+	
+	
+	/**
+	 * Deals with unboxing.
+	 */
+	public static byte[] toByteArray(Collection<Byte> collection)
+	{
+		if(collection == null)
+		{
+			return new byte[0];
+		}
+		byte[] array = new byte[collection.size()];
+		int i = 0;
+		for(Byte value : collection)
+		{
+			array[i] = ((value != null) ? value : 0);
+			i++;
+		}
+		return array;
+	}
+	/**
+	 * Deals with unboxing.
+	 */
+	public static byte[] toByteArray(Byte[] collection)
+	{
+		if(collection == null)
+		{
+			return new byte[0];
+		}
+		byte[] array = new byte[collection.length];
+		int i = 0;
+		for(Byte value : collection)
+		{
+			array[i] = ((value != null) ? value : 0);
+			i++;
+		}
+		return array;
+	}
+	
+	/**
+	 * Deals with unboxing.
+	 */
+	public static short[] toShortArray(Collection<Short> collection)
+	{
+		if(collection == null)
+		{
+			return new short[0];
+		}
+		short[] array = new short[collection.size()];
+		int i = 0;
+		for(Short value : collection)
+		{
+			array[i] = ((value != null) ? value : 0);
+			i++;
+		}
+		return array;
+	}
+	/**
+	 * Deals with unboxing.
+	 */
+	public static short[] toShortArray(Short[] collection)
+	{
+		if(collection == null)
+		{
+			return new short[0];
+		}
+		short[] array = new short[collection.length];
+		int i = 0;
+		for(Short value : collection)
+		{
+			array[i] = ((value != null) ? value : 0);
+			i++;
+		}
+		return array;
+	}
+	
+	/**
+	 * Deals with unboxing.
+	 */
+	public static int[] toIntArray(Collection<Integer> collection)
+	{
+		if(collection == null)
+		{
+			return new int[0];
+		}
+		int[] array = new int[collection.size()];
+		int i = 0;
+		for(Integer value : collection)
+		{
+			array[i] = ((value != null) ? value : 0);
+			i++;
+		}
+		return array;
+	}
+	/**
+	 * Deals with unboxing.
+	 */
+	public static int[] toIntArray(Integer[] collection)
+	{
+		if(collection == null)
+		{
+			return new int[0];
+		}
+		int[] array = new int[collection.length];
+		int i = 0;
+		for(Integer value : collection)
+		{
+			array[i] = ((value != null) ? value : 0);
+			i++;
+		}
+		return array;
+	}
+	
+	/**
+	 * Deals with unboxing.
+	 */
+	public static long[] toLongArray(Collection<Long> collection)
+	{
+		if(collection == null)
+		{
+			return new long[0];
+		}
+		long[] array = new long[collection.size()];
+		int i = 0;
+		for(Long value : collection)
+		{
+			array[i] = ((value != null) ? value : 0);
+			i++;
+		}
+		return array;
+	}
+	/**
+	 * Deals with unboxing.
+	 */
+	public static long[] toLongArray(Long[] collection)
+	{
+		if(collection == null)
+		{
+			return new long[0];
+		}
+		long[] array = new long[collection.length];
+		int i = 0;
+		for(Long value : collection)
+		{
+			array[i] = ((value != null) ? value : 0);
+			i++;
+		}
+		return array;
+	}
+	
+	/**
+	 * Deals with unboxing.
+	 */
+	public static float[] toFloatArray(Collection<Float> collection)
+	{
+		if(collection == null)
+		{
+			return new float[0];
+		}
+		float[] array = new float[collection.size()];
+		int i = 0;
+		for(Float value : collection)
+		{
+			array[i] = ((value != null) ? value : 0);
+			i++;
+		}
+		return array;
+	}
+	/**
+	 * Deals with unboxing.
+	 */
+	public static float[] toFloatArray(Float[] collection)
+	{
+		if(collection == null)
+		{
+			return new float[0];
+		}
+		float[] array = new float[collection.length];
+		int i = 0;
+		for(Float value : collection)
+		{
+			array[i] = ((value != null) ? value : 0);
+			i++;
+		}
+		return array;
+	}
+	
+	/**
+	 * Deals with unboxing.
+	 */
+	public static double[] toDoubleArray(Collection<Double> collection)
+	{
+		if(collection == null)
+		{
+			return new double[0];
+		}
+		double[] array = new double[collection.size()];
+		int i = 0;
+		for(Double value : collection)
+		{
+			array[i] = ((value != null) ? value : 0);
+			i++;
+		}
+		return array;
+	}
+	/**
+	 * Deals with unboxing.
+	 */
+	public static double[] toDoubleArray(Double[] collection)
+	{
+		if(collection == null)
+		{
+			return new double[0];
+		}
+		double[] array = new double[collection.length];
+		int i = 0;
+		for(Double value : collection)
+		{
+			array[i] = ((value != null) ? value : 0);
+			i++;
+		}
+		return array;
+	}
+	
+	/**
+	 * Deals with unboxing.
+	 */
+	public static boolean[] toBooleanArray(Collection<Boolean> collection)
+	{
+		if(collection == null)
+		{
+			return new boolean[0];
+		}
+		boolean[] array = new boolean[collection.size()];
+		int i = 0;
+		for(Boolean value : collection)
+		{
+			array[i] = ((value != null) ? value : false);
+			i++;
+		}
+		return array;
+	}
+	/**
+	 * Deals with unboxing.
+	 */
+	public static boolean[] toBooleanArray(Boolean[] collection)
+	{
+		if(collection == null)
+		{
+			return new boolean[0];
+		}
+		boolean[] array = new boolean[collection.length];
+		int i = 0;
+		for(Boolean value : collection)
+		{
+			array[i] = ((value != null) ? value : false);
+			i++;
+		}
+		return array;
+	}
+	
+	/**
+	 * Deals with unboxing.
+	 */
+	public static char[] toCharArray(Collection<Character> collection)
+	{
+		if(collection == null)
+		{
+			return new char[0];
+		}
+		char[] array = new char[collection.size()];
+		int i = 0;
+		for(Character value : collection)
+		{
+			array[i] = ((value != null) ? value : '\0');
+			i++;
+		}
+		return array;
+	}
+	/**
+	 * Deals with unboxing.
+	 */
+	public static char[] toCharArray(Character[] collection)
+	{
+		if(collection == null)
+		{
+			return new char[0];
+		}
+		char[] array = new char[collection.length];
+		int i = 0;
+		for(Character value : collection)
+		{
+			array[i] = ((value != null) ? value : '\0');
+			i++;
+		}
+		return array;
+	}
+	/**
+	 * Might as well, for consistency.<br>
+	 * <br>
+	 * Note: Returns null if the given collection is null, since it is unable to create an empty array then.
+	 */
+	@SuppressWarnings("unchecked")
+	public static <T> T[] toArray(Collection<?> collection)
+	{
+		if(collection == null)
+		{
+			return null;
+		}
+		return (T[]) collection.toArray();
+	}
 }
