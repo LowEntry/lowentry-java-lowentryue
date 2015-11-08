@@ -83,9 +83,10 @@ public class SocketConnection
 	 */
 	public boolean connect()
 	{
-		if(isConnected())
+		if(connection != null)
 		{
-			disconnect();
+			connection.shutdown();
+			connection = null;
 		}
 		failAllFunctionCalls();
 		try
@@ -96,7 +97,8 @@ public class SocketConnection
 			connection.setLinger(false, 0);
 			if(connection.isDisconnected())
 			{
-				disconnect();
+				connection.shutdown();
+				connection = null;
 				return false;
 			}
 		}
@@ -410,6 +412,11 @@ public class SocketConnection
 	 */
 	public void sendMessage(final byte[] bytes)
 	{
+		if(isDisconnecting)
+		{
+			return;
+		}
+		
 		if(selector.isNetworkThread())
 		{
 			sendMessageCode(bytes);
@@ -474,6 +481,12 @@ public class SocketConnection
 	 */
 	public void sendFunctionCall(final float timeout, final byte[] bytes, final FunctionCallListener functionCallListener)
 	{
+		if(isDisconnecting)
+		{
+			functionCallListener.failed(this);
+			return;
+		}
+		
 		if(selector.isNetworkThread())
 		{
 			sendFunctionCallCode(bytes, timeout, functionCallListener);
@@ -494,6 +507,7 @@ public class SocketConnection
 	{
 		if(!isConnected())
 		{
+			functionCallListener.failed(this);
 			return;
 		}
 		
@@ -547,7 +561,7 @@ public class SocketConnection
 	 */
 	public LatentFunctionCall sendLatentFunctionCall(final float timeout, final byte[] bytes, final LatentFunctionCallListener functionCallListener)
 	{
-		if(!isConnected())
+		if(isDisconnecting)
 		{
 			return new LatentFunctionCall(this, true);
 		}
@@ -586,6 +600,7 @@ public class SocketConnection
 	{
 		if(!isConnected())
 		{
+			latentAction.canceledByDisconnecting();
 			return;
 		}
 		if(latentAction.isDone() || latentAction.isCanceled() || latentAction.isFailed())
@@ -625,6 +640,11 @@ public class SocketConnection
 	 */
 	protected void sendLatentFunctionCallCancel(final int functionCallId)
 	{
+		if(isDisconnecting)
+		{
+			return;
+		}
+		
 		if(selector.isNetworkThread())
 		{
 			sendLatentFunctionCallCancelCode(functionCallId);
@@ -670,34 +690,24 @@ public class SocketConnection
 	 */
 	public void disconnect()
 	{
-		isDisconnecting = true;
-		if(selector.isNetworkThread())
+		if(isDisconnecting)
 		{
-			if(!isConnected())
-			{
-				return;
-			}
-			
-			connection.shutdown();
-			connection = null;
+			return;
 		}
-		else
+		
+		isDisconnecting = true;
+		selector.scheduleTask(new Runnable()
 		{
-			selector.scheduleTask(new Runnable()
+			@Override
+			public void run()
 			{
-				@Override
-				public void run()
+				if(connection != null)
 				{
-					if(!isConnected())
-					{
-						return;
-					}
-					
 					connection.shutdown();
 					connection = null;
 				}
-			});
-		}
+			}
+		});
 	}
 	
 	/**
@@ -707,34 +717,24 @@ public class SocketConnection
 	 */
 	public void disconnectImmediately()
 	{
-		isDisconnecting = true;
-		if(selector.isNetworkThread())
+		if(isDisconnecting)
 		{
-			if(!isConnected())
-			{
-				return;
-			}
-			
-			connection.dropConnection();
-			connection = null;
+			return;
 		}
-		else
+		
+		isDisconnecting = true;
+		selector.scheduleTask(new Runnable()
 		{
-			selector.scheduleTask(new Runnable()
+			@Override
+			public void run()
 			{
-				@Override
-				public void run()
+				if(connection != null)
 				{
-					if(!isConnected())
-					{
-						return;
-					}
-					
 					connection.dropConnection();
 					connection = null;
 				}
-			});
-		}
+			}
+		});
 	}
 	
 	/**

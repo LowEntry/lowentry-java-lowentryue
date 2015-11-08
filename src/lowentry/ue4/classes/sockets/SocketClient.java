@@ -108,6 +108,11 @@ public class SocketClient
 	 */
 	public void sendMessage(final byte[] bytes)
 	{
+		if(isDisconnecting)
+		{
+			return;
+		}
+		
 		if(client.selector().isNetworkThread())
 		{
 			sendMessageCode(bytes);
@@ -156,6 +161,11 @@ public class SocketClient
 	 */
 	protected void sendFunctionCallResponse(final int functionCallId, final byte[] bytes)
 	{
+		if(isDisconnecting)
+		{
+			return;
+		}
+		
 		if(client.selector().isNetworkThread())
 		{
 			sendFunctionCallResponseCode(functionCallId, bytes);
@@ -205,6 +215,11 @@ public class SocketClient
 	 */
 	protected void sendLatentFunctionCallResponse(final int functionCallId, final byte[] bytes)
 	{
+		if(isDisconnecting)
+		{
+			return;
+		}
+		
 		if(client.selector().isNetworkThread())
 		{
 			sendLatentFunctionCallResponseCode(functionCallId, bytes);
@@ -254,6 +269,11 @@ public class SocketClient
 	 */
 	protected void sendLatentFunctionCallCancel(final int functionCallId)
 	{
+		if(isDisconnecting)
+		{
+			return;
+		}
+		
 		if(client.selector().isNetworkThread())
 		{
 			sendLatentFunctionCallCancelCode(functionCallId);
@@ -291,6 +311,11 @@ public class SocketClient
 	 */
 	protected void sendConnectionValidationResponse(final int functionCallId)
 	{
+		if(isDisconnecting)
+		{
+			return;
+		}
+		
 		if(client.selector().isNetworkThread())
 		{
 			sendConnectionValidationResponseCode(functionCallId);
@@ -331,22 +356,20 @@ public class SocketClient
 	 */
 	public void disconnect()
 	{
+		if(isDisconnecting)
+		{
+			return;
+		}
+		
 		isDisconnecting = true;
-		if(client.selector().isNetworkThread())
+		client.selector().scheduleTask(new Runnable()
 		{
-			client.shutdown();
-		}
-		else
-		{
-			client.selector().scheduleTask(new Runnable()
+			@Override
+			public void run()
 			{
-				@Override
-				public void run()
-				{
-					client.shutdown();
-				}
-			});
-		}
+				client.shutdown();
+			}
+		});
 	}
 	
 	/**
@@ -356,22 +379,20 @@ public class SocketClient
 	 */
 	public void disconnectImmediately()
 	{
+		if(isDisconnecting)
+		{
+			return;
+		}
+		
 		isDisconnecting = true;
-		if(client.selector().isNetworkThread())
+		client.selector().scheduleTask(new Runnable()
 		{
-			client.dropConnection();
-		}
-		else
-		{
-			client.selector().scheduleTask(new Runnable()
+			@Override
+			public void run()
 			{
-				@Override
-				public void run()
-				{
-					client.dropConnection();
-				}
-			});
-		}
+				client.dropConnection();
+			}
+		});
 	}
 	
 	/**

@@ -5,8 +5,8 @@ import java.util.ArrayList;
 import java.util.Iterator;
 
 import lowentry.ue4.classes.sockets.SocketConnection;
-import lowentry.ue4.classes.sockets.SocketConnectionListener;
 import lowentry.ue4.classes.sockets.SocketConnection.FunctionCallListener;
+import lowentry.ue4.classes.sockets.SocketConnectionListener;
 import lowentry.ue4.library.LowEntry;
 
 
@@ -17,7 +17,7 @@ public class ExampleSocket4
 		/**
 		 * This examples tries to overload your server by making up to 5.000 connections and massively sending the packet defined below.
 		 */
-		byte[] packet = LowEntry.mergeBytes(LowEntry.integerToBytes(201), LowEntry.integerToBytes(5));
+		byte[] packet = LowEntry.mergeBytes(LowEntry.integerToBytes(301), LowEntry.integerToBytes(5));
 		
 		
 		SocketConnectionListener listener = new SocketConnectionListener()
