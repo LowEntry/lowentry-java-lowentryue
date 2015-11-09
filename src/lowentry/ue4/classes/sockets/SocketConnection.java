@@ -119,7 +119,7 @@ public class SocketConnection
 			return;
 		}
 		SocketConnectionHandler handler = new SocketConnectionHandler(socketListener, this);
-		connection.addListener(handler);
+		connection.setListener(handler);
 	}
 	
 	

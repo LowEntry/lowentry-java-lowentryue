@@ -11,8 +11,6 @@ import java.nio.ByteBuffer;
 import java.nio.channels.NotYetConnectedException;
 import java.nio.channels.SelectionKey;
 import java.nio.channels.SocketChannel;
-import java.util.List;
-import java.util.concurrent.CopyOnWriteArrayList;
 
 import pyronet.jawnae.pyronet.events.PyroClientListener;
 import pyronet.jawnae.pyronet.traffic.ByteStream;
@@ -21,56 +19,39 @@ import pyronet.jawnae.pyronet.traffic.ByteStream;
 public class PyroClient
 {
 	protected final PyroSelector	selector;
-	protected final PyroServer		server;
 	protected final SelectionKey	key;
 	protected final ByteStream		outbound;
+	
+	private PyroClientListener		listener;
+	
 	
 	// called by PyroSelector.connect()
 	PyroClient(PyroSelector selector, InetSocketAddress bind, InetSocketAddress host) throws IOException
 	{
-		this(selector, null, PyroClient.bindAndConfigure(selector, SocketChannel.open(), bind));
+		this(selector, PyroClient.bindAndConfigure(selector, SocketChannel.open(), bind));
 		
 		((SocketChannel) this.key.channel()).connect(host);
 	}
 	
 	// called by PyroClient and PyroServer
-	PyroClient(PyroSelector selector, PyroServer server, SelectionKey key)
+	PyroClient(PyroSelector selector, SelectionKey key)
 	{
 		this.selector = selector;
 		this.selector.checkThread();
 		
-		this.server = server;
 		this.key = key;
 		this.key.attach(this);
 		
 		this.outbound = new ByteStream();
-		this.listeners = new CopyOnWriteArrayList<PyroClientListener>();
 		this.lastEventTime = System.currentTimeMillis();
 	}
 	
-	//
 	
-	private final List<PyroClientListener>	listeners;
-	
-	public void addListener(PyroClientListener listener)
+	public void setListener(PyroClientListener listener)
 	{
 		this.selector.checkThread();
 		
-		this.listeners.add(listener);
-	}
-	
-	public void removeListener(PyroClientListener listener)
-	{
-		this.selector.checkThread();
-		
-		this.listeners.remove(listener);
-	}
-	
-	public void removeListeners()
-	{
-		this.selector.checkThread();
-		
-		this.listeners.clear();
+		this.listener = listener;
 	}
 	
 	/**
@@ -83,29 +64,6 @@ public class PyroClient
 	}
 	
 	//
-	
-	private Object	attachment;
-	
-	/**
-	 * Attach any object to a client, for example to store session information
-	 */
-	
-	public void attach(Object attachment)
-	{
-		this.attachment = attachment;
-	}
-	
-	/**
-	 * Returns the previously attached object, or <code>null</code> if none is set
-	 */
-	
-	@SuppressWarnings("unchecked")
-	public <T> T attachment()
-	{
-		return (T) this.attachment;
-	}
-	
-	// 
 	
 	/**
 	 * Returns the local socket address (host+port)
@@ -153,26 +111,6 @@ public class PyroClient
 		
 		((SocketChannel) key.channel()).socket().setKeepAlive(enabled);
 	}
-	
-	//
-	
-	/**
-	 * Returns the server that accepted this client.
-	 * 
-	 * @throws PyroException
-	 *             if this client was not accepted by a server (it connected to a server)
-	 */
-	
-	public final PyroServer getServer() throws PyroException
-	{
-		if(this.server == null)
-		{
-			throw new PyroException("this client was not accepted by a server");
-		}
-		return this.server;
-	}
-	
-	//
 	
 	//
 	
@@ -449,7 +387,7 @@ public class PyroClient
 		this.selector.adjustInterestOp(key, SelectionKey.OP_CONNECT, false);
 		((SocketChannel) key.channel()).finishConnect();
 		
-		for(PyroClientListener listener : this.listeners)
+		if(listener != null)
 		{
 			listener.connectedClient(this);
 		}
@@ -473,7 +411,7 @@ public class PyroClient
 		}
 		buffer.flip();
 		
-		for(PyroClientListener listener : this.listeners)
+		if(listener != null)
 		{
 			listener.receivedData(this, buffer);
 		}
@@ -504,7 +442,7 @@ public class PyroClient
 			this.outbound.discard(sent);
 		}
 		
-		for(PyroClientListener listener : this.listeners)
+		if(listener != null)
 		{
 			listener.sentData(this, sent);
 		}
@@ -546,28 +484,23 @@ public class PyroClient
 			return;
 		}
 		
-		if(this.server != null)
-		{
-			this.server.onDisconnect(this);
-		}
-		
 		if(cause instanceof ConnectException)
 		{
-			for(PyroClientListener listener : this.listeners)
+			if(listener != null)
 			{
 				listener.unconnectableClient(this);
 			}
 		}
 		else if(cause instanceof EOFException) // after read=-1
 		{
-			for(PyroClientListener listener : this.listeners)
+			if(listener != null)
 			{
 				listener.disconnectedClient(this);
 			}
 		}
 		else if(cause instanceof IOException)
 		{
-			for(PyroClientListener listener : this.listeners)
+			if(listener != null)
 			{
 				listener.droppedClient(this, (IOException) cause);
 			}
@@ -578,14 +511,14 @@ public class PyroClient
 		}
 		else if(cause.equals("local"))
 		{
-			for(PyroClientListener listener : this.listeners)
+			if(listener != null)
 			{
 				listener.disconnectedClient(this);
 			}
 		}
 		else if(cause.equals("remote"))
 		{
-			for(PyroClientListener listener : this.listeners)
+			if(listener != null)
 			{
 				listener.droppedClient(this, null);
 			}

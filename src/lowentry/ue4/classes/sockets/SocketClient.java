@@ -362,14 +362,21 @@ public class SocketClient
 		}
 		
 		isDisconnecting = true;
-		client.selector().scheduleTask(new Runnable()
+		if(client.selector().isNetworkThread())
 		{
-			@Override
-			public void run()
+			client.shutdown();
+		}
+		else
+		{
+			client.selector().scheduleTask(new Runnable()
 			{
-				client.shutdown();
-			}
-		});
+				@Override
+				public void run()
+				{
+					client.shutdown();
+				}
+			});
+		}
 	}
 	
 	/**
@@ -385,14 +392,21 @@ public class SocketClient
 		}
 		
 		isDisconnecting = true;
-		client.selector().scheduleTask(new Runnable()
+		if(client.selector().isNetworkThread())
 		{
-			@Override
-			public void run()
+			client.dropConnection();
+		}
+		else
+		{
+			client.selector().scheduleTask(new Runnable()
 			{
-				client.dropConnection();
-			}
-		});
+				@Override
+				public void run()
+				{
+					client.dropConnection();
+				}
+			});
+		}
 	}
 	
 	/**

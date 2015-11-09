@@ -7,20 +7,18 @@ import java.nio.channels.SelectionKey;
 import java.nio.channels.Selector;
 import java.nio.channels.ServerSocketChannel;
 import java.nio.channels.SocketChannel;
-import java.util.ArrayList;
-import java.util.Iterator;
-import java.util.List;
-import java.util.concurrent.CopyOnWriteArrayList;
 
 import pyronet.jawnae.pyronet.addon.PyroSelectorProvider;
 import pyronet.jawnae.pyronet.events.PyroServerListener;
 
 
-public class PyroServer implements Iterable<PyroClient>
+public class PyroServer
 {
 	protected final PyroSelector		selector;
 	public final SelectionKey			serverKey;
-	protected final List<PyroClient>	clients;
+	
+	private PyroServerListener			listener;
+	
 	
 	PyroServer(PyroSelector selector, Selector nioSelector, InetSocketAddress endpoint, int backlog) throws IOException
 	{
@@ -34,34 +32,14 @@ public class PyroServer implements Iterable<PyroClient>
 		
 		this.serverKey = ssc.register(nioSelector, SelectionKey.OP_ACCEPT);
 		this.serverKey.attach(this);
-		
-		this.clients = new ArrayList<PyroClient>();
-		this.listeners = new CopyOnWriteArrayList<PyroServerListener>();
 	}
 	
-	//
 	
-	private final List<PyroServerListener>	listeners;
-	
-	public void addListener(PyroServerListener listener)
+	public void setListener(PyroServerListener listener)
 	{
 		this.selector.checkThread();
 		
-		this.listeners.add(listener);
-	}
-	
-	public void removeListener(PyroServerListener listener)
-	{
-		this.selector.checkThread();
-		
-		this.listeners.remove(listener);
-	}
-	
-	public void removeListeners()
-	{
-		this.selector.checkThread();
-		
-		this.listeners.clear();
+		this.listener = listener;
 	}
 	
 	/**
@@ -109,20 +87,6 @@ public class PyroServer implements Iterable<PyroClient>
 	}
 	
 	/**
-	 * Returns an iterator to access all connected clients of this server
-	 */
-	
-	@Override
-	public Iterator<PyroClient> iterator()
-	{
-		this.selector.checkThread();
-		
-		List<PyroClient> copy = new ArrayList<PyroClient>();
-		copy.addAll(this.clients);
-		return copy.iterator();
-	}
-	
-	/**
 	 * Closes the server socket. Any current connections will continue.
 	 */
 	
@@ -131,20 +95,6 @@ public class PyroServer implements Iterable<PyroClient>
 		this.selector.checkThread();
 		
 		this.serverKey.channel().close();
-	}
-	
-	/**
-	 * Closes the server socket. Any current connections will be closed.
-	 */
-	
-	public void terminate() throws IOException
-	{
-		this.close();
-		
-		for(PyroClient client : this)
-		{
-			client.dropConnection();
-		}
 	}
 	
 	private void onReadyToAccept() throws IOException
@@ -168,9 +118,8 @@ public class PyroServer implements Iterable<PyroClient>
 		if(acceptedClientSelector == this.selector)
 		{
 			SelectionKey clientKey = PyroClient.configure(acceptedClientSelector, channel, false);
-			PyroClient client = new PyroClient(acceptedClientSelector, this, clientKey);
+			PyroClient client = new PyroClient(acceptedClientSelector, clientKey);
 			this.fireAcceptedClient(client);
-			this.clients.add(client);
 		}
 		else
 		{
@@ -189,19 +138,8 @@ public class PyroServer implements Iterable<PyroClient>
 					{
 						throw new IllegalStateException(exc);
 					}
-					final PyroClient client = new PyroClient(acceptedClientSelector, PyroServer.this, clientKey);
+					final PyroClient client = new PyroClient(acceptedClientSelector, clientKey);
 					PyroServer.this.fireAcceptedClient(client);
-					
-					// add client to list in PyroServer-selector thread
-					PyroServer.this.selector().scheduleTask(new Runnable()
-					{
-						@Override
-						public void run()
-						{
-							PyroServer.this.clients.add(client);
-						}
-					});
-					PyroServer.this.selector().wakeup();
 				}
 			});
 			acceptedClientSelector.wakeup();
@@ -210,31 +148,9 @@ public class PyroServer implements Iterable<PyroClient>
 	
 	void fireAcceptedClient(PyroClient client)
 	{
-		for(PyroServerListener listener : this.listeners)
+		if(listener != null)
 		{
 			listener.acceptedClient(client);
-		}
-	}
-	
-	void onDisconnect(final PyroClient client)
-	{
-		if(this.selector().isNetworkThread())
-		{
-			this.clients.remove(client);
-		}
-		else
-		{
-			// we are in the PyroClient-selector thread
-			this.selector().scheduleTask(new Runnable()
-			{
-				@Override
-				public void run()
-				{
-					// call again from the PyroServer-selector thread
-					PyroServer.this.onDisconnect(client);
-				}
-			});
-			this.selector().wakeup();
 		}
 	}
 	

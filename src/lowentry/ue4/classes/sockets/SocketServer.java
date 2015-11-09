@@ -51,7 +51,7 @@ public class SocketServer implements Iterable<SocketClient>
 	
 	protected void setupListeners()
 	{
-		server.addListener(new PyroServerListener()
+		server.setListener(new PyroServerListener()
 		{
 			@Override
 			public void acceptedClient(final PyroClient client)
@@ -68,7 +68,7 @@ public class SocketServer implements Iterable<SocketClient>
 				SocketServer socketServer = SocketServer.this;
 				SocketClient socketClient = new SocketClient(socketServer, client);
 				SocketServerClientHandler clientHandler = new SocketServerClientHandler(socketListener, socketServer, socketClient);
-				client.addListener(clientHandler);
+				client.setListener(clientHandler);
 				clientHandler.connectedClient(client);
 			}
 		});
@@ -170,9 +170,9 @@ public class SocketServer implements Iterable<SocketClient>
 			{
 			}
 			
-			for(PyroClient client : server)
+			for(SocketClient client : this)
 			{
-				client.shutdown();
+				client.pyro().shutdown();
 			}
 		}
 		else
@@ -190,9 +190,9 @@ public class SocketServer implements Iterable<SocketClient>
 					{
 					}
 					
-					for(PyroClient client : server)
+					for(SocketClient client : SocketServer.this)
 					{
-						client.shutdown();
+						client.pyro().shutdown();
 					}
 				}
 			});
@@ -214,9 +214,9 @@ public class SocketServer implements Iterable<SocketClient>
 			{
 			}
 			
-			for(PyroClient client : server)
+			for(SocketClient client : this)
 			{
-				client.dropConnection();
+				client.pyro().dropConnection();
 			}
 		}
 		else
@@ -234,9 +234,9 @@ public class SocketServer implements Iterable<SocketClient>
 					{
 					}
 					
-					for(PyroClient client : server)
+					for(SocketClient client : SocketServer.this)
 					{
-						client.dropConnection();
+						client.pyro().dropConnection();
 					}
 				}
 			});
