@@ -4,6 +4,7 @@ package pyronet.test.jawnae.pyronet;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.ByteBuffer;
+import java.util.Random;
 
 import pyronet.jawnae.pyronet.PyroClient;
 import pyronet.jawnae.pyronet.PyroSelector;
@@ -47,8 +48,9 @@ public class AdderClient extends PyroClientAdapter
 		final PyroByteSinkFeeder feeder = new PyroByteSinkFeeder(client);
 		
 		// generate two random numbers to add
-		final int value1 = (int) (Math.random() * 100);
-		final int value2 = (int) (Math.random() * 100);
+		Random random = new Random();
+		final int value1 = random.nextInt(100);
+		final int value2 = random.nextInt(100);
 		
 		System.out.println("client: going to let the server calculate: " + value1 + "+" + value2);
 		

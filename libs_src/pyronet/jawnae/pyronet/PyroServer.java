@@ -18,9 +18,9 @@ import pyronet.jawnae.pyronet.events.PyroServerListener;
 
 public class PyroServer implements Iterable<PyroClient>
 {
-	private final PyroSelector	selector;
-	public final SelectionKey	serverKey;
-	final List<PyroClient>		clients;
+	protected final PyroSelector		selector;
+	public final SelectionKey			serverKey;
+	protected final List<PyroClient>	clients;
 	
 	PyroServer(PyroSelector selector, Selector nioSelector, InetSocketAddress endpoint, int backlog) throws IOException
 	{

@@ -20,10 +20,10 @@ import pyronet.jawnae.pyronet.traffic.ByteStream;
 
 public class PyroClient
 {
-	private final PyroSelector	selector;
-	final PyroServer			server;
-	private final SelectionKey	key;
-	private final ByteStream	outbound;
+	protected final PyroSelector	selector;
+	protected final PyroServer		server;
+	protected final SelectionKey	key;
+	protected final ByteStream		outbound;
 	
 	// called by PyroSelector.connect()
 	PyroClient(PyroSelector selector, InetSocketAddress bind, InetSocketAddress host) throws IOException

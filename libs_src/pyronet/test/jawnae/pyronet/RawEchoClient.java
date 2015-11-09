@@ -45,30 +45,33 @@ public class RawEchoClient extends PyroClientAdapter
 		// send "hello there!"
 		client.write(ByteBuffer.wrap(message.getBytes()));
 		
-		client.addListener(new PyroClientAdapter()
+		client.addListener(new PyroClientAdapterTest());
+	}
+	
+	
+	private static class PyroClientAdapterTest extends PyroClientAdapter
+	{
+		@Override
+		public void receivedData(PyroClient client, ByteBuffer buffer)
 		{
-			@Override
-			public void receivedData(PyroClient client, ByteBuffer buffer)
-			{
-				// convert data to text
-				byte[] data = new byte[buffer.remaining()];
-				buffer.get(data);
-				String text = new String(data);
-				
-				System.out.println("server echoed: \"" + text + "\"");
-			}
+			// convert data to text
+			byte[] data = new byte[buffer.remaining()];
+			buffer.get(data);
+			String text = new String(data);
 			
-			@Override
-			public void droppedClient(PyroClient client, IOException cause)
-			{
-				System.out.println("lost connection");
-			}
-			
-			@Override
-			public void disconnectedClient(PyroClient client)
-			{
-				System.out.println("disconnected");
-			}
-		});
+			System.out.println("server echoed: \"" + text + "\"");
+		}
+		
+		@Override
+		public void droppedClient(PyroClient client, IOException cause)
+		{
+			System.out.println("lost connection");
+		}
+		
+		@Override
+		public void disconnectedClient(PyroClient client)
+		{
+			System.out.println("disconnected");
+		}
 	}
 }

@@ -72,8 +72,11 @@ public abstract class ByteSinkPacket16 implements ByteSink
 			return result;
 		}
 		
-		// 'current' will be replaced by now
-		
+		return feedb(result, b);
+	}
+	
+	private int feedb(int result, byte b)
+	{
 		if(this.current == null)
 		{
 			return result;

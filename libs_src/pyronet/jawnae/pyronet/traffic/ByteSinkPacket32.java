@@ -10,7 +10,7 @@ public abstract class ByteSinkPacket32 implements ByteSink
 {
 	public static void sendTo(PyroClient client, byte[] payload)
 	{
-		boolean isExtreme = (payload.length > (0xFFFFFFFF - 4));
+		boolean isExtreme = (payload.length > (0x7FFFFFFF - 4));
 		
 		byte[] wrapped = new byte[4 + (isExtreme ? 0 : payload.length)];
 		wrapped[0] = (byte) (payload.length >> 24);
@@ -80,8 +80,11 @@ public abstract class ByteSinkPacket32 implements ByteSink
 			return result;
 		}
 		
-		// 'current' will be replaced by now
-		
+		return feedb(result, b);
+	}
+	
+	private int feedb(int result, byte b)
+	{
 		if(this.current == null)
 		{
 			return result;

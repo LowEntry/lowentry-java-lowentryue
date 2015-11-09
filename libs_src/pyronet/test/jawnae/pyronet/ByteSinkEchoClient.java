@@ -8,7 +8,6 @@ import java.nio.ByteBuffer;
 import pyronet.jawnae.pyronet.PyroClient;
 import pyronet.jawnae.pyronet.PyroSelector;
 import pyronet.jawnae.pyronet.events.PyroClientAdapter;
-import pyronet.jawnae.pyronet.traffic.ByteSink;
 import pyronet.jawnae.pyronet.traffic.ByteSinkEndsWith;
 import pyronet.jawnae.pyronet.traffic.PyroByteSinkFeeder;
 
@@ -51,31 +50,41 @@ public class ByteSinkEchoClient extends PyroClientAdapter
 		client.write(ByteBuffer.wrap(message.getBytes()));
 		client.write(ByteBuffer.wrap(delimiter));
 		
-		ByteSink echoSink = new ByteSinkEndsWith(delimiter, 1024, false)
-		{
-			@Override
-			public void onReady(ByteBuffer buffer)
-			{
-				// convert data to text
-				byte[] data = new byte[buffer.remaining()];
-				buffer.get(data);
-				String text = new String(data);
-				
-				System.out.println("server echoed: \"" + text + "\"");
-			}
-		};
+		ByteSinkEndsWithTest echoSink = new ByteSinkEndsWithTest(delimiter, 1024, false);
 		
 		PyroByteSinkFeeder feeder = new PyroByteSinkFeeder(client);
 		feeder.addByteSink(echoSink);
 		client.addListener(feeder);
 		
-		client.addListener(new PyroClientAdapter()
-		{
-			@Override
-			public void disconnectedClient(PyroClient client)
-			{
-				System.out.println("server closed connection.");
-			}
-		});
+		client.addListener(new PyroClientAdapterTest());
 	}
+	
+	
+	private static class ByteSinkEndsWithTest extends ByteSinkEndsWith
+	{
+		public ByteSinkEndsWithTest(byte[] endsWith, int capacity, boolean includeEndsWith)
+		{
+			super(endsWith, capacity, includeEndsWith);
+		}
+		
+		@Override
+		public void onReady(ByteBuffer buffer)
+		{
+			// convert data to text
+			byte[] data = new byte[buffer.remaining()];
+			buffer.get(data);
+			String text = new String(data);
+			
+			System.out.println("server echoed: \"" + text + "\"");
+		}
+	}
+	
+	private static class PyroClientAdapterTest extends PyroClientAdapter
+	{
+		@Override
+		public void disconnectedClient(PyroClient client)
+		{
+			System.out.println("server closed connection.");
+		}
+	};
 }
