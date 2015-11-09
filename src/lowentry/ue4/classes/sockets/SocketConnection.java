@@ -8,9 +8,9 @@ import java.util.Iterator;
 import java.util.LinkedList;
 import java.util.Map.Entry;
 
-import jawnae.pyronet.PyroClient;
-import jawnae.pyronet.PyroException;
-import jawnae.pyronet.PyroSelector;
+import pyronet.jawnae.pyronet.PyroClient;
+import pyronet.jawnae.pyronet.PyroException;
+import pyronet.jawnae.pyronet.PyroSelector;
 
 
 public class SocketConnection
