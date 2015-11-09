@@ -8,6 +8,7 @@ import java.util.Iterator;
 import java.util.LinkedList;
 import java.util.Map.Entry;
 
+import lowentry.ue4.classes.internal.CachedTime;
 import pyronet.jawnae.pyronet.PyroClient;
 import pyronet.jawnae.pyronet.PyroException;
 import pyronet.jawnae.pyronet.PyroSelector;
@@ -57,8 +58,7 @@ public class SocketConnection
 	protected int												nextLatentFunctionCallId		= 0;
 	protected final HashMap<Integer,InternalLatentFunctionCall>	latentFunctionCalls				= new HashMap<Integer,InternalLatentFunctionCall>();
 	
-	protected volatile long										time							= (System.nanoTime() / 1000000);
-	protected long												lastFunctionCallTimeoutCheck	= time;
+	protected long												lastFunctionCallTimeoutCheck	= CachedTime.nanoTimeMillis();
 	
 	
 	public SocketConnection(String host, int port, SocketConnectionListener listener)
@@ -81,7 +81,7 @@ public class SocketConnection
 	 * <br>
 	 * <b>WARNING:</b> Only call this on the same thread this object was created in! Use {@link #execute(Runnable)} in case of doubt.<br>
 	 */
-	public boolean connect()
+	public boolean connect() throws Throwable
 	{
 		if(connection != null)
 		{
@@ -93,6 +93,8 @@ public class SocketConnection
 		{
 			isDisconnecting = false;
 			connection = selector.connect(address);
+			setupListeners();
+			listen(1);
 			connection.setKeepAlive(true);
 			connection.setLinger(false, 0);
 			if(connection.isDisconnected())
@@ -104,10 +106,16 @@ public class SocketConnection
 		}
 		catch(Throwable e)
 		{
+			try
+			{
+				connection.shutdown();
+				connection = null;
+			}
+			catch(Throwable e2)
+			{
+			}
 			return false;
 		}
-		setupListeners();
-		listen();
 		return true;
 	}
 	
@@ -140,8 +148,28 @@ public class SocketConnection
 	 */
 	public void listen(long eventTimeout)
 	{
-		updateTime();
+		selector.checkThread();
+		
+		if(eventTimeout <= 20) // too small for CachedTime.nanoTimeMillis()
+		{
+			pyroListen(eventTimeout);
+			handleFunctionCallTimeouts();
+			return;
+		}
+		
+		long startTime = CachedTime.nanoTimeMillis();
+		pyroListen(eventTimeout);
+		long timeSpend = CachedTime.nanoTimeMillis() - startTime;
+		while(timeSpend < eventTimeout)
+		{
+			pyroListen(eventTimeout - timeSpend);
+			timeSpend = CachedTime.nanoTimeMillis() - startTime;
+		}
+		
 		handleFunctionCallTimeouts();
+	}
+	private void pyroListen(long eventTimeout)
+	{
 		try
 		{
 			selector.select(eventTimeout);
@@ -153,29 +181,11 @@ public class SocketConnection
 	
 	
 	/**
-	 * Updates the time() value.
-	 */
-	protected void updateTime()
-	{
-		time = (System.nanoTime() / 1000000);
-	}
-	
-	/**
-	 * Returns a timestamp in milliseconds.<br>
-	 * This value is updated by the {@link #listen()} and {@link #listen(long)} function.
-	 */
-	public long time()
-	{
-		return time;
-	}
-	
-	
-	/**
 	 * Takes care of the timeout functionality of the function calls.
 	 */
 	protected void handleFunctionCallTimeouts()
 	{
-		long time = this.time;
+		long time = CachedTime.nanoTimeMillis();
 		if(time < (lastFunctionCallTimeoutCheck + 1000))
 		{
 			return;
@@ -514,7 +524,7 @@ public class SocketConnection
 		
 		InternalFunctionCall functionCall = new InternalFunctionCall();
 		functionCall.listener = functionCallListener;
-		functionCall.timeoutTime = time + (long) (timeout * 1000.0);
+		functionCall.timeoutTime = CachedTime.nanoTimeMillis() + (long) (timeout * 1000.0);
 		
 		int functionCallId = reserveFunctionCallId(functionCall);
 		
@@ -572,7 +582,7 @@ public class SocketConnection
 		InternalLatentFunctionCall functionCall = new InternalLatentFunctionCall();
 		functionCall.latentAction = latentAction;
 		functionCall.listener = functionCallListener;
-		functionCall.timeoutTime = time + (long) (timeout * 1000.0);
+		functionCall.timeoutTime = CachedTime.nanoTimeMillis() + (long) (timeout * 1000.0);
 		
 		latentAction.functionCallId = reserveLatentFunctionCallId(functionCall);
 		

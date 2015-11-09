@@ -43,7 +43,6 @@ public class PyroClient
 		this.key.attach(this);
 		
 		this.outbound = new ByteStream();
-		this.lastEventTime = System.currentTimeMillis();
 	}
 	
 	
@@ -92,10 +91,6 @@ public class PyroClient
 		this.selector.checkThread();
 		
 		((SocketChannel) key.channel()).socket().setSoTimeout(ms);
-		
-		// prevent a call to setTimeout from immediately causing a timeout
-		this.lastEventTime = System.currentTimeMillis();
-		this.timeout = ms;
 	}
 	
 	public void setLinger(boolean enabled, int seconds) throws IOException
@@ -164,7 +159,7 @@ public class PyroClient
 		{
 			try
 			{
-				this.onReadyToWrite(System.currentTimeMillis());
+				this.onReadyToWrite();
 			}
 			catch(NotYetConnectedException exc)
 			{
@@ -196,7 +191,7 @@ public class PyroClient
 			
 			try
 			{
-				written = this.onReadyToWrite(System.currentTimeMillis());
+				written = this.onReadyToWrite();
 			}
 			catch(IOException exc)
 			{
@@ -232,7 +227,7 @@ public class PyroClient
 			
 			try
 			{
-				written = this.onReadyToWrite(System.currentTimeMillis());
+				written = this.onReadyToWrite();
 			}
 			catch(IOException exc)
 			{
@@ -336,7 +331,7 @@ public class PyroClient
 	
 	//
 	
-	void onInterestOp(long now)
+	void onInterestOp()
 	{
 		if(!key.isValid())
 		{
@@ -348,15 +343,15 @@ public class PyroClient
 			{
 				if(key.isConnectable())
 				{
-					this.onReadyToConnect(now);
+					this.onReadyToConnect();
 				}
 				if(key.isReadable())
 				{
-					this.onReadyToRead(now);
+					this.onReadyToRead();
 				}
 				if(key.isWritable())
 				{
-					this.onReadyToWrite(now);
+					this.onReadyToWrite();
 				}
 			}
 			catch(IOException exc)
@@ -367,22 +362,9 @@ public class PyroClient
 		}
 	}
 	
-	private long	timeout	= 0L;
-	private long	lastEventTime;
-	
-	boolean didTimeout(long now)
-	{
-		if(this.timeout == 0)
-		{
-			return false; // never timeout
-		}
-		return (now - this.lastEventTime) > this.timeout;
-	}
-	
-	private void onReadyToConnect(long now) throws IOException
+	private void onReadyToConnect() throws IOException
 	{
 		this.selector.checkThread();
-		this.lastEventTime = now;
 		
 		this.selector.adjustInterestOp(key, SelectionKey.OP_CONNECT, false);
 		((SocketChannel) key.channel()).finishConnect();
@@ -393,10 +375,9 @@ public class PyroClient
 		}
 	}
 	
-	private void onReadyToRead(long now) throws IOException
+	private void onReadyToRead() throws IOException
 	{
 		this.selector.checkThread();
-		this.lastEventTime = now;
 		
 		SocketChannel channel = (SocketChannel) key.channel();
 		
@@ -417,10 +398,9 @@ public class PyroClient
 		}
 	}
 	
-	private int onReadyToWrite(long now) throws IOException
+	private int onReadyToWrite() throws IOException
 	{
 		this.selector.checkThread();
-		this.lastEventTime = now;
 		
 		int sent = 0;
 		

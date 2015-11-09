@@ -94,16 +94,6 @@ public class SocketClient
 	
 	
 	/**
-	 * Returns a timestamp in milliseconds.<br>
-	 * This function just returns {@link SocketServer#time()}
-	 */
-	public long time()
-	{
-		return server.time();
-	}
-	
-	
-	/**
 	 * Will enqueue the bytes to send them.
 	 */
 	public void sendMessage(final byte[] bytes)

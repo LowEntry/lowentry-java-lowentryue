@@ -25,6 +25,7 @@ public class ExampleSocket4
 			@Override
 			public void connected(final SocketConnection connection)
 			{
+				System.out.println("Connected: " + connection);
 			}
 			
 			@Override

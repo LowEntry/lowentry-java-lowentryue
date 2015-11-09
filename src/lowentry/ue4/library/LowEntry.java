@@ -15,6 +15,7 @@ import javax.xml.bind.DatatypeConverter;
 
 import lowentry.ue4.classes.JsonArrayItem;
 import lowentry.ue4.classes.JsonObjectItem;
+import lowentry.ue4.classes.internal.CachedTime;
 import lowentry.ue4.classes.internal.CompressionLzf;
 import lowentry.ue4.classes.internal.EncryptionAes;
 
@@ -117,6 +118,45 @@ public class LowEntry
 		catch(Exception e)
 		{
 		}
+	}
+	
+	
+	/**
+	 * Returns a cached System.currentTimeMillis() value.<br>
+	 * <br>
+	 * The cached value updates after Thread.sleep(10).<br>
+	 */
+	public static long cachedCurrentTimeMillis()
+	{
+		return CachedTime.currentTimeMillis();
+	}
+	
+	/**
+	 * Returns a cached System.nanoTime() value.<br>
+	 * <br>
+	 * The cached value updates after Thread.sleep(10).<br>
+	 */
+	public static long cachedNanoTime()
+	{
+		return CachedTime.nanoTime();
+	}
+	
+	/**
+	 * Returns a cached System.nanoTime() / 1.000.000 value.<br>
+	 * <br>
+	 * The cached value updates after Thread.sleep(10).<br>
+	 */
+	public static long cachedNanoTimeMillis()
+	{
+		return CachedTime.nanoTimeMillis();
+	}
+	
+	/**
+	 * Returns System.nanoTime() / 1.000.000.
+	 */
+	public static long nanoTimeMillis()
+	{
+		return System.nanoTime() / 1000000;
 	}
 	
 	

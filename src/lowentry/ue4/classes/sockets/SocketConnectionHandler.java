@@ -22,16 +22,19 @@ public class SocketConnectionHandler implements PyroClientListener
 	protected final SocketConnection			connection;
 	
 	
-	protected boolean							stopReceivingAnything	= false;
+	protected boolean							socketListenerCalledConnected	= false;
 	
-	protected ReceivingStage					receivingStage			= ReceivingStage.RECEIVE_TYPE;
-	protected byte								receivingType			= 0;
-	protected int								receivingFunctionCallId	= 0;
-	protected int								receivingPacketSize		= 0;
-	public byte[]								receivingPacket			= null;
-	public int									receivingPacketPosition	= 0;
 	
-	protected ByteBuffer						receivedIntegerBuffer	= ByteBuffer.allocate(4);
+	protected boolean							stopReceivingAnything			= false;
+	
+	protected ReceivingStage					receivingStage					= ReceivingStage.RECEIVE_TYPE;
+	protected byte								receivingType					= 0;
+	protected int								receivingFunctionCallId			= 0;
+	protected int								receivingPacketSize				= 0;
+	public byte[]								receivingPacket					= null;
+	public int									receivingPacketPosition			= 0;
+	
+	protected ByteBuffer						receivedIntegerBuffer			= ByteBuffer.allocate(4);
 	
 	
 	public SocketConnectionHandler(SocketConnectionListener socketListener, SocketConnection connection)
@@ -49,7 +52,11 @@ public class SocketConnectionHandler implements PyroClientListener
 	@Override
 	public void connectedClient(final PyroClient client)
 	{
-		socketListener.connected(connection);
+		if(!socketListenerCalledConnected)
+		{
+			socketListenerCalledConnected = true;
+			socketListener.connected(connection);
+		}
 	}
 	
 	@Override
@@ -58,7 +65,10 @@ public class SocketConnectionHandler implements PyroClientListener
 		stopReceivingAnything = true;
 		receivingPacket = null;
 		receivedIntegerBuffer = null;
-		socketListener.disconnected(connection);
+		if(socketListenerCalledConnected)
+		{
+			socketListener.disconnected(connection);
+		}
 		connection.failAllFunctionCalls();
 	}
 	
@@ -68,7 +78,10 @@ public class SocketConnectionHandler implements PyroClientListener
 		stopReceivingAnything = true;
 		receivingPacket = null;
 		receivedIntegerBuffer = null;
-		socketListener.disconnected(connection);
+		if(socketListenerCalledConnected)
+		{
+			socketListener.disconnected(connection);
+		}
 		connection.failAllFunctionCalls();
 	}
 	

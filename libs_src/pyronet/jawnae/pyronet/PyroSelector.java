@@ -4,7 +4,6 @@ package pyronet.jawnae.pyronet;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
-import java.net.SocketTimeoutException;
 import java.nio.ByteBuffer;
 import java.nio.channels.CancelledKeyException;
 import java.nio.channels.SelectableChannel;
@@ -161,23 +160,14 @@ public class PyroSelector
 		}
 	}
 	
-	public void select()
-	{
-		this.select(0);
-	}
-	
 	public void select(long eventTimeout)
 	{
-		this.checkThread();
-		
-		//
+		//this.checkThread();
 		
 		this.executePendingTasks();
 		this.performNioSelect(eventTimeout);
 		
-		final long now = System.currentTimeMillis();
-		this.handleSelectedKeys(now);
-		this.handleSocketTimeouts(now);
+		this.handleSelectedKeys();
 	}
 	
 	private void executePendingTasks()
@@ -239,7 +229,7 @@ public class PyroSelector
 		}
 	}
 	
-	private final void handleSelectedKeys(long now)
+	private final void handleSelectedKeys()
 	{
 		Iterator<SelectionKey> keys = nioSelector.selectedKeys().iterator();
 		
@@ -265,44 +255,13 @@ public class PyroSelector
 				{
 					this.listener.clientSelected(client, key.readyOps());
 				}
-				client.onInterestOp(now);
+				client.onInterestOp();
 			}
 		}
 	}
 	
 	
-	private long	lastHandleSocketTimeoutsTime	= 0;
-	
-	private final void handleSocketTimeouts(long now)
-	{
-		if((now - lastHandleSocketTimeoutsTime) < 1000)
-		{
-			return;
-		}
-		lastHandleSocketTimeoutsTime = now;
-		
-		for(SelectionKey key : nioSelector.keys())
-		{
-			if(key.channel() instanceof SocketChannel)
-			{
-				PyroClient client = (PyroClient) key.attachment();
-				
-				if(client.didTimeout(now))
-				{
-					try
-					{
-						throw new SocketTimeoutException("PyroNet detected NIO timeout");
-					}
-					catch(SocketTimeoutException exc)
-					{
-						client.onConnectionError(exc);
-					}
-				}
-			}
-		}
-	}
-	
-	public void spawnNetworkThread(final String name)
+	public void spawnNetworkThread(final String name, final long eventTimeout)
 	{
 		// now no thread can access this selector
 		//
@@ -334,7 +293,7 @@ public class PyroSelector
 				{
 					while(true)
 					{
-						PyroSelector.this.select();
+						PyroSelector.this.select(eventTimeout);
 					}
 				}
 				catch(Exception exc)

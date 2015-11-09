@@ -8,6 +8,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.function.Consumer;
 
+import lowentry.ue4.classes.internal.CachedTime;
 import pyronet.jawnae.pyronet.PyroClient;
 import pyronet.jawnae.pyronet.PyroSelector;
 import pyronet.jawnae.pyronet.PyroServer;
@@ -16,19 +17,20 @@ import pyronet.jawnae.pyronet.events.PyroServerListener;
 
 public class SocketServer implements Iterable<SocketClient>
 {
+	private static final int				NEW_CONNECTIONS_QUEUE_SIZE	= 500;
+	
+	
 	protected final PyroServer				server;
-	protected final List<SocketClient>		clients	= new ArrayList<SocketClient>();
+	protected final List<SocketClient>		clients						= new ArrayList<SocketClient>();
 	
 	protected final SocketServerListener	socketListener;
-	
-	protected volatile long					time	= (System.nanoTime() / 1000000);
 	
 	
 	public SocketServer(int port, SocketServerListener listener) throws Throwable
 	{
 		this.socketListener = listener;
 		PyroSelector selector = new PyroSelector();
-		server = selector.listen(port);
+		server = selector.listen(port, NEW_CONNECTIONS_QUEUE_SIZE);
 		setupListeners();
 	}
 	
@@ -36,7 +38,7 @@ public class SocketServer implements Iterable<SocketClient>
 	{
 		this.socketListener = listener;
 		PyroSelector selector = new PyroSelector();
-		server = selector.listen(new InetSocketAddress(host, port));
+		server = selector.listen(new InetSocketAddress(host, port), NEW_CONNECTIONS_QUEUE_SIZE);
 		setupListeners();
 	}
 	
@@ -44,7 +46,7 @@ public class SocketServer implements Iterable<SocketClient>
 	{
 		this.socketListener = listener;
 		PyroSelector selector = new PyroSelector();
-		server = selector.listen(end);
+		server = selector.listen(end, NEW_CONNECTIONS_QUEUE_SIZE);
 		setupListeners();
 	}
 	
@@ -92,7 +94,25 @@ public class SocketServer implements Iterable<SocketClient>
 	 */
 	public void listen(long eventTimeout)
 	{
-		updateTime();
+		server.selector().checkThread();
+		
+		if(eventTimeout <= 20) // too small for CachedTime.nanoTimeMillis()
+		{
+			pyroListen(eventTimeout);
+			return;
+		}
+		
+		long startTime = CachedTime.nanoTimeMillis();
+		pyroListen(eventTimeout);
+		long timeSpend = CachedTime.nanoTimeMillis() - startTime;
+		while(timeSpend < eventTimeout)
+		{
+			pyroListen(eventTimeout - timeSpend);
+			timeSpend = CachedTime.nanoTimeMillis() - startTime;
+		}
+	}
+	private void pyroListen(long eventTimeout)
+	{
 		try
 		{
 			server.selector().select(eventTimeout);
@@ -100,24 +120,6 @@ public class SocketServer implements Iterable<SocketClient>
 		catch(Throwable e)
 		{
 		}
-	}
-	
-	
-	/**
-	 * Updates the time() value.
-	 */
-	protected void updateTime()
-	{
-		time = (System.nanoTime() / 1000000);
-	}
-	
-	/**
-	 * Returns a timestamp in milliseconds.<br>
-	 * This value is updated by the {@link #listen()} and {@link #listen(long)} function.
-	 */
-	public long time()
-	{
-		return time;
 	}
 	
 	
@@ -172,7 +174,7 @@ public class SocketServer implements Iterable<SocketClient>
 			
 			for(SocketClient client : this)
 			{
-				client.pyro().shutdown();
+				client.disconnect();
 			}
 		}
 		else
@@ -192,7 +194,7 @@ public class SocketServer implements Iterable<SocketClient>
 					
 					for(SocketClient client : SocketServer.this)
 					{
-						client.pyro().shutdown();
+						client.disconnect();
 					}
 				}
 			});
@@ -216,7 +218,7 @@ public class SocketServer implements Iterable<SocketClient>
 			
 			for(SocketClient client : this)
 			{
-				client.pyro().dropConnection();
+				client.disconnectImmediately();
 			}
 		}
 		else
@@ -236,7 +238,7 @@ public class SocketServer implements Iterable<SocketClient>
 					
 					for(SocketClient client : SocketServer.this)
 					{
-						client.pyro().dropConnection();
+						client.disconnectImmediately();
 					}
 				}
 			});
