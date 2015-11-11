@@ -10,7 +10,7 @@ public class ExampleByteData
 {
 	public static void main(final String[] args) throws Throwable
 	{
-		ByteDataWriter writer = new ByteDataWriter();
+		ByteDataWriter writer = LowEntry.writeByteData();
 		
 		
 		// checked type functions
@@ -38,9 +38,20 @@ public class ExampleByteData
 		writer.add(new int[]{50, 60, 70, 80, 90, 100});
 		
 		
+		// to bytes
+		byte[] bytes = writer.getBytes();
 		
 		
-		ByteDataReader reader = new ByteDataReader(writer.getBytes());
+		
+		
+		// shorter way of doing it
+		byte[] bytes2 = LowEntry.writeByteData().add(50).add(60).add("test2").add(new int[]{50, 60, 70, 80, 90, 100}).getBytes();
+		
+		
+		
+		
+		System.out.println("reading bytes:");
+		ByteDataReader reader = LowEntry.readByteData(bytes);
 		
 		
 		System.out.println(reader.getInteger());
@@ -56,6 +67,21 @@ public class ExampleByteData
 		System.out.println(LowEntry.toJsonString(reader.getBooleanArray()));
 		
 		System.out.println(LowEntry.toJsonString(reader.getStringUtf8Array()));
+		
+		
+		System.out.println(reader.getInteger());
+		System.out.println(reader.getInteger());
+		
+		System.out.println(reader.getStringUtf8());
+		
+		System.out.println(LowEntry.toJsonString(reader.getIntegerArray()));
+		
+		
+		
+		
+		System.out.println();
+		System.out.println("reading bytes 2:");
+		reader = LowEntry.readByteData(bytes2);
 		
 		
 		System.out.println(reader.getInteger());

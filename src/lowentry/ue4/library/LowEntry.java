@@ -13,6 +13,8 @@ import java.util.Map.Entry;
 
 import javax.xml.bind.DatatypeConverter;
 
+import lowentry.ue4.classes.ByteDataReader;
+import lowentry.ue4.classes.ByteDataWriter;
 import lowentry.ue4.classes.JsonArrayItem;
 import lowentry.ue4.classes.JsonObjectItem;
 import lowentry.ue4.classes.internal.CachedTime;
@@ -1335,6 +1337,31 @@ public class LowEntry
 			stringBuilder.append(filler.substring(0, (steps - overflow)));
 		}
 		return stringBuilder.toString();
+	}
+	
+
+	/**
+	 * Creates a new ByteDataReader.
+	 */
+	public static ByteDataReader readByteData(byte[] bytes)
+	{
+		return new ByteDataReader(bytes);
+	}
+	
+	/**
+	 * Creates a new ByteDataReader.
+	 */
+	public static ByteDataReader readByteData(byte[] bytes, int index, int length)
+	{
+		return new ByteDataReader(bytes, index, length);
+	}
+	
+	/**
+	 * Creates a new ByteDataReader.
+	 */
+	public static ByteDataWriter writeByteData()
+	{
+		return new ByteDataWriter();
 	}
 	
 	

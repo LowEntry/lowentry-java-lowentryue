@@ -37,146 +37,174 @@ public class ByteDataWriter
 	}
 	
 	
-	public void add(byte value)
+	public ByteDataWriter add(byte value)
 	{
 		addByte(value);
+		return this;
 	}
-	public void add(int value)
+	public ByteDataWriter add(int value)
 	{
 		addInteger(value);
+		return this;
 	}
-	public void add(long value)
+	public ByteDataWriter add(long value)
 	{
 		addLong(value);
+		return this;
 	}
-	public void add(float value)
+	public ByteDataWriter add(float value)
 	{
 		addFloat(value);
+		return this;
 	}
-	public void add(double value)
+	public ByteDataWriter add(double value)
 	{
 		addDouble(value);
+		return this;
 	}
-	public void add(boolean value)
+	public ByteDataWriter add(boolean value)
 	{
 		addBoolean(value);
+		return this;
 	}
-	public void add(String value)
+	public ByteDataWriter add(String value)
 	{
 		addStringUtf8(value);
+		return this;
 	}
 	
-	public void add(byte[] value)
+	public ByteDataWriter add(byte[] value)
 	{
 		addByteArray(value);
+		return this;
 	}
-	public void add(int[] value)
+	public ByteDataWriter add(int[] value)
 	{
 		addIntegerArray(value);
+		return this;
 	}
-	public void add(long[] value)
+	public ByteDataWriter add(long[] value)
 	{
 		addLongArray(value);
+		return this;
 	}
-	public void add(float[] value)
+	public ByteDataWriter add(float[] value)
 	{
 		addFloatArray(value);
+		return this;
 	}
-	public void add(double[] value)
+	public ByteDataWriter add(double[] value)
 	{
 		addDoubleArray(value);
+		return this;
 	}
-	public void add(boolean[] value)
+	public ByteDataWriter add(boolean[] value)
 	{
 		addBooleanArray(value);
+		return this;
 	}
-	public void add(String[] value)
+	public ByteDataWriter add(String[] value)
 	{
 		addStringUtf8Array(value);
+		return this;
 	}
 	
 	
-	public void addByte(byte value)
+	public ByteDataWriter addByte(byte value)
 	{
 		addRawBytes(value);
+		return this;
 	}
-	public void addInteger(int value)
+	public ByteDataWriter addInteger(int value)
 	{
 		addRawBytes(LowEntry.integerToBytes(value));
+		return this;
 	}
-	public void addLong(long value)
+	public ByteDataWriter addLong(long value)
 	{
 		addRawBytes(LowEntry.longToBytes(value));
+		return this;
 	}
-	public void addFloat(float value)
+	public ByteDataWriter addFloat(float value)
 	{
 		addRawBytes(LowEntry.floatToBytes(value));
+		return this;
 	}
-	public void addDouble(double value)
+	public ByteDataWriter addDouble(double value)
 	{
 		addRawBytes(LowEntry.doubleToBytes(value));
+		return this;
 	}
-	public void addBoolean(boolean value)
+	public ByteDataWriter addBoolean(boolean value)
 	{
 		addRawBytes(LowEntry.booleanToBytes(value));
+		return this;
 	}
-	public void addStringUtf8(String value)
+	public ByteDataWriter addStringUtf8(String value)
 	{
 		addByteArray(LowEntry.stringToBytesUtf8(value));
+		return this;
 	}
 	
 	
-	public void addByteArray(byte[] value)
+	public ByteDataWriter addByteArray(byte[] value)
 	{
 		addInteger(value.length);
 		addRawBytes(value);
+		return this;
 	}
-	public void addIntegerArray(int[] value)
+	public ByteDataWriter addIntegerArray(int[] value)
 	{
 		addInteger(value.length);
 		for(int v : value)
 		{
 			addInteger(v);
 		}
+		return this;
 	}
-	public void addLongArray(long[] value)
+	public ByteDataWriter addLongArray(long[] value)
 	{
 		addInteger(value.length);
 		for(long v : value)
 		{
 			addLong(v);
 		}
+		return this;
 	}
-	public void addFloatArray(float[] value)
+	public ByteDataWriter addFloatArray(float[] value)
 	{
 		addInteger(value.length);
 		for(float v : value)
 		{
 			addFloat(v);
 		}
+		return this;
 	}
-	public void addDoubleArray(double[] value)
+	public ByteDataWriter addDoubleArray(double[] value)
 	{
 		addInteger(value.length);
 		for(double v : value)
 		{
 			addDouble(v);
 		}
+		return this;
 	}
-	public void addBooleanArray(boolean[] value)
+	public ByteDataWriter addBooleanArray(boolean[] value)
 	{
 		addInteger(value.length);
 		for(boolean v : value)
 		{
 			addBoolean(v);
 		}
+		return this;
 	}
-	public void addStringUtf8Array(String[] value)
+	public ByteDataWriter addStringUtf8Array(String[] value)
 	{
 		addInteger(value.length);
 		for(String v : value)
 		{
 			addStringUtf8(v);
 		}
+		return this;
 	}
 }
