@@ -4,10 +4,10 @@ package lowentry.ue4.classes.sockets;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 
-import lowentry.pyronet.jawnae.pyronet.PyroClient;
-import lowentry.pyronet.jawnae.pyronet.events.PyroClientListener;
 import lowentry.ue4.classes.sockets.SocketConnection.InternalFunctionCall;
 import lowentry.ue4.classes.sockets.SocketConnection.InternalLatentFunctionCall;
+import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroClient;
+import lowentry.ue4.libs.pyronet.jawnae.pyronet.events.PyroClientListener;
 
 
 public class SocketConnectionHandler implements PyroClientListener

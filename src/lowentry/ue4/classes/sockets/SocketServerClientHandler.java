@@ -5,8 +5,8 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.HashMap;
 
-import lowentry.pyronet.jawnae.pyronet.PyroClient;
-import lowentry.pyronet.jawnae.pyronet.events.PyroClientListener;
+import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroClient;
+import lowentry.ue4.libs.pyronet.jawnae.pyronet.events.PyroClientListener;
 
 
 public class SocketServerClientHandler implements PyroClientListener

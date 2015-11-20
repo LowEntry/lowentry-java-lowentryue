@@ -1,7 +1,7 @@
 package lowentry.ue4.classes;
 
 
-import lowentry.jackson.databind.JsonNode;
+import lowentry.ue4.libs.jackson.databind.JsonNode;
 
 
 public class JsonObjectItem
