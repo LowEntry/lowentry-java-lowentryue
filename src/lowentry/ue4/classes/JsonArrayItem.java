@@ -1,7 +1,7 @@
 package lowentry.ue4.classes;
 
 
-import com.fasterxml.jackson.databind.JsonNode;
+import lowentry.jackson.databind.JsonNode;
 
 
 public class JsonArrayItem

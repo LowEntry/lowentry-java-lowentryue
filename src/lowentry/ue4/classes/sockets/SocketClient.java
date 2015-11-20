@@ -5,9 +5,9 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.ByteBuffer;
 
-import pyronet.jawnae.pyronet.PyroClient;
-import pyronet.jawnae.pyronet.PyroException;
-import pyronet.jawnae.pyronet.PyroSelector;
+import lowentry.pyronet.jawnae.pyronet.PyroClient;
+import lowentry.pyronet.jawnae.pyronet.PyroException;
+import lowentry.pyronet.jawnae.pyronet.PyroSelector;
 
 
 public class SocketClient

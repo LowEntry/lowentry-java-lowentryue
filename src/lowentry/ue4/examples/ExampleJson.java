@@ -3,11 +3,10 @@ package lowentry.ue4.examples;
 
 import java.util.HashMap;
 
+import lowentry.jackson.databind.JsonNode;
 import lowentry.ue4.classes.JsonArrayItem;
 import lowentry.ue4.classes.JsonObjectItem;
 import lowentry.ue4.library.LowEntry;
-
-import com.fasterxml.jackson.databind.JsonNode;
 
 
 public class ExampleJson

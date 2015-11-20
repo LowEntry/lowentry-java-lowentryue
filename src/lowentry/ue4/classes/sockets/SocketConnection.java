@@ -8,10 +8,10 @@ import java.util.Iterator;
 import java.util.LinkedList;
 import java.util.Map.Entry;
 
+import lowentry.pyronet.jawnae.pyronet.PyroClient;
+import lowentry.pyronet.jawnae.pyronet.PyroException;
+import lowentry.pyronet.jawnae.pyronet.PyroSelector;
 import lowentry.ue4.classes.internal.CachedTime;
-import pyronet.jawnae.pyronet.PyroClient;
-import pyronet.jawnae.pyronet.PyroException;
-import pyronet.jawnae.pyronet.PyroSelector;
 
 
 public class SocketConnection

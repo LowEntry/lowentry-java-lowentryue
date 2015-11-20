@@ -13,6 +13,5 @@
     <selectedElements exportClassFiles="true" exportJavaFiles="true" exportOutputFolder="false">
         <javaElement handleIdentifier="=\[Java\] UE4 - Low Entry UE4/src"/>
         <javaElement handleIdentifier="=\[Java\] UE4 - Low Entry UE4/libs_src"/>
-        <folder path="/[Java] UE4 - Low Entry UE4/com"/>
     </selectedElements>
 </jardesc>
