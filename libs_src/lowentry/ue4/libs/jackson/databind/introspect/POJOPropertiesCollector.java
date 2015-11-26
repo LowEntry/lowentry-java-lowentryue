@@ -1,9 +1,22 @@
 package lowentry.ue4.libs.jackson.databind.introspect;
 
 import java.lang.reflect.Modifier;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashSet;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.LinkedList;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
 
-import lowentry.ue4.libs.jackson.databind.*;
+import lowentry.ue4.libs.jackson.databind.AnnotationIntrospector;
+import lowentry.ue4.libs.jackson.databind.JavaType;
+import lowentry.ue4.libs.jackson.databind.MapperFeature;
+import lowentry.ue4.libs.jackson.databind.PropertyName;
+import lowentry.ue4.libs.jackson.databind.PropertyNamingStrategy;
 import lowentry.ue4.libs.jackson.databind.cfg.HandlerInstantiator;
 import lowentry.ue4.libs.jackson.databind.cfg.MapperConfig;
 import lowentry.ue4.libs.jackson.databind.util.BeanUtil;
@@ -469,7 +482,7 @@ public class POJOPropertiesCollector
             impl = "";
         }
         PropertyName pn = _annotationIntrospector.findNameForDeserialization(param);
-        boolean expl = (pn != null && !pn.isEmpty());
+        boolean expl = ((pn != null) && !pn.isEmpty());
         if (!expl) {
             if (impl.isEmpty()) {
                 /* Important: if neither implicit nor explicit name, can not make use
@@ -521,7 +534,7 @@ public class POJOPropertiesCollector
             } else if (argCount == 1) { // setters
             	_addSetterMethod(m, ai);
             } else if (argCount == 2) { // any getter?
-                if (ai != null  && ai.hasAnySetterAnnotation(m)) {
+                if ((ai != null)  && ai.hasAnySetterAnnotation(m)) {
                     if (_anySetters == null) {
                         _anySetters = new LinkedList<AnnotatedMethod>();
                     }
@@ -587,7 +600,7 @@ public class POJOPropertiesCollector
                 implName = m.getName();
             }
             if (pn.isEmpty()) {
-                // !!! TODO: use PropertyName for implicit names too
+                // !!! aTODO: use PropertyName for implicit names too
                 pn = _propNameFromSimple(implName);
                 nameExplicit = false;
             }
@@ -623,7 +636,7 @@ public class POJOPropertiesCollector
                 implName = m.getName();
             }
             if (pn.isEmpty()) {
-                // !!! TODO: use PropertyName for implicit names too
+                // !!! aTODO: use PropertyName for implicit names too
                 pn = _propNameFromSimple(implName);
                 nameExplicit = false;
             }
@@ -823,7 +836,7 @@ public class POJOPropertiesCollector
                 }
             }
             final String simpleName;
-            if (rename != null && !fullName.hasSimpleName(rename)) {
+            if ((rename != null) && !fullName.hasSimpleName(rename)) {
                 prop = prop.withSimpleName(rename);
                 simpleName = rename;
             } else {
@@ -861,7 +874,7 @@ public class POJOPropertiesCollector
             // One trickier part (wrt [Issue#24] of JAXB annotations: wrapper that
             // indicates use of actual property... But hopefully has been taken care
             // of previously
-            if (wrapperName == null || !wrapperName.hasSimpleName()) {
+            if ((wrapperName == null) || !wrapperName.hasSimpleName()) {
                 continue;
             }
             if (!wrapperName.equals(prop.getFullName())) {
@@ -902,7 +915,7 @@ public class POJOPropertiesCollector
         return _property(name.getSimpleName());
     }
     
-    // !!! TODO: deprecate, require use of PropertyName
+    // !!! aTODO: deprecate, require use of PropertyName
     protected POJOPropertyBuilder _property(String implName)
     {
         POJOPropertyBuilder prop = _properties.get(implName);

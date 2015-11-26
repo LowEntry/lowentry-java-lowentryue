@@ -129,11 +129,14 @@ public class CollectionLikeType extends TypeBase
      */
     @Override
     public String containedTypeName(int index) {
-        if (index == 0) return "E";
+        if (index == 0)
+		{
+			return "E";
+		}
         return null;
     }
 
-    // TODO: should allow construction of instances that do refer
+    // aTODO: should allow construction of instances that do refer
     //  to parameterization, since it is NOT Collection
     @Override
     public Class<?> getParameterSource() {
@@ -191,9 +194,18 @@ public class CollectionLikeType extends TypeBase
     @Override
     public boolean equals(Object o)
     {
-        if (o == this) return true;
-        if (o == null) return false;
-        if (o.getClass() != getClass()) return false;
+        if (o == this)
+		{
+			return true;
+		}
+        if (o == null)
+		{
+			return false;
+		}
+        if (o.getClass() != getClass())
+		{
+			return false;
+		}
 
         CollectionLikeType other = (CollectionLikeType) o;
         return  (_class == other._class) && _elementType.equals(other._elementType);

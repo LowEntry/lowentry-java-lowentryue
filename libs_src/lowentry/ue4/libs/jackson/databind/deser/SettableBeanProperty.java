@@ -3,8 +3,15 @@ package lowentry.ue4.libs.jackson.databind.deser;
 import java.io.IOException;
 import java.lang.annotation.Annotation;
 
-import lowentry.ue4.libs.jackson.core.*;
-import lowentry.ue4.libs.jackson.databind.*;
+import lowentry.ue4.libs.jackson.core.JsonParser;
+import lowentry.ue4.libs.jackson.core.JsonToken;
+import lowentry.ue4.libs.jackson.databind.BeanProperty;
+import lowentry.ue4.libs.jackson.databind.DeserializationContext;
+import lowentry.ue4.libs.jackson.databind.JavaType;
+import lowentry.ue4.libs.jackson.databind.JsonDeserializer;
+import lowentry.ue4.libs.jackson.databind.JsonMappingException;
+import lowentry.ue4.libs.jackson.databind.PropertyMetadata;
+import lowentry.ue4.libs.jackson.databind.PropertyName;
 import lowentry.ue4.libs.jackson.databind.deser.impl.FailingDeserializer;
 import lowentry.ue4.libs.jackson.databind.deser.impl.NullProvider;
 import lowentry.ue4.libs.jackson.databind.introspect.AnnotatedMember;
@@ -102,14 +109,14 @@ public abstract class SettableBeanProperty
      * (see [JACKSON-235]), we will need name of reference for
      * later linking.
      *<p>
-     * TODO: should try to make immutable.
+     * aTODO: should try to make immutable.
      */
     protected String _managedReferenceName;
 
     /**
      * This is the information for object identity associated with the property.
      * <p>
-     * TODO: should try to make immutable.
+     * aTODO: should try to make immutable.
      */
     protected ObjectIdInfo _objectIdInfo;
 
@@ -118,7 +125,7 @@ public abstract class SettableBeanProperty
      * be included in the active view, if property is view-specific;
      * null otherwise.
      *<p>
-     * TODO: should try to make immutable.
+     * aTODO: should try to make immutable.
      */
     protected ViewMatcher _viewMatcher;
     
@@ -128,7 +135,7 @@ public abstract class SettableBeanProperty
      * is arbitrary, but once indexes are assigned they are not
      * changed.
      *<p>
-     * TODO: should try to make immutable if at all possible
+     * aTODO: should try to make immutable if at all possible
      */
     protected int _propertyIndex = -1;
 

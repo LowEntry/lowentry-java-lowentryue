@@ -120,7 +120,7 @@ public final class PropertyValueBuffer
                     return idProp.setAndReturn(bean, _idValue);
                 }
             } else {
-                // TODO: is this an error case?
+                // aTODO: is this an error case?
                 throw ctxt.mappingException("No _idValue when handleIdValue called, on instance of "
                         +bean.getClass().getName());
             }

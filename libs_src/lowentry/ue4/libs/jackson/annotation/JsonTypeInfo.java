@@ -1,6 +1,9 @@
 package lowentry.ue4.libs.jackson.annotation;
 
-import java.lang.annotation.*;
+import java.lang.annotation.ElementType;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+import java.lang.annotation.Target;
 
 /**
  * Annotation used for configuring details of if and how type information is
@@ -255,7 +258,7 @@ public @interface JsonTypeInfo
      *   behavior
      * </ul>
      *<p>
-     * TODO: change default value to be {@link JsonTypeInfo}.class in 2.6
+     * aTODO: change default value to be {@link JsonTypeInfo}.class in 2.6
      */
     public Class<?> defaultImpl() default None.class;
 

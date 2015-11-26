@@ -10,8 +10,19 @@ import lowentry.ue4.libs.jackson.annotation.JsonInclude;
 import lowentry.ue4.libs.jackson.core.JsonGenerator;
 import lowentry.ue4.libs.jackson.core.SerializableString;
 import lowentry.ue4.libs.jackson.core.io.SerializedString;
-import lowentry.ue4.libs.jackson.databind.*;
-import lowentry.ue4.libs.jackson.databind.introspect.*;
+import lowentry.ue4.libs.jackson.databind.BeanProperty;
+import lowentry.ue4.libs.jackson.databind.JavaType;
+import lowentry.ue4.libs.jackson.databind.JsonMappingException;
+import lowentry.ue4.libs.jackson.databind.JsonNode;
+import lowentry.ue4.libs.jackson.databind.JsonSerializer;
+import lowentry.ue4.libs.jackson.databind.PropertyMetadata;
+import lowentry.ue4.libs.jackson.databind.PropertyName;
+import lowentry.ue4.libs.jackson.databind.SerializationFeature;
+import lowentry.ue4.libs.jackson.databind.SerializerProvider;
+import lowentry.ue4.libs.jackson.databind.introspect.AnnotatedField;
+import lowentry.ue4.libs.jackson.databind.introspect.AnnotatedMember;
+import lowentry.ue4.libs.jackson.databind.introspect.AnnotatedMethod;
+import lowentry.ue4.libs.jackson.databind.introspect.BeanPropertyDefinition;
 import lowentry.ue4.libs.jackson.databind.jsonFormatVisitors.JsonObjectFormatVisitor;
 import lowentry.ue4.libs.jackson.databind.jsonschema.SchemaAware;
 import lowentry.ue4.libs.jackson.databind.jsontype.TypeSerializer;
@@ -335,7 +346,7 @@ public class BeanPropertyWriter extends PropertyWriter
      */
     public void assignSerializer(JsonSerializer<Object> ser) {
         // may need to disable check in future?
-        if (_serializer != null && _serializer != ser) {
+        if ((_serializer != null) && (_serializer != ser)) {
             throw new IllegalStateException("Can not override serializer");
         }
         _serializer = ser;
@@ -348,7 +359,7 @@ public class BeanPropertyWriter extends PropertyWriter
      */
     public void assignNullSerializer(JsonSerializer<Object> nullSer) {
         // may need to disable check in future?
-        if (_nullSerializer != null && _nullSerializer != nullSer) {
+        if ((_nullSerializer != null) && (_nullSerializer != nullSer)) {
             throw new IllegalStateException("Can not override null serializer");
         }
         _nullSerializer = nullSer;
@@ -381,7 +392,7 @@ public class BeanPropertyWriter extends PropertyWriter
     @Override public String getName() { return _name.getValue(); }
 
     // Note: also part of 'PropertyWriter'
-    @Override public PropertyName getFullName() { // !!! TODO: impl properly
+    @Override public PropertyName getFullName() { // !!! aTODO: impl properly
         return new PropertyName(_name.getValue());
     }
     
@@ -412,7 +423,7 @@ public class BeanPropertyWriter extends PropertyWriter
     /**
      * Note: will be defined in {@link BeanProperty}; as of now is not yet.
      *<p>
-     * TODO: move to {@link BeanProperty} in near future, once all standard
+     * aTODO: move to {@link BeanProperty} in near future, once all standard
      * implementations define it.
      * 
      * @since 2.5

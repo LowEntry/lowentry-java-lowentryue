@@ -134,13 +134,13 @@ public class MapProperty extends PropertyWriter
     public void depositSchemaProperty(JsonObjectFormatVisitor objectVisitor)
         throws JsonMappingException
     {
-        // !!! TODO
+        // !!! aTODO
     }
 
     @Override
     @Deprecated
     public void depositSchemaProperty(ObjectNode propertiesNode,
             SerializerProvider provider) throws JsonMappingException {
-        // !!! TODO
+        // !!! aTODO
     }
 }

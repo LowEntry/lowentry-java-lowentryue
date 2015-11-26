@@ -4,11 +4,24 @@ import java.util.HashMap;
 import java.util.concurrent.ConcurrentHashMap;
 
 import lowentry.ue4.libs.jackson.annotation.JsonFormat;
-import lowentry.ue4.libs.jackson.databind.*;
+import lowentry.ue4.libs.jackson.databind.AnnotationIntrospector;
+import lowentry.ue4.libs.jackson.databind.BeanDescription;
+import lowentry.ue4.libs.jackson.databind.DeserializationConfig;
+import lowentry.ue4.libs.jackson.databind.DeserializationContext;
+import lowentry.ue4.libs.jackson.databind.JavaType;
+import lowentry.ue4.libs.jackson.databind.JsonDeserializer;
+import lowentry.ue4.libs.jackson.databind.JsonMappingException;
+import lowentry.ue4.libs.jackson.databind.JsonNode;
+import lowentry.ue4.libs.jackson.databind.KeyDeserializer;
+import lowentry.ue4.libs.jackson.databind.ObjectMapper;
 import lowentry.ue4.libs.jackson.databind.deser.impl.NoClassDefFoundDeserializer;
 import lowentry.ue4.libs.jackson.databind.deser.std.StdDelegatingDeserializer;
 import lowentry.ue4.libs.jackson.databind.introspect.Annotated;
-import lowentry.ue4.libs.jackson.databind.type.*;
+import lowentry.ue4.libs.jackson.databind.type.ArrayType;
+import lowentry.ue4.libs.jackson.databind.type.CollectionLikeType;
+import lowentry.ue4.libs.jackson.databind.type.CollectionType;
+import lowentry.ue4.libs.jackson.databind.type.MapLikeType;
+import lowentry.ue4.libs.jackson.databind.type.MapType;
 import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
 import lowentry.ue4.libs.jackson.databind.util.Converter;
 
@@ -68,7 +81,7 @@ public final class DeserializerCache
     Object writeReplace() {
         // instead of making this transient, just clear it:
         _incompleteDeserializers.clear();
-        // TODO: clear out "cheap" cached deserializers?
+        // aTODO: clear out "cheap" cached deserializers?
         return this;
     }
     
@@ -245,7 +258,7 @@ public final class DeserializerCache
                 return _createAndCache2(ctxt, factory, type);
             } finally {
                 // also: any deserializers that have been created are complete by now
-                if (count == 0 && _incompleteDeserializers.size() > 0) {
+                if ((count == 0) && (_incompleteDeserializers.size() > 0)) {
                     _incompleteDeserializers.clear();
                 }
             }
@@ -348,7 +361,7 @@ public final class DeserializerCache
         // We may also have a Builder type to consider...
         Class<?> builder = beanDesc.findPOJOBuilder();
         if (builder != null) {
-            return (JsonDeserializer<Object>) factory.createBuilderBasedDeserializer(
+            return factory.createBuilderBasedDeserializer(
             		ctxt, type, beanDesc, builder);
         }
 
@@ -394,7 +407,7 @@ public final class DeserializerCache
                  *   reasons. So do it here.
                  */
                 JsonFormat.Value format = beanDesc.findExpectedFormat(null);
-                if (format == null || format.getShape() != JsonFormat.Shape.OBJECT) {
+                if ((format == null) || (format.getShape() != JsonFormat.Shape.OBJECT)) {
                     CollectionLikeType clt = (CollectionLikeType) type;
                     if (clt.isTrueCollectionType()) {
                         return factory.createCollectionDeserializer(ctxt, (CollectionType) clt, beanDesc);
@@ -442,7 +455,7 @@ public final class DeserializerCache
             return deser;
         }
         JavaType delegateType = conv.getInputType(ctxt.getTypeFactory());
-        return (JsonDeserializer<Object>) new StdDelegatingDeserializer<Object>(conv, delegateType, deser);
+        return new StdDelegatingDeserializer<Object>(conv, delegateType, deser);
     }
 
     protected Converter<Object,Object> findConverter(DeserializationContext ctxt,
@@ -505,7 +518,7 @@ public final class DeserializerCache
              *   (not 100% why or how, but this does seem to get called more than once, which
              *   is not good: for now, let's just avoid errors)
              */
-            if (keyType != null && keyType.getValueHandler() == null) {
+            if ((keyType != null) && (keyType.getValueHandler() == null)) {
                 Object kdDef = intr.findKeyDeserializer(a);
                 if (kdDef != null) {
                     KeyDeserializer kd = ctxt.keyDeserializerInstance(a, kdDef);
@@ -532,7 +545,7 @@ public final class DeserializerCache
                 if (cdDef != null) {
                     JsonDeserializer<?> cd = null;
                     if (cdDef instanceof JsonDeserializer<?>) {
-                        cdDef = (JsonDeserializer<?>) cdDef;
+                        //cdDef = cdDef;
                     } else {
                         Class<?> cdClass = _verifyAsClass(cdDef, "findContentDeserializer", JsonDeserializer.None.class);
                         if (cdClass != null) {
@@ -577,7 +590,7 @@ public final class DeserializerCache
             throw new IllegalStateException("AnnotationIntrospector."+methodName+"() returned value of type "+src.getClass().getName()+": expected type JsonSerializer or Class<JsonSerializer> instead");
         }
         Class<?> cls = (Class<?>) src;
-        if (cls == noneClass || ClassUtil.isBogusClass(cls)) {
+        if ((cls == noneClass) || ClassUtil.isBogusClass(cls)) {
             return null;
         }
         return cls;

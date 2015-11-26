@@ -204,7 +204,7 @@ public class JsonFactory
      * Alternative to the basic symbol table, some stream-based
      * parsers use different name canonicalization method.
      *<p>
-     * TODO: should clean up this; looks messy having 2 alternatives
+     * aTODO: should clean up this; looks messy having 2 alternatives
      * with not very clear differences.
      */
     protected final transient BytesToNameCanonicalizer _rootByteSymbols = BytesToNameCanonicalizer.createRoot();

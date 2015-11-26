@@ -149,7 +149,7 @@ public abstract class JavaType
         _assertSubclass(subclass, _class);
         JavaType result = _narrow(subclass);
 
-        // TODO: these checks should NOT actually be needed; above should suffice:
+        // aTODO: these checks should NOT actually be needed; above should suffice:
         if (_valueHandler != result.<Object>getValueHandler()) {
             result = result.withValueHandler(_valueHandler);
         }
@@ -170,7 +170,7 @@ public abstract class JavaType
             return this;
         }
         JavaType result = _narrow(subclass);
-        // TODO: these checks should NOT actually be needed; above should suffice:
+        // aTODO: these checks should NOT actually be needed; above should suffice:
         if (_valueHandler != result.<Object>getValueHandler()) {
             result = result.withValueHandler(_valueHandler);
         }

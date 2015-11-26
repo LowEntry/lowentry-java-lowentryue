@@ -5,7 +5,9 @@ import java.text.FieldPosition;
 import java.text.ParseException;
 import java.text.ParsePosition;
 import java.text.SimpleDateFormat;
-import java.util.*;
+import java.util.Date;
+import java.util.Locale;
+import java.util.TimeZone;
 
 import lowentry.ue4.libs.jackson.core.io.NumberInput;
 
@@ -19,7 +21,7 @@ import lowentry.ue4.libs.jackson.core.io.NumberInput;
 public class StdDateFormat
     extends DateFormat
 {
-    /* TODO !!! 24-Nov-2009, tatu: Need to rewrite this class:
+    /* aTODO !!! 24-Nov-2009, tatu: Need to rewrite this class:
      * JDK date parsing is awfully brittle, and ISO-8601 is quite
      * permissive. The two don't mix, need to write a better one.
      */
@@ -290,16 +292,16 @@ public class StdDateFormat
         int i = dateStr.length();
         while (--i >= 0) {
             char ch = dateStr.charAt(i);
-            if (ch < '0' || ch > '9') {
+            if ((ch < '0') || (ch > '9')) {
                 // 07-Aug-2013, tatu: And #267 points out that negative numbers should also work
-                if (i > 0 || ch != '-') {
+                if ((i > 0) || (ch != '-')) {
                     break;
                 }
             }
         }
         if (i < 0) { // all digits
             // let's just assume negative numbers are fine (can't be RFC-1123 anyway); check length for positive
-            if (dateStr.charAt(0) == '-' || NumberInput.inLongRange(dateStr, false)) {
+            if ((dateStr.charAt(0) == '-') || NumberInput.inLongRange(dateStr, false)) {
                 return new Date(Long.parseLong(dateStr));
             }
         }
@@ -346,10 +348,10 @@ public class StdDateFormat
      */
     protected boolean looksLikeISO8601(String dateStr)
     {
-        if (dateStr.length() >= 5
+        if ((dateStr.length() >= 5)
             && Character.isDigit(dateStr.charAt(0))
             && Character.isDigit(dateStr.charAt(3))
-            && dateStr.charAt(4) == '-'
+            && (dateStr.charAt(4) == '-')
             ) {
             return true;
         }
@@ -371,7 +373,7 @@ public class StdDateFormat
         DateFormat df;
 
         // [JACKSON-200]: need to support "plain" date...
-        if (len <= 10 && Character.isDigit(c)) {
+        if ((len <= 10) && Character.isDigit(c)) {
             df = _formatPlain;
             if (df == null) {
                 df = _formatPlain = _cloneFormat(DATE_FORMAT_PLAIN, DATE_FORMAT_STR_PLAIN, _timezone, _locale);
@@ -396,7 +398,7 @@ public class StdDateFormat
                     StringBuilder sb = new StringBuilder(dateStr);
                     sb.delete(len-3, len-2);
                     dateStr = sb.toString();
-                } else if (c == '+' || c == '-') { // missing minutes
+                } else if ((c == '+') || (c == '-')) { // missing minutes
                     // let's just append '00'
                     dateStr += "00";
                 }
@@ -470,11 +472,20 @@ public class StdDateFormat
         int len = str.length();
         if (len >= 6) {
             char c = str.charAt(len-6);
-            if (c == '+' || c == '-') return true;
+            if ((c == '+') || (c == '-'))
+			{
+				return true;
+			}
             c = str.charAt(len-5);
-            if (c == '+' || c == '-') return true;
+            if ((c == '+') || (c == '-'))
+			{
+				return true;
+			}
             c = str.charAt(len-3);
-            if (c == '+' || c == '-') return true;
+            if ((c == '+') || (c == '-'))
+			{
+				return true;
+			}
         }
         return false;
     }

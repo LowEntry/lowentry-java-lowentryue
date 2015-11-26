@@ -114,7 +114,7 @@ public class JsonPointer
     public static JsonPointer compile(String input) throws IllegalArgumentException
     {
         // First quick checks for well-known 'empty' pointer
-        if ((input == null) || input.length() == 0) {
+        if ((input == null) || (input.length() == 0)) {
             return EMPTY;
         }
         // And then quick validity check:
@@ -138,7 +138,7 @@ public class JsonPointer
      * 
      * @return Constructed path instance
      */
-    /* TODO!
+    /* aTODO!
     public static JsonPointer fromSegment(String... segments)
     {
         if (segments.length == 0) {
@@ -208,7 +208,7 @@ public class JsonPointer
     }
     
     public JsonPointer matchProperty(String name) {
-        if (_nextSegment == null || !_matchingPropertyName.equals(name)) {
+        if ((_nextSegment == null) || !_matchingPropertyName.equals(name)) {
             return null;
         }
         return _nextSegment;
@@ -264,9 +264,18 @@ public class JsonPointer
     @Override public int hashCode() { return _asString.hashCode(); }
 
     @Override public boolean equals(Object o) {
-        if (o == this) return true;
-        if (o == null) return false;
-        if (!(o instanceof JsonPointer)) return false;
+        if (o == this)
+		{
+			return true;
+		}
+        if (o == null)
+		{
+			return false;
+		}
+        if (!(o instanceof JsonPointer))
+		{
+			return false;
+		}
         return _asString.equals(((JsonPointer) o)._asString);
     }
     
@@ -280,20 +289,20 @@ public class JsonPointer
         final int len = str.length();
         // [core#133]: beware of super long indexes; assume we never
         // have arrays over 2 billion entries so ints are fine.
-        if (len == 0 || len > 10) {
+        if ((len == 0) || (len > 10)) {
             return -1;
         }
         // [core#176]: no leading zeroes allowed
         char c = str.charAt(0);
         if (c <= '0') {
-            return (len == 1 && c == '0') ? 0 : -1;
+            return ((len == 1) && (c == '0')) ? 0 : -1;
         }
         if (c > '9') {
             return -1;
         }
         for (int i = 1; i < len; ++i) {
             c = str.charAt(i);
-            if (c > '9' || c < '0') {
+            if ((c > '9') || (c < '0')) {
                 return -1;
             }
         }
@@ -318,7 +327,7 @@ public class JsonPointer
             }
             ++i;
             // quoting is different; offline this case
-            if (c == '~' && i < end) { // possibly, quote
+            if ((c == '~') && (i < end)) { // possibly, quote
                 return _parseQuotedTail(input, i);
             }
             // otherwise, loop on
@@ -348,7 +357,7 @@ public class JsonPointer
                         _parseTail(input.substring(i)));
             }
             ++i;
-            if (c == '~' && i < end) {
+            if ((c == '~') && (i < end)) {
                 _appendEscape(sb, input.charAt(i++));
                 continue;
             }

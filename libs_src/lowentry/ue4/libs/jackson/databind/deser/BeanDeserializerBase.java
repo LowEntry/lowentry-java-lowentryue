@@ -873,7 +873,7 @@ public abstract class BeanDeserializerBase
 
     public SettableBeanProperty findProperty(PropertyName propertyName)
     {
-        // TODO: start matching full name?
+        // aTODO: start matching full name?
         return findProperty(propertyName.getSimpleName());
     }
     
@@ -1275,7 +1275,7 @@ public abstract class BeanDeserializerBase
             return deserializeFromObjectId(jp, ctxt);
         }
 
-        // TODO: maybe add support for ValueInstantiator, embedded?
+        // aTODO: maybe add support for ValueInstantiator, embedded?
         
         return jp.getEmbeddedObject();
     }

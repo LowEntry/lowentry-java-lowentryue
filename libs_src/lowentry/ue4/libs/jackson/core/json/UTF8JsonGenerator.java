@@ -1,12 +1,20 @@
 package lowentry.ue4.libs.jackson.core.json;
 
-import java.io.*;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 
-import lowentry.ue4.libs.jackson.core.*;
-import lowentry.ue4.libs.jackson.core.JsonGenerator.Feature;
-import lowentry.ue4.libs.jackson.core.io.*;
+import lowentry.ue4.libs.jackson.core.Base64Variant;
+import lowentry.ue4.libs.jackson.core.JsonGenerationException;
+import lowentry.ue4.libs.jackson.core.JsonStreamContext;
+import lowentry.ue4.libs.jackson.core.ObjectCodec;
+import lowentry.ue4.libs.jackson.core.SerializableString;
+import lowentry.ue4.libs.jackson.core.io.CharTypes;
+import lowentry.ue4.libs.jackson.core.io.CharacterEscapes;
+import lowentry.ue4.libs.jackson.core.io.IOContext;
+import lowentry.ue4.libs.jackson.core.io.NumberOutput;
 
 public class UTF8JsonGenerator
     extends JsonGeneratorImpl
@@ -623,7 +631,7 @@ public class UTF8JsonGenerator
         while (offset < len) {
             inner_loop:
             while (true) {
-                int ch = (int) cbuf[offset];
+                int ch = cbuf[offset];
                 if (ch > 0x7F) {
                     break inner_loop;
                 }
@@ -674,11 +682,11 @@ public class UTF8JsonGenerator
         while (offset < len) {
             inner_loop:
             while (true) {
-                int ch = (int) cbuf[offset];
+                int ch = cbuf[offset];
                 if (ch >= 0x80) {
                     break inner_loop;
                 }
-                // !!! TODO: fast(er) writes (roll input, output checks in one)
+                // !!! aTODO: fast(er) writes (roll input, output checks in one)
                 if (_outputTail >= end) {
                     _flushBuffer();
                 }
@@ -1056,7 +1064,7 @@ public class UTF8JsonGenerator
          *   scopes.
          */
         // First: let's see that we still have buffers...
-        if (_outputBuffer != null
+        if ((_outputBuffer != null)
             && isEnabled(Feature.AUTO_CLOSE_JSON_CONTENT)) {
             while (true) {
                 JsonStreamContext ctxt = getOutputContext();
@@ -1093,7 +1101,7 @@ public class UTF8JsonGenerator
     protected void _releaseBuffers()
     {
         byte[] buf = _outputBuffer;
-        if (buf != null && _bufferRecyclable) {
+        if ((buf != null) && _bufferRecyclable) {
             _outputBuffer = null;
             _ioContext.releaseWriteEncodingBuffer(buf);
         }
@@ -1233,7 +1241,7 @@ public class UTF8JsonGenerator
         while (offset < len) {
             int ch = cbuf[offset];
             // note: here we know that (ch > 0x7F) will cover case of escaping non-ASCII too:
-            if (ch > 0x7F || escCodes[ch] != 0) {
+            if ((ch > 0x7F) || (escCodes[ch] != 0)) {
                 break;
             }
             outputBuffer[outputPtr++] = (byte) ch;
@@ -1262,7 +1270,7 @@ public class UTF8JsonGenerator
         throws IOException, JsonGenerationException
     {
         // Ok: caller guarantees buffer can have room; but that may require flushing:
-        if ((_outputTail +  6 * (end - offset)) > _outputEnd) {
+        if ((_outputTail +  (6 * (end - offset))) > _outputEnd) {
             _flushBuffer();
         }
 
@@ -1313,7 +1321,7 @@ public class UTF8JsonGenerator
         throws IOException, JsonGenerationException
     {
         // Ok: caller guarantees buffer can have room; but that may require flushing:
-        if ((_outputTail +  6 * (end - offset)) > _outputEnd) {
+        if ((_outputTail +  (6 * (end - offset))) > _outputEnd) {
             _flushBuffer();
         }
     
@@ -1369,7 +1377,7 @@ public class UTF8JsonGenerator
         throws IOException, JsonGenerationException
     {
         // Ok: caller guarantees buffer can have room; but that may require flushing:
-        if ((_outputTail +  6 * (end - offset)) > _outputEnd) {
+        if ((_outputTail +  (6 * (end - offset))) > _outputEnd) {
             _flushBuffer();
         }
         int outputPtr = _outputTail;
@@ -1453,7 +1461,7 @@ public class UTF8JsonGenerator
             outputPtr += len;
         }
         // but is the invariant still obeyed? If not, flush once more
-        if ((outputPtr +  6 * remainingChars) > outputEnd) {
+        if ((outputPtr +  (6 * remainingChars)) > outputEnd) {
             _flushBuffer();
             return _outputTail;
         }
@@ -1491,7 +1499,7 @@ public class UTF8JsonGenerator
         for (int ptr = offset, end = offset + len; ptr < end; ) {
             // 28-Feb-2011, tatu: escape codes just cover 7-bit range, so:
             int ch = utf8[ptr++];
-            if ((ch >= 0) && escCodes[ch] != 0) {
+            if ((ch >= 0) && (escCodes[ch] != 0)) {
                 _writeUTF8Segment2(utf8, offset, len);
                 return;
             }
@@ -1523,7 +1531,7 @@ public class UTF8JsonGenerator
         while (offset < len) {
             byte b = utf8[offset++];
             int ch = b;
-            if (ch < 0 || escCodes[ch] == 0) {
+            if ((ch < 0) || (escCodes[ch] == 0)) {
                 outputBuffer[outputPtr++] = b;
                 continue;
             }
@@ -1561,9 +1569,9 @@ public class UTF8JsonGenerator
                 _flushBuffer();
             }
             // First, mash 3 bytes into lsb of 32-bit int
-            int b24 = ((int) input[inputPtr++]) << 8;
-            b24 |= ((int) input[inputPtr++]) & 0xFF;
-            b24 = (b24 << 8) | (((int) input[inputPtr++]) & 0xFF);
+            int b24 = (input[inputPtr++]) << 8;
+            b24 |= (input[inputPtr++]) & 0xFF;
+            b24 = (b24 << 8) | ((input[inputPtr++]) & 0xFF);
             _outputTail = b64variant.encodeBase64Chunk(b24, _outputBuffer, _outputTail);
             if (--chunksBeforeLF <= 0) {
                 // note: must quote in JSON value
@@ -1579,9 +1587,9 @@ public class UTF8JsonGenerator
             if (_outputTail > safeOutputEnd) { // don't really need 6 bytes but...
                 _flushBuffer();
             }
-            int b24 = ((int) input[inputPtr++]) << 16;
+            int b24 = (input[inputPtr++]) << 16;
             if (inputLeft == 2) {
-                b24 |= (((int) input[inputPtr++]) & 0xFF) << 8;
+                b24 |= ((input[inputPtr++]) & 0xFF) << 8;
             }
             _outputTail = b64variant.encodeBase64Partial(b24, inputLeft, _outputBuffer, _outputTail);
         }
@@ -1612,9 +1620,9 @@ public class UTF8JsonGenerator
             if (_outputTail > safeOutputEnd) { // need to flush
                 _flushBuffer();
             }
-            int b24 = ((int) readBuffer[inputPtr++]) << 8;
-            b24 |= ((int) readBuffer[inputPtr++]) & 0xFF;
-            b24 = (b24 << 8) | (((int) readBuffer[inputPtr++]) & 0xFF);
+            int b24 = (readBuffer[inputPtr++]) << 8;
+            b24 |= (readBuffer[inputPtr++]) & 0xFF;
+            b24 = (b24 << 8) | ((readBuffer[inputPtr++]) & 0xFF);
             bytesLeft -= 3;
             _outputTail = b64variant.encodeBase64Chunk(b24, _outputBuffer, _outputTail);
             if (--chunksBeforeLF <= 0) {
@@ -1632,10 +1640,10 @@ public class UTF8JsonGenerator
                 if (_outputTail > safeOutputEnd) { // don't really need 6 bytes but...
                     _flushBuffer();
                 }
-                int b24 = ((int) readBuffer[inputPtr++]) << 16;
+                int b24 = (readBuffer[inputPtr++]) << 16;
                 int amount;
                 if (inputPtr < inputEnd) {
-                    b24 |= (((int) readBuffer[inputPtr]) & 0xFF) << 8;
+                    b24 |= ((readBuffer[inputPtr]) & 0xFF) << 8;
                     amount = 2;
                 } else {
                     amount = 1;
@@ -1675,9 +1683,9 @@ public class UTF8JsonGenerator
                 _flushBuffer();
             }
             // First, mash 3 bytes into lsb of 32-bit int
-            int b24 = ((int) readBuffer[inputPtr++]) << 8;
-            b24 |= ((int) readBuffer[inputPtr++]) & 0xFF;
-            b24 = (b24 << 8) | (((int) readBuffer[inputPtr++]) & 0xFF);
+            int b24 = (readBuffer[inputPtr++]) << 8;
+            b24 |= (readBuffer[inputPtr++]) & 0xFF;
+            b24 = (b24 << 8) | ((readBuffer[inputPtr++]) & 0xFF);
             bytesDone += 3;
             _outputTail = b64variant.encodeBase64Chunk(b24, _outputBuffer, _outputTail);
             if (--chunksBeforeLF <= 0) {
@@ -1692,10 +1700,10 @@ public class UTF8JsonGenerator
             if (_outputTail > safeOutputEnd) { // don't really need 6 bytes but...
                 _flushBuffer();
             }
-            int b24 = ((int) readBuffer[inputPtr++]) << 16;
+            int b24 = (readBuffer[inputPtr++]) << 16;
             int amount = 1;
             if (inputPtr < inputEnd) {
-                b24 |= (((int) readBuffer[inputPtr]) & 0xFF) << 8;
+                b24 |= ((readBuffer[inputPtr]) & 0xFF) << 8;
                 amount = 2;
             }
             bytesDone += amount;
@@ -1749,7 +1757,7 @@ public class UTF8JsonGenerator
         if (ch >= SURR1_FIRST) {
             if (ch <= SURR2_LAST) { // yes, outside of BMP
                 // Do we have second part?
-                if (inputOffset >= inputLen || cbuf == null) { // nope... have to note down
+                if ((inputOffset >= inputLen) || (cbuf == null)) { // nope... have to note down
                     _reportError("Split surrogate on writeRaw() input (last character)");
                 }
                 _outputSurrogates(ch, cbuf[inputOffset]);
@@ -1789,7 +1797,7 @@ public class UTF8JsonGenerator
     private final int _outputMultiByteChar(int ch, int outputPtr) throws IOException
     {
         byte[] bbuf = _outputBuffer;
-        if (ch >= SURR1_FIRST && ch <= SURR2_LAST) { // yes, outside of BMP; add an escape
+        if ((ch >= SURR1_FIRST) && (ch <= SURR2_LAST)) { // yes, outside of BMP; add an escape
             bbuf[outputPtr++] = BYTE_BACKSLASH;
             bbuf[outputPtr++] = BYTE_u;
             

@@ -746,7 +746,7 @@ public class ReaderBasedJsonParser // final in 2.3, earlier
             }
             return null;
         }
-        // !!! TODO: optimize this case as well
+        // !!! aTODO: optimize this case as well
         return (nextToken() == JsonToken.VALUE_STRING) ? getText() : null;
     }
 
@@ -769,7 +769,7 @@ public class ReaderBasedJsonParser // final in 2.3, earlier
             }
             return defaultValue;
         }
-        // !!! TODO: optimize this case as well
+        // !!! aTODO: optimize this case as well
         return (nextToken() == JsonToken.VALUE_NUMBER_INT) ? getIntValue() : defaultValue;
     }
 
@@ -792,7 +792,7 @@ public class ReaderBasedJsonParser // final in 2.3, earlier
             }
             return defaultValue;
         }
-        // !!! TODO: optimize this case as well
+        // !!! aTODO: optimize this case as well
         return (nextToken() == JsonToken.VALUE_NUMBER_INT) ? getLongValue() : defaultValue;
     }
 

@@ -1,6 +1,6 @@
 package lowentry.ue4.libs.jackson.databind.type;
 
-import java.util.*;
+import java.util.Map;
 
 import lowentry.ue4.libs.jackson.databind.JavaType;
 
@@ -162,8 +162,14 @@ public class MapLikeType extends TypeBase
     
     @Override
     public JavaType containedType(int index) {
-        if (index == 0) return _keyType;
-        if (index == 1) return _valueType;
+        if (index == 0)
+		{
+			return _keyType;
+		}
+        if (index == 1)
+		{
+			return _valueType;
+		}
         return null;
     }
 
@@ -174,12 +180,18 @@ public class MapLikeType extends TypeBase
      */
     @Override
     public String containedTypeName(int index) {
-        if (index == 0) return "K";
-        if (index == 1) return "V";
+        if (index == 0)
+		{
+			return "K";
+		}
+        if (index == 1)
+		{
+			return "V";
+		}
         return null;
     }
 
-    // TODO: should allow construction of instances that do refer
+    // aTODO: should allow construction of instances that do refer
     //  to parameterization, since it is NOT Map
     @Override
     public Class<?> getParameterSource() {
@@ -244,9 +256,18 @@ public class MapLikeType extends TypeBase
     @Override
     public boolean equals(Object o)
     {
-        if (o == this) return true;
-        if (o == null) return false;
-        if (o.getClass() != getClass()) return false;
+        if (o == this)
+		{
+			return true;
+		}
+        if (o == null)
+		{
+			return false;
+		}
+        if (o.getClass() != getClass())
+		{
+			return false;
+		}
 
         MapLikeType other = (MapLikeType) o;
         return (_class == other._class)

@@ -1,12 +1,31 @@
 package lowentry.ue4.libs.jackson.databind.ser;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Iterator;
+import java.util.List;
 
 import lowentry.ue4.libs.jackson.annotation.ObjectIdGenerator;
 import lowentry.ue4.libs.jackson.annotation.ObjectIdGenerators;
-import lowentry.ue4.libs.jackson.databind.*;
+import lowentry.ue4.libs.jackson.databind.AnnotationIntrospector;
+import lowentry.ue4.libs.jackson.databind.BeanDescription;
+import lowentry.ue4.libs.jackson.databind.BeanProperty;
+import lowentry.ue4.libs.jackson.databind.JavaType;
+import lowentry.ue4.libs.jackson.databind.JsonMappingException;
+import lowentry.ue4.libs.jackson.databind.JsonSerializer;
+import lowentry.ue4.libs.jackson.databind.MapperFeature;
+import lowentry.ue4.libs.jackson.databind.PropertyMetadata;
+import lowentry.ue4.libs.jackson.databind.PropertyName;
+import lowentry.ue4.libs.jackson.databind.SerializationConfig;
+import lowentry.ue4.libs.jackson.databind.SerializerProvider;
 import lowentry.ue4.libs.jackson.databind.cfg.SerializerFactoryConfig;
-import lowentry.ue4.libs.jackson.databind.introspect.*;
+import lowentry.ue4.libs.jackson.databind.introspect.AnnotatedClass;
+import lowentry.ue4.libs.jackson.databind.introspect.AnnotatedMember;
+import lowentry.ue4.libs.jackson.databind.introspect.AnnotatedMethod;
+import lowentry.ue4.libs.jackson.databind.introspect.BeanPropertyDefinition;
+import lowentry.ue4.libs.jackson.databind.introspect.ObjectIdInfo;
 import lowentry.ue4.libs.jackson.databind.jsontype.NamedType;
 import lowentry.ue4.libs.jackson.databind.jsontype.TypeResolverBuilder;
 import lowentry.ue4.libs.jackson.databind.jsontype.TypeSerializer;
@@ -15,7 +34,7 @@ import lowentry.ue4.libs.jackson.databind.ser.impl.ObjectIdWriter;
 import lowentry.ue4.libs.jackson.databind.ser.impl.PropertyBasedObjectIdGenerator;
 import lowentry.ue4.libs.jackson.databind.ser.std.MapSerializer;
 import lowentry.ue4.libs.jackson.databind.ser.std.StdDelegatingSerializer;
-import lowentry.ue4.libs.jackson.databind.type.*;
+import lowentry.ue4.libs.jackson.databind.type.TypeBindings;
 import lowentry.ue4.libs.jackson.databind.util.ArrayBuilders;
 import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
 import lowentry.ue4.libs.jackson.databind.util.Converter;
@@ -160,7 +179,7 @@ public class BeanSerializerFactory
             ser = findSerializerFromAnnotation(prov, beanDesc.getClassInfo());
         }
         // [databind#731]: Should skip if nominally java.lang.Object
-        if (ser == null && !delegateType.isJavaLangObject()) {
+        if ((ser == null) && !delegateType.isJavaLangObject()) {
             ser = _createSerializer2(prov, delegateType, beanDesc, true);
         }
         return new StdDelegatingSerializer(conv, delegateType, ser);
@@ -395,11 +414,11 @@ public class BeanSerializerFactory
             // 23-Feb-2015, tatu: As per [#705], need to support custom serializers
             JsonSerializer<?> anySer = findSerializerFromAnnotation(prov, anyGetter);
             if (anySer == null) {
-                // TODO: support '@JsonIgnoreProperties' with any setter?
+                // aTODO: support '@JsonIgnoreProperties' with any setter?
                 anySer = MapSerializer.construct(/* ignored props*/ null, type, staticTyping,
                         typeSer, null, null, /*filterId*/ null);
             }
-            // TODO: can we find full PropertyName?
+            // aTODO: can we find full PropertyName?
             PropertyName name = new PropertyName(anyGetter.getName());
             BeanProperty.Std anyProp = new BeanProperty.Std(name, valueType, null,
                     beanDesc.getClassAnnotations(), anyGetter, PropertyMetadata.STD_OPTIONAL);
@@ -560,13 +579,13 @@ public class BeanSerializerFactory
             }
             // [JACKSON-235]: suppress writing of back references
             AnnotationIntrospector.ReferenceProperty refType = property.findReferenceType();
-            if (refType != null && refType.isBackReference()) {
+            if ((refType != null) && refType.isBackReference()) {
                 continue;
             }
             if (accessor instanceof AnnotatedMethod) {
-                result.add(_constructWriter(prov, property, typeBind, pb, staticTyping, (AnnotatedMethod) accessor));
+                result.add(_constructWriter(prov, property, typeBind, pb, staticTyping, accessor));
             } else {
-                result.add(_constructWriter(prov, property, typeBind, pb, staticTyping, (AnnotatedField) accessor));
+                result.add(_constructWriter(prov, property, typeBind, pb, staticTyping, accessor));
             }
         }
         return result;
@@ -588,7 +607,7 @@ public class BeanSerializerFactory
         AnnotationIntrospector intr = config.getAnnotationIntrospector();
         AnnotatedClass ac = beanDesc.getClassInfo();
         String[] ignored = intr.findPropertiesToIgnore(ac);
-        if (ignored != null && ignored.length > 0) {
+        if ((ignored != null) && (ignored.length > 0)) {
             HashSet<String> ignoredSet = ArrayBuilders.arrayToSet(ignored);
             Iterator<BeanPropertyWriter> it = props.iterator();
             while (it.hasNext()) {
@@ -631,7 +650,7 @@ public class BeanSerializerFactory
             }
         }
         // minor optimization: if no view info, include-by-default, can leave out filtering info altogether:
-        if (includeByDefault && viewsFound == 0) {
+        if (includeByDefault && (viewsFound == 0)) {
             return;
         }
         builder.setFilteredProperties(filtered);

@@ -1,7 +1,15 @@
 package lowentry.ue4.libs.jackson.databind.type;
 
-import java.util.*;
-import java.lang.reflect.*;
+import java.lang.reflect.GenericArrayType;
+import java.lang.reflect.ParameterizedType;
+import java.lang.reflect.Type;
+import java.lang.reflect.TypeVariable;
+import java.lang.reflect.WildcardType;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 import lowentry.ue4.libs.jackson.core.type.TypeReference;
 import lowentry.ue4.libs.jackson.databind.JavaType;
@@ -258,7 +266,10 @@ public final class TypeFactory
         if (expType == type.getParameterSource()) {
             // Direct type info; good since we can return it as is
             int count = type.containedTypeCount();
-            if (count == 0) return null;
+            if (count == 0)
+			{
+				return null;
+			}
             JavaType[] result = new JavaType[count];
             for (int i = 0; i < count; ++i) {
                 result[i] = type.containedType(i);
@@ -337,7 +348,7 @@ public final class TypeFactory
         if (raw1 == raw2) {
             return type1;
         }
-        // TODO: maybe try sub-classing, to retain generic types?
+        // aTODO: maybe try sub-classing, to retain generic types?
         if (raw1.isAssignableFrom(raw2)) {
             return type2;
         }
@@ -408,7 +419,7 @@ public final class TypeFactory
          * for now only call for simple types (i.e. not for arrays, map or collections).
          * Can be changed in future it necessary
          */
-        if (_modifiers != null && !resultType.isContainerType()) {
+        if ((_modifiers != null) && !resultType.isContainerType()) {
             for (TypeModifier mod : _modifiers) {
                 resultType = mod.modifyType(resultType, type, context, this);
             }
@@ -737,10 +748,22 @@ public final class TypeFactory
     protected JavaType _fromClass(Class<?> clz, TypeBindings context)
     {
         // Very first thing: small set of core types we know well:
-        if (clz == String.class) return CORE_TYPE_STRING;
-        if (clz == Boolean.TYPE) return CORE_TYPE_BOOL;
-        if (clz == Integer.TYPE) return CORE_TYPE_INT;
-        if (clz == Long.TYPE) return CORE_TYPE_LONG;
+        if (clz == String.class)
+		{
+			return CORE_TYPE_STRING;
+		}
+        if (clz == Boolean.TYPE)
+		{
+			return CORE_TYPE_BOOL;
+		}
+        if (clz == Integer.TYPE)
+		{
+			return CORE_TYPE_INT;
+		}
+        if (clz == Long.TYPE)
+		{
+			return CORE_TYPE_LONG;
+		}
         
         // Barring that, we may have recently constructed an instance:
         ClassKey key = new ClassKey(clz);
@@ -777,7 +800,7 @@ public final class TypeFactory
             if (Map.Entry.class.isAssignableFrom(clz)) {
                 JavaType[] pts = this.findTypeParameters(clz, Map.Entry.class);
                 JavaType kt, vt;
-                if (pts == null || pts.length != 2) {
+                if ((pts == null) || (pts.length != 2)) {
                     kt = vt = unknownType();
                 } else {
                     kt = pts[0];
@@ -973,7 +996,7 @@ public final class TypeFactory
     protected JavaType _resolveVariableViaSubTypes(HierarchicType leafType, String variableName, TypeBindings bindings)
     {
         // can't resolve raw types; possible to have as-of-yet-unbound types too:
-        if (leafType != null && leafType.isGeneric()) {
+        if ((leafType != null) && leafType.isGeneric()) {
             TypeVariable<?>[] typeVariables = leafType.getRawClass().getTypeParameters();
             for (int i = 0, len = typeVariables.length; i < len; ++i) {
                 TypeVariable<?> tv = typeVariables[i];

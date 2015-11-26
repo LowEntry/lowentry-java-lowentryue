@@ -142,7 +142,7 @@ public class BeanDeserializer
     {
         JsonToken t = p.getCurrentToken();
         // common case first
-        if (t == JsonToken.START_OBJECT) { // TODO: in 2.6, use 'p.hasTokenId()'
+        if (t == JsonToken.START_OBJECT) { // aTODO: in 2.6, use 'p.hasTokenId()'
             if (_vanillaProcessing) {
                 return vanillaDeserialize(p, ctxt, p.nextToken());
             }
@@ -290,7 +290,7 @@ public class BeanDeserializer
          *   but let's only do that if and when that becomes necessary.
          */
         if ((_objectIdReader != null) && _objectIdReader.maySerializeAsObject()) {
-            // TODO: in 2.6, use 'p.hasTokenId()'
+            // aTODO: in 2.6, use 'p.hasTokenId()'
             if ((p.getCurrentTokenId() == JsonTokenId.ID_FIELD_NAME)
                     && _objectIdReader.isValidReferencePropertyName(p.getCurrentName(), p)) {
                 return deserializeFromObjectId(p, ctxt);

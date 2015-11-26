@@ -3,9 +3,13 @@ package lowentry.ue4.libs.jackson.databind.jsontype.impl;
 import java.io.IOException;
 
 import lowentry.ue4.libs.jackson.annotation.JsonTypeInfo.As;
-import lowentry.ue4.libs.jackson.core.*;
+import lowentry.ue4.libs.jackson.core.JsonParser;
+import lowentry.ue4.libs.jackson.core.JsonToken;
 import lowentry.ue4.libs.jackson.core.util.JsonParserSequence;
-import lowentry.ue4.libs.jackson.databind.*;
+import lowentry.ue4.libs.jackson.databind.BeanProperty;
+import lowentry.ue4.libs.jackson.databind.DeserializationContext;
+import lowentry.ue4.libs.jackson.databind.JavaType;
+import lowentry.ue4.libs.jackson.databind.JsonDeserializer;
 import lowentry.ue4.libs.jackson.databind.jsontype.TypeDeserializer;
 import lowentry.ue4.libs.jackson.databind.jsontype.TypeIdResolver;
 import lowentry.ue4.libs.jackson.databind.util.TokenBuffer;
@@ -96,9 +100,9 @@ public class AsArrayTypeDeserializer
         if (_typeIdVisible
                 // 06-Oct-2014, tatu: To fix [databind#408], must distinguish between
                 //   internal and external properties
-                //  TODO: but does it need to be injected in external case? Why not?
+                //  aTODO: but does it need to be injected in external case? Why not?
                 && !_usesExternalId()
-                && jp.getCurrentToken() == JsonToken.START_OBJECT) {
+                && (jp.getCurrentToken() == JsonToken.START_OBJECT)) {
             // but what if there's nowhere to add it in? Error? Or skip? For now, skip.
             TokenBuffer tb = new TokenBuffer(null, false);
             tb.writeStartObject(); // recreate START_OBJECT
@@ -109,7 +113,7 @@ public class AsArrayTypeDeserializer
         }
         Object value = deser.deserialize(jp, ctxt);
         // And then need the closing END_ARRAY
-        if (hadStartArray && jp.nextToken() != JsonToken.END_ARRAY) {
+        if (hadStartArray && (jp.nextToken() != JsonToken.END_ARRAY)) {
             throw ctxt.wrongTokenException(jp, JsonToken.END_ARRAY,
                     "expected closing END_ARRAY after type information and deserialized value");
         }

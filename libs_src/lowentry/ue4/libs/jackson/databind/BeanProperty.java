@@ -188,7 +188,7 @@ public interface BeanProperty extends Named
 
         /**
          *<p>
-         * TODO: move to {@link BeanProperty} in near future, once all standard
+         * aTODO: move to {@link BeanProperty} in near future, once all standard
          * implementations define it.
          * 
          * @since 2.5

@@ -1216,7 +1216,7 @@ public class UTF8StreamJsonParser
             }
             return null;
         }
-        // !!! TODO: optimize this case as well
+        // !!! aTODO: optimize this case as well
         return (nextToken() == JsonToken.VALUE_STRING) ? getText() : null;
     }
 
@@ -1239,7 +1239,7 @@ public class UTF8StreamJsonParser
             }
             return defaultValue;
         }
-        // !!! TODO: optimize this case as well
+        // !!! aTODO: optimize this case as well
         return (nextToken() == JsonToken.VALUE_NUMBER_INT) ? getIntValue() : defaultValue;
     }
 
@@ -1262,7 +1262,7 @@ public class UTF8StreamJsonParser
             }
             return defaultValue;
         }
-        // !!! TODO: optimize this case as well
+        // !!! aTODO: optimize this case as well
         return (nextToken() == JsonToken.VALUE_NUMBER_INT) ? getLongValue() : defaultValue;
     }
 
@@ -1602,7 +1602,7 @@ public class UTF8StreamJsonParser
     {
         // caller had pushed it back, before calling; reset
         ++_inputPtr;
-        // TODO? Handle UTF-8 char decoding for error reporting
+        // aTODO? Handle UTF-8 char decoding for error reporting
         switch (ch) {
         case ' ':
         case '\t':
