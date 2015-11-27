@@ -295,6 +295,15 @@ public class LowEntry
 		{
 			return new byte[0];
 		}
+		if(arrays.length == 1)
+		{
+			byte[] array = arrays[0];
+			if(array == null)
+			{
+				return new byte[0];
+			}
+			return array;
+		}
 		int length = 0;
 		for(byte[] array : arrays)
 		{
@@ -329,6 +338,15 @@ public class LowEntry
 		if((arrays == null) || (arrays.size() <= 0))
 		{
 			return new byte[0];
+		}
+		if(arrays.size() == 1)
+		{
+			byte[] array = arrays.iterator().next();
+			if(array == null)
+			{
+				return new byte[0];
+			}
+			return array;
 		}
 		int length = 0;
 		for(byte[] array : arrays)
