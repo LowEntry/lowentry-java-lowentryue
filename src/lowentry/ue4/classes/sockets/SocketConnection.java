@@ -9,6 +9,7 @@ import java.util.LinkedList;
 import java.util.Map.Entry;
 
 import lowentry.ue4.classes.internal.CachedTime;
+import lowentry.ue4.library.LowEntry;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroClient;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroException;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroSelector;
@@ -417,6 +418,27 @@ public class SocketConnection
 	}
 	
 	
+	/**
+	 * Will enqueue the bytes to send them.
+	 */
+	public void sendMessage(final byte[]... bytes)
+	{
+		if(isDisconnecting)
+		{
+			return;
+		}
+		
+		if(bytes.length == 0)
+		{
+			return;
+		}
+		if(bytes.length == 1)
+		{
+			sendMessage(bytes[0]);
+			return;
+		}
+		sendMessage(LowEntry.mergeBytes(bytes));
+	}
 	/**
 	 * Will enqueue the bytes to send them.
 	 */
