@@ -149,12 +149,24 @@ public class ByteDataWriter
 	
 	public ByteDataWriter addByteArray(byte[] value)
 	{
+		if(value == null)
+		{
+			addInteger(0);
+			return this;
+		}
+		
 		addInteger(value.length);
 		addRawBytes(value);
 		return this;
 	}
 	public ByteDataWriter addIntegerArray(int[] value)
 	{
+		if(value == null)
+		{
+			addInteger(0);
+			return this;
+		}
+		
 		addInteger(value.length);
 		for(int v : value)
 		{
@@ -164,6 +176,12 @@ public class ByteDataWriter
 	}
 	public ByteDataWriter addLongArray(long[] value)
 	{
+		if(value == null)
+		{
+			addInteger(0);
+			return this;
+		}
+		
 		addInteger(value.length);
 		for(long v : value)
 		{
@@ -173,6 +191,12 @@ public class ByteDataWriter
 	}
 	public ByteDataWriter addFloatArray(float[] value)
 	{
+		if(value == null)
+		{
+			addInteger(0);
+			return this;
+		}
+		
 		addInteger(value.length);
 		for(float v : value)
 		{
@@ -182,6 +206,12 @@ public class ByteDataWriter
 	}
 	public ByteDataWriter addDoubleArray(double[] value)
 	{
+		if(value == null)
+		{
+			addInteger(0);
+			return this;
+		}
+		
 		addInteger(value.length);
 		for(double v : value)
 		{
@@ -191,6 +221,12 @@ public class ByteDataWriter
 	}
 	public ByteDataWriter addBooleanArray(boolean[] value)
 	{
+		if(value == null)
+		{
+			addInteger(0);
+			return this;
+		}
+		
 		addInteger(value.length);
 		for(boolean v : value)
 		{
@@ -200,6 +236,12 @@ public class ByteDataWriter
 	}
 	public ByteDataWriter addStringUtf8Array(String[] value)
 	{
+		if(value == null)
+		{
+			addInteger(0);
+			return this;
+		}
+		
 		addInteger(value.length);
 		for(String v : value)
 		{
