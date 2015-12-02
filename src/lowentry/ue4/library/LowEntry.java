@@ -3,6 +3,7 @@ package lowentry.ue4.library;
 
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
+import java.lang.reflect.Array;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.ArrayList;
@@ -1356,7 +1357,7 @@ public class LowEntry
 		return stringBuilder.toString();
 	}
 	
-
+	
 	/**
 	 * Creates a new ByteDataReader.
 	 */
@@ -1849,17 +1850,26 @@ public class LowEntry
 		return array;
 	}
 	/**
-	 * Might as well, for consistency.<br>
-	 * <br>
-	 * Note: Returns null if the given collection is null, since it is unable to create an empty array then.
+	 * Might as well, for consistency.
 	 */
-	@SuppressWarnings("unchecked")
-	public static <T> T[] toArray(Collection<?> collection)
+	public static String[] toStringArray(Collection<String> collection)
 	{
 		if(collection == null)
 		{
-			return null;
+			return new String[0];
 		}
-		return (T[]) collection.toArray();
+		return collection.toArray(new String[collection.size()]);
+	}
+	/**
+	 * Might as well, for consistency.
+	 */
+	@SuppressWarnings("unchecked")
+	public static <T> T[] toArray(Collection<? extends T> collection, Class<T> theClass)
+	{
+		if(collection == null)
+		{
+			return (T[]) Array.newInstance(theClass, 0);
+		}
+		return collection.toArray((T[]) Array.newInstance(theClass, collection.size()));
 	}
 }
