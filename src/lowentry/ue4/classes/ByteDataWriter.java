@@ -147,6 +147,10 @@ public class ByteDataWriter
 		{
 			addStringUtf8Array((Collection<String>) value);
 		}
+		else
+		{
+			addInteger(0);
+		}
 		
 		return this;
 	}
