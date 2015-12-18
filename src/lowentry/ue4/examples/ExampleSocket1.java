@@ -18,7 +18,7 @@ public class ExampleSocket1
 			public void clientConnected(final SocketServer server, final SocketClient client)
 			{
 				// this function is called when a client connects
-				System.out.println("ClientConnected: " + client);
+				System.out.println("[" + Thread.currentThread().getName() + "] ClientConnected: " + client);
 				client.sendMessage(LowEntry.stringToBytesUtf8("hello newly connected client!"));
 				
 				for(SocketClient c : server)
@@ -34,7 +34,7 @@ public class ExampleSocket1
 			public void clientDisconnected(final SocketServer server, final SocketClient client)
 			{
 				// this function is called after a client disconnects
-				System.out.println("ClientDisconnected: " + client);
+				System.out.println("[" + Thread.currentThread().getName() + "] ClientDisconnected: " + client);
 				
 				for(SocketClient c : server)
 				{
@@ -48,6 +48,7 @@ public class ExampleSocket1
 			{
 				// this function is called when you start receiving a message packet
 				// return true to start receiving the packet, return false to disconnect the client
+				System.out.println("[" + Thread.currentThread().getName() + "] Start Receiving Message");
 				return (bytes <= (10 * 1024)); // this will only allow packets of 10KB and less
 			}
 			
@@ -55,7 +56,7 @@ public class ExampleSocket1
 			public void receivedMessage(final SocketServer server, final SocketClient client, final byte[] bytes)
 			{
 				// this function is called when you have received a message packet
-				System.out.println("Received Message: \"" + LowEntry.bytesToStringUtf8(bytes) + "\"");
+				System.out.println("[" + Thread.currentThread().getName() + "] Received Message: \"" + LowEntry.bytesToStringUtf8(bytes) + "\"");
 			}
 			
 			
@@ -64,6 +65,7 @@ public class ExampleSocket1
 			{
 				// this function is called when you start receiving a function call packet
 				// return true to start receiving the packet, return false to disconnect the client
+				System.out.println("[" + Thread.currentThread().getName() + "] Start Receiving Function Call");
 				return (bytes <= (10 * 1024)); // this will only allow packets of 10KB and less
 			}
 			
@@ -71,7 +73,7 @@ public class ExampleSocket1
 			public byte[] receivedFunctionCall(final SocketServer server, final SocketClient client, final byte[] bytes)
 			{
 				// this function is called when you have received a function call packet
-				System.out.println("Received Function Call: \"" + LowEntry.bytesToStringUtf8(bytes) + "\"");
+				System.out.println("[" + Thread.currentThread().getName() + "] Received Function Call: \"" + LowEntry.bytesToStringUtf8(bytes) + "\"");
 				return null;
 			}
 			
@@ -81,6 +83,7 @@ public class ExampleSocket1
 			{
 				// this function is called when you start receiving a latent function call packet
 				// return true to start receiving the packet, return false to disconnect the client
+				System.out.println("[" + Thread.currentThread().getName() + "] Start Receiving Latent Function Call");
 				return (bytes <= (10 * 1024)); // this will only allow packets of 10KB and less
 			}
 			
@@ -88,7 +91,7 @@ public class ExampleSocket1
 			public void receivedLatentFunctionCall(final SocketServer server, final SocketClient client, final byte[] bytes, final LatentResponse response)
 			{
 				// this function is called when you have received a latent function call packet
-				System.out.println("Received Latent Function Call: \"" + LowEntry.bytesToStringUtf8(bytes) + "\"");
+				System.out.println("[" + Thread.currentThread().getName() + "] Received Latent Function Call: \"" + LowEntry.bytesToStringUtf8(bytes) + "\"");
 				response.done(null);
 			}
 		};

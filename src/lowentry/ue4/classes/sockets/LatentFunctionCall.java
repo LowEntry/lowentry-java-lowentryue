@@ -53,7 +53,7 @@ public class LatentFunctionCall
 			}
 			if(listener != null)
 			{
-				listener.canceled(socketConnection);
+				socketConnection.threadSafeCanceledLatentFunctionCall(listener);
 			}
 		}
 	}

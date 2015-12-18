@@ -9,7 +9,13 @@ import java.util.LinkedList;
 import java.util.Map.Entry;
 
 import lowentry.ue4.classes.internal.CachedTime;
+import lowentry.ue4.classes.sockets.SocketTasks.CanceledLatentFunctionCallListener;
+import lowentry.ue4.classes.sockets.SocketTasks.FailedFunctionCallListener;
+import lowentry.ue4.classes.sockets.SocketTasks.FailedLatentFunctionCallListener;
+import lowentry.ue4.classes.sockets.SocketTasks.ReceivedResponseFunctionCallListener;
+import lowentry.ue4.classes.sockets.SocketTasks.ReceivedResponseLatentFunctionCallListener;
 import lowentry.ue4.library.LowEntry;
+import lowentry.ue4.libs.pyronet.craterstudio.util.concur.SimpleBlockingQueue;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroClient;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroException;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroSelector;
@@ -49,6 +55,8 @@ public class SocketConnection
 	protected final InetSocketAddress							address;
 	protected final SocketConnectionListener					socketListener;
 	
+	protected final SimpleBlockingQueue<Runnable>				tasks;
+	
 	protected PyroClient										connection;
 	protected volatile Object									attachment;
 	protected volatile boolean									isDisconnecting;
@@ -65,6 +73,7 @@ public class SocketConnection
 	public SocketConnection(String host, int port, SocketConnectionListener listener)
 	{
 		this.socketListener = listener;
+		this.tasks = null;
 		selector = new PyroSelector();
 		address = new InetSocketAddress(host, port);
 	}
@@ -72,6 +81,24 @@ public class SocketConnection
 	public SocketConnection(InetSocketAddress end, SocketConnectionListener listener)
 	{
 		this.socketListener = listener;
+		this.tasks = null;
+		selector = new PyroSelector();
+		address = end;
+	}
+	
+	
+	public SocketConnection(String host, int port, SocketConnectionListener listener, SimpleBlockingQueue<Runnable> tasks)
+	{
+		this.socketListener = listener;
+		this.tasks = tasks;
+		selector = new PyroSelector();
+		address = new InetSocketAddress(host, port);
+	}
+	
+	public SocketConnection(InetSocketAddress end, SocketConnectionListener listener, SimpleBlockingQueue<Runnable> tasks)
+	{
+		this.socketListener = listener;
+		this.tasks = tasks;
 		selector = new PyroSelector();
 		address = end;
 	}
@@ -181,6 +208,119 @@ public class SocketConnection
 	}
 	
 	
+	protected void threadSafeFailedFunctionCall(FunctionCallListener listener)
+	{
+		if(tasks == null)
+		{
+			if(selector.isNetworkThread())
+			{
+				listener.failed(this);
+			}
+			else
+			{
+				selector.scheduleTask(new FailedFunctionCallListener(listener, this));
+			}
+		}
+		else
+		{
+			tasks.put(new FailedFunctionCallListener(listener, this));
+		}
+	}
+	protected void failedFunctionCall(FunctionCallListener listener)
+	{
+		if(tasks == null)
+		{
+			listener.failed(this);
+		}
+		else
+		{
+			tasks.put(new FailedFunctionCallListener(listener, this));
+		}
+	}
+	protected void receivedResponseFunctionCall(FunctionCallListener listener, byte[] bytes)
+	{
+		if(tasks == null)
+		{
+			listener.receivedResponse(this, bytes);
+		}
+		else
+		{
+			tasks.put(new ReceivedResponseFunctionCallListener(listener, this, bytes));
+		}
+	}
+	
+	
+	protected void threadSafeFailedLatentFunctionCall(LatentFunctionCallListener listener)
+	{
+		if(tasks == null)
+		{
+			if(selector.isNetworkThread())
+			{
+				listener.failed(this);
+			}
+			else
+			{
+				selector.scheduleTask(new FailedLatentFunctionCallListener(listener, this));
+			}
+		}
+		else
+		{
+			tasks.put(new FailedLatentFunctionCallListener(listener, this));
+		}
+	}
+	protected void threadSafeCanceledLatentFunctionCall(LatentFunctionCallListener listener)
+	{
+		if(tasks == null)
+		{
+			if(selector.isNetworkThread())
+			{
+				listener.canceled(this);
+			}
+			else
+			{
+				selector.scheduleTask(new CanceledLatentFunctionCallListener(listener, this));
+			}
+		}
+		else
+		{
+			tasks.put(new CanceledLatentFunctionCallListener(listener, this));
+		}
+	}
+	protected void failedLatentFunctionCall(LatentFunctionCallListener listener)
+	{
+		if(tasks == null)
+		{
+			listener.failed(this);
+		}
+		else
+		{
+			tasks.put(new FailedLatentFunctionCallListener(listener, this));
+		}
+	}
+	protected void canceledLatentFunctionCall(LatentFunctionCallListener listener)
+	{
+		if(tasks == null)
+		{
+			listener.canceled(this);
+		}
+		else
+		{
+			tasks.put(new CanceledLatentFunctionCallListener(listener, this));
+		}
+	}
+	protected void receivedResponseLatentFunctionCall(LatentFunctionCallListener listener, byte[] bytes)
+	{
+		if(tasks == null)
+		{
+			listener.receivedResponse(this, bytes);
+		}
+		else
+		{
+			tasks.put(new ReceivedResponseLatentFunctionCallListener(listener, this, bytes));
+		}
+	}
+	
+	
 	/**
 	 * Takes care of the timeout functionality of the function calls.
 	 */
@@ -214,7 +354,7 @@ public class SocketConnection
 			}
 			for(FunctionCallListener listener : functionCallListeners)
 			{
-				listener.failed(this);
+				failedFunctionCall(listener);
 			}
 		}// function calls <<
 		
@@ -245,12 +385,11 @@ public class SocketConnection
 				}
 				if(functionCall.listener != null)
 				{
-					functionCall.listener.failed(this);
+					failedLatentFunctionCall(functionCall.listener);
 				}
 			}
 		}// latent function calls <<
 	}
-	
 	
 	/**
 	 * Fails all remaining function calls.
@@ -274,7 +413,7 @@ public class SocketConnection
 			}
 			for(FunctionCallListener listener : functionCallListeners)
 			{
-				listener.failed(this);
+				failedFunctionCall(listener);
 			}
 		}// function calls <<
 		
@@ -302,7 +441,7 @@ public class SocketConnection
 				}
 				if(functionCall.listener != null)
 				{
-					functionCall.listener.failed(this);
+					failedLatentFunctionCall(functionCall.listener);
 				}
 			}
 		}// latent function calls <<
@@ -515,7 +654,7 @@ public class SocketConnection
 	{
 		if(isDisconnecting)
 		{
-			functionCallListener.failed(this);
+			threadSafeFailedFunctionCall(functionCallListener);
 			return;
 		}
 		
@@ -539,7 +678,7 @@ public class SocketConnection
 	{
 		if(!isConnected())
 		{
-			functionCallListener.failed(this);
+			threadSafeFailedFunctionCall(functionCallListener);
 			return;
 		}
 		
@@ -595,6 +734,7 @@ public class SocketConnection
 	{
 		if(isDisconnecting)
 		{
+			threadSafeFailedLatentFunctionCall(functionCallListener);
 			return new LatentFunctionCall(this, true);
 		}
 		
@@ -630,13 +770,14 @@ public class SocketConnection
 	}
 	protected void sendLatentFunctionCallCode(final LatentFunctionCall latentAction, final byte[] bytes, final float timeout, final LatentFunctionCallListener functionCallListener)
 	{
-		if(!isConnected())
-		{
-			latentAction.canceledByDisconnecting();
-			return;
-		}
 		if(latentAction.isDone() || latentAction.isCanceled() || latentAction.isFailed())
 		{
+			return;
+		}
+		if(!isConnected())
+		{
+			threadSafeFailedLatentFunctionCall(functionCallListener);
+			latentAction.canceledByDisconnecting();
 			return;
 		}
 		

@@ -209,7 +209,7 @@ public class SocketConnectionHandler implements PyroClientListener
 							}
 							if(functionCall.listener != null)
 							{
-								functionCall.listener.canceled(connection);
+								connection.canceledLatentFunctionCall(functionCall.listener);
 							}
 						}
 						
@@ -277,7 +277,7 @@ public class SocketConnectionHandler implements PyroClientListener
 							}
 							if((functionCall != null) && (functionCall.listener != null))
 							{
-								functionCall.listener.receivedResponse(connection, receivingPacket);
+								connection.receivedResponseFunctionCall(functionCall.listener, receivingPacket);
 							}
 						}
 						else if(receivingType == SocketMessageType.LATENT_FUNCTION_CALL_RESPONSE)
@@ -295,7 +295,7 @@ public class SocketConnectionHandler implements PyroClientListener
 								}
 								if(functionCall.listener != null)
 								{
-									functionCall.listener.receivedResponse(connection, receivingPacket);
+									connection.receivedResponseLatentFunctionCall(functionCall.listener, receivingPacket);
 								}
 							}
 						}

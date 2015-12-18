@@ -67,7 +67,7 @@ public class LatentResponse
 				Runnable code = onCanceled;
 				if(code != null)
 				{
-					code.run();
+					socketClient.execute(code);
 				}
 			}
 			catch(Throwable e)
@@ -121,7 +121,7 @@ public class LatentResponse
 				Runnable code = onCanceled;
 				if(code != null)
 				{
-					code.run();
+					socketClient.execute(code);
 				}
 			}
 			catch(Throwable e)
@@ -152,7 +152,7 @@ public class LatentResponse
 				Runnable code = onCanceled;
 				if(code != null)
 				{
-					code.run();
+					socketClient.execute(code);
 				}
 			}
 			catch(Throwable e)

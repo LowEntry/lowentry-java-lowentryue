@@ -1,0 +1,383 @@
+package lowentry.ue4.classes.sockets;
+
+
+import java.net.InetSocketAddress;
+
+import lowentry.ue4.classes.sockets.SocketConnection.FunctionCallListener;
+import lowentry.ue4.classes.sockets.SocketConnection.LatentFunctionCallListener;
+import lowentry.ue4.classes.sockets.SocketTasks.ConnectedSocketConnection;
+import lowentry.ue4.classes.sockets.SocketTasks.DisconnectedSocketConnection;
+import lowentry.ue4.classes.sockets.SocketTasks.FailedFunctionCallListener;
+import lowentry.ue4.classes.sockets.SocketTasks.FailedLatentFunctionCallListener;
+import lowentry.ue4.classes.sockets.SocketTasks.ReceivedMessageSocketConnection;
+import lowentry.ue4.libs.pyronet.craterstudio.util.concur.SimpleBlockingQueue;
+
+
+public class ThreadedSocketConnection
+{
+	private static int								ID				= 1;
+	
+	protected final Object							synchronizer	= new Object();
+	
+	protected final String							host;
+	protected final int								port;
+	protected final SocketConnectionListener		listener;
+	
+	protected volatile SocketConnection				connection;
+	protected volatile Object						attachment;
+	protected volatile boolean						connected		= false;
+	protected volatile boolean						run				= true;
+	
+	protected final SimpleBlockingQueue<Runnable>	tasks			= new SimpleBlockingQueue<Runnable>();
+	protected volatile boolean						started			= false;
+	
+	
+	public ThreadedSocketConnection(String host, int port, SocketConnectionListener listener)
+	{
+		this.host = host;
+		this.port = port;
+		this.listener = listener;
+	}
+	
+	
+	public void start()
+	{
+		synchronized(synchronizer)
+		{
+			if(connection != null)
+			{
+				stop();
+			}
+			
+			run = true;
+			
+			started = false;
+			Thread thread = new Thread(new Runnable()
+			{
+				@Override
+				public void run()
+				{
+					SocketConnectionListener listenerWrapper = new SocketConnectionListener()
+					{
+						@Override
+						public void connected(SocketConnection connection)
+						{
+							if(!run)
+							{
+								return;
+							}
+							tasks.put(new ConnectedSocketConnection(listener, connection));
+						}
+						
+						@Override
+						public void disconnected(SocketConnection connection)
+						{
+							if(!run)
+							{
+								return;
+							}
+							tasks.put(new DisconnectedSocketConnection(listener, connection));
+						}
+						
+						@Override
+						public void receivedMessage(SocketConnection connection, byte[] bytes)
+						{
+							if(!run)
+							{
+								return;
+							}
+							tasks.put(new ReceivedMessageSocketConnection(listener, connection, bytes));
+						}
+					};
+					connection = new SocketConnection(host, port, listenerWrapper, tasks);
+					connected = connection.connect();
+					started = true;
+					
+					while(run)
+					{
+						if(!connected)
+						{
+							connected = connection.connect();
+							if(!connected)
+							{
+								try
+								{
+									Thread.sleep(500);
+								}
+								catch(Throwable e)
+								{
+								}
+							}
+						}
+						else
+						{
+							if(connection.isConnected())
+							{
+								connection.listen();
+							}
+							else
+							{
+								connected = false;
+							}
+						}
+					}
+					
+					if(connected)
+					{
+						connection.disconnect();
+						
+						connected = false;
+						tasks.put(new DisconnectedSocketConnection(listener, connection));
+					}
+					
+					connection = null;
+				}
+			}, "Threaded-Socket-Connection-" + getNextId());
+			thread.start();
+			
+			while(!started)
+			{
+				try
+				{
+					Thread.sleep(50);
+				}
+				catch(Throwable e)
+				{
+				}
+			}
+		}
+	}
+	
+	public boolean isConnected()
+	{
+		return connected;
+	}
+	
+	public void stop()
+	{
+		synchronized(synchronizer)
+		{
+			run = false;
+			
+			while(connection != null)
+			{
+				try
+				{
+					Thread.sleep(50);
+				}
+				catch(Throwable e)
+				{
+				}
+			}
+		}
+	}
+	
+	
+	public void executePendingTasks()
+	{
+		while(true)
+		{
+			Runnable task = tasks.poll();
+			if(task == null)
+			{
+				break;
+			}
+			
+			try
+			{
+				task.run();
+			}
+			catch(Throwable cause)
+			{
+				cause.printStackTrace();
+			}
+		}
+	}
+	
+	
+	/**
+	 * Attach any object to the connection, for example to store session information.<br>
+	 * Only one object can be attached at a time!
+	 */
+	public void setAttachment(Object attachment)
+	{
+		this.attachment = attachment;
+	}
+	
+	/**
+	 * Returns the previously attached object, or <code>null</code> if none is set.<br>
+	 * Call this function like this:<br>
+	 * <br>
+	 * <code>YourClass object = connection.getAttachment();</code><br>
+	 * <br>
+	 * This will automatically take the type that the compiler thinks it has to be.<br>
+	 * To control the type manually, call this function like this:<br>
+	 * <br>
+	 * <code>YourClass object = connection.&lt;YourClass&gt;getAttachment();</code>
+	 */
+	@SuppressWarnings("unchecked")
+	public <T> T getAttachment()
+	{
+		return (T) attachment;
+	}
+	
+	/**
+	 * Returns true if the connection has an attachment.
+	 */
+	public boolean hasAttachment()
+	{
+		return (attachment != null);
+	}
+	
+	
+	/**
+	 * Returns the local socket address (host and port).
+	 */
+	public InetSocketAddress getLocalAddress()
+	{
+		final SocketConnection finalConnection = connection;
+		if(finalConnection == null)
+		{
+			return null;
+		}
+		return finalConnection.getLocalAddress();
+	}
+	
+	/**
+	 * Returns the remote socket address (host and port).
+	 */
+	public InetSocketAddress getRemoteAddress()
+	{
+		final SocketConnection finalConnection = connection;
+		if(finalConnection == null)
+		{
+			return null;
+		}
+		return finalConnection.getRemoteAddress();
+	}
+	
+	
+	/**
+	 * Will enqueue the bytes to send them.
+	 */
+	public void sendMessage(final byte[]... bytes)
+	{
+		final SocketConnection finalConnection = connection;
+		if(!connected || (finalConnection == null))
+		{
+			return;
+		}
+		finalConnection.sendMessage(bytes);
+	}
+	
+	/**
+	 * Will enqueue the bytes to send them.
+	 */
+	public void sendMessage(final byte[] bytes)
+	{
+		final SocketConnection finalConnection = connection;
+		if(!connected || (finalConnection == null))
+		{
+			return;
+		}
+		finalConnection.sendMessage(bytes);
+	}
+	
+	
+	/**
+	 * Will enqueue the bytes to send them.
+	 */
+	public void sendFunctionCall(final byte[] bytes, final FunctionCallListener functionCallListener)
+	{
+		final SocketConnection finalConnection = connection;
+		if(!connected || (finalConnection == null))
+		{
+			tasks.put(new FailedFunctionCallListener(functionCallListener, finalConnection));
+			return;
+		}
+		finalConnection.sendFunctionCall(bytes, functionCallListener);
+	}
+	
+	/**
+	 * Will enqueue the bytes to send them.<br>
+	 * <br>
+	 * Timeout is the timeout in seconds.
+	 */
+	public void sendFunctionCall(final float timeout, final byte[] bytes, final FunctionCallListener functionCallListener)
+	{
+		final SocketConnection finalConnection = connection;
+		if(!connected || (finalConnection == null))
+		{
+			tasks.put(new FailedFunctionCallListener(functionCallListener, finalConnection));
+			return;
+		}
+		finalConnection.sendFunctionCall(timeout, bytes, functionCallListener);
+	}
+	
+	
+	/**
+	 * Will enqueue the bytes to send them.
+	 */
+	public LatentFunctionCall sendLatentFunctionCall(final byte[] bytes, final LatentFunctionCallListener functionCallListener)
+	{
+		final SocketConnection finalConnection = connection;
+		if(!connected || (finalConnection == null))
+		{
+			tasks.put(new FailedLatentFunctionCallListener(functionCallListener, finalConnection));
+			return new LatentFunctionCall(finalConnection, true);
+		}
+		return finalConnection.sendLatentFunctionCall(bytes, functionCallListener);
+	}
+	
+	/**
+	 * Will enqueue the bytes to send them.<br>
+	 * <br>
+	 * Timeout is the timeout in seconds.
+	 */
+	public LatentFunctionCall sendLatentFunctionCall(final float timeout, final byte[] bytes, final LatentFunctionCallListener functionCallListener)
+	{
+		final SocketConnection finalConnection = connection;
+		if(!connected || (finalConnection == null))
+		{
+			tasks.put(new FailedLatentFunctionCallListener(functionCallListener, finalConnection));
+			return new LatentFunctionCall(finalConnection, true);
+		}
+		return finalConnection.sendLatentFunctionCall(timeout, bytes, functionCallListener);
+	}
+	
+	
+	/**
+	 * Returns the current connection, can be null.
+	 */
+	public SocketConnection connection()
+	{
+		return connection;
+	}
+	
+	
+	@Override
+	public String toString()
+	{
+		final SocketConnection finalConnection = connection;
+		if(finalConnection != null)
+		{
+			return finalConnection.toString();
+		}
+		return super.toString();
+	}
+	
+	
+	private static int getNextId()
+	{
+		synchronized(ThreadedSocketConnection.class)
+		{
+			int id = ID;
+			ID++;
+			if(ID >= Integer.MAX_VALUE)
+			{
+				ID = 1;
+			}
+			return id;
+		}
+	}
+}
