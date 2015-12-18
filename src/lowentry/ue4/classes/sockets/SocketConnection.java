@@ -82,7 +82,7 @@ public class SocketConnection
 	 * <br>
 	 * <b>WARNING:</b> Only call this on the same thread this object was created in! Use {@link #execute(Runnable)} in case of doubt.<br>
 	 */
-	public boolean connect() throws Throwable
+	public boolean connect()
 	{
 		if(connection != null)
 		{
