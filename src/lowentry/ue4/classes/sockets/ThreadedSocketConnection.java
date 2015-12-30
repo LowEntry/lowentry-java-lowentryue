@@ -40,6 +40,14 @@ public class ThreadedSocketConnection
 	}
 	
 	
+	/**
+	 * Starts connecting to the server.<br>
+	 * <br>
+	 * This method will wait till a connection attempt has been made.<br>
+	 * After this method, {@link #isConnected()} will return true or false depending on whether the first connection attempt was successful.<br>
+	 * <br>
+	 * When there is no connection, this class will keep attempting to connect once every 1000 milliseconds.
+	 */
 	public void start()
 	{
 		synchronized(synchronizer)
@@ -102,7 +110,7 @@ public class ThreadedSocketConnection
 							{
 								try
 								{
-									Thread.sleep(500);
+									Thread.sleep(1000);
 								}
 								catch(Throwable e)
 								{
@@ -148,11 +156,19 @@ public class ThreadedSocketConnection
 		}
 	}
 	
+	/**
+	 * Returns true if there is a connection, returns false otherwise.
+	 */
 	public boolean isConnected()
 	{
 		return connected;
 	}
 	
+	/**
+	 * Disconnects and stops automatically reconnecting.<br>
+	 * <br>
+	 * Waits till the connection has been broken.
+	 */
 	public void stop()
 	{
 		synchronized(synchronizer)
@@ -173,6 +189,11 @@ public class ThreadedSocketConnection
 	}
 	
 	
+	/**
+	 * Executes any events caused in the threaded {@link SocketConnection#listen()} loop.<br>
+	 * <br>
+	 * <b>WARNING:</b> Only call this on the same thread this object was created in!
+	 */
 	public void executePendingTasks()
 	{
 		while(true)
