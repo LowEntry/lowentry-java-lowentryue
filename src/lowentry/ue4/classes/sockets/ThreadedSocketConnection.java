@@ -105,17 +105,14 @@ public class ThreadedSocketConnection
 					{
 						if(!connected)
 						{
-							connected = connection.connect();
-							if(!connected)
+							try
 							{
-								try
-								{
-									Thread.sleep(1000);
-								}
-								catch(Throwable e)
-								{
-								}
+								Thread.sleep(1000);
 							}
+							catch(Throwable e)
+							{
+							}
+							connected = connection.connect();
 						}
 						else
 						{
