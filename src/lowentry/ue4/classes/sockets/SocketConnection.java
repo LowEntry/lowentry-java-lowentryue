@@ -722,7 +722,7 @@ public class SocketConnection
 	 */
 	public LatentFunctionCall sendLatentFunctionCall(final byte[] bytes, final LatentFunctionCallListener functionCallListener)
 	{
-		return sendLatentFunctionCall(600, bytes, functionCallListener);
+		return sendLatentFunctionCall(30, bytes, functionCallListener);
 	}
 	
 	/**
