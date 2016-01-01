@@ -3,6 +3,7 @@ package lowentry.ue4.classes;
 
 import java.io.ByteArrayOutputStream;
 import java.util.Collection;
+import java.util.Iterator;
 
 import lowentry.ue4.library.LowEntry;
 
@@ -110,48 +111,69 @@ public class ByteDataWriter
 		return this;
 	}
 	
+	/**
+	 * It is highly recommended to use the fully named functions (like addByteArray(), addIntegerArray(), etc) for adding Collections.<br>
+	 * <br>
+	 * The reason for this is because of Java's type erasure, see this function's code to see what I mean.<br>
+	 * <br>
+	 * This function gets the type of the given Collection by retrieving the items and by then trying to identify what type it is.<br>
+	 * <br>
+	 * This method will perform unexpected behavior if the given Collection only contains null values, it will treat the Collection as empty then.
+	 */
 	@SuppressWarnings("unchecked")
 	public ByteDataWriter add(Collection<?> value)
 	{
-		if((value == null) || (value.size() <= 0))
+		if(value == null)
 		{
 			addInteger(0);
+			return this;
 		}
 		
-		Object object = value.iterator().next();
-		if(object instanceof Byte)
+		Iterator<?> iterator = value.iterator();
+		while(iterator.hasNext())
 		{
-			addByteArray((Collection<Byte>) value);
-		}
-		else if(object instanceof Integer)
-		{
-			addIntegerArray((Collection<Integer>) value);
-		}
-		else if(object instanceof Long)
-		{
-			addLongArray((Collection<Long>) value);
-		}
-		else if(object instanceof Float)
-		{
-			addFloatArray((Collection<Float>) value);
-		}
-		else if(object instanceof Double)
-		{
-			addDoubleArray((Collection<Double>) value);
-		}
-		else if(object instanceof Boolean)
-		{
-			addBooleanArray((Collection<Boolean>) value);
-		}
-		else if(object instanceof String)
-		{
-			addStringUtf8Array((Collection<String>) value);
-		}
-		else
-		{
-			addInteger(0);
+			Object object = iterator.next();
+			if(object == null)
+			{
+				continue;
+			}
+			
+			if(object instanceof Byte)
+			{
+				addByteArray((Collection<Byte>) value);
+			}
+			else if(object instanceof Integer)
+			{
+				addIntegerArray((Collection<Integer>) value);
+			}
+			else if(object instanceof Long)
+			{
+				addLongArray((Collection<Long>) value);
+			}
+			else if(object instanceof Float)
+			{
+				addFloatArray((Collection<Float>) value);
+			}
+			else if(object instanceof Double)
+			{
+				addDoubleArray((Collection<Double>) value);
+			}
+			else if(object instanceof Boolean)
+			{
+				addBooleanArray((Collection<Boolean>) value);
+			}
+			else if(object instanceof String)
+			{
+				addStringUtf8Array((Collection<String>) value);
+			}
+			else
+			{
+				addInteger(0);
+			}
+			return this;
 		}
 		
+		addInteger(0);
 		return this;
 	}
 	
@@ -306,9 +328,16 @@ public class ByteDataWriter
 		}
 		
 		addInteger(value.size());
-		for(byte v : value)
+		for(Byte v : value)
 		{
-			addByte(v);
+			if(v == null)
+			{
+				addByte((byte) 0);
+			}
+			else
+			{
+				addByte(v);
+			}
 		}
 		return this;
 	}
@@ -321,9 +350,16 @@ public class ByteDataWriter
 		}
 		
 		addInteger(value.size());
-		for(int v : value)
+		for(Integer v : value)
 		{
-			addInteger(v);
+			if(v == null)
+			{
+				addInteger(0);
+			}
+			else
+			{
+				addInteger(v);
+			}
 		}
 		return this;
 	}
@@ -336,9 +372,16 @@ public class ByteDataWriter
 		}
 		
 		addInteger(value.size());
-		for(long v : value)
+		for(Long v : value)
 		{
-			addLong(v);
+			if(v == null)
+			{
+				addLong(0);
+			}
+			else
+			{
+				addLong(v);
+			}
 		}
 		return this;
 	}
@@ -351,9 +394,16 @@ public class ByteDataWriter
 		}
 		
 		addInteger(value.size());
-		for(float v : value)
+		for(Float v : value)
 		{
-			addFloat(v);
+			if(v == null)
+			{
+				addFloat(0);
+			}
+			else
+			{
+				addFloat(v);
+			}
 		}
 		return this;
 	}
@@ -366,9 +416,16 @@ public class ByteDataWriter
 		}
 		
 		addInteger(value.size());
-		for(double v : value)
+		for(Double v : value)
 		{
-			addDouble(v);
+			if(v == null)
+			{
+				addDouble(0);
+			}
+			else
+			{
+				addDouble(v);
+			}
 		}
 		return this;
 	}
@@ -381,9 +438,16 @@ public class ByteDataWriter
 		}
 		
 		addInteger(value.size());
-		for(boolean v : value)
+		for(Boolean v : value)
 		{
-			addBoolean(v);
+			if(v == null)
+			{
+				addBoolean(false);
+			}
+			else
+			{
+				addBoolean(v);
+			}
 		}
 		return this;
 	}

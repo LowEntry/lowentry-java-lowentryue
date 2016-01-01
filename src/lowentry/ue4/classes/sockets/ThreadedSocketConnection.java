@@ -140,15 +140,19 @@ public class ThreadedSocketConnection
 			}, "Threaded-Socket-Connection-" + getNextId());
 			thread.start();
 			
-			while(!started)
+			waitTillStarted();
+		}
+	}
+	protected void waitTillStarted()
+	{
+		while(!started)
+		{
+			try
 			{
-				try
-				{
-					Thread.sleep(50);
-				}
-				catch(Throwable e)
-				{
-				}
+				Thread.sleep(50);
+			}
+			catch(Throwable e)
+			{
 			}
 		}
 	}
@@ -171,16 +175,19 @@ public class ThreadedSocketConnection
 		synchronized(synchronizer)
 		{
 			run = false;
-			
-			while(connection != null)
+			waitTillStopped();
+		}
+	}
+	protected void waitTillStopped()
+	{
+		while(connection != null)
+		{
+			try
 			{
-				try
-				{
-					Thread.sleep(50);
-				}
-				catch(Throwable e)
-				{
-				}
+				Thread.sleep(50);
+			}
+			catch(Throwable e)
+			{
 			}
 		}
 	}
