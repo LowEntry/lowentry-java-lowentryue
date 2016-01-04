@@ -62,6 +62,7 @@ public class LatentResponse
 		if(changed)
 		{
 			removeFromHashMap();
+			socketClient.sendLatentFunctionCallCancel(functionCallId);
 			try
 			{
 				Runnable code = onCanceled;
@@ -74,7 +75,6 @@ public class LatentResponse
 			{
 				e.printStackTrace();
 			}
-			socketClient.sendLatentFunctionCallCancel(functionCallId);
 		}
 	}
 	
