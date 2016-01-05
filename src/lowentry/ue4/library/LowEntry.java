@@ -143,24 +143,6 @@ public class LowEntry
 		return CachedTime.nanoTime();
 	}
 	
-	/**
-	 * Returns a cached System.nanoTime() / 1.000.000 value.<br>
-	 * <br>
-	 * The cached value updates after Thread.sleep(10).<br>
-	 */
-	public static long cachedNanoTimeMillis()
-	{
-		return CachedTime.nanoTimeMillis();
-	}
-	
-	/**
-	 * Returns System.nanoTime() / 1.000.000.
-	 */
-	public static long nanoTimeMillis()
-	{
-		return System.nanoTime() / 1000000;
-	}
-	
 	
 	/**
 	 * Returns true if the two arrays contain the same data.<br>

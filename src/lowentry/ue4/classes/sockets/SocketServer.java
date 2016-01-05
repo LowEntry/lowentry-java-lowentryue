@@ -96,19 +96,19 @@ public class SocketServer implements Iterable<SocketClient>
 	{
 		server.selector().checkThread();
 		
-		if(eventTimeout <= 20) // too small for CachedTime.nanoTimeMillis()
+		if(eventTimeout <= 20) // too small for CachedTime.nanoTime()
 		{
 			pyroListen(eventTimeout);
 			return;
 		}
 		
-		long startTime = CachedTime.nanoTimeMillis();
+		long startTime = CachedTime.nanoTime();
 		pyroListen(eventTimeout);
-		long timeSpend = CachedTime.nanoTimeMillis() - startTime;
+		long timeSpend = (CachedTime.nanoTime() - startTime) / 1000000L;
 		while(timeSpend < eventTimeout)
 		{
 			pyroListen(eventTimeout - timeSpend);
-			timeSpend = CachedTime.nanoTimeMillis() - startTime;
+			timeSpend = (CachedTime.nanoTime() - startTime) / 1000000L;
 		}
 	}
 	private void pyroListen(long eventTimeout)

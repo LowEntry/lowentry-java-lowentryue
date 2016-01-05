@@ -67,7 +67,7 @@ public class SocketConnection
 	protected int												nextLatentFunctionCallId		= 0;
 	protected final HashMap<Integer,InternalLatentFunctionCall>	latentFunctionCalls				= new HashMap<Integer,InternalLatentFunctionCall>();
 	
-	protected long												lastFunctionCallTimeoutCheck	= CachedTime.nanoTimeMillis();
+	protected long												lastFunctionCallTimeoutCheck	= CachedTime.nanoTime();
 	
 	
 	public SocketConnection(String host, int port, SocketConnectionListener listener)
@@ -178,20 +178,20 @@ public class SocketConnection
 	{
 		selector.checkThread();
 		
-		if(eventTimeout <= 20) // too small for CachedTime.nanoTimeMillis()
+		if(eventTimeout <= 20) // too small for CachedTime.nanoTime()
 		{
 			pyroListen(eventTimeout);
 			handleFunctionCallTimeouts();
 			return;
 		}
 		
-		long startTime = CachedTime.nanoTimeMillis();
+		long startTime = CachedTime.nanoTime();
 		pyroListen(eventTimeout);
-		long timeSpend = CachedTime.nanoTimeMillis() - startTime;
+		long timeSpend = (CachedTime.nanoTime() - startTime) / 1000000L;
 		while(timeSpend < eventTimeout)
 		{
 			pyroListen(eventTimeout - timeSpend);
-			timeSpend = CachedTime.nanoTimeMillis() - startTime;
+			timeSpend = (CachedTime.nanoTime() - startTime) / 1000000L;
 		}
 		
 		handleFunctionCallTimeouts();
@@ -326,8 +326,8 @@ public class SocketConnection
 	 */
 	protected void handleFunctionCallTimeouts()
 	{
-		long time = CachedTime.nanoTimeMillis();
-		if(time < (lastFunctionCallTimeoutCheck + 1000))
+		long time = CachedTime.nanoTime();
+		if((time - lastFunctionCallTimeoutCheck) < 1000000000L) // 1000ms
 		{
 			return;
 		}
@@ -342,7 +342,7 @@ public class SocketConnection
 				{
 					Entry<Integer,InternalFunctionCall> entry = iterator.next();
 					InternalFunctionCall functionCall = entry.getValue();
-					if(time >= functionCall.timeoutTime)
+					if((time - functionCall.timeoutTime) >= 0)
 					{
 						iterator.remove();
 						if(functionCall.listener != null)
@@ -367,7 +367,7 @@ public class SocketConnection
 				{
 					Entry<Integer,InternalLatentFunctionCall> entry = iterator.next();
 					InternalLatentFunctionCall functionCall = entry.getValue();
-					if(time >= functionCall.timeoutTime)
+					if((time - functionCall.timeoutTime) >= 0)
 					{
 						iterator.remove();
 						if(functionCall.listener != null)
@@ -685,7 +685,7 @@ public class SocketConnection
 		
 		InternalFunctionCall functionCall = new InternalFunctionCall();
 		functionCall.listener = functionCallListener;
-		functionCall.timeoutTime = CachedTime.nanoTimeMillis() + (long) (timeout * 1000.0);
+		functionCall.timeoutTime = CachedTime.nanoTime() + (long) (timeout * 1000000000.0);
 		
 		int functionCallId = reserveFunctionCallId(functionCall);
 		
@@ -744,7 +744,7 @@ public class SocketConnection
 		InternalLatentFunctionCall functionCall = new InternalLatentFunctionCall();
 		functionCall.latentAction = latentAction;
 		functionCall.listener = functionCallListener;
-		functionCall.timeoutTime = CachedTime.nanoTimeMillis() + (long) (timeout * 1000.0);
+		functionCall.timeoutTime = CachedTime.nanoTime() + (long) (timeout * 1000000000.0);
 		
 		latentAction.functionCallId = reserveLatentFunctionCallId(functionCall);
 		

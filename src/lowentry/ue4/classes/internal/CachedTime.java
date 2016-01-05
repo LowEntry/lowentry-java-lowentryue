@@ -7,7 +7,6 @@ public class CachedTime
 	
 	private static volatile long	currentTimeMillis	= System.currentTimeMillis();
 	private static volatile long	nanoTime			= System.nanoTime();
-	private static volatile long	nanoTimeMillis		= nanoTime / 1000000;
 	
 	
 	static
@@ -22,7 +21,6 @@ public class CachedTime
 					{
 						currentTimeMillis = System.currentTimeMillis();
 						nanoTime = System.nanoTime();
-						nanoTimeMillis = nanoTime / 1000000;
 						try
 						{
 							Thread.sleep(10);
@@ -59,15 +57,5 @@ public class CachedTime
 	public static long nanoTime()
 	{
 		return nanoTime;
-	}
-	
-	/**
-	 * Returns a cached System.nanoTime() / 1.000.000 value.<br>
-	 * <br>
-	 * The cached value updates after every Thread.sleep(10).<br>
-	 */
-	public static long nanoTimeMillis()
-	{
-		return nanoTimeMillis;
 	}
 }
