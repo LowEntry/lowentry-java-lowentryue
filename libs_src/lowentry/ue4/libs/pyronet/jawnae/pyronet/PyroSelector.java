@@ -166,8 +166,8 @@ public class PyroSelector
 		
 		this.executePendingTasks();
 		this.performNioSelect(eventTimeout);
-		
 		this.handleSelectedKeys();
+		this.executePendingTasks();
 	}
 	
 	private void executePendingTasks()
