@@ -12,6 +12,11 @@ import lowentry.ue4.libs.pyronet.jawnae.pyronet.events.PyroClientListener;
 
 public class SocketConnectionHandler implements PyroClientListener
 {
+	protected static enum ConnectingStage
+	{
+		WAITING, UNCONNECTABLE, CONNECTED
+	};
+	
 	protected static enum ReceivingStage
 	{
 		RECEIVE_TYPE, RECEIVE_FUNCTION_CALL_ID, RECEIVE_PACKET_SIZE, RECEIVE_PACKET
@@ -20,6 +25,8 @@ public class SocketConnectionHandler implements PyroClientListener
 	
 	protected final SocketConnectionListener	socketListener;
 	protected final SocketConnection			connection;
+	
+	public ConnectingStage						connectingStage					= ConnectingStage.WAITING;
 	
 	
 	protected boolean							socketListenerCalledConnected	= false;
@@ -47,11 +54,20 @@ public class SocketConnectionHandler implements PyroClientListener
 	@Override
 	public void unconnectableClient(final PyroClient client)
 	{
+		if(connectingStage == ConnectingStage.WAITING)
+		{
+			connectingStage = ConnectingStage.UNCONNECTABLE;
+		}
 	}
 	
 	@Override
 	public void connectedClient(final PyroClient client)
 	{
+		if(connectingStage == ConnectingStage.WAITING)
+		{
+			connectingStage = ConnectingStage.CONNECTED;
+		}
+		
 		if(!socketListenerCalledConnected)
 		{
 			socketListenerCalledConnected = true;

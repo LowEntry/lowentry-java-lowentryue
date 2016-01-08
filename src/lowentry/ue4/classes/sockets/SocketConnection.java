@@ -9,6 +9,7 @@ import java.util.LinkedList;
 import java.util.Map.Entry;
 
 import lowentry.ue4.classes.internal.CachedTime;
+import lowentry.ue4.classes.sockets.SocketConnectionHandler.ConnectingStage;
 import lowentry.ue4.classes.sockets.SocketTasks.CanceledLatentFunctionCallListener;
 import lowentry.ue4.classes.sockets.SocketTasks.FailedFunctionCallListener;
 import lowentry.ue4.classes.sockets.SocketTasks.FailedLatentFunctionCallListener;
@@ -117,45 +118,50 @@ public class SocketConnection
 			connection = null;
 		}
 		failAllFunctionCalls();
+		
 		try
 		{
 			isDisconnecting = false;
+			
 			connection = selector.connect(address);
-			setupListeners();
-			listen(1);
-			connection.setKeepAlive(true);
-			connection.setLinger(false, 0);
-			if(connection.isDisconnected())
+			SocketConnectionHandler listener = setupListeners();
+			if(listener == null)
+			{
+				return false;
+			}
+			
+			while(listener.connectingStage == ConnectingStage.WAITING)
+			{
+				listen(1);
+			}
+			if((listener.connectingStage == ConnectingStage.UNCONNECTABLE) || connection.isDisconnected())
 			{
 				connection.shutdown();
 				connection = null;
 				return false;
 			}
+			
+			connection.setKeepAlive(true);
+			connection.setLinger(false, 0);
 		}
 		catch(Throwable e)
 		{
-			try
-			{
-				connection.shutdown();
-				connection = null;
-			}
-			catch(Throwable e2)
-			{
-			}
+			connection.shutdown();
+			connection = null;
 			return false;
 		}
 		return true;
 	}
 	
-	
-	protected void setupListeners()
+	protected SocketConnectionHandler setupListeners()
 	{
 		if(connection == null)
 		{
-			return;
+			return null;
 		}
 		SocketConnectionHandler handler = new SocketConnectionHandler(socketListener, this);
 		connection.setListener(handler);
+		return handler;
 	}
 	
 	
