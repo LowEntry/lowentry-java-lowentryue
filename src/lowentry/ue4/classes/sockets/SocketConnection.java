@@ -112,6 +112,8 @@ public class SocketConnection
 	 */
 	public boolean connect()
 	{
+		selector.checkThread();
+		
 		if(connection != null)
 		{
 			connection.shutdown();

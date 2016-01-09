@@ -317,6 +317,7 @@ public class PyroSelector
 		}
 		
 		this.tasks.put(task);
+		this.wakeup();
 	}
 	
 	public void wakeup()
