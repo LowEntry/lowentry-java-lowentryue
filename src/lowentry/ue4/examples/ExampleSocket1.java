@@ -41,6 +41,13 @@ public class ExampleSocket1
 					c.sendMessage(LowEntry.stringToBytesUtf8("another client disconnected!"));
 				}
 			}
+
+			
+			@Override
+			public void receivedConnectionValidation(SocketServer server, SocketClient client)
+			{
+				// this function is called when a client is validating the connection
+			}
 			
 			
 			@Override

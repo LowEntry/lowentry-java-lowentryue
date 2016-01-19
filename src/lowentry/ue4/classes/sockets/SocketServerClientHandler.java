@@ -233,6 +233,7 @@ public class SocketServerClientHandler implements PyroClientListener
 					else if(receivingType == SocketMessageType.CONNECTION_VALIDATION)
 					{
 						socketClient.sendConnectionValidationResponse(receivingFunctionCallId);
+						socketListener.receivedConnectionValidation(socketServer, socketClient);
 						receivingStage = ReceivingStage.RECEIVE_TYPE;
 					}
 					else

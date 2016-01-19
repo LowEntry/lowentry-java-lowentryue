@@ -40,6 +40,12 @@ public class ExampleSocket2
 			
 			
 			@Override
+			public void receivedConnectionValidation(SocketServer server, SocketClient client)
+			{
+			}
+			
+			
+			@Override
 			public boolean startReceivingMessage(final SocketServer server, final SocketClient client, final int bytes)
 			{
 				// only allow 200B and less when the client hasn't authenticated yet

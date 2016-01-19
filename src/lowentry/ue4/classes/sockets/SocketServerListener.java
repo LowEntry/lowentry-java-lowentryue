@@ -27,6 +27,12 @@ public interface SocketServerListener
 	
 	
 	/**
+	 * This function is called after a connection validation has been received and responded to.
+	 */
+	public void receivedConnectionValidation(final SocketServer server, final SocketClient client);
+	
+	
+	/**
 	 * This function is called when you start receiving a message packet.<br>
 	 * Return true to start receiving the packet, return false to disconnect the client.
 	 */
