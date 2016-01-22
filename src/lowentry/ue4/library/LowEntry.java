@@ -734,6 +734,8 @@ public class LowEntry
 	/**
 	 * Converts the given bytes into a Binary (Base2) string, without spaces.<br>
 	 * <br>
+	 * Prints the bits in this order: 87654321<br>
+	 * <br>
 	 * Mimics the UE4 blueprint.
 	 */
 	public static String bytesToBinary(byte[] bytes)
@@ -742,6 +744,8 @@ public class LowEntry
 	}
 	/**
 	 * Converts the given bytes into a Binary (Base2) string.<br>
+	 * <br>
+	 * Prints the bits in this order: 87654321<br>
 	 * <br>
 	 * If addSpaces is true, it will add a space after every byte (except the last one).<br>
 	 * <br>
@@ -777,6 +781,8 @@ public class LowEntry
 	/**
 	 * Converts the given bytes into a Binary (Base2) string, without spaces.<br>
 	 * <br>
+	 * Prints the bits in this order: 87654321<br>
+	 * <br>
 	 * Mimics the UE4 blueprint.
 	 */
 	public static String bytesToBinary(byte[] bytes, int index, int length)
@@ -785,6 +791,8 @@ public class LowEntry
 	}
 	/**
 	 * Converts the given bytes into a Binary (Base2) string.<br>
+	 * <br>
+	 * Prints the bits in this order: 87654321<br>
 	 * <br>
 	 * If addSpaces is true, it will add a space after every byte (except the last one).<br>
 	 * <br>
@@ -876,6 +884,109 @@ public class LowEntry
 			index++;
 		}
 		return bytes;
+	}
+	
+	
+	/**
+	 * Converts the given bytes into a Binary (Base2) string, reversed, without spaces.<br>
+	 * <br>
+	 * Prints the bits in this order: 12345678
+	 */
+	public static String bytesToBitString(byte[] bytes)
+	{
+		return bytesToBitString(bytes, false);
+	}
+	/**
+	 * Converts the given bytes into a Binary (Base2) string, reversed.<br>
+	 * <br>
+	 * Prints the bits in this order: 12345678<br>
+	 * <br>
+	 * If addSpaces is true, it will add a space after every byte (except the last one).
+	 */
+	public static String bytesToBitString(byte[] bytes, boolean addSpaces)
+	{
+		if((bytes == null) || (bytes.length <= 0))
+		{
+			return "";
+		}
+		StringBuilder stringBuilder = new StringBuilder(bytes.length * (addSpaces ? 9 : 8));
+		for(int i = 1; i <= bytes.length; i++)
+		{
+			for(int j = 0; j <= 7; j++)
+			{
+				if((bytes[i - 1] & (1 << j)) > 0)
+				{
+					stringBuilder.append("1");
+				}
+				else
+				{
+					stringBuilder.append("0");
+				}
+			}
+			if(addSpaces && (i < bytes.length))
+			{
+				stringBuilder.append(" ");
+			}
+		}
+		return stringBuilder.toString();
+	}
+	/**
+	 * Converts the given bytes into a Binary (Base2) string, reversed, without spaces.<br>
+	 * <br>
+	 * Prints the bits in this order: 12345678
+	 */
+	public static String bytesToBitString(byte[] bytes, int index, int length)
+	{
+		return bytesToBitString(bytes, index, length, false);
+	}
+	/**
+	 * Converts the given bytes into a Binary (Base2) string, reversed.<br>
+	 * <br>
+	 * Prints the bits in this order: 12345678<br>
+	 * <br>
+	 * If addSpaces is true, it will add a space after every byte (except the last one).
+	 */
+	public static String bytesToBitString(byte[] bytes, int index, int length, boolean addSpaces)
+	{
+		if((bytes == null) || (bytes.length <= 0))
+		{
+			return "";
+		}
+		
+		if(index < 0)
+		{
+			length += index;
+			index = 0;
+		}
+		if(length > (bytes.length - index))
+		{
+			length = bytes.length - index;
+		}
+		if(length <= 0)
+		{
+			return "";
+		}
+		
+		StringBuilder stringBuilder = new StringBuilder(length * (addSpaces ? 9 : 8));
+		for(int i = 1; i <= length; i++)
+		{
+			for(int j = 0; j <= 7; j++)
+			{
+				if((bytes[index + (i - 1)] & (1 << j)) > 0)
+				{
+					stringBuilder.append("1");
+				}
+				else
+				{
+					stringBuilder.append("0");
+				}
+			}
+			if(addSpaces && (i < length))
+			{
+				stringBuilder.append(" ");
+			}
+		}
+		return stringBuilder.toString();
 	}
 	
 	
@@ -1198,6 +1309,233 @@ public class LowEntry
 	public static byte[] doubleToBytes(double value)
 	{
 		return longToBytes(Double.doubleToLongBits(value));
+	}
+	
+	
+	/**
+	 * Returns true if the bit is 1, returns false if the bit is 0.<br>
+	 * <br>
+	 * Bytes start with bit 1, ending with bit 8.
+	 */
+	public static boolean isBitSet(byte b, int bit)
+	{
+		bit -= 1;
+		return (((b >> bit) & 1) != 0);
+	}
+	
+	/**
+	 * Sets a bit 1 or 0, depending on the given boolean.<br>
+	 * <br>
+	 * Bytes start with bit 1, ending with bit 8.
+	 */
+	public static byte setBit(byte b, int bit, boolean value)
+	{
+		bit -= 1;
+		if(value)
+		{
+			return (byte) (b | (1 << bit));
+		}
+		else
+		{
+			return (byte) (b & ~(1 << bit));
+		}
+	}
+	
+	
+	/**
+	 * Returns true if the bit is 1, returns false if the bit is 0.<br>
+	 * <br>
+	 * Bytes start with bit 1, ending with bit 8.
+	 */
+	public static boolean isBitSet(byte[] b, int bit)
+	{
+		if((b == null) || (b.length == 0))
+		{
+			return false;
+		}
+		bit -= 1;
+		int bindex = (bit / 8);
+		if(b.length <= bindex)
+		{
+			return false;
+		}
+		bit %= 8;
+		return (((b[bindex] >> bit) & 1) != 0);
+	}
+	
+	/**
+	 * Sets a bit 1 or 0, depending on the given boolean.<br>
+	 * <br>
+	 * Bytes start with bit 1, ending with bit 8.
+	 */
+	public static void setBit(byte[] b, int bit, boolean value)
+	{
+		if((b == null) || (b.length == 0))
+		{
+			return;
+		}
+		bit -= 1;
+		int bindex = (bit / 8);
+		if(b.length <= bindex)
+		{
+			return;
+		}
+		bit %= 8;
+		if(value)
+		{
+			b[bindex] = (byte) (b[bindex] | (1 << bit));
+		}
+		else
+		{
+			b[bindex] = (byte) (b[bindex] & ~(1 << bit));
+		}
+	}
+	
+	
+	/**
+	 * Reverses all bits in the byte.<br>
+	 * <br>
+	 * 12345678 becomes 87654321<br>
+	 * 10100000 becomes 00000101
+	 */
+	public static byte reverseBits(byte b)
+	{
+		byte b2 = 0;
+		for(int position = 7; position >= 0; position--)
+		{
+			b2 += ((b & 1) << position);
+			b >>= 1;
+		}
+		return b2;
+	}
+	
+	/**
+	 * Reverses every bit of every byte (per byte).<br>
+	 * <br>
+	 * 12345678 90111213 becomes 87654321 31211109<br>
+	 * 10100000 00110000 becomes 00000101 00001100
+	 */
+	public static void reverseBitsIndividually(byte[] b)
+	{
+		if((b == null) || (b.length == 0))
+		{
+			return;
+		}
+		for(int i = 0; i < b.length; i++)
+		{
+			byte b2 = 0;
+			for(int position = 7; position >= 0; position--)
+			{
+				b2 += ((b[i] & 1) << position);
+				b[i] >>= 1;
+			}
+			b[i] = b2;
+		}
+	}
+	/**
+	 * Reverses every bit of every byte (per byte).<br>
+	 * <br>
+	 * 12345678 90111213 becomes 87654321 31211109<br>
+	 * 10100000 00110000 becomes 00000101 00001100
+	 */
+	public static void reverseBitsIndividually(byte[] b, int index, int length)
+	{
+		if((b == null) || (b.length == 0))
+		{
+			return;
+		}
+		
+		if(index < 0)
+		{
+			length += index;
+			index = 0;
+		}
+		if(length > (b.length - index))
+		{
+			length = b.length - index;
+		}
+		if(length <= 0)
+		{
+			return;
+		}
+		
+		for(int i = index; i < (index + length); i++)
+		{
+			byte b2 = 0;
+			for(int position = 7; position >= 0; position--)
+			{
+				b2 += ((b[i] & 1) << position);
+				b[i] >>= 1;
+			}
+			b[i] = b2;
+		}
+	}
+
+	/**
+	 * Reverses every bit (as all bytes as a whole).<br>
+	 * <br>
+	 * 12345678 90111213 becomes 31211109 87654321<br>
+	 * 10100000 00110000 becomes 00001100 00000101
+	 */
+	public static void reverseBitsCombined(byte[] b)
+	{
+		if((b == null) || (b.length == 0))
+		{
+			return;
+		}
+		reverseBitsIndividually(b);
+		int i = 0;
+		int j = b.length - 1;
+		byte tmp;
+		while(j > i)
+		{
+			tmp = b[j];
+			b[j] = b[i];
+			b[i] = tmp;
+			j--;
+			i++;
+		}
+	}
+	/**
+	 * Reverses every bit (as all bytes as a whole).<br>
+	 * <br>
+	 * 12345678 90111213 becomes 31211109 87654321<br>
+	 * 10100000 00110000 becomes 00001100 00000101
+	 */
+	public static void reverseBitsCombined(byte[] b, int index, int length)
+	{
+		if((b == null) || (b.length == 0))
+		{
+			return;
+		}
+		
+		if(index < 0)
+		{
+			length += index;
+			index = 0;
+		}
+		if(length > (b.length - index))
+		{
+			length = b.length - index;
+		}
+		if(length <= 0)
+		{
+			return;
+		}
+		
+		reverseBitsIndividually(b, index, length);
+		
+		int i = index;
+		int j = length - 1;
+		byte tmp;
+		while(j > i)
+		{
+			tmp = b[j];
+			b[j] = b[i];
+			b[i] = tmp;
+			j--;
+			i++;
+		}
 	}
 	
 	
