@@ -26,7 +26,7 @@ public class SocketConnectionHandler implements PyroClientListener
 	protected final SocketConnectionListener	socketListener;
 	protected final SocketConnection			connection;
 	
-	public ConnectingStage						connectingStage					= ConnectingStage.WAITING;
+	protected ConnectingStage					connectingStage					= ConnectingStage.WAITING;
 	
 	
 	protected boolean							socketListenerCalledConnected	= false;
@@ -38,8 +38,8 @@ public class SocketConnectionHandler implements PyroClientListener
 	protected byte								receivingType					= 0;
 	protected int								receivingFunctionCallId			= 0;
 	protected int								receivingPacketSize				= 0;
-	public byte[]								receivingPacket					= null;
-	public int									receivingPacketPosition			= 0;
+	protected byte[]							receivingPacket					= null;
+	protected int								receivingPacketPosition			= 0;
 	
 	protected ByteBuffer						receivedIntegerBuffer			= ByteBuffer.allocate(4);
 	
@@ -116,14 +116,14 @@ public class SocketConnectionHandler implements PyroClientListener
 	
 	protected boolean receiveInteger(final ByteBuffer data)
 	{
+		if(!data.hasRemaining())
+		{
+			return false;
+		}
 		if(receivedIntegerBuffer.position() > 0)
 		{
-			for(int i = receivedIntegerBuffer.position(); i < 4; i++)
+			while(data.hasRemaining() && (receivedIntegerBuffer.position() < 4))
 			{
-				if(!data.hasRemaining())
-				{
-					break;
-				}
 				receivedIntegerBuffer.put(data.get());
 			}
 			if(receivedIntegerBuffer.position() < 4)
@@ -166,36 +166,28 @@ public class SocketConnectionHandler implements PyroClientListener
 			{// get type >>
 				if(receivingStage == ReceivingStage.RECEIVE_TYPE)
 				{
-					if(data.remaining() >= 1)
+					receivingType = data.get();
+					
+					if(receivingType == SocketMessageType.MESSAGE)
 					{
-						receivingType = data.get();
-						
-						if(receivingType == SocketMessageType.MESSAGE)
-						{
-							receivingStage = ReceivingStage.RECEIVE_PACKET_SIZE;
-						}
-						else if(receivingType == SocketMessageType.FUNCTION_CALL_RESPONSE)
-						{
-							receivingStage = ReceivingStage.RECEIVE_FUNCTION_CALL_ID;
-						}
-						else if(receivingType == SocketMessageType.LATENT_FUNCTION_CALL_RESPONSE)
-						{
-							receivingStage = ReceivingStage.RECEIVE_FUNCTION_CALL_ID;
-						}
-						else if(receivingType == SocketMessageType.LATENT_FUNCTION_CALL_CANCELED)
-						{
-							receivingStage = ReceivingStage.RECEIVE_FUNCTION_CALL_ID;
-						}
-						else
-						{
-							// received invalid type
-							disconnect();
-							return;
-						}
+						receivingStage = ReceivingStage.RECEIVE_PACKET_SIZE;
+					}
+					else if(receivingType == SocketMessageType.FUNCTION_CALL_RESPONSE)
+					{
+						receivingStage = ReceivingStage.RECEIVE_FUNCTION_CALL_ID;
+					}
+					else if(receivingType == SocketMessageType.LATENT_FUNCTION_CALL_RESPONSE)
+					{
+						receivingStage = ReceivingStage.RECEIVE_FUNCTION_CALL_ID;
+					}
+					else if(receivingType == SocketMessageType.LATENT_FUNCTION_CALL_CANCELED)
+					{
+						receivingStage = ReceivingStage.RECEIVE_FUNCTION_CALL_ID;
 					}
 					else
 					{
-						// not enough bytes to get the type byte
+						// received invalid type
+						disconnect();
 						return;
 					}
 				}
@@ -264,6 +256,11 @@ public class SocketConnectionHandler implements PyroClientListener
 			{// receiving packet >>
 				if(receivingStage == ReceivingStage.RECEIVE_PACKET)
 				{
+					if(!data.hasRemaining())
+					{
+						return;
+					}
+					
 					int packetBytesRemaining = receivingPacketSize - receivingPacketPosition;
 					if(data.remaining() <= packetBytesRemaining)
 					{

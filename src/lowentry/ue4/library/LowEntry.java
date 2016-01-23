@@ -522,7 +522,7 @@ public class LowEntry
 	}
 	
 	/**
-	 * Converts the given string into bytes.<br>
+	 * Converts the given string into bytes, using the UTF-8 encoding.<br>
 	 * <br>
 	 * Mimics the UE4 blueprint.
 	 */
@@ -535,6 +535,80 @@ public class LowEntry
 		try
 		{
 			return string.getBytes("UTF-8");
+		}
+		catch(Exception e)
+		{
+			return new byte[0];
+		}
+	}
+	
+	
+	/**
+	 * Tries to convert the given bytes into a string, returns an empty string if it fails.<br>
+	 * This method will fail if the given bytes are not a Latin-1 (ISO-8859-1) encoded string.
+	 */
+	public static String bytesToStringLatin1(byte[] bytes)
+	{
+		if((bytes == null) || (bytes.length <= 0))
+		{
+			return "";
+		}
+		try
+		{
+			return new String(bytes, "ISO-8859-1");
+		}
+		catch(Exception e)
+		{
+			return "";
+		}
+	}
+	/**
+	 * Tries to convert the given bytes into a string, returns an empty string if it fails.<br>
+	 * This method will fail if the given bytes are not a Latin-1 (ISO-8859-1) encoded string.
+	 */
+	public static String bytesToStringLatin1(byte[] bytes, int index, int length)
+	{
+		if((bytes == null) || (bytes.length <= 0))
+		{
+			return "";
+		}
+		
+		if(index < 0)
+		{
+			length += index;
+			index = 0;
+		}
+		if(length > (bytes.length - index))
+		{
+			length = bytes.length - index;
+		}
+		if(length <= 0)
+		{
+			return "";
+		}
+		
+		try
+		{
+			return new String(bytes, index, length, "ISO-8859-1");
+		}
+		catch(Exception e)
+		{
+			return "";
+		}
+	}
+	
+	/**
+	 * Converts the given string into bytes, using the Latin-1 (ISO-8859-1) encoding.
+	 */
+	public static byte[] stringToBytesLatin1(String string)
+	{
+		if(string == null)
+		{
+			return new byte[0];
+		}
+		try
+		{
+			return string.getBytes("ISO-8859-1");
 		}
 		catch(Exception e)
 		{
@@ -1309,6 +1383,130 @@ public class LowEntry
 	public static byte[] doubleToBytes(double value)
 	{
 		return longToBytes(Double.doubleToLongBits(value));
+	}
+	
+	
+	/**
+	 * Converts bits into a byte.
+	 */
+	public static byte bitsToByte(boolean bit8, boolean bit7, boolean bit6, boolean bit5, boolean bit4, boolean bit3, boolean bit2, boolean bit1)
+	{
+		byte b = 0;
+		if(bit8)
+		{
+			b |= (1 << 7);
+		}
+		if(bit7)
+		{
+			b |= (1 << 6);
+		}
+		if(bit6)
+		{
+			b |= (1 << 5);
+		}
+		if(bit5)
+		{
+			b |= (1 << 4);
+		}
+		if(bit4)
+		{
+			b |= (1 << 3);
+		}
+		if(bit3)
+		{
+			b |= (1 << 2);
+		}
+		if(bit2)
+		{
+			b |= (1 << 1);
+		}
+		if(bit1)
+		{
+			b |= (1 << 0);
+		}
+		return b;
+	}
+	
+	/**
+	 * Converts bits into a byte.<br>
+	 * <br>
+	 * The bits are expected to be represented as such:<br>
+	 * [0] = bit 8<br>
+	 * [1] = bit 7<br>
+	 * [2] = bit 6<br>
+	 * [3] = bit 5<br>
+	 * [4] = bit 4<br>
+	 * [5] = bit 3<br>
+	 * [6] = bit 2<br>
+	 * [7] = bit 1
+	 */
+	public static byte bitsToByte(boolean[] bits)
+	{
+		byte b = 0;
+		if(bits == null)
+		{
+			return b;
+		}
+		if((bits.length >= 1) && bits[0])
+		{
+			b |= (1 << 7);
+		}
+		if((bits.length >= 2) && bits[1])
+		{
+			b |= (1 << 6);
+		}
+		if((bits.length >= 3) && bits[2])
+		{
+			b |= (1 << 5);
+		}
+		if((bits.length >= 4) && bits[3])
+		{
+			b |= (1 << 4);
+		}
+		if((bits.length >= 5) && bits[4])
+		{
+			b |= (1 << 3);
+		}
+		if((bits.length >= 6) && bits[5])
+		{
+			b |= (1 << 2);
+		}
+		if((bits.length >= 7) && bits[6])
+		{
+			b |= (1 << 1);
+		}
+		if((bits.length >= 8) && bits[7])
+		{
+			b |= (1 << 0);
+		}
+		return b;
+	}
+	
+	/**
+	 * Converts a byte into bits.<br>
+	 * <br>
+	 * The bits will be returned as such:<br>
+	 * [0] = bit 8<br>
+	 * [1] = bit 7<br>
+	 * [2] = bit 6<br>
+	 * [3] = bit 5<br>
+	 * [4] = bit 4<br>
+	 * [5] = bit 3<br>
+	 * [6] = bit 2<br>
+	 * [7] = bit 1
+	 */
+	public static boolean[] byteToBits(byte b)
+	{
+		boolean[] bits = new boolean[8];
+		bits[0] = (((b >> 7) & 1) != 0);
+		bits[1] = (((b >> 6) & 1) != 0);
+		bits[2] = (((b >> 5) & 1) != 0);
+		bits[3] = (((b >> 4) & 1) != 0);
+		bits[4] = (((b >> 3) & 1) != 0);
+		bits[5] = (((b >> 2) & 1) != 0);
+		bits[6] = (((b >> 1) & 1) != 0);
+		bits[7] = (((b >> 0) & 1) != 0);
+		return bits;
 	}
 	
 	

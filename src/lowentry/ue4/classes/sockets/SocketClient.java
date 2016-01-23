@@ -4,6 +4,7 @@ package lowentry.ue4.classes.sockets;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.ByteBuffer;
+import java.util.ArrayList;
 
 import lowentry.ue4.library.LowEntry;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroClient;
@@ -18,7 +19,11 @@ public class SocketClient
 	
 	protected volatile Object		attachment;
 	
-	protected boolean				isDisconnecting	= false;
+	protected boolean				isDisconnecting					= false;
+	
+	protected boolean				isHandshakeCompleted			= false;
+	protected boolean				isWebsocket						= false;
+	protected ArrayList<byte[]>		bufferedMessagesDuringHandshake	= new ArrayList<byte[]>();
 	
 	
 	public SocketClient(SocketServer server, PyroClient client)
@@ -95,6 +100,45 @@ public class SocketClient
 	
 	
 	/**
+	 * Will set flags and send pending data.
+	 */
+	protected void onHandshakeCompleted(boolean isWebsocket)
+	{
+		if(this.isHandshakeCompleted)
+		{
+			return;
+		}
+		
+		this.isHandshakeCompleted = true;
+		this.isWebsocket = isWebsocket;
+		
+		for(byte[] message : bufferedMessagesDuringHandshake)
+		{
+			sendMessage(message);
+		}
+		bufferedMessagesDuringHandshake = null;
+	}
+	
+	/**
+	 * Returns true if a handshaking message has been received and has been responded to.
+	 */
+	protected boolean isHandshakeCompleted()
+	{
+		return isHandshakeCompleted;
+	}
+	
+	/**
+	 * Returns true if this client uses a websocket.<br>
+	 * <br>
+	 * NOTE: only works after handshaking has completed.
+	 */
+	protected boolean isWebsocket()
+	{
+		return isWebsocket;
+	}
+	
+	
+	/**
 	 * Will enqueue the bytes to send them.
 	 */
 	public void sendMessage(final byte[]... bytes)
@@ -106,9 +150,10 @@ public class SocketClient
 	 */
 	public void sendMessage(final byte[] bytes)
 	{
+		final byte[] b = ((bytes == null) ? new byte[0] : bytes);
 		if(client.selector().isNetworkThread())
 		{
-			sendMessageCode(bytes);
+			sendMessageCode(b);
 		}
 		else
 		{
@@ -117,7 +162,7 @@ public class SocketClient
 				@Override
 				public void run()
 				{
-					sendMessageCode(bytes);
+					sendMessageCode(b);
 				}
 			});
 		}
@@ -129,25 +174,36 @@ public class SocketClient
 			return;
 		}
 		
-		ByteBuffer metaBytes = ByteBuffer.allocate(5); // 1 + 4
-		metaBytes.put(SocketMessageType.MESSAGE);
-		if(bytes == null)
+		if(!isHandshakeCompleted())
 		{
-			metaBytes.putInt(0);
+			bufferedMessagesDuringHandshake.add(bytes);
+			return;
+		}
+		
+		ByteBuffer buffer;
+		if(isWebsocket())
+		{
+			byte opcode = -128 | 2; // FIN + BINARY DATA
+			byte[] size = getWebsocketSizeBytes(1 + 4 + bytes.length);
+			
+			buffer = ByteBuffer.allocate(1 + size.length + 1 + 4);
+			buffer.put(opcode);
+			buffer.put(size);
+			buffer.put(SocketMessageType.MESSAGE);
+			buffer.putInt(bytes.length);
 		}
 		else
 		{
-			metaBytes.putInt(bytes.length);
+			buffer = ByteBuffer.allocate(1 + 4);
+			buffer.put(SocketMessageType.MESSAGE);
+			buffer.putInt(bytes.length);
 		}
-		metaBytes.flip();
+		buffer.flip();
 		
 		try
 		{
-			client.write(metaBytes);
-			if(bytes != null)
-			{
-				client.write(ByteBuffer.wrap(bytes));
-			}
+			client.write(buffer);
+			client.write(ByteBuffer.wrap(bytes));
 		}
 		catch(PyroException e)
 		{
@@ -159,9 +215,10 @@ public class SocketClient
 	 */
 	protected void sendFunctionCallResponse(final int functionCallId, final byte[] bytes)
 	{
+		final byte[] b = ((bytes == null) ? new byte[0] : bytes);
 		if(client.selector().isNetworkThread())
 		{
-			sendFunctionCallResponseCode(functionCallId, bytes);
+			sendFunctionCallResponseCode(functionCallId, b);
 		}
 		else
 		{
@@ -170,7 +227,7 @@ public class SocketClient
 				@Override
 				public void run()
 				{
-					sendFunctionCallResponseCode(functionCallId, bytes);
+					sendFunctionCallResponseCode(functionCallId, b);
 				}
 			});
 		}
@@ -182,26 +239,38 @@ public class SocketClient
 			return;
 		}
 		
-		ByteBuffer metaBytes = ByteBuffer.allocate(9); // 1 + 4 + 4
-		metaBytes.put(SocketMessageType.FUNCTION_CALL_RESPONSE);
-		metaBytes.putInt(functionCallId);
-		if(bytes == null)
+		if(!isHandshakeCompleted())
 		{
-			metaBytes.putInt(0);
+			// not possible
+			return;
+		}
+		
+		ByteBuffer buffer;
+		if(isWebsocket())
+		{
+			byte opcode = -128 | 2; // FIN + BINARY DATA
+			byte[] size = getWebsocketSizeBytes(1 + 4 + 4 + bytes.length);
+			
+			buffer = ByteBuffer.allocate(1 + size.length + 1 + 4 + 4);
+			buffer.put(opcode);
+			buffer.put(size);
+			buffer.put(SocketMessageType.FUNCTION_CALL_RESPONSE);
+			buffer.putInt(functionCallId);
+			buffer.putInt(bytes.length);
 		}
 		else
 		{
-			metaBytes.putInt(bytes.length);
+			buffer = ByteBuffer.allocate(1 + 4 + 4);
+			buffer.put(SocketMessageType.FUNCTION_CALL_RESPONSE);
+			buffer.putInt(functionCallId);
+			buffer.putInt(bytes.length);
 		}
-		metaBytes.flip();
+		buffer.flip();
 		
 		try
 		{
-			client.write(metaBytes);
-			if(bytes != null)
-			{
-				client.write(ByteBuffer.wrap(bytes));
-			}
+			client.write(buffer);
+			client.write(ByteBuffer.wrap(bytes));
 		}
 		catch(PyroException e)
 		{
@@ -213,9 +282,10 @@ public class SocketClient
 	 */
 	protected void sendLatentFunctionCallResponse(final int functionCallId, final byte[] bytes)
 	{
+		final byte[] b = ((bytes == null) ? new byte[0] : bytes);
 		if(client.selector().isNetworkThread())
 		{
-			sendLatentFunctionCallResponseCode(functionCallId, bytes);
+			sendLatentFunctionCallResponseCode(functionCallId, b);
 		}
 		else
 		{
@@ -224,7 +294,7 @@ public class SocketClient
 				@Override
 				public void run()
 				{
-					sendLatentFunctionCallResponseCode(functionCallId, bytes);
+					sendLatentFunctionCallResponseCode(functionCallId, b);
 				}
 			});
 		}
@@ -236,26 +306,38 @@ public class SocketClient
 			return;
 		}
 		
-		ByteBuffer metaBytes = ByteBuffer.allocate(9); // 1 + 4 + 4
-		metaBytes.put(SocketMessageType.LATENT_FUNCTION_CALL_RESPONSE);
-		metaBytes.putInt(functionCallId);
-		if(bytes == null)
+		if(!isHandshakeCompleted())
 		{
-			metaBytes.putInt(0);
+			// not possible
+			return;
+		}
+		
+		ByteBuffer buffer;
+		if(isWebsocket())
+		{
+			byte opcode = -128 | 2; // FIN + BINARY DATA
+			byte[] size = getWebsocketSizeBytes(1 + 4 + 4 + bytes.length);
+			
+			buffer = ByteBuffer.allocate(1 + size.length + 1 + 4 + 4);
+			buffer.put(opcode);
+			buffer.put(size);
+			buffer.put(SocketMessageType.LATENT_FUNCTION_CALL_RESPONSE);
+			buffer.putInt(functionCallId);
+			buffer.putInt(bytes.length);
 		}
 		else
 		{
-			metaBytes.putInt(bytes.length);
+			buffer = ByteBuffer.allocate(1 + 4 + 4);
+			buffer.put(SocketMessageType.LATENT_FUNCTION_CALL_RESPONSE);
+			buffer.putInt(functionCallId);
+			buffer.putInt(bytes.length);
 		}
-		metaBytes.flip();
+		buffer.flip();
 		
 		try
 		{
-			client.write(metaBytes);
-			if(bytes != null)
-			{
-				client.write(ByteBuffer.wrap(bytes));
-			}
+			client.write(buffer);
+			client.write(ByteBuffer.wrap(bytes));
 		}
 		catch(PyroException e)
 		{
@@ -290,14 +372,35 @@ public class SocketClient
 			return;
 		}
 		
-		ByteBuffer metaBytes = ByteBuffer.allocate(5); // 1 + 4
-		metaBytes.put(SocketMessageType.LATENT_FUNCTION_CALL_CANCELED);
-		metaBytes.putInt(functionCallId);
-		metaBytes.flip();
+		if(!isHandshakeCompleted())
+		{
+			// not possible
+			return;
+		}
+		
+		ByteBuffer buffer;
+		if(isWebsocket())
+		{
+			byte opcode = -128 | 2; // FIN + BINARY DATA
+			byte[] size = getWebsocketSizeBytes(1 + 4);
+			
+			buffer = ByteBuffer.allocate(1 + size.length + 1 + 4);
+			buffer.put(opcode);
+			buffer.put(size);
+			buffer.put(SocketMessageType.LATENT_FUNCTION_CALL_CANCELED);
+			buffer.putInt(functionCallId);
+		}
+		else
+		{
+			buffer = ByteBuffer.allocate(1 + 4);
+			buffer.put(SocketMessageType.LATENT_FUNCTION_CALL_CANCELED);
+			buffer.putInt(functionCallId);
+		}
+		buffer.flip();
 		
 		try
 		{
-			client.write(metaBytes);
+			client.write(buffer);
 		}
 		catch(PyroException e)
 		{
@@ -332,18 +435,56 @@ public class SocketClient
 			return;
 		}
 		
-		ByteBuffer metaBytes = ByteBuffer.allocate(5); // 1 + 4
-		metaBytes.put(SocketMessageType.CONNECTION_VALIDATION_RESPONSE);
-		metaBytes.putInt(functionCallId);
-		metaBytes.flip();
+		if(!isHandshakeCompleted())
+		{
+			// not possible
+			return;
+		}
+		
+		ByteBuffer buffer;
+		if(isWebsocket())
+		{
+			byte opcode = -128 | 2; // FIN + BINARY DATA
+			byte[] size = getWebsocketSizeBytes(1 + 4);
+			
+			buffer = ByteBuffer.allocate(1 + size.length + 1 + 4);
+			buffer.put(opcode);
+			buffer.put(size);
+			buffer.put(SocketMessageType.CONNECTION_VALIDATION_RESPONSE);
+			buffer.putInt(functionCallId);
+		}
+		else
+		{
+			buffer = ByteBuffer.allocate(1 + 4);
+			buffer.put(SocketMessageType.CONNECTION_VALIDATION_RESPONSE);
+			buffer.putInt(functionCallId);
+		}
+		buffer.flip();
 		
 		try
 		{
-			client.write(metaBytes);
+			client.write(buffer);
 		}
 		catch(PyroException e)
 		{
 		}
+	}
+	
+	
+	/**
+	 * Sends data (with any necessary frame around it).
+	 */
+	protected static byte[] getWebsocketSizeBytes(int packetSize)
+	{
+		if(packetSize <= 125)
+		{
+			return new byte[]{125};
+		}
+		else if(packetSize <= 65535)
+		{
+			return new byte[]{(byte) (packetSize >> 8), (byte) (packetSize)};
+		}
+		return LowEntry.longToBytes(packetSize);
 	}
 	
 	
@@ -362,6 +503,7 @@ public class SocketClient
 			}
 			isDisconnecting = true;
 			
+			sendCloseMessage();
 			client.shutdown();
 		}
 		else
@@ -377,6 +519,7 @@ public class SocketClient
 					}
 					isDisconnecting = true;
 					
+					sendCloseMessage();
 					client.shutdown();
 				}
 			});
@@ -398,6 +541,7 @@ public class SocketClient
 			}
 			isDisconnecting = true;
 			
+			sendCloseMessage();
 			client.dropConnection();
 		}
 		else
@@ -413,11 +557,37 @@ public class SocketClient
 					}
 					isDisconnecting = true;
 					
+					sendCloseMessage();
 					client.dropConnection();
 				}
 			});
 		}
 	}
+	
+	/**
+	 * Sends a close message to the client.<br>
+	 * <br>
+	 * This is required to do so when closing the clients connection.
+	 */
+	protected void sendCloseMessage()
+	{
+		if(!isHandshakeCompleted())
+		{
+			return;
+		}
+		
+		if(isWebsocket())
+		{
+			try
+			{
+				client.write(ByteBuffer.wrap(new byte[]{-128 | 8})); // FIN + CLOSE
+			}
+			catch(PyroException e)
+			{
+			}
+		}
+	}
+	
 	
 	/**
 	 * Returns true when the client is connected.<br>

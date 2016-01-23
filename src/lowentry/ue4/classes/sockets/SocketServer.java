@@ -3,8 +3,10 @@ package lowentry.ue4.classes.sockets;
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
+import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.Iterator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.function.Consumer;
 
@@ -17,13 +19,18 @@ import lowentry.ue4.libs.pyronet.jawnae.pyronet.events.PyroServerListener;
 
 public class SocketServer implements Iterable<SocketClient>
 {
-	private static final int				NEW_CONNECTIONS_QUEUE_SIZE	= 500;
+	private static final int									NEW_CONNECTIONS_QUEUE_SIZE				= 500;
 	
 	
-	protected final PyroServer				server;
-	protected final List<SocketClient>		clients						= new ArrayList<SocketClient>();
+	protected final PyroServer									server;
+	protected final List<SocketClient>							clients									= new ArrayList<SocketClient>();
 	
-	protected final SocketServerListener	socketListener;
+	protected final SocketServerListener						socketListener;
+	
+	protected long												lastHandshakingClientHandlerValidation	= CachedTime.nanoTime();
+	protected final LinkedHashSet<SocketServerClientHandler>	handshakingClientHandlers				= new LinkedHashSet<SocketServerClientHandler>();
+	
+	protected final ByteBuffer									clientDataBuffer						= ByteBuffer.allocateDirect(16 * 1024);
 	
 	
 	public SocketServer(int port, SocketServerListener listener) throws Throwable
@@ -99,6 +106,7 @@ public class SocketServer implements Iterable<SocketClient>
 		if(eventTimeout <= 20) // too small for CachedTime.nanoTime()
 		{
 			pyroListen(eventTimeout);
+			handleHandshakingTimeouts();
 			return;
 		}
 		
@@ -110,6 +118,8 @@ public class SocketServer implements Iterable<SocketClient>
 			pyroListen(eventTimeout - timeSpend);
 			timeSpend = (CachedTime.nanoTime() - startTime) / 1000000L;
 		}
+		
+		handleHandshakingTimeouts();
 	}
 	private void pyroListen(long eventTimeout)
 	{
@@ -119,6 +129,33 @@ public class SocketServer implements Iterable<SocketClient>
 		}
 		catch(Throwable e)
 		{
+		}
+	}
+	
+	
+	/**
+	 * Takes care of clients that won't handshake.
+	 */
+	protected void handleHandshakingTimeouts()
+	{
+		long time = CachedTime.nanoTime();
+		if((time - lastHandshakingClientHandlerValidation) < 5000000000L) // 5 seconds
+		{
+			return;
+		}
+		lastHandshakingClientHandlerValidation = time;
+		
+		for(Iterator<SocketServerClientHandler> iterator = handshakingClientHandlers.iterator(); iterator.hasNext();)
+		{
+			SocketServerClientHandler clientHandler = iterator.next();
+			if((time - clientHandler.handshakingStartTime) < 15000000000L) // 15 seconds
+			{
+				// this is the oldest clientHandler
+				// if this didn't timeout, the others didn't either
+				return;
+			}
+			iterator.remove();
+			clientHandler.disconnect();
 		}
 	}
 	

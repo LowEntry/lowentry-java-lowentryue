@@ -145,6 +145,8 @@ public class SocketConnection
 			
 			connection.setKeepAlive(true);
 			connection.setLinger(false, 0);
+			
+			connection.write(ByteBuffer.wrap(new byte[]{13, 10, 13, 10})); // \r\n\r\n
 		}
 		catch(Throwable e)
 		{
@@ -335,7 +337,7 @@ public class SocketConnection
 	protected void handleFunctionCallTimeouts()
 	{
 		long time = CachedTime.nanoTime();
-		if((time - lastFunctionCallTimeoutCheck) < 1000000000L) // 1000ms
+		if((time - lastFunctionCallTimeoutCheck) < 1000000000L) // 1 second
 		{
 			return;
 		}
@@ -577,9 +579,10 @@ public class SocketConnection
 	 */
 	public void sendMessage(final byte[] bytes)
 	{
+		final byte[] b = ((bytes == null) ? new byte[0] : bytes);
 		if(selector.isNetworkThread())
 		{
-			sendMessageCode(bytes);
+			sendMessageCode(b);
 		}
 		else
 		{
@@ -588,7 +591,7 @@ public class SocketConnection
 				@Override
 				public void run()
 				{
-					sendMessageCode(bytes);
+					sendMessageCode(b);
 				}
 			});
 		}
@@ -600,25 +603,15 @@ public class SocketConnection
 			return;
 		}
 		
-		ByteBuffer metaBytes = ByteBuffer.allocate(5); // 1 + 4
+		ByteBuffer metaBytes = ByteBuffer.allocate(1 + 4);
 		metaBytes.put(SocketMessageType.MESSAGE);
-		if(bytes == null)
-		{
-			metaBytes.putInt(0);
-		}
-		else
-		{
-			metaBytes.putInt(bytes.length);
-		}
+		metaBytes.putInt(bytes.length);
 		metaBytes.flip();
 		
 		try
 		{
 			connection.write(metaBytes);
-			if(bytes != null)
-			{
-				connection.write(ByteBuffer.wrap(bytes));
-			}
+			connection.write(ByteBuffer.wrap(bytes));
 		}
 		catch(PyroException e)
 		{
@@ -641,9 +634,10 @@ public class SocketConnection
 	 */
 	public void sendFunctionCall(final float timeout, final byte[] bytes, final FunctionCallListener functionCallListener)
 	{
+		final byte[] b = ((bytes == null) ? new byte[0] : bytes);
 		if(selector.isNetworkThread())
 		{
-			sendFunctionCallCode(bytes, timeout, functionCallListener);
+			sendFunctionCallCode(b, timeout, functionCallListener);
 		}
 		else
 		{
@@ -652,7 +646,7 @@ public class SocketConnection
 				@Override
 				public void run()
 				{
-					sendFunctionCallCode(bytes, timeout, functionCallListener);
+					sendFunctionCallCode(b, timeout, functionCallListener);
 				}
 			});
 		}
@@ -673,26 +667,16 @@ public class SocketConnection
 		int functionCallId = reserveFunctionCallId(functionCall);
 		
 		
-		ByteBuffer metaBytes = ByteBuffer.allocate(9); // 1 + 4 + 4
+		ByteBuffer metaBytes = ByteBuffer.allocate(1 + 4 + 4);
 		metaBytes.put(SocketMessageType.FUNCTION_CALL);
 		metaBytes.putInt(functionCallId);
-		if(bytes == null)
-		{
-			metaBytes.putInt(0);
-		}
-		else
-		{
-			metaBytes.putInt(bytes.length);
-		}
+		metaBytes.putInt(bytes.length);
 		metaBytes.flip();
 		
 		try
 		{
 			connection.write(metaBytes);
-			if(bytes != null)
-			{
-				connection.write(ByteBuffer.wrap(bytes));
-			}
+			connection.write(ByteBuffer.wrap(bytes));
 		}
 		catch(PyroException e)
 		{
@@ -726,9 +710,10 @@ public class SocketConnection
 		latentAction.functionCallId = reserveLatentFunctionCallId(functionCall);
 		
 		{// send latent function call >>
+			final byte[] b = ((bytes == null) ? new byte[0] : bytes);
 			if(selector.isNetworkThread())
 			{
-				sendLatentFunctionCallCode(latentAction, bytes, timeout, functionCallListener);
+				sendLatentFunctionCallCode(latentAction, b, timeout, functionCallListener);
 			}
 			else
 			{
@@ -737,7 +722,7 @@ public class SocketConnection
 					@Override
 					public void run()
 					{
-						sendLatentFunctionCallCode(latentAction, bytes, timeout, functionCallListener);
+						sendLatentFunctionCallCode(latentAction, b, timeout, functionCallListener);
 					}
 				});
 			}
@@ -758,26 +743,16 @@ public class SocketConnection
 			return;
 		}
 		
-		ByteBuffer metaBytes = ByteBuffer.allocate(9); // 1 + 4 + 4
+		ByteBuffer metaBytes = ByteBuffer.allocate(1 + 4 + 4);
 		metaBytes.put(SocketMessageType.LATENT_FUNCTION_CALL);
 		metaBytes.putInt(latentAction.functionCallId);
-		if(bytes == null)
-		{
-			metaBytes.putInt(0);
-		}
-		else
-		{
-			metaBytes.putInt(bytes.length);
-		}
+		metaBytes.putInt(bytes.length);
 		metaBytes.flip();
 		
 		try
 		{
 			connection.write(metaBytes);
-			if(bytes != null)
-			{
-				connection.write(ByteBuffer.wrap(bytes));
-			}
+			connection.write(ByteBuffer.wrap(bytes));
 		}
 		catch(PyroException e)
 		{
