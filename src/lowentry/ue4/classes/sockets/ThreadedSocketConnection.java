@@ -11,6 +11,7 @@ import lowentry.ue4.classes.sockets.SocketTasks.FailedFunctionCallListener;
 import lowentry.ue4.classes.sockets.SocketTasks.FailedLatentFunctionCallListener;
 import lowentry.ue4.classes.sockets.SocketTasks.ReceivedMessageSocketConnection;
 import lowentry.ue4.libs.pyronet.craterstudio.util.concur.SimpleBlockingQueue;
+import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroException;
 
 
 public class ThreadedSocketConnection
@@ -18,6 +19,8 @@ public class ThreadedSocketConnection
 	private static int								ID				= 1;
 	
 	protected final Object							synchronizer	= new Object();
+	
+	protected final Thread							networkThread;
 	
 	protected final String							host;
 	protected final int								port;
@@ -34,6 +37,8 @@ public class ThreadedSocketConnection
 	
 	public ThreadedSocketConnection(String host, int port, SocketConnectionListener listener)
 	{
+		this.networkThread = Thread.currentThread();
+		
 		this.host = host;
 		this.port = port;
 		this.listener = listener;
@@ -200,6 +205,11 @@ public class ThreadedSocketConnection
 	 */
 	public void executePendingTasks()
 	{
+		if(networkThread != Thread.currentThread())
+		{
+			throw new PyroException("call from outside the network-thread");
+		}
+		
 		while(true)
 		{
 			Runnable task = tasks.poll();

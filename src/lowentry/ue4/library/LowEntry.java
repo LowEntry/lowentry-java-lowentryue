@@ -1315,7 +1315,7 @@ public class LowEntry
 	/**
 	 * Returns true if the bit is 1, returns false if the bit is 0.<br>
 	 * <br>
-	 * Bytes start with bit 1, ending with bit 8.
+	 * Bytes start with bit 8, ending with bit 1, as such: 87654321
 	 */
 	public static boolean isBitSet(byte b, int bit)
 	{
@@ -1326,7 +1326,7 @@ public class LowEntry
 	/**
 	 * Sets a bit 1 or 0, depending on the given boolean.<br>
 	 * <br>
-	 * Bytes start with bit 1, ending with bit 8.
+	 * Bytes start with bit 8, ending with bit 1, as such: 87654321
 	 */
 	public static byte setBit(byte b, int bit, boolean value)
 	{
@@ -1345,7 +1345,7 @@ public class LowEntry
 	/**
 	 * Returns true if the bit is 1, returns false if the bit is 0.<br>
 	 * <br>
-	 * Bytes start with bit 1, ending with bit 8.
+	 * Bytes start with bit 8, ending with bit 1, as such: 87654321
 	 */
 	public static boolean isBitSet(byte[] b, int bit)
 	{
@@ -1366,7 +1366,7 @@ public class LowEntry
 	/**
 	 * Sets a bit 1 or 0, depending on the given boolean.<br>
 	 * <br>
-	 * Bytes start with bit 1, ending with bit 8.
+	 * Bytes start with bit 8, ending with bit 1, as such: 87654321
 	 */
 	public static void setBit(byte[] b, int bit, boolean value)
 	{

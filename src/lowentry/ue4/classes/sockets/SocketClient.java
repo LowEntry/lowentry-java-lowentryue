@@ -18,7 +18,7 @@ public class SocketClient
 	
 	protected volatile Object		attachment;
 	
-	protected volatile boolean		isDisconnecting	= false;
+	protected boolean				isDisconnecting	= false;
 	
 	
 	public SocketClient(SocketServer server, PyroClient client)
@@ -99,20 +99,6 @@ public class SocketClient
 	 */
 	public void sendMessage(final byte[]... bytes)
 	{
-		if(isDisconnecting)
-		{
-			return;
-		}
-		
-		if(bytes.length == 0)
-		{
-			return;
-		}
-		if(bytes.length == 1)
-		{
-			sendMessage(bytes[0]);
-			return;
-		}
 		sendMessage(LowEntry.mergeBytes(bytes));
 	}
 	/**
@@ -120,11 +106,6 @@ public class SocketClient
 	 */
 	public void sendMessage(final byte[] bytes)
 	{
-		if(isDisconnecting)
-		{
-			return;
-		}
-		
 		if(client.selector().isNetworkThread())
 		{
 			sendMessageCode(bytes);
@@ -143,6 +124,11 @@ public class SocketClient
 	}
 	protected void sendMessageCode(final byte[] bytes)
 	{
+		if(!isConnected())
+		{
+			return;
+		}
+		
 		ByteBuffer metaBytes = ByteBuffer.allocate(5); // 1 + 4
 		metaBytes.put(SocketMessageType.MESSAGE);
 		if(bytes == null)
@@ -173,11 +159,6 @@ public class SocketClient
 	 */
 	protected void sendFunctionCallResponse(final int functionCallId, final byte[] bytes)
 	{
-		if(isDisconnecting)
-		{
-			return;
-		}
-		
 		if(client.selector().isNetworkThread())
 		{
 			sendFunctionCallResponseCode(functionCallId, bytes);
@@ -196,6 +177,11 @@ public class SocketClient
 	}
 	protected void sendFunctionCallResponseCode(final int functionCallId, final byte[] bytes)
 	{
+		if(!isConnected())
+		{
+			return;
+		}
+		
 		ByteBuffer metaBytes = ByteBuffer.allocate(9); // 1 + 4 + 4
 		metaBytes.put(SocketMessageType.FUNCTION_CALL_RESPONSE);
 		metaBytes.putInt(functionCallId);
@@ -227,11 +213,6 @@ public class SocketClient
 	 */
 	protected void sendLatentFunctionCallResponse(final int functionCallId, final byte[] bytes)
 	{
-		if(isDisconnecting)
-		{
-			return;
-		}
-		
 		if(client.selector().isNetworkThread())
 		{
 			sendLatentFunctionCallResponseCode(functionCallId, bytes);
@@ -250,6 +231,11 @@ public class SocketClient
 	}
 	protected void sendLatentFunctionCallResponseCode(final int functionCallId, final byte[] bytes)
 	{
+		if(!isConnected())
+		{
+			return;
+		}
+		
 		ByteBuffer metaBytes = ByteBuffer.allocate(9); // 1 + 4 + 4
 		metaBytes.put(SocketMessageType.LATENT_FUNCTION_CALL_RESPONSE);
 		metaBytes.putInt(functionCallId);
@@ -281,11 +267,6 @@ public class SocketClient
 	 */
 	protected void sendLatentFunctionCallCancel(final int functionCallId)
 	{
-		if(isDisconnecting)
-		{
-			return;
-		}
-		
 		if(client.selector().isNetworkThread())
 		{
 			sendLatentFunctionCallCancelCode(functionCallId);
@@ -304,6 +285,11 @@ public class SocketClient
 	}
 	protected void sendLatentFunctionCallCancelCode(final int functionCallId)
 	{
+		if(!isConnected())
+		{
+			return;
+		}
+		
 		ByteBuffer metaBytes = ByteBuffer.allocate(5); // 1 + 4
 		metaBytes.put(SocketMessageType.LATENT_FUNCTION_CALL_CANCELED);
 		metaBytes.putInt(functionCallId);
@@ -323,11 +309,6 @@ public class SocketClient
 	 */
 	protected void sendConnectionValidationResponse(final int functionCallId)
 	{
-		if(isDisconnecting)
-		{
-			return;
-		}
-		
 		if(client.selector().isNetworkThread())
 		{
 			sendConnectionValidationResponseCode(functionCallId);
@@ -346,6 +327,11 @@ public class SocketClient
 	}
 	protected void sendConnectionValidationResponseCode(final int functionCallId)
 	{
+		if(!isConnected())
+		{
+			return;
+		}
+		
 		ByteBuffer metaBytes = ByteBuffer.allocate(5); // 1 + 4
 		metaBytes.put(SocketMessageType.CONNECTION_VALIDATION_RESPONSE);
 		metaBytes.putInt(functionCallId);
@@ -368,14 +354,14 @@ public class SocketClient
 	 */
 	public void disconnect()
 	{
-		if(isDisconnecting)
-		{
-			return;
-		}
-		
-		isDisconnecting = true;
 		if(client.selector().isNetworkThread())
 		{
+			if(isDisconnecting)
+			{
+				return;
+			}
+			isDisconnecting = true;
+			
 			client.shutdown();
 		}
 		else
@@ -385,6 +371,12 @@ public class SocketClient
 				@Override
 				public void run()
 				{
+					if(isDisconnecting)
+					{
+						return;
+					}
+					isDisconnecting = true;
+					
 					client.shutdown();
 				}
 			});
@@ -398,14 +390,14 @@ public class SocketClient
 	 */
 	public void disconnectImmediately()
 	{
-		if(isDisconnecting)
-		{
-			return;
-		}
-		
-		isDisconnecting = true;
 		if(client.selector().isNetworkThread())
 		{
+			if(isDisconnecting)
+			{
+				return;
+			}
+			isDisconnecting = true;
+			
 			client.dropConnection();
 		}
 		else
@@ -415,6 +407,12 @@ public class SocketClient
 				@Override
 				public void run()
 				{
+					if(isDisconnecting)
+					{
+						return;
+					}
+					isDisconnecting = true;
+					
 					client.dropConnection();
 				}
 			});
@@ -428,19 +426,8 @@ public class SocketClient
 	 */
 	public boolean isConnected()
 	{
-		if(isDisconnecting)
-		{
-			return false;
-		}
-		return !client.isDisconnected();
-	}
-	
-	/**
-	 * Returns true when disconnect() or disconnectImmediately() has been called.<br>
-	 */
-	public boolean isDisconnecting()
-	{
-		return isDisconnecting;
+		client.selector().checkThread();
+		return (!isDisconnecting && !client.isDisconnected());
 	}
 	
 	
@@ -482,6 +469,14 @@ public class SocketClient
 		{
 			client.selector().scheduleTask(runnable);
 		}
+	}
+	
+	/**
+	 * Returns true if this is the thread this object was created in.
+	 */
+	public boolean isNetworkThread()
+	{
+		return client.selector().isNetworkThread();
 	}
 	
 	
