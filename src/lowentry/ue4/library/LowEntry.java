@@ -1526,7 +1526,7 @@ public class LowEntry
 	 * <br>
 	 * Bytes start with bit 8, ending with bit 1, as such: 87654321
 	 */
-	public static byte setBit(byte b, int bit, boolean value)
+	public static byte getByteWithBitSet(byte b, int bit, boolean value)
 	{
 		bit -= 1;
 		if(value)
@@ -1596,7 +1596,7 @@ public class LowEntry
 	 * 12345678 becomes 87654321<br>
 	 * 10100000 becomes 00000101
 	 */
-	public static byte reverseBits(byte b)
+	public static byte getByteWithReverseBits(byte b)
 	{
 		byte b2 = 0;
 		for(int position = 7; position >= 0; position--)
@@ -1668,7 +1668,7 @@ public class LowEntry
 			b[i] = b2;
 		}
 	}
-
+	
 	/**
 	 * Reverses every bit (as all bytes as a whole).<br>
 	 * <br>

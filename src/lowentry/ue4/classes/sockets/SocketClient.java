@@ -203,7 +203,10 @@ public class SocketClient
 		try
 		{
 			client.write(buffer);
-			client.write(ByteBuffer.wrap(bytes));
+			if(bytes.length > 0)
+			{
+				client.write(ByteBuffer.wrap(bytes));
+			}
 		}
 		catch(PyroException e)
 		{
@@ -270,7 +273,10 @@ public class SocketClient
 		try
 		{
 			client.write(buffer);
-			client.write(ByteBuffer.wrap(bytes));
+			if(bytes.length > 0)
+			{
+				client.write(ByteBuffer.wrap(bytes));
+			}
 		}
 		catch(PyroException e)
 		{
@@ -337,7 +343,10 @@ public class SocketClient
 		try
 		{
 			client.write(buffer);
-			client.write(ByteBuffer.wrap(bytes));
+			if(bytes.length > 0)
+			{
+				client.write(ByteBuffer.wrap(bytes));
+			}
 		}
 		catch(PyroException e)
 		{
@@ -478,7 +487,7 @@ public class SocketClient
 	{
 		if(packetSize <= 125)
 		{
-			return new byte[]{125};
+			return new byte[]{(byte) packetSize};
 		}
 		else if(packetSize <= 65535)
 		{

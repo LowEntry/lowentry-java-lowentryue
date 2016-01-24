@@ -216,7 +216,7 @@ public class SocketServerClientHandler implements PyroClientListener
 					byte b = data.get();
 					handshakingPacket.write(b);
 					
-					if(handshakingPacket.size() >= 8192) // 8 KB
+					if(handshakingPacket.size() > 8192) // 8 KB
 					{
 						// handshake packet too big
 						disconnect();
@@ -296,7 +296,7 @@ public class SocketServerClientHandler implements PyroClientListener
 							websocketKeyEndIndex = header.length();
 						}
 						
-						key = header.substring(websocketKeyStartIndex, websocketKeyEndIndex);
+						key = header.substring(websocketKeyStartIndex, websocketKeyEndIndex).trim();
 					}// get key <<
 					
 					{// send response >>
@@ -316,7 +316,6 @@ public class SocketServerClientHandler implements PyroClientListener
 					}// send response <<
 					
 					websocket = new WebsocketReceivingData();
-					
 					socketClient.onHandshakeCompleted(true);
 				}
 				else
@@ -341,7 +340,10 @@ public class SocketServerClientHandler implements PyroClientListener
 						if(websocket.receivingStage == WebsocketReceivingStage.RECEIVE_OPCODE)
 						{
 							byte opcode = data.get();
-							LowEntry.setBit(opcode, 8, false); // clear FIN
+							opcode = LowEntry.getByteWithBitSet(opcode, 8, false); // clear FIN
+							opcode = LowEntry.getByteWithBitSet(opcode, 7, false); // clear RSV1
+							opcode = LowEntry.getByteWithBitSet(opcode, 6, false); // clear RSV2
+							opcode = LowEntry.getByteWithBitSet(opcode, 5, false); // clear RSV3
 							
 							if(opcode == 8)
 							{
@@ -382,10 +384,11 @@ public class SocketServerClientHandler implements PyroClientListener
 								websocket.containsMask = LowEntry.isBitSet(b, 8);
 								if(websocket.containsMask)
 								{
-									LowEntry.setBit(b, 8, false); // clear MASKED
+									b = LowEntry.getByteWithBitSet(b, 8, false); // clear MASK
 								}
 								
-								long size = (long) b & 0xFF;
+								websocket.sizePacket[0] = b;
+								long size = LowEntry.bytesToLong(websocket.sizePacket, 0, 1);
 								if(size == 126)
 								{
 									websocket.receivingStage = WebsocketReceivingStage.RECEIVE_LENGTH_2;
@@ -412,7 +415,7 @@ public class SocketServerClientHandler implements PyroClientListener
 								
 								if((websocket.sizePacketIndex == 0) && (data.remaining() >= 2))
 								{
-									data.get(websocket.mask, 0, 2);
+									data.get(websocket.sizePacket, 0, 2);
 								}
 								else
 								{
@@ -443,7 +446,7 @@ public class SocketServerClientHandler implements PyroClientListener
 								
 								if((websocket.sizePacketIndex == 0) && (data.remaining() >= 8))
 								{
-									data.get(websocket.mask, 0, 8);
+									data.get(websocket.sizePacket, 0, 8);
 								}
 								else
 								{
@@ -503,7 +506,7 @@ public class SocketServerClientHandler implements PyroClientListener
 					}// get mask <<
 					
 					{// get payload >>
-						if(websocket.receivingStage == WebsocketReceivingStage.RECEIVE_MASK)
+						if(websocket.receivingStage == WebsocketReceivingStage.RECEIVE_PAYLOAD)
 						{
 							if(!data.hasRemaining())
 							{
@@ -522,6 +525,7 @@ public class SocketServerClientHandler implements PyroClientListener
 										while(data.hasRemaining() && (websocket.payloadRemainingByteCount > 0))
 										{
 											byte b = data.get();
+											websocket.payloadRemainingByteCount--;
 											
 											if(websocket.containsMask)
 											{
@@ -538,13 +542,12 @@ public class SocketServerClientHandler implements PyroClientListener
 											}
 											
 											socketServer.clientDataBuffer.put(b);
-											websocket.payloadRemainingByteCount--;
 										}
 										if(websocket.payloadRemainingByteCount <= 0)
 										{
+											websocket.maskIndex = 0;
 											websocket.receivingStage = WebsocketReceivingStage.RECEIVE_OPCODE;
 										}
-										socketServer.clientDataBuffer.flip();
 										break;
 									}
 								}
@@ -556,6 +559,7 @@ public class SocketServerClientHandler implements PyroClientListener
 									while(data.hasRemaining() && (websocket.payloadRemainingByteCount > 0))
 									{
 										byte b = data.get();
+										websocket.payloadRemainingByteCount--;
 										
 										if(websocket.containsMask)
 										{
@@ -572,9 +576,8 @@ public class SocketServerClientHandler implements PyroClientListener
 										}
 										
 										websocket.pingPacket.write(b);
-										websocket.payloadRemainingByteCount--;
 										
-										if(websocket.pingPacket.size() >= 8192) // 8 KB
+										if(websocket.pingPacket.size() > 8192) // 8 KB
 										{
 											// ping packet too big
 											disconnect();
@@ -604,6 +607,7 @@ public class SocketServerClientHandler implements PyroClientListener
 										}
 										
 										websocket.pingPacket = null;
+										websocket.maskIndex = 0;
 										websocket.receivingStage = WebsocketReceivingStage.RECEIVE_OPCODE;
 									}
 								}
@@ -615,6 +619,7 @@ public class SocketServerClientHandler implements PyroClientListener
 									while(data.hasRemaining() && (websocket.payloadRemainingByteCount > 0))
 									{
 										data.get();
+										websocket.payloadRemainingByteCount--;
 									}
 									if(websocket.payloadRemainingByteCount <= 0)
 									{
@@ -626,6 +631,7 @@ public class SocketServerClientHandler implements PyroClientListener
 					}// get payload <<
 				}
 				
+				socketServer.clientDataBuffer.flip();
 				if(!socketServer.clientDataBuffer.hasRemaining())
 				{
 					return;
@@ -755,7 +761,7 @@ public class SocketServerClientHandler implements PyroClientListener
 				{// receiving packet >>
 					if(receivingStage == ReceivingStage.RECEIVE_PACKET)
 					{
-						if(!data.hasRemaining())
+						if(!d.hasRemaining())
 						{
 							return;
 						}

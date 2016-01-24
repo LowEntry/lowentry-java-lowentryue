@@ -611,7 +611,10 @@ public class SocketConnection
 		try
 		{
 			connection.write(metaBytes);
-			connection.write(ByteBuffer.wrap(bytes));
+			if(bytes.length > 0)
+			{
+				connection.write(ByteBuffer.wrap(bytes));
+			}
 		}
 		catch(PyroException e)
 		{
@@ -676,7 +679,10 @@ public class SocketConnection
 		try
 		{
 			connection.write(metaBytes);
-			connection.write(ByteBuffer.wrap(bytes));
+			if(bytes.length > 0)
+			{
+				connection.write(ByteBuffer.wrap(bytes));
+			}
 		}
 		catch(PyroException e)
 		{
@@ -752,7 +758,10 @@ public class SocketConnection
 		try
 		{
 			connection.write(metaBytes);
-			connection.write(ByteBuffer.wrap(bytes));
+			if(bytes.length > 0)
+			{
+				connection.write(ByteBuffer.wrap(bytes));
+			}
 		}
 		catch(PyroException e)
 		{
