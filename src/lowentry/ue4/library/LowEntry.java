@@ -1387,6 +1387,38 @@ public class LowEntry
 	
 	
 	/**
+	 * Returns the first byte, or 0 if there are no bytes given.
+	 */
+	public static byte bytesToByte(byte[] bytes)
+	{
+		if((bytes == null) || (bytes.length <= 0))
+		{
+			return 0;
+		}
+		return bytes[0];
+	}
+	/**
+	 * Returns the first byte, or 0 if there are no bytes given.
+	 */
+	public static byte bytesToByte(byte[] bytes, int index)
+	{
+		if((bytes == null) || (bytes.length <= index))
+		{
+			return 0;
+		}
+		return bytes[index];
+	}
+	
+	/**
+	 * Converts the given value into a byte array.
+	 */
+	public static byte[] byteToBytes(byte value)
+	{
+		return new byte[]{value};
+	}
+	
+	
+	/**
 	 * Converts bits into a byte.
 	 */
 	public static byte bitsToByte(boolean bit8, boolean bit7, boolean bit6, boolean bit5, boolean bit4, boolean bit3, boolean bit2, boolean bit1)
