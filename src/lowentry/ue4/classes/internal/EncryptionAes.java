@@ -350,6 +350,15 @@ public class EncryptionAes
 	
 	private byte[] _decrypt(final byte[] in, final byte[] key)
 	{
+		if(in.length < 16)
+		{
+			return new byte[0];
+		}
+		if((in.length % 16) != 0)
+		{
+			return new byte[0];
+		}
+		
 		byte[] fixedKey = fixKey(key);
 		byte[] tmp = new byte[in.length];
 		byte[] bloc = new byte[16];
