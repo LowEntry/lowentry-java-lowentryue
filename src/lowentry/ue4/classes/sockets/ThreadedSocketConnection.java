@@ -231,6 +231,19 @@ public class ThreadedSocketConnection
 	
 	
 	/**
+	 * This will add a task that will be executed during the next {@link #executePendingTasks()}, <br>
+	 * which will cause the task to be executed in the same thread this object was created in.
+	 */
+	public void addTask(Runnable task)
+	{
+		if(task != null)
+		{
+			tasks.put(task);
+		}
+	}
+	
+	
+	/**
 	 * Attach any object to the connection, for example to store session information.<br>
 	 * Only one object can be attached at a time!
 	 */
