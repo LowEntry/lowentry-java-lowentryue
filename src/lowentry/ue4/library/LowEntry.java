@@ -31,11 +31,14 @@ import lowentry.ue4.libs.jackson.databind.SerializationFeature;
 
 public class LowEntry
 {
-	public static final SecureRandom	SECURE_RANDOM	= new SecureRandom();
+	public static final SecureRandom	SECURE_RANDOM		= new SecureRandom();
 	
 	public static final ObjectReader	JSON_READER;
 	public static final ObjectWriter	JSON_WRITER_PERFORMANCE;
 	public static final ObjectWriter	JSON_WRITER_READABILITY;
+	
+	public static byte					BOOLEAN_TRUE_BYTE	= 0x01;
+	public static byte					BOOLEAN_FALSE_BYTE	= 0x00;
 	
 	
 	static
@@ -1077,7 +1080,7 @@ public class LowEntry
 		{
 			return false;
 		}
-		return (bytes[0] == 0x01);
+		return (bytes[0] == BOOLEAN_TRUE_BYTE);
 	}
 	/**
 	 * Convert the given bytes into a boolean (00000001 will return true, everything else will return false).<br>
@@ -1107,7 +1110,7 @@ public class LowEntry
 			return false;
 		}
 		
-		return (bytes[index] == 0x01);
+		return (bytes[index] == BOOLEAN_TRUE_BYTE);
 	}
 	
 	/**
@@ -1119,11 +1122,11 @@ public class LowEntry
 	{
 		if(value)
 		{
-			return new byte[]{0x01};
+			return new byte[]{BOOLEAN_TRUE_BYTE};
 		}
 		else
 		{
-			return new byte[]{0x00};
+			return new byte[]{BOOLEAN_FALSE_BYTE};
 		}
 	}
 	
@@ -1508,6 +1511,75 @@ public class LowEntry
 			b |= (1 << 1);
 		}
 		if((bits.length >= 8) && bits[7])
+		{
+			b |= (1 << 0);
+		}
+		return b;
+	}
+	/**
+	 * Converts bits into a byte.<br>
+	 * <br>
+	 * The bits are expected to be represented as such:<br>
+	 * [0] = bit 8<br>
+	 * [1] = bit 7<br>
+	 * [2] = bit 6<br>
+	 * [3] = bit 5<br>
+	 * [4] = bit 4<br>
+	 * [5] = bit 3<br>
+	 * [6] = bit 2<br>
+	 * [7] = bit 1
+	 */
+	public static byte bitsToByte(boolean[] bits, int index, int length)
+	{
+		if((bits == null) || (bits.length <= 0))
+		{
+			return 0;
+		}
+		
+		if(index < 0)
+		{
+			length += index;
+			index = 0;
+		}
+		if(length > (bits.length - index))
+		{
+			length = bits.length - index;
+		}
+		if(length <= 0)
+		{
+			return 0;
+		}
+		
+		byte b = 0;
+		if((length >= 1) && bits[index])
+		{
+			b |= (1 << 7);
+		}
+		if((length >= 2) && bits[index + 1])
+		{
+			b |= (1 << 6);
+		}
+		if((length >= 3) && bits[index + 2])
+		{
+			b |= (1 << 5);
+		}
+		if((length >= 4) && bits[index + 3])
+		{
+			b |= (1 << 4);
+		}
+		if((length >= 5) && bits[index + 4])
+		{
+			b |= (1 << 3);
+		}
+		if((length >= 6) && bits[index + 5])
+		{
+			b |= (1 << 2);
+		}
+		if((length >= 7) && bits[index + 6])
+		{
+			b |= (1 << 1);
+		}
+		if((length >= 8) && bits[index + 7])
 		{
 			b |= (1 << 0);
 		}

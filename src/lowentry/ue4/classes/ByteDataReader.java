@@ -213,15 +213,24 @@ public class ByteDataReader
 	public boolean[] getBooleanArray()
 	{
 		int length = getInteger();
-		length = Math.min(length, maxElementsRemaining(1));
+		length = Math.min(length, safeMultiply(maxElementsRemaining(1), 8));
 		if(length <= 0)
 		{
 			return new boolean[0];
 		}
 		boolean[] array = new boolean[length];
-		for(int i = 0; i < length; i++)
+		for(int i = 0; i < length; i += 8)
 		{
-			array[i] = getBoolean();
+			byte b = getByte();
+			for(int bIndex = 0; bIndex < 8; bIndex++)
+			{
+				int index = i + bIndex;
+				if(index >= length)
+				{
+					return array;
+				}
+				array[index] = (((b >> (7 - bIndex)) & 1) != 0);
+			}
 		}
 		return array;
 	}
@@ -240,5 +249,20 @@ public class ByteDataReader
 			array[i] = getStringUtf8();
 		}
 		return array;
+	}
+	
+	
+	protected static int safeMultiply(int a, int b)
+	{
+		long result = (long) a * (long) b;
+		if(result > Integer.MAX_VALUE)
+		{
+			return Integer.MAX_VALUE;
+		}
+		if(result < Integer.MIN_VALUE)
+		{
+			return Integer.MIN_VALUE;
+		}
+		return (int) result;
 	}
 }
