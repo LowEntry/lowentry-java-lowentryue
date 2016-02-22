@@ -12,7 +12,7 @@ public class ByteDataReader
 	protected final byte[]	bytes;
 	protected int			position	= 0;
 	
-	
+
 	public ByteDataReader(byte[] bytes)
 	{
 		this.bytes = bytes;
@@ -20,6 +20,23 @@ public class ByteDataReader
 	public ByteDataReader(byte[] bytes, int index, int length)
 	{
 		this.bytes = LowEntry.bytesSubArray(bytes, index, length);
+	}
+	
+	protected ByteDataReader(byte[] bytes, int position)
+	{
+		this.bytes = bytes;
+		this.position = position;
+	}
+	protected ByteDataReader(byte[] bytes, int index, int length, int position)
+	{
+		this.bytes = LowEntry.bytesSubArray(bytes, index, length);
+		this.position = position;
+	}
+	
+	
+	public ByteDataReader getClone()
+	{
+		return new ByteDataReader(bytes, position);
 	}
 	
 	
