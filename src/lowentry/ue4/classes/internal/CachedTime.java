@@ -16,18 +16,16 @@ public class CachedTime
 			@Override
 			public void run()
 			{
+				while(true)
 				{
-					while(true)
+					currentTimeMillis = System.currentTimeMillis();
+					nanoTime = System.nanoTime();
+					try
 					{
-						currentTimeMillis = System.currentTimeMillis();
-						nanoTime = System.nanoTime();
-						try
-						{
-							Thread.sleep(10);
-						}
-						catch(InterruptedException e)
-						{
-						}
+						Thread.sleep(10);
+					}
+					catch(InterruptedException e)
+					{
 					}
 				}
 			}
