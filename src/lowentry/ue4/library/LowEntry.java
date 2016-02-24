@@ -1551,7 +1551,7 @@ public class LowEntry
 		}
 		
 		byte b = 0;
-		if((length >= 1) && bits[index])
+		if(bits[index])
 		{
 			b |= (1 << 7);
 		}
