@@ -146,7 +146,7 @@ public final class CompressionLzf
 	public static byte[] decompress(byte[] bytes)
 	{
 		int inLen = bytes.length;
-		if(inLen <= 0)
+		if(inLen <= 1)
 		{
 			return new byte[0];
 		}
