@@ -3,6 +3,8 @@ package lowentry.ue4.classes.internal;
 
 public final class CompressionLzf
 {
+	private static final int	SKIP_LENGTH				= 15;
+	
 	private static final int	HASH_SIZE				= 1 << 16;
 	private static final int	MAX_LITERAL				= 1 << 5;
 	private static final int	MAX_OFF					= 1 << 13;
@@ -30,23 +32,28 @@ public final class CompressionLzf
 	public static byte[] compress(byte[] bytes)
 	{
 		int inLen = bytes.length;
-		if(inLen <= 0)
+		if(inLen < SKIP_LENGTH)
 		{
-			return new byte[0];
+			byte[] result = new byte[inLen + 1];
+			result[0] = 0;
+			System.arraycopy(bytes, 0, result, 1, inLen);
+			return result;
 		}
+		
+		CompressionByteArrayBuffer out = new CompressionByteArrayBuffer(inLen + 20, 512);
+		out.set(0, (byte) 1);
+		intToBytes(out, 1, inLen);
+		int outPos = 6;
+		int inPos = 0;
+		int literals = 0;
+		int future = (bytes[0] << 8) | (bytes[0 + 1] & 255);
+		
 		synchronized(COMPRESS_SYNCHRONIZER)
 		{
-			CompressionByteArrayBuffer out = new CompressionByteArrayBuffer(inLen + 20, 512);
-			intToBytes(out, 0, inLen);
-			int outPos = 4;
-			int inPos = 0;
 			if(hashTab == null)
 			{
 				hashTab = new int[HASH_SIZE];
 			}
-			int literals = 0;
-			outPos++;
-			int future = (bytes[0] << 8) | (bytes[0 + 1] & 255);
 			while(inPos < (inLen - 4))
 			{
 				byte p2 = bytes[inPos + 2];
@@ -106,24 +113,33 @@ public final class CompressionLzf
 					}
 				}
 			}
-			while(inPos < inLen)
-			{
-				out.set(outPos++, bytes[inPos++]);
-				literals++;
-				if(literals == MAX_LITERAL)
-				{
-					out.set(outPos - literals - 1, (byte) (literals - 1));
-					literals = 0;
-					outPos++;
-				}
-			}
-			out.set(outPos - literals - 1, (byte) (literals - 1));
-			if(literals == 0)
-			{
-				outPos--;
-			}
-			return out.getData(outPos);
 		}
+		
+		while(inPos < inLen)
+		{
+			out.set(outPos++, bytes[inPos++]);
+			literals++;
+			if(literals == MAX_LITERAL)
+			{
+				out.set(outPos - literals - 1, (byte) (literals - 1));
+				literals = 0;
+				outPos++;
+			}
+		}
+		out.set(outPos - literals - 1, (byte) (literals - 1));
+		if(literals == 0)
+		{
+			outPos--;
+		}
+		
+		if(outPos >= inLen)
+		{
+			byte[] result = new byte[inLen + 1];
+			result[0] = 0;
+			System.arraycopy(bytes, 0, result, 1, inLen);
+			return result;
+		}
+		return out.getData(outPos);
 	}
 	
 	
@@ -134,8 +150,19 @@ public final class CompressionLzf
 		{
 			return new byte[0];
 		}
-		int outLen = bytesToInt(bytes, 0);
-		int inPos = 4;
+		if(bytes[0] == 0)
+		{
+			byte[] result = new byte[inLen - 1];
+			System.arraycopy(bytes, 1, result, 0, inLen - 1);
+			return result;
+		}
+		if(bytes[0] != 1)
+		{
+			return new byte[0];
+		}
+		
+		int outLen = bytesToInt(bytes, 1);
+		int inPos = 5;
 		if(outLen <= 0)
 		{
 			return new byte[0];
