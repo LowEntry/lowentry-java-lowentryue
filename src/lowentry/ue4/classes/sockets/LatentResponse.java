@@ -1,196 +1,50 @@
 package lowentry.ue4.classes.sockets;
 
 
-import java.util.HashMap;
-
-
-public class LatentResponse
+/**
+ * For the implementation, see: {@link LatentResponseImplementation}
+ */
+public interface LatentResponse
 {
-	protected final HashMap<Integer,LatentResponse>	latentResponses;
-	protected final SocketClient					socketClient;
-	protected final int								functionCallId;
-	
-	protected final Object							synchronizer	= new Object();
-	
-	protected boolean								canceled		= false;
-	protected boolean								done			= false;
-	
-	protected volatile Runnable						onCanceled		= null;
-	
-	
-	public LatentResponse(HashMap<Integer,LatentResponse> latentResponses, SocketClient socketClient, int functionCallId)
-	{
-		this.latentResponses = latentResponses;
-		this.socketClient = socketClient;
-		this.functionCallId = functionCallId;
-		
-		addToHashMap();
-	}
-	
-	
-	protected void addToHashMap()
-	{
-		synchronized(latentResponses)
-		{
-			latentResponses.put(functionCallId, this);
-		}
-	}
-	
-	protected void removeFromHashMap()
-	{
-		synchronized(latentResponses)
-		{
-			latentResponses.remove(functionCallId);
-		}
-	}
-	
-	
 	/**
 	 * Cancels the latent function call.
 	 */
-	public void cancel()
-	{
-		boolean changed = false;
-		synchronized(synchronizer)
-		{
-			if(!done && !canceled)
-			{
-				canceled = true;
-				changed = true;
-			}
-		}
-		if(changed)
-		{
-			removeFromHashMap();
-			socketClient.sendLatentFunctionCallCancel(functionCallId);
-			try
-			{
-				Runnable code = onCanceled;
-				if(code != null)
-				{
-					socketClient.execute(code);
-				}
-			}
-			catch(Throwable e)
-			{
-				e.printStackTrace();
-			}
-		}
-	}
+	public void cancel();
 	
 	/**
 	 * Sends a return packet.
 	 */
-	public void done(byte[] bytes)
-	{
-		boolean changed = false;
-		synchronized(synchronizer)
-		{
-			if(!done && !canceled)
-			{
-				done = true;
-				changed = true;
-			}
-		}
-		if(changed)
-		{
-			removeFromHashMap();
-			socketClient.sendLatentFunctionCallResponse(functionCallId, bytes);
-		}
-	}
+	public void done(byte[] bytes);
 	
 	
 	/**
-	 * Cancels the latent function call.
+	 * Cancels the latent function call.<br>
+	 * <br>
+	 * WARNING: Don't call this method yourself.
 	 */
-	protected void canceledByClient()
-	{
-		boolean changed = false;
-		synchronized(synchronizer)
-		{
-			if(!done && !canceled)
-			{
-				canceled = true;
-				changed = true;
-			}
-		}
-		if(changed)
-		{
-			try
-			{
-				Runnable code = onCanceled;
-				if(code != null)
-				{
-					socketClient.execute(code);
-				}
-			}
-			catch(Throwable e)
-			{
-				e.printStackTrace();
-			}
-		}
-	}
+	public void canceledByClient();
 	
 	/**
-	 * Cancels the latent function call.
+	 * Cancels the latent function call.<br>
+	 * <br>
+	 * WARNING: Don't call this method yourself.
 	 */
-	protected void canceledByDisconnecting()
-	{
-		boolean changed = false;
-		synchronized(synchronizer)
-		{
-			if(!done && !canceled)
-			{
-				canceled = true;
-				changed = true;
-			}
-		}
-		if(changed)
-		{
-			try
-			{
-				Runnable code = onCanceled;
-				if(code != null)
-				{
-					socketClient.execute(code);
-				}
-			}
-			catch(Throwable e)
-			{
-				e.printStackTrace();
-			}
-		}
-	}
+	public void canceledByDisconnecting();
 	
 	
 	/**
 	 * Returns true if a cancel packet has been sent, or if a cancel packet has been received.
 	 */
-	public boolean isCanceled()
-	{
-		synchronized(synchronizer)
-		{
-			return canceled;
-		}
-	}
+	public boolean isCanceled();
 	
 	/**
 	 * Returns true if a return packet has been sent.
 	 */
-	public boolean isDone()
-	{
-		synchronized(synchronizer)
-		{
-			return done;
-		}
-	}
+	public boolean isDone();
 	
 	
 	/**
 	 * Execute the given Runnable when the latent function call is canceled.
 	 */
-	public void setOnCanceled(Runnable code)
-	{
-		this.onCanceled = code;
-	}
+	public void setOnCanceled(Runnable code);
 }

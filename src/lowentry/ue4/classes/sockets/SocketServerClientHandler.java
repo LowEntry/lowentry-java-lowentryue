@@ -793,7 +793,7 @@ public class SocketServerClientHandler implements PyroClientListener
 							}
 							else if(receivingType == SocketMessageType.LATENT_FUNCTION_CALL)
 							{
-								socketListener.receivedLatentFunctionCall(socketServer, socketClient, receivingPacket, new LatentResponse(latentResponses, socketClient, receivingFunctionCallId));
+								socketListener.receivedLatentFunctionCall(socketServer, socketClient, receivingPacket, new LatentResponseImplementation(latentResponses, socketClient, receivingFunctionCallId));
 							}
 							else
 							{
