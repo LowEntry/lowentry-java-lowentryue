@@ -12,7 +12,7 @@ public class ByteDataReader
 	protected final byte[]	bytes;
 	protected int			position	= 0;
 	
-
+	
 	public ByteDataReader(byte[] bytes)
 	{
 		this.bytes = bytes;
@@ -63,12 +63,7 @@ public class ByteDataReader
 		{
 			return remaining;
 		}
-		int count = remaining / minimumSizePerElement;
-		if((remaining % minimumSizePerElement) > 0)
-		{
-			count++;
-		}
-		return count;
+		return (remaining / minimumSizePerElement) + 1;
 	}
 	
 	
@@ -90,6 +85,32 @@ public class ByteDataReader
 			return 0;
 		}
 		return LowEntry.bytesToInteger(bytes, pos, 4);
+	}
+	
+	protected int getUinteger()
+	{
+		int pos = getAndIncreasePosition(1);
+		if(bytes.length <= pos)
+		{
+			return 0;
+		}
+		byte b = bytes[pos];
+		if(((b >> 7) & 1) == 0)
+		{
+			return b;
+		}
+		
+		pos = getAndIncreasePosition(3);
+		if(bytes.length <= (pos + 2))
+		{
+			return 0;
+		}
+		int value = (((b & 0xFF) & ~(1 << 7)) << 24) | ((bytes[pos + 0] & 0xFF) << 16) | ((bytes[pos + 1] & 0xFF) << 8) | (bytes[pos + 2] & 0xFF);
+		if(value <= 127)
+		{
+			return 0;
+		}
+		return value;
 	}
 	
 	public long getLong()
@@ -134,7 +155,7 @@ public class ByteDataReader
 	
 	public String getStringUtf8()
 	{
-		int length = getInteger();
+		int length = getUinteger();
 		if(length <= 0)
 		{
 			return "";
@@ -150,7 +171,7 @@ public class ByteDataReader
 	
 	public byte[] getByteArray()
 	{
-		int length = getInteger();
+		int length = getUinteger();
 		if(length <= 0)
 		{
 			return new byte[0];
@@ -165,7 +186,7 @@ public class ByteDataReader
 	
 	public int[] getIntegerArray()
 	{
-		int length = getInteger();
+		int length = getUinteger();
 		length = Math.min(length, maxElementsRemaining(4));
 		if(length <= 0)
 		{
@@ -181,7 +202,7 @@ public class ByteDataReader
 	
 	public long[] getLongArray()
 	{
-		int length = getInteger();
+		int length = getUinteger();
 		length = Math.min(length, maxElementsRemaining(8));
 		if(length <= 0)
 		{
@@ -197,7 +218,7 @@ public class ByteDataReader
 	
 	public float[] getFloatArray()
 	{
-		int length = getInteger();
+		int length = getUinteger();
 		length = Math.min(length, maxElementsRemaining(4));
 		if(length <= 0)
 		{
@@ -213,7 +234,7 @@ public class ByteDataReader
 	
 	public double[] getDoubleArray()
 	{
-		int length = getInteger();
+		int length = getUinteger();
 		length = Math.min(length, maxElementsRemaining(8));
 		if(length <= 0)
 		{
@@ -229,7 +250,7 @@ public class ByteDataReader
 	
 	public boolean[] getBooleanArray()
 	{
-		int length = getInteger();
+		int length = getUinteger();
 		length = Math.min(length, safeMultiply(maxElementsRemaining(1), 8));
 		if(length <= 0)
 		{
@@ -254,7 +275,7 @@ public class ByteDataReader
 	
 	public String[] getStringUtf8Array()
 	{
-		int length = getInteger();
+		int length = getUinteger();
 		length = Math.min(length, maxElementsRemaining(4));
 		if(length <= 0)
 		{

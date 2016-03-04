@@ -184,19 +184,19 @@ public class SocketClient
 		if(isWebsocket())
 		{
 			byte opcode = -128 | 2; // FIN + BINARY DATA
-			byte[] size = getWebsocketSizeBytes(1 + 4 + bytes.length);
+			int size = (1 + SocketFunctions.uintByteCount(bytes.length) + bytes.length);
 			
-			buffer = ByteBuffer.allocate(1 + size.length + 1 + 4);
+			buffer = ByteBuffer.allocate(1 + SocketFunctions.websocketSizeByteCount(size) + 1 + SocketFunctions.uintByteCount(bytes.length));
 			buffer.put(opcode);
-			buffer.put(size);
+			SocketFunctions.putWebsocketSizeBytes(buffer, size);
 			buffer.put(SocketMessageType.MESSAGE);
-			buffer.putInt(bytes.length);
+			SocketFunctions.putUint(buffer, bytes.length);
 		}
 		else
 		{
-			buffer = ByteBuffer.allocate(1 + 4);
+			buffer = ByteBuffer.allocate(1 + SocketFunctions.uintByteCount(bytes.length));
 			buffer.put(SocketMessageType.MESSAGE);
-			buffer.putInt(bytes.length);
+			SocketFunctions.putUint(buffer, bytes.length);
 		}
 		buffer.flip();
 		
@@ -252,21 +252,21 @@ public class SocketClient
 		if(isWebsocket())
 		{
 			byte opcode = -128 | 2; // FIN + BINARY DATA
-			byte[] size = getWebsocketSizeBytes(1 + 4 + 4 + bytes.length);
+			int size = (1 + SocketFunctions.uintByteCount(functionCallId) + SocketFunctions.uintByteCount(bytes.length) + bytes.length);
 			
-			buffer = ByteBuffer.allocate(1 + size.length + 1 + 4 + 4);
+			buffer = ByteBuffer.allocate(1 + SocketFunctions.websocketSizeByteCount(size) + 1 + SocketFunctions.uintByteCount(functionCallId) + SocketFunctions.uintByteCount(bytes.length));
 			buffer.put(opcode);
-			buffer.put(size);
+			SocketFunctions.putWebsocketSizeBytes(buffer, size);
 			buffer.put(SocketMessageType.FUNCTION_CALL_RESPONSE);
-			buffer.putInt(functionCallId);
-			buffer.putInt(bytes.length);
+			SocketFunctions.putUint(buffer, functionCallId);
+			SocketFunctions.putUint(buffer, bytes.length);
 		}
 		else
 		{
-			buffer = ByteBuffer.allocate(1 + 4 + 4);
+			buffer = ByteBuffer.allocate(1 + SocketFunctions.uintByteCount(functionCallId) + SocketFunctions.uintByteCount(bytes.length));
 			buffer.put(SocketMessageType.FUNCTION_CALL_RESPONSE);
-			buffer.putInt(functionCallId);
-			buffer.putInt(bytes.length);
+			SocketFunctions.putUint(buffer, functionCallId);
+			SocketFunctions.putUint(buffer, bytes.length);
 		}
 		buffer.flip();
 		
@@ -322,21 +322,21 @@ public class SocketClient
 		if(isWebsocket())
 		{
 			byte opcode = -128 | 2; // FIN + BINARY DATA
-			byte[] size = getWebsocketSizeBytes(1 + 4 + 4 + bytes.length);
+			int size = (1 + SocketFunctions.uintByteCount(functionCallId) + SocketFunctions.uintByteCount(bytes.length) + bytes.length);
 			
-			buffer = ByteBuffer.allocate(1 + size.length + 1 + 4 + 4);
+			buffer = ByteBuffer.allocate(1 + SocketFunctions.websocketSizeByteCount(size) + 1 + SocketFunctions.uintByteCount(functionCallId) + SocketFunctions.uintByteCount(bytes.length));
 			buffer.put(opcode);
-			buffer.put(size);
+			SocketFunctions.putWebsocketSizeBytes(buffer, size);
 			buffer.put(SocketMessageType.LATENT_FUNCTION_CALL_RESPONSE);
-			buffer.putInt(functionCallId);
-			buffer.putInt(bytes.length);
+			SocketFunctions.putUint(buffer, functionCallId);
+			SocketFunctions.putUint(buffer, bytes.length);
 		}
 		else
 		{
-			buffer = ByteBuffer.allocate(1 + 4 + 4);
+			buffer = ByteBuffer.allocate(1 + SocketFunctions.uintByteCount(functionCallId) + SocketFunctions.uintByteCount(bytes.length));
 			buffer.put(SocketMessageType.LATENT_FUNCTION_CALL_RESPONSE);
-			buffer.putInt(functionCallId);
-			buffer.putInt(bytes.length);
+			SocketFunctions.putUint(buffer, functionCallId);
+			SocketFunctions.putUint(buffer, bytes.length);
 		}
 		buffer.flip();
 		
@@ -391,19 +391,19 @@ public class SocketClient
 		if(isWebsocket())
 		{
 			byte opcode = -128 | 2; // FIN + BINARY DATA
-			byte[] size = getWebsocketSizeBytes(1 + 4);
+			int size = (1 + SocketFunctions.uintByteCount(functionCallId));
 			
-			buffer = ByteBuffer.allocate(1 + size.length + 1 + 4);
+			buffer = ByteBuffer.allocate(1 + SocketFunctions.websocketSizeByteCount(size) + 1 + SocketFunctions.uintByteCount(functionCallId));
 			buffer.put(opcode);
-			buffer.put(size);
+			SocketFunctions.putWebsocketSizeBytes(buffer, size);
 			buffer.put(SocketMessageType.LATENT_FUNCTION_CALL_CANCELED);
-			buffer.putInt(functionCallId);
+			SocketFunctions.putUint(buffer, functionCallId);
 		}
 		else
 		{
-			buffer = ByteBuffer.allocate(1 + 4);
+			buffer = ByteBuffer.allocate(1 + SocketFunctions.uintByteCount(functionCallId));
 			buffer.put(SocketMessageType.LATENT_FUNCTION_CALL_CANCELED);
-			buffer.putInt(functionCallId);
+			SocketFunctions.putUint(buffer, functionCallId);
 		}
 		buffer.flip();
 		
@@ -454,19 +454,19 @@ public class SocketClient
 		if(isWebsocket())
 		{
 			byte opcode = -128 | 2; // FIN + BINARY DATA
-			byte[] size = getWebsocketSizeBytes(1 + 4);
+			int size = (1 + SocketFunctions.uintByteCount(functionCallId));
 			
-			buffer = ByteBuffer.allocate(1 + size.length + 1 + 4);
+			buffer = ByteBuffer.allocate(1 + SocketFunctions.websocketSizeByteCount(size) + 1 + SocketFunctions.uintByteCount(functionCallId));
 			buffer.put(opcode);
-			buffer.put(size);
+			SocketFunctions.putWebsocketSizeBytes(buffer, size);
 			buffer.put(SocketMessageType.CONNECTION_VALIDATION_RESPONSE);
-			buffer.putInt(functionCallId);
+			SocketFunctions.putUint(buffer, functionCallId);
 		}
 		else
 		{
-			buffer = ByteBuffer.allocate(1 + 4);
+			buffer = ByteBuffer.allocate(1 + SocketFunctions.uintByteCount(functionCallId));
 			buffer.put(SocketMessageType.CONNECTION_VALIDATION_RESPONSE);
-			buffer.putInt(functionCallId);
+			SocketFunctions.putUint(buffer, functionCallId);
 		}
 		buffer.flip();
 		
@@ -477,23 +477,6 @@ public class SocketClient
 		catch(PyroException e)
 		{
 		}
-	}
-	
-	
-	/**
-	 * Sends data (with any necessary frame around it).
-	 */
-	protected static byte[] getWebsocketSizeBytes(int packetSize)
-	{
-		if(packetSize <= 125)
-		{
-			return new byte[]{(byte) packetSize};
-		}
-		else if(packetSize <= 65535)
-		{
-			return new byte[]{(byte) (packetSize >> 8), (byte) (packetSize)};
-		}
-		return LowEntry.longToBytes(packetSize);
 	}
 	
 	

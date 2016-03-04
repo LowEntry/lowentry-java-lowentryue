@@ -603,14 +603,14 @@ public class SocketConnection
 			return;
 		}
 		
-		ByteBuffer metaBytes = ByteBuffer.allocate(1 + 4);
-		metaBytes.put(SocketMessageType.MESSAGE);
-		metaBytes.putInt(bytes.length);
-		metaBytes.flip();
+		ByteBuffer buffer = ByteBuffer.allocate(1 + SocketFunctions.uintByteCount(bytes.length));
+		buffer.put(SocketMessageType.MESSAGE);
+		SocketFunctions.putUint(buffer, bytes.length);
+		buffer.flip();
 		
 		try
 		{
-			connection.write(metaBytes);
+			connection.write(buffer);
 			if(bytes.length > 0)
 			{
 				connection.write(ByteBuffer.wrap(bytes));
@@ -670,15 +670,15 @@ public class SocketConnection
 		int functionCallId = reserveFunctionCallId(functionCall);
 		
 		
-		ByteBuffer metaBytes = ByteBuffer.allocate(1 + 4 + 4);
-		metaBytes.put(SocketMessageType.FUNCTION_CALL);
-		metaBytes.putInt(functionCallId);
-		metaBytes.putInt(bytes.length);
-		metaBytes.flip();
+		ByteBuffer buffer = ByteBuffer.allocate(1 + SocketFunctions.uintByteCount(functionCallId) + SocketFunctions.uintByteCount(bytes.length));
+		buffer.put(SocketMessageType.FUNCTION_CALL);
+		SocketFunctions.putUint(buffer, functionCallId);
+		SocketFunctions.putUint(buffer, bytes.length);
+		buffer.flip();
 		
 		try
 		{
-			connection.write(metaBytes);
+			connection.write(buffer);
 			if(bytes.length > 0)
 			{
 				connection.write(ByteBuffer.wrap(bytes));
@@ -749,15 +749,15 @@ public class SocketConnection
 			return;
 		}
 		
-		ByteBuffer metaBytes = ByteBuffer.allocate(1 + 4 + 4);
-		metaBytes.put(SocketMessageType.LATENT_FUNCTION_CALL);
-		metaBytes.putInt(latentAction.functionCallId);
-		metaBytes.putInt(bytes.length);
-		metaBytes.flip();
+		ByteBuffer buffer = ByteBuffer.allocate(1 + SocketFunctions.uintByteCount(latentAction.functionCallId) + SocketFunctions.uintByteCount(bytes.length));
+		buffer.put(SocketMessageType.LATENT_FUNCTION_CALL);
+		SocketFunctions.putUint(buffer, latentAction.functionCallId);
+		SocketFunctions.putUint(buffer, bytes.length);
+		buffer.flip();
 		
 		try
 		{
-			connection.write(metaBytes);
+			connection.write(buffer);
 			if(bytes.length > 0)
 			{
 				connection.write(ByteBuffer.wrap(bytes));
@@ -797,14 +797,14 @@ public class SocketConnection
 			return;
 		}
 		
-		ByteBuffer metaBytes = ByteBuffer.allocate(5); // 1 + 4
-		metaBytes.put(SocketMessageType.LATENT_FUNCTION_CALL_CANCELED);
-		metaBytes.putInt(functionCallId);
-		metaBytes.flip();
+		ByteBuffer buffer = ByteBuffer.allocate(1 + SocketFunctions.uintByteCount(functionCallId));
+		buffer.put(SocketMessageType.LATENT_FUNCTION_CALL_CANCELED);
+		SocketFunctions.putUint(buffer, functionCallId);
+		buffer.flip();
 		
 		try
 		{
-			connection.write(metaBytes);
+			connection.write(buffer);
 		}
 		catch(PyroException e)
 		{

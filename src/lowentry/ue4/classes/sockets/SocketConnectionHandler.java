@@ -114,44 +114,47 @@ public class SocketConnectionHandler implements PyroClientListener
 		connection.disconnect();
 	}
 	
-	protected boolean receiveInteger(final ByteBuffer data)
+	/**
+	 * Returns -1 if it failed.
+	 */
+	protected int receiveUint(final ByteBuffer data)
 	{
 		if(!data.hasRemaining())
 		{
-			return false;
+			return -1;
 		}
-		if(receivedIntegerBuffer.position() > 0)
+		if(receivedIntegerBuffer.position() == 0)
 		{
-			while(data.hasRemaining() && (receivedIntegerBuffer.position() < 4))
+			byte firstByte = data.get();
+			if(((firstByte >> 7) & 1) == 0)
 			{
-				receivedIntegerBuffer.put(data.get());
+				return firstByte;
 			}
-			if(receivedIntegerBuffer.position() < 4)
-			{
-				// not enough bytes to get the an integer
-				return false;
-			}
-			receivedIntegerBuffer.flip();
-			return true;
+			receivedIntegerBuffer.put(firstByte);
 		}
-		else if(data.remaining() < 4)
+		while(data.hasRemaining() && (receivedIntegerBuffer.position() < 4))
+		{
+			receivedIntegerBuffer.put(data.get());
+		}
+		if(receivedIntegerBuffer.position() < 4)
 		{
 			// not enough bytes to get the an integer
-			receivedIntegerBuffer.put(data);
-			return false;
+			return -1;
 		}
-		else
-		{
-			receivedIntegerBuffer.putInt(data.getInt());
-			receivedIntegerBuffer.flip();
-			return true;
-		}
-	}
-	protected int getReceivedInteger()
-	{
-		int integer = receivedIntegerBuffer.getInt();
+		receivedIntegerBuffer.flip();
+		byte b1 = receivedIntegerBuffer.get();
+		byte b2 = receivedIntegerBuffer.get();
+		byte b3 = receivedIntegerBuffer.get();
+		byte b4 = receivedIntegerBuffer.get();
 		receivedIntegerBuffer.clear();
-		return integer;
+		int value = (((b1 & 0xFF) & ~(1 << 7)) << 24) | ((b2 & 0xFF) << 16) | ((b3 & 0xFF) << 8) | (b4 & 0xFF);
+		if(value <= 127)
+		{
+			// should not be possible
+			disconnect();
+			return -1;
+		}
+		return value;
 	}
 	
 	@Override
@@ -196,11 +199,12 @@ public class SocketConnectionHandler implements PyroClientListener
 			{// get function call id >>
 				if(receivingStage == ReceivingStage.RECEIVE_FUNCTION_CALL_ID)
 				{
-					if(!receiveInteger(data))
+					int receivedUint = receiveUint(data);
+					if(receivedUint < 0)
 					{
 						return;
 					}
-					receivingFunctionCallId = getReceivedInteger();
+					receivingFunctionCallId = receivedUint;
 					
 					if(receivingType == SocketMessageType.LATENT_FUNCTION_CALL_CANCELED)
 					{
@@ -233,23 +237,15 @@ public class SocketConnectionHandler implements PyroClientListener
 			{// get packet size >>
 				if(receivingStage == ReceivingStage.RECEIVE_PACKET_SIZE)
 				{
-					if(!receiveInteger(data))
+					int receivedUint = receiveUint(data);
+					if(receivedUint < 0)
 					{
 						return;
 					}
-					receivingPacketSize = getReceivedInteger();
+					receivingPacketSize = receivedUint;
 					
-					if(receivingPacketSize < 0)
-					{
-						// received invalid packet size integer, disconnect
-						disconnect();
-						return;
-					}
-					else
-					{
-						receivingPacket = new byte[receivingPacketSize];
-						receivingStage = ReceivingStage.RECEIVE_PACKET;
-					}
+					receivingPacket = new byte[receivingPacketSize];
+					receivingStage = ReceivingStage.RECEIVE_PACKET;
 				}
 			}// get packet size <<
 			

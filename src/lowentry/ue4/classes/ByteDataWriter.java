@@ -22,7 +22,7 @@ public class ByteDataWriter
 	}
 	
 	
-	protected void addRawBytes(byte value)
+	protected void addRawByte(byte value)
 	{
 		try
 		{
@@ -135,7 +135,7 @@ public class ByteDataWriter
 	{
 		if(value == null)
 		{
-			addInteger(0);
+			addUinteger(0);
 			return this;
 		}
 		
@@ -178,29 +178,54 @@ public class ByteDataWriter
 			}
 			else
 			{
-				addInteger(0);
+				addUinteger(0);
 			}
 			return this;
 		}
 		
-		addInteger(0);
+		addUinteger(0);
 		return this;
 	}
 	
 	
 	public ByteDataWriter addByte(byte value)
 	{
-		addRawBytes(value);
+		addRawByte(value);
 		return this;
 	}
 	public ByteDataWriter addInteger(int value)
 	{
-		addRawBytes(LowEntry.integerToBytes(value));
+		addRawByte((byte) (value >> 24));
+		addRawByte((byte) (value >> 16));
+		addRawByte((byte) (value >> 8));
+		addRawByte((byte) (value));
+		return this;
+	}
+	protected ByteDataWriter addUinteger(int value)
+	{
+		if(value <= 127)
+		{
+			addRawByte((byte) (value));
+		}
+		else
+		{
+			addRawByte((byte) ((value >> 24) | (1 << 7)));
+			addRawByte((byte) (value >> 16));
+			addRawByte((byte) (value >> 8));
+			addRawByte((byte) (value));
+		}
 		return this;
 	}
 	public ByteDataWriter addLong(long value)
 	{
-		addRawBytes(LowEntry.longToBytes(value));
+		addRawByte((byte) (value >> 56));
+		addRawByte((byte) (value >> 48));
+		addRawByte((byte) (value >> 40));
+		addRawByte((byte) (value >> 32));
+		addRawByte((byte) (value >> 24));
+		addRawByte((byte) (value >> 16));
+		addRawByte((byte) (value >> 8));
+		addRawByte((byte) (value));
 		return this;
 	}
 	public ByteDataWriter addFloat(float value)
@@ -217,11 +242,11 @@ public class ByteDataWriter
 	{
 		if(value)
 		{
-			addRawBytes(LowEntry.BOOLEAN_TRUE_BYTE);
+			addRawByte(LowEntry.BOOLEAN_TRUE_BYTE);
 		}
 		else
 		{
-			addRawBytes(LowEntry.BOOLEAN_FALSE_BYTE);
+			addRawByte(LowEntry.BOOLEAN_FALSE_BYTE);
 		}
 		return this;
 	}
@@ -236,11 +261,11 @@ public class ByteDataWriter
 	{
 		if(value == null)
 		{
-			addInteger(0);
+			addUinteger(0);
 			return this;
 		}
 		
-		addInteger(value.length);
+		addUinteger(value.length);
 		addRawBytes(value);
 		return this;
 	}
@@ -248,11 +273,11 @@ public class ByteDataWriter
 	{
 		if(value == null)
 		{
-			addInteger(0);
+			addUinteger(0);
 			return this;
 		}
 		
-		addInteger(value.length);
+		addUinteger(value.length);
 		for(int v : value)
 		{
 			addInteger(v);
@@ -263,11 +288,11 @@ public class ByteDataWriter
 	{
 		if(value == null)
 		{
-			addInteger(0);
+			addUinteger(0);
 			return this;
 		}
 		
-		addInteger(value.length);
+		addUinteger(value.length);
 		for(long v : value)
 		{
 			addLong(v);
@@ -278,11 +303,11 @@ public class ByteDataWriter
 	{
 		if(value == null)
 		{
-			addInteger(0);
+			addUinteger(0);
 			return this;
 		}
 		
-		addInteger(value.length);
+		addUinteger(value.length);
 		for(float v : value)
 		{
 			addFloat(v);
@@ -293,11 +318,11 @@ public class ByteDataWriter
 	{
 		if(value == null)
 		{
-			addInteger(0);
+			addUinteger(0);
 			return this;
 		}
 		
-		addInteger(value.length);
+		addUinteger(value.length);
 		for(double v : value)
 		{
 			addDouble(v);
@@ -308,11 +333,11 @@ public class ByteDataWriter
 	{
 		if(value == null)
 		{
-			addInteger(0);
+			addUinteger(0);
 			return this;
 		}
 		
-		addInteger(value.length);
+		addUinteger(value.length);
 		byte b = 0;
 		int bIndex = 0;
 		for(boolean v : value)
@@ -324,14 +349,14 @@ public class ByteDataWriter
 			bIndex++;
 			if(bIndex == 8)
 			{
-				addRawBytes(b);
+				addRawByte(b);
 				b = 0;
 				bIndex = 0;
 			}
 		}
 		if(bIndex > 0)
 		{
-			addRawBytes(b);
+			addRawByte(b);
 		}
 		return this;
 	}
@@ -339,11 +364,11 @@ public class ByteDataWriter
 	{
 		if(value == null)
 		{
-			addInteger(0);
+			addUinteger(0);
 			return this;
 		}
 		
-		addInteger(value.length);
+		addUinteger(value.length);
 		for(String v : value)
 		{
 			addStringUtf8(v);
@@ -356,11 +381,11 @@ public class ByteDataWriter
 	{
 		if(value == null)
 		{
-			addInteger(0);
+			addUinteger(0);
 			return this;
 		}
 		
-		addInteger(value.size());
+		addUinteger(value.size());
 		for(Byte v : value)
 		{
 			if(v == null)
@@ -378,11 +403,11 @@ public class ByteDataWriter
 	{
 		if(value == null)
 		{
-			addInteger(0);
+			addUinteger(0);
 			return this;
 		}
 		
-		addInteger(value.size());
+		addUinteger(value.size());
 		for(Integer v : value)
 		{
 			if(v == null)
@@ -400,11 +425,11 @@ public class ByteDataWriter
 	{
 		if(value == null)
 		{
-			addInteger(0);
+			addUinteger(0);
 			return this;
 		}
 		
-		addInteger(value.size());
+		addUinteger(value.size());
 		for(Long v : value)
 		{
 			if(v == null)
@@ -422,11 +447,11 @@ public class ByteDataWriter
 	{
 		if(value == null)
 		{
-			addInteger(0);
+			addUinteger(0);
 			return this;
 		}
 		
-		addInteger(value.size());
+		addUinteger(value.size());
 		for(Float v : value)
 		{
 			if(v == null)
@@ -444,11 +469,11 @@ public class ByteDataWriter
 	{
 		if(value == null)
 		{
-			addInteger(0);
+			addUinteger(0);
 			return this;
 		}
 		
-		addInteger(value.size());
+		addUinteger(value.size());
 		for(Double v : value)
 		{
 			if(v == null)
@@ -466,11 +491,11 @@ public class ByteDataWriter
 	{
 		if(value == null)
 		{
-			addInteger(0);
+			addUinteger(0);
 			return this;
 		}
 		
-		addInteger(value.size());
+		addUinteger(value.size());
 		byte b = 0;
 		int bIndex = 0;
 		for(Boolean v : value)
@@ -482,14 +507,14 @@ public class ByteDataWriter
 			bIndex++;
 			if(bIndex == 8)
 			{
-				addRawBytes(b);
+				addRawByte(b);
 				b = 0;
 				bIndex = 0;
 			}
 		}
 		if(bIndex > 0)
 		{
-			addRawBytes(b);
+			addRawByte(b);
 		}
 		return this;
 	}
@@ -497,11 +522,11 @@ public class ByteDataWriter
 	{
 		if(value == null)
 		{
-			addInteger(0);
+			addUinteger(0);
 			return this;
 		}
 		
-		addInteger(value.size());
+		addUinteger(value.size());
 		for(String v : value)
 		{
 			addStringUtf8(v);

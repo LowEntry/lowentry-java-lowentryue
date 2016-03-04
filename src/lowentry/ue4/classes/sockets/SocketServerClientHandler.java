@@ -160,44 +160,47 @@ public class SocketServerClientHandler implements PyroClientListener
 		socketClient.disconnect();
 	}
 	
-	protected boolean receiveInteger(final ByteBuffer data)
+	/**
+	 * Returns -1 if it failed.
+	 */
+	protected int receiveUint(final ByteBuffer data)
 	{
 		if(!data.hasRemaining())
 		{
-			return false;
+			return -1;
 		}
-		if(receivedIntegerBuffer.position() > 0)
+		if(receivedIntegerBuffer.position() == 0)
 		{
-			while(data.hasRemaining() && (receivedIntegerBuffer.position() < 4))
+			byte firstByte = data.get();
+			if(((firstByte >> 7) & 1) == 0)
 			{
-				receivedIntegerBuffer.put(data.get());
+				return firstByte;
 			}
-			if(receivedIntegerBuffer.position() < 4)
-			{
-				// not enough bytes to get an integer
-				return false;
-			}
-			receivedIntegerBuffer.flip();
-			return true;
+			receivedIntegerBuffer.put(firstByte);
 		}
-		else if(data.remaining() < 4)
+		while(data.hasRemaining() && (receivedIntegerBuffer.position() < 4))
 		{
-			// not enough bytes to get an integer
-			receivedIntegerBuffer.put(data);
-			return false;
+			receivedIntegerBuffer.put(data.get());
 		}
-		else
+		if(receivedIntegerBuffer.position() < 4)
 		{
-			receivedIntegerBuffer.putInt(data.getInt());
-			receivedIntegerBuffer.flip();
-			return true;
+			// not enough bytes to get the an integer
+			return -1;
 		}
-	}
-	protected int getReceivedInteger()
-	{
-		int integer = receivedIntegerBuffer.getInt();
+		receivedIntegerBuffer.flip();
+		byte b1 = receivedIntegerBuffer.get();
+		byte b2 = receivedIntegerBuffer.get();
+		byte b3 = receivedIntegerBuffer.get();
+		byte b4 = receivedIntegerBuffer.get();
 		receivedIntegerBuffer.clear();
-		return integer;
+		int value = (((b1 & 0xFF) & ~(1 << 7)) << 24) | ((b2 & 0xFF) << 16) | ((b3 & 0xFF) << 8) | (b4 & 0xFF);
+		if(value <= 127)
+		{
+			// should not be possible
+			disconnect();
+			return -1;
+		}
+		return value;
 	}
 	
 	@Override
@@ -587,12 +590,12 @@ public class SocketServerClientHandler implements PyroClientListener
 									if(websocket.payloadRemainingByteCount <= 0)
 									{
 										byte[] packet = websocket.pingPacket.toByteArray();
-										byte[] sizeBytes = SocketClient.getWebsocketSizeBytes(packet.length);
+										int size = packet.length;
 										byte opcode = -128 | 10; // FIN + PONG
 										
-										ByteBuffer buffer = ByteBuffer.allocate(1 + sizeBytes.length + packet.length);
+										ByteBuffer buffer = ByteBuffer.allocate(1 + SocketFunctions.websocketSizeByteCount(size) + packet.length);
 										buffer.put(opcode);
-										buffer.put(sizeBytes);
+										SocketFunctions.putWebsocketSizeBytes(buffer, size);
 										buffer.put(packet);
 										
 										try
@@ -681,11 +684,12 @@ public class SocketServerClientHandler implements PyroClientListener
 				{// get function call id >>
 					if(receivingStage == ReceivingStage.RECEIVE_FUNCTION_CALL_ID)
 					{
-						if(!receiveInteger(d))
+						int receivedUint = receiveUint(data);
+						if(receivedUint < 0)
 						{
 							return;
 						}
-						receivingFunctionCallId = getReceivedInteger();
+						receivingFunctionCallId = receivedUint;
 						
 						if(receivingType == SocketMessageType.LATENT_FUNCTION_CALL_CANCELED)
 						{
@@ -719,42 +723,34 @@ public class SocketServerClientHandler implements PyroClientListener
 				{// get packet size >>
 					if(receivingStage == ReceivingStage.RECEIVE_PACKET_SIZE)
 					{
-						if(!receiveInteger(d))
+						int receivedUint = receiveUint(data);
+						if(receivedUint < 0)
 						{
 							return;
 						}
-						receivingPacketSize = getReceivedInteger();
+						receivingPacketSize = receivedUint;
 						
-						if(receivingPacketSize < 0)
+						boolean startReceiving = false;
+						if(receivingType == SocketMessageType.MESSAGE)
 						{
-							// received invalid packet size integer, disconnect
+							startReceiving = socketListener.startReceivingMessage(socketServer, socketClient, receivingPacketSize);
+						}
+						else if(receivingType == SocketMessageType.FUNCTION_CALL)
+						{
+							startReceiving = socketListener.startReceivingFunctionCall(socketServer, socketClient, receivingPacketSize);
+						}
+						else if(receivingType == SocketMessageType.LATENT_FUNCTION_CALL)
+						{
+							startReceiving = socketListener.startReceivingLatentFunctionCall(socketServer, socketClient, receivingPacketSize);
+						}
+						if(!startReceiving) // received invalid type or it got declined
+						{
 							disconnect();
 							return;
 						}
-						else
-						{
-							boolean startReceiving = false;
-							if(receivingType == SocketMessageType.MESSAGE)
-							{
-								startReceiving = socketListener.startReceivingMessage(socketServer, socketClient, receivingPacketSize);
-							}
-							else if(receivingType == SocketMessageType.FUNCTION_CALL)
-							{
-								startReceiving = socketListener.startReceivingFunctionCall(socketServer, socketClient, receivingPacketSize);
-							}
-							else if(receivingType == SocketMessageType.LATENT_FUNCTION_CALL)
-							{
-								startReceiving = socketListener.startReceivingLatentFunctionCall(socketServer, socketClient, receivingPacketSize);
-							}
-							if(!startReceiving) // received invalid type or it got declined
-							{
-								disconnect();
-								return;
-							}
-							
-							receivingPacket = new byte[receivingPacketSize];
-							receivingStage = ReceivingStage.RECEIVE_PACKET;
-						}
+						
+						receivingPacket = new byte[receivingPacketSize];
+						receivingStage = ReceivingStage.RECEIVE_PACKET;
 					}
 				}// get packet size <<
 				

@@ -15,17 +15,50 @@ public final class CompressionLzf
 	private static int[]		hashTab;
 	
 	
-	private static void intToBytes(CompressionByteArrayBuffer array, int arrayOffset, int value)
+	private static int uintByteCount(final int value)
 	{
-		array.set(arrayOffset + 0, (byte) (value >> 24));
-		array.set(arrayOffset + 1, (byte) (value >> 16));
-		array.set(arrayOffset + 2, (byte) (value >> 8));
-		array.set(arrayOffset + 3, (byte) (value));
+		return ((value <= 127) ? 1 : 4);
 	}
 	
-	private static int bytesToInt(byte[] array, int arrayOffset)
+	private static void uintToBytes(CompressionByteArrayBuffer array, int arrayOffset, int value)
 	{
-		return (array[arrayOffset + 0] << 24) | ((array[arrayOffset + 1] & 0xFF) << 16) | ((array[arrayOffset + 2] & 0xFF) << 8) | (array[arrayOffset + 3] & 0xFF);
+		if(value <= 127)
+		{
+			array.set(arrayOffset, (byte) (value));
+		}
+		else
+		{
+			array.set(arrayOffset, (byte) ((value >> 24) | (1 << 7)));
+			array.set(arrayOffset + 1, (byte) (value >> 16));
+			array.set(arrayOffset + 2, (byte) (value >> 8));
+			array.set(arrayOffset + 3, (byte) (value));
+		}
+	}
+	
+	/**
+	 * Returns -1 if invalid.
+	 */
+	private static int bytesToUint(byte[] array, int arrayOffset)
+	{
+		if((array.length - 1) < arrayOffset)
+		{
+			return -1;
+		}
+		byte b = array[arrayOffset];
+		if(((b >> 7) & 1) == 0)
+		{
+			return b;
+		}
+		if((array.length - 4) < arrayOffset)
+		{
+			return -1;
+		}
+		int value = (((b & 0xFF) & ~(1 << 7)) << 24) | ((array[arrayOffset + 1] & 0xFF) << 16) | ((array[arrayOffset + 2] & 0xFF) << 8) | (array[arrayOffset + 3] & 0xFF);
+		if(value <= 127)
+		{
+			return -1;
+		}
+		return value;
 	}
 	
 	
@@ -42,11 +75,11 @@ public final class CompressionLzf
 		
 		CompressionByteArrayBuffer out = new CompressionByteArrayBuffer(inLen + 20, 512);
 		out.set(0, (byte) 1);
-		intToBytes(out, 1, inLen);
-		int outPos = 6;
+		uintToBytes(out, 1, inLen);
+		int outPos = 2 + uintByteCount(inLen);
 		int inPos = 0;
 		int literals = 0;
-		int future = (bytes[0] << 8) | (bytes[0 + 1] & 255);
+		int future = (bytes[0] << 8) | (bytes[1] & 255);
 		
 		synchronized(COMPRESS_SYNCHRONIZER)
 		{
@@ -146,7 +179,7 @@ public final class CompressionLzf
 	public static byte[] decompress(byte[] bytes)
 	{
 		int inLen = bytes.length;
-		if(inLen <= 1)
+		if(inLen < 2) // bool (1 byte), (optional: size (minimum of 1 byte)), data (minimum of 1 byte)
 		{
 			return new byte[0];
 		}
@@ -161,12 +194,12 @@ public final class CompressionLzf
 			return new byte[0];
 		}
 		
-		int outLen = bytesToInt(bytes, 1);
-		int inPos = 5;
+		int outLen = bytesToUint(bytes, 1);
 		if(outLen <= 0)
 		{
 			return new byte[0];
 		}
+		int inPos = 1 + uintByteCount(outLen);
 		CompressionByteArrayBuffer out = new CompressionByteArrayBuffer(outLen, 512);
 		int outPos = 0;
 		
