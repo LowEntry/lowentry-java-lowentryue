@@ -97,7 +97,7 @@ public class ByteDataReader
 		byte b = bytes[pos];
 		if(((b >> 7) & 1) == 0)
 		{
-			return b;
+			return (b & 0xFF);
 		}
 		
 		pos = getAndIncreasePosition(3);

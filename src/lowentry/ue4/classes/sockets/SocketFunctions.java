@@ -35,9 +35,9 @@ public class SocketFunctions
 		}
 		else if(value <= 65535)
 		{
-			return 2;
+			return 3;
 		}
-		return 8;
+		return 9;
 	}
 	
 	public static void putWebsocketSizeBytes(final ByteBuffer buffer, final int value)
@@ -52,14 +52,17 @@ public class SocketFunctions
 			buffer.put((byte) (value >> 8));
 			buffer.put((byte) (value));
 		}
-		buffer.put((byte) 127);
-		buffer.put((byte) (value >> 56));
-		buffer.put((byte) (value >> 48));
-		buffer.put((byte) (value >> 40));
-		buffer.put((byte) (value >> 32));
-		buffer.put((byte) (value >> 24));
-		buffer.put((byte) (value >> 16));
-		buffer.put((byte) (value >> 8));
-		buffer.put((byte) (value));
+		else
+		{
+			buffer.put((byte) 127);
+			buffer.put((byte) (value >> 56));
+			buffer.put((byte) (value >> 48));
+			buffer.put((byte) (value >> 40));
+			buffer.put((byte) (value >> 32));
+			buffer.put((byte) (value >> 24));
+			buffer.put((byte) (value >> 16));
+			buffer.put((byte) (value >> 8));
+			buffer.put((byte) (value));
+		}
 	}
 }

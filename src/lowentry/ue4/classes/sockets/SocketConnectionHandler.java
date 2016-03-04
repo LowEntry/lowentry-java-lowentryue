@@ -128,7 +128,7 @@ public class SocketConnectionHandler implements PyroClientListener
 			byte firstByte = data.get();
 			if(((firstByte >> 7) & 1) == 0)
 			{
-				return firstByte;
+				return (firstByte & 0xFF);
 			}
 			receivedIntegerBuffer.put(firstByte);
 		}

@@ -174,7 +174,7 @@ public class SocketServerClientHandler implements PyroClientListener
 			byte firstByte = data.get();
 			if(((firstByte >> 7) & 1) == 0)
 			{
-				return firstByte;
+				return (firstByte & 0xFF);
 			}
 			receivedIntegerBuffer.put(firstByte);
 		}
@@ -684,7 +684,7 @@ public class SocketServerClientHandler implements PyroClientListener
 				{// get function call id >>
 					if(receivingStage == ReceivingStage.RECEIVE_FUNCTION_CALL_ID)
 					{
-						int receivedUint = receiveUint(data);
+						int receivedUint = receiveUint(d);
 						if(receivedUint < 0)
 						{
 							return;
@@ -723,7 +723,7 @@ public class SocketServerClientHandler implements PyroClientListener
 				{// get packet size >>
 					if(receivingStage == ReceivingStage.RECEIVE_PACKET_SIZE)
 					{
-						int receivedUint = receiveUint(data);
+						int receivedUint = receiveUint(d);
 						if(receivedUint < 0)
 						{
 							return;

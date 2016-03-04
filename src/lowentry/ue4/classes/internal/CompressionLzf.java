@@ -47,7 +47,7 @@ public final class CompressionLzf
 		byte b = array[arrayOffset];
 		if(((b >> 7) & 1) == 0)
 		{
-			return b;
+			return (b & 0xFF);
 		}
 		if((array.length - 4) < arrayOffset)
 		{
