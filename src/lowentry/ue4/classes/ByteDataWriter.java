@@ -25,9 +25,10 @@ public class ByteDataWriter
 	/**
 	 * Makes it possible to reuse a ByteDataWriter's allocated buffer.
 	 */
-	public void reset()
+	public ByteDataWriter reset()
 	{
 		bytes.reset();
+		return this;
 	}
 	
 	

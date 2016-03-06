@@ -45,14 +45,16 @@ public class ByteDataReader
 		return position;
 	}
 	
-	public void position(int position)
+	public ByteDataReader position(int position)
 	{
 		this.position = Math.max(0, position);
+		return this;
 	}
 	
-	public void reset()
+	public ByteDataReader reset()
 	{
 		position = 0;
+		return this;
 	}
 	
 	
