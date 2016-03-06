@@ -22,6 +22,15 @@ public class ByteDataWriter
 	}
 	
 	
+	/**
+	 * Makes it possible to reuse a ByteDataWriter's allocated buffer.
+	 */
+	public void reset()
+	{
+		bytes.reset();
+	}
+	
+	
 	protected void addRawByte(byte value)
 	{
 		try
