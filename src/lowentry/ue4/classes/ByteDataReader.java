@@ -40,10 +40,33 @@ public class ByteDataReader
 	}
 	
 	
+	public int position()
+	{
+		return position;
+	}
+	
+	public void position(int position)
+	{
+		this.position = Math.max(0, position);
+	}
+	
+	public void reset()
+	{
+		position = 0;
+	}
+	
+	
 	protected int getAndIncreasePosition(int increasement)
 	{
 		int pos = position;
-		position = Math.min(bytes.length, position + increasement);
+		if((bytes.length - increasement) <= position)
+		{
+			position = bytes.length;
+		}
+		else
+		{
+			position += increasement;
+		}
 		return pos;
 	}
 	
