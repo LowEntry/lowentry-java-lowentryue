@@ -1883,6 +1883,8 @@ public class LowEntry
 	/**
 	 * Generates a BCrypt hash, always returns 24 bytes.<br>
 	 * <br>
+	 * If the given bytes contain more than 72 bytes, only the first 72 bytes will be used.<br>
+	 * <br>
 	 * The given salt needs to be 16 bytes.<br>
 	 * The given strength needs to be between 4 and 30, a strength between 10 and 12 is recommended.<br>
 	 * <br>
@@ -1896,6 +1898,8 @@ public class LowEntry
 	}
 	/**
 	 * Generates a BCrypt hash, always returns 24 bytes.<br>
+	 * <br>
+	 * If the given bytes contain more than 72 bytes, only the first 72 bytes will be used.<br>
 	 * <br>
 	 * The given salt needs to be 16 bytes.<br>
 	 * The given strength needs to be between 4 and 30, a strength between 10 and 12 is recommended.<br>
