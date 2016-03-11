@@ -21,6 +21,7 @@ import lowentry.ue4.classes.JsonObjectItem;
 import lowentry.ue4.classes.internal.CachedTime;
 import lowentry.ue4.classes.internal.CompressionLzf;
 import lowentry.ue4.classes.internal.EncryptionAes;
+import lowentry.ue4.classes.internal.HashingBCrypt;
 import lowentry.ue4.libs.jackson.core.JsonFactory;
 import lowentry.ue4.libs.jackson.databind.JsonNode;
 import lowentry.ue4.libs.jackson.databind.ObjectMapper;
@@ -1880,9 +1881,38 @@ public class LowEntry
 	}
 	
 	/**
+	 * Generates a BCrypt hash, always returns 24 bytes.<br>
+	 * <br>
+	 * The given salt needs to be 16 bytes.<br>
+	 * The given strength needs to be between 4 and 30, a strength between 10 and 12 is recommended.<br>
+	 * <br>
+	 * If these conditions aren't met, this function will return an empty byte array.<br>
+	 * <br>
+	 * Mimics the UE4 blueprint.
+	 */
+	public static byte[] bcrypt(byte[] bytes, byte[] salt, int strength)
+	{
+		return new HashingBCrypt().crypt_raw(bytes, salt, strength);
+	}
+	/**
+	 * Generates a BCrypt hash, always returns 24 bytes.<br>
+	 * <br>
+	 * The given salt needs to be 16 bytes.<br>
+	 * The given strength needs to be between 4 and 30, a strength between 10 and 12 is recommended.<br>
+	 * <br>
+	 * If these conditions aren't met, this function will return an empty byte array.<br>
+	 * <br>
+	 * Mimics the UE4 blueprint.
+	 */
+	public static byte[] bcrypt(byte[] bytes, int index, int length, byte[] salt, int strength)
+	{
+		return new HashingBCrypt().crypt_raw(bytesSubArray(bytes, index, length), salt, strength);
+	}
+	
+	/**
 	 * Generates a hash, returns 0 bytes on failure.<br>
 	 * <br>
-	 * It is advised to use {@link #md5(byte[])} or {@link #sha1(byte[])} instead, since they should always work.
+	 * It is advised to use {@link #md5(byte[])}, {@link #sha1(byte[])} or {@link #bcrypt(byte[])} instead, since they should always work.
 	 */
 	public static byte[] hash(String algorithm, byte[] bytes)
 	{
