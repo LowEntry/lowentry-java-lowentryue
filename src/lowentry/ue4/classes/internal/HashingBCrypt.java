@@ -182,21 +182,16 @@ public class HashingBCrypt
 	 */
 	private byte[] crypt_raw(byte password[], byte salt[], int log_rounds, int cdata[])
 	{
+		if((password == null) || (salt == null) || (password.length <= 0) || (salt.length != BCRYPT_SALT_LEN) || (log_rounds < 4) || (log_rounds > 30))
+		{
+			return new byte[0];
+		}
+		
 		int rounds, i, j;
 		int clen = cdata.length;
 		byte ret[];
 		
-		if((log_rounds < 4) || (log_rounds > 30))
-		{
-			// throw new IllegalArgumentException ("Bad number of rounds");
-			return new byte[0];
-		}
 		rounds = 1 << log_rounds;
-		if(salt.length != BCRYPT_SALT_LEN)
-		{
-			// throw new IllegalArgumentException ("Bad salt length");
-			return new byte[0];
-		}
 		
 		init_key();
 		ekskey(salt, password);
