@@ -18,9 +18,13 @@ import lowentry.ue4.classes.ByteDataReader;
 import lowentry.ue4.classes.ByteDataWriter;
 import lowentry.ue4.classes.JsonArrayItem;
 import lowentry.ue4.classes.JsonObjectItem;
+import lowentry.ue4.classes.RsaKeys;
+import lowentry.ue4.classes.RsaPrivateKey;
+import lowentry.ue4.classes.RsaPublicKey;
 import lowentry.ue4.classes.internal.CachedTime;
 import lowentry.ue4.classes.internal.CompressionLzf;
 import lowentry.ue4.classes.internal.EncryptionAes;
+import lowentry.ue4.classes.internal.EncryptionRsa;
 import lowentry.ue4.classes.internal.HashingBCrypt;
 import lowentry.ue4.libs.jackson.core.JsonFactory;
 import lowentry.ue4.libs.jackson.databind.JsonNode;
@@ -1909,7 +1913,7 @@ public class LowEntry
 	 */
 	public static byte[] bcrypt(byte[] bytes, byte[] salt, int strength)
 	{
-		return new HashingBCrypt().crypt_raw(bytes, salt, strength);
+		return new HashingBCrypt().hash(bytes, salt, strength);
 	}
 	/**
 	 * Generates a BCrypt hash, always returns 24 bytes.<br>
@@ -1925,7 +1929,7 @@ public class LowEntry
 	 */
 	public static byte[] bcrypt(byte[] bytes, int index, int length, byte[] salt, int strength)
 	{
-		return new HashingBCrypt().crypt_raw(bytesSubArray(bytes, index, length), salt, strength);
+		return new HashingBCrypt().hash(bytesSubArray(bytes, index, length), salt, strength);
 	}
 	
 	/**
@@ -2192,6 +2196,105 @@ public class LowEntry
 			return new byte[0];
 		}
 		return EncryptionAes.decrypt(data, key);
+	}
+	
+	
+	/**
+	 * Generates a public and private key for RSA.<br>
+	 * <br>
+	 * Mimics the UE4 blueprint.
+	 */
+	public static RsaKeys generateRsaKeys(int bits)
+	{
+		return EncryptionRsa.generateKeys(bits);
+	}
+	
+	/**
+	 * Encrypts the given bytes with the RSA public key.<br>
+	 * <br>
+	 * Mimics the UE4 blueprint.
+	 */
+	public static byte[] encryptRsa(byte[] data, RsaPublicKey publicKey)
+	{
+		return EncryptionRsa.encrypt(data, publicKey);
+	}
+	
+	/**
+	 * Decrypts the given bytes with the RSA private key.<br>
+	 * <br>
+	 * Mimics the UE4 blueprint.
+	 */
+	public static byte[] decryptRsa(byte[] data, RsaPrivateKey privateKey)
+	{
+		return EncryptionRsa.decrypt(data, privateKey);
+	}
+	
+	/**
+	 * Converts the given RSA public key to (variable amount) of bytes.<br>
+	 * <br>
+	 * Mimics the UE4 blueprint.
+	 */
+	public static byte[] rsaPublicKeyToBytes(RsaPublicKey publicKey)
+	{
+		return EncryptionRsa.publicKeyToBytes(publicKey);
+	}
+	
+	/**
+	 * Converts the given bytes to a RSA public key.<br>
+	 * <br>
+	 * Can return null if it fails.<br>
+	 * <br>
+	 * Mimics the UE4 blueprint.
+	 */
+	public static RsaPublicKey bytesToRsaPublicKey(byte[] bytes)
+	{
+		return EncryptionRsa.bytesToPublicKey(bytes);
+	}
+	
+	/**
+	 * Converts the given bytes to a RSA public key.<br>
+	 * <br>
+	 * Can return null if it fails.<br>
+	 * <br>
+	 * Mimics the UE4 blueprint.
+	 */
+	public static RsaPublicKey bytesToRsaPublicKey(byte[] bytes, int index, int length)
+	{
+		return EncryptionRsa.bytesToPublicKey(bytes, index, length);
+	}
+	
+	/**
+	 * Converts the given RSA private key to (variable amount) of bytes.<br>
+	 * <br>
+	 * Mimics the UE4 blueprint.
+	 */
+	public static byte[] rsaPrivateKeyToBytes(RsaPrivateKey privateKey)
+	{
+		return EncryptionRsa.privateKeyToBytes(privateKey);
+	}
+	
+	/**
+	 * Converts the given bytes to a RSA public key.<br>
+	 * <br>
+	 * Can return null if it fails.<br>
+	 * <br>
+	 * Mimics the UE4 blueprint.
+	 */
+	public static RsaPrivateKey bytesToRsaPrivateKey(byte[] bytes)
+	{
+		return EncryptionRsa.bytesToPrivateKey(bytes);
+	}
+	
+	/**
+	 * Converts the given bytes to a RSA public key.<br>
+	 * <br>
+	 * Can return null if it fails.<br>
+	 * <br>
+	 * Mimics the UE4 blueprint.
+	 */
+	public static RsaPrivateKey bytesToRsaPrivateKey(byte[] bytes, int index, int length)
+	{
+		return EncryptionRsa.bytesToPrivateKey(bytes, index, length);
 	}
 	
 	
