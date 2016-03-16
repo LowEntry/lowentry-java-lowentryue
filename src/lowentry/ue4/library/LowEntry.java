@@ -1404,12 +1404,27 @@ public class LowEntry
 	/**
 	 * Returns the first byte, or 0 if there are no bytes given.
 	 */
-	public static byte bytesToByte(byte[] bytes, int index)
+	public static byte bytesToByte(byte[] bytes, int index, int length)
 	{
-		if((bytes == null) || (bytes.length <= index))
+		if((bytes == null) || (bytes.length <= 0))
 		{
 			return 0;
 		}
+		
+		if(index < 0)
+		{
+			length += index;
+			index = 0;
+		}
+		if(length > (bytes.length - index))
+		{
+			length = bytes.length - index;
+		}
+		if(length <= 0)
+		{
+			return 0;
+		}
+		
 		return bytes[index];
 	}
 	
