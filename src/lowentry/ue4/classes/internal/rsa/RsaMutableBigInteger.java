@@ -32,18 +32,34 @@ class RsaMutableBigInteger
 	}
 	public RsaMutableBigInteger(int[] val)
 	{
+		if(val == null)
+		{
+			val = new int[1];
+		}
 		value = val;
 		intLen = val.length;
 	}
 	
 	public RsaMutableBigInteger(RsaBigInteger b)
 	{
+		if(b == null)
+		{
+			value = new int[1];
+			intLen = 0;
+			return;
+		}
 		intLen = b.mag.length;
 		value = Arrays.copyOf(b.mag, intLen);
 	}
 	
 	public RsaMutableBigInteger(RsaMutableBigInteger val)
 	{
+		if(val == null)
+		{
+			value = new int[1];
+			intLen = 0;
+			return;
+		}
 		intLen = val.intLen;
 		value = Arrays.copyOfRange(val.value, val.offset, val.offset + intLen);
 	}
@@ -99,6 +115,11 @@ class RsaMutableBigInteger
 	
 	private final int compare(RsaMutableBigInteger b)
 	{
+		if(b == null)
+		{
+			return 0;
+		}
+		
 		int blen = b.intLen;
 		if(intLen < blen)
 		{
@@ -128,6 +149,11 @@ class RsaMutableBigInteger
 	
 	private int compareShifted(RsaMutableBigInteger b, int ints)
 	{
+		if(b == null)
+		{
+			return 0;
+		}
+		
 		int blen = b.intLen;
 		int alen = intLen - ints;
 		if(alen < blen)
@@ -213,6 +239,10 @@ class RsaMutableBigInteger
 	
 	private void setValue(int[] val, int length)
 	{
+		if((val == null) || (val.length <= 0))
+		{
+			val = new int[1];
+		}
 		value = val;
 		intLen = length;
 		offset = 0;
@@ -220,6 +250,10 @@ class RsaMutableBigInteger
 	
 	private void copyValue(RsaMutableBigInteger src)
 	{
+		if(src == null)
+		{
+			return;
+		}
 		int len = src.intLen;
 		if(value.length < len)
 		{
@@ -275,7 +309,7 @@ class RsaMutableBigInteger
 		{
 			return;
 		}
-		int bitsInHighWord = RsaBigInteger.bitLengthForInt(value[offset]);
+		int bitsInHighWord = bitLengthForInt(value[offset]);
 		if(nBits >= bitsInHighWord)
 		{
 			this.primitiveLeftShift(32 - nBits);
@@ -303,7 +337,7 @@ class RsaMutableBigInteger
 		}
 		int nInts = n >>> 5;
 		int nBits = n & 0x1F;
-		int bitsInHighWord = RsaBigInteger.bitLengthForInt(value[offset]);
+		int bitsInHighWord = bitLengthForInt(value[offset]);
 		
 		if(n <= (32 - bitsInHighWord))
 		{
@@ -361,6 +395,11 @@ class RsaMutableBigInteger
 	
 	private int divadd(int[] a, int[] result, int offset)
 	{
+		if((a == null) || (result == null))
+		{
+			return 0;
+		}
+		
 		long carry = 0;
 		
 		for(int j = a.length - 1; j >= 0; j--)
@@ -374,6 +413,11 @@ class RsaMutableBigInteger
 	
 	private int mulsub(int[] q, int[] a, int x, int len, int offset)
 	{
+		if((q == null) || (a == null))
+		{
+			return 0;
+		}
+		
 		long xLong = x & LONG_MASK;
 		long carry = 0;
 		offset += len;
@@ -390,6 +434,11 @@ class RsaMutableBigInteger
 	
 	private int mulsubBorrow(int[] q, int[] a, int x, int len, int offset)
 	{
+		if((q == null) || (a == null))
+		{
+			return 0;
+		}
+		
 		long xLong = x & LONG_MASK;
 		long carry = 0;
 		offset += len;
@@ -461,6 +510,11 @@ class RsaMutableBigInteger
 	
 	public void add(RsaMutableBigInteger addend)
 	{
+		if(addend == null)
+		{
+			return;
+		}
+		
 		int x = intLen;
 		int y = addend.intLen;
 		int resultLen = (intLen > addend.intLen ? intLen : addend.intLen);
@@ -521,6 +575,11 @@ class RsaMutableBigInteger
 	
 	private void addShifted(RsaMutableBigInteger addend, int n)
 	{
+		if(addend == null)
+		{
+			return;
+		}
+		
 		if(addend.isZero())
 		{
 			return;
@@ -588,6 +647,11 @@ class RsaMutableBigInteger
 	
 	private void addDisjoint(RsaMutableBigInteger addend, int n)
 	{
+		if(addend == null)
+		{
+			return;
+		}
+		
 		if(addend.isZero())
 		{
 			return;
@@ -628,6 +692,11 @@ class RsaMutableBigInteger
 	
 	private void addLower(RsaMutableBigInteger addend, int n)
 	{
+		if(addend == null)
+		{
+			return;
+		}
+		
 		RsaMutableBigInteger a = new RsaMutableBigInteger(addend);
 		if((a.offset + a.intLen) >= n)
 		{
@@ -640,6 +709,11 @@ class RsaMutableBigInteger
 	
 	public int subtract(RsaMutableBigInteger b)
 	{
+		if(b == null)
+		{
+			return 0;
+		}
+		
 		RsaMutableBigInteger a = this;
 		
 		int[] result = value;
@@ -692,6 +766,11 @@ class RsaMutableBigInteger
 	
 	private int difference(RsaMutableBigInteger b)
 	{
+		if(b == null)
+		{
+			return 0;
+		}
+		
 		RsaMutableBigInteger a = this;
 		int sign = a.compare(b);
 		if(sign == 0)
@@ -729,6 +808,11 @@ class RsaMutableBigInteger
 	
 	public void multiply(RsaMutableBigInteger y, RsaMutableBigInteger z)
 	{
+		if((y == null) || (z == null))
+		{
+			return;
+		}
+		
 		int xLen = intLen;
 		int yLen = y.intLen;
 		int newLen = xLen + yLen;
@@ -766,6 +850,11 @@ class RsaMutableBigInteger
 	
 	private void mul(int y, RsaMutableBigInteger z)
 	{
+		if(z == null)
+		{
+			return;
+		}
+		
 		if(y == 1)
 		{
 			z.copyValue(this);
@@ -800,6 +889,11 @@ class RsaMutableBigInteger
 			zval[0] = (int) carry;
 		}
 		z.value = zval;
+	}
+	
+	public static int bitLengthForInt(int n)
+	{
+		return 32 - integerNumberOfLeadingZeros(n);
 	}
 	
 	private static int integerNumberOfTrailingZeros(int i)
@@ -870,6 +964,11 @@ class RsaMutableBigInteger
 	
 	public int divideOneWord(int divisor, RsaMutableBigInteger quotient)
 	{
+		if(quotient == null)
+		{
+			return 0;
+		}
+		
 		long divisorLong = divisor & LONG_MASK;
 		
 		if(intLen == 1)
@@ -937,11 +1036,19 @@ class RsaMutableBigInteger
 	
 	public RsaMutableBigInteger divide(RsaMutableBigInteger b, RsaMutableBigInteger quotient)
 	{
+		if((b == null) || (quotient == null))
+		{
+			return null;
+		}
 		return divide(b, quotient, true);
 	}
 	
 	private RsaMutableBigInteger divide(RsaMutableBigInteger b, RsaMutableBigInteger quotient, boolean needRemainder)
 	{
+		if((b == null) || (quotient == null))
+		{
+			return null;
+		}
 		if((b.intLen < RsaBigInteger.BURNIKEL_ZIEGLER_THRESHOLD) || ((intLen - b.intLen) < RsaBigInteger.BURNIKEL_ZIEGLER_OFFSET))
 		{
 			return divideKnuth(b, quotient, needRemainder);
@@ -954,14 +1061,23 @@ class RsaMutableBigInteger
 	
 	public RsaMutableBigInteger divideKnuth(RsaMutableBigInteger b, RsaMutableBigInteger quotient)
 	{
+		if((b == null) || (quotient == null))
+		{
+			return null;
+		}
 		return divideKnuth(b, quotient, true);
 	}
 	
 	private RsaMutableBigInteger divideKnuth(RsaMutableBigInteger b, RsaMutableBigInteger quotient, boolean needRemainder)
 	{
+		if((b == null) || (quotient == null))
+		{
+			return null;
+		}
 		if(b.intLen == 0)
 		{
-			throw new ArithmeticException("BigInteger divide by zero");
+			//throw new ArithmeticException("BigInteger divide by zero");
+			return null;
 		}
 		
 		if(intLen == 0)
@@ -1011,6 +1127,10 @@ class RsaMutableBigInteger
 				a.rightShift(trailingZeroBits);
 				b.rightShift(trailingZeroBits);
 				RsaMutableBigInteger r = a.divideKnuth(b, quotient);
+				if(r == null)
+				{
+					return null;
+				}
 				r.leftShift(trailingZeroBits);
 				return r;
 			}
@@ -1021,6 +1141,11 @@ class RsaMutableBigInteger
 	
 	public RsaMutableBigInteger divideAndRemainderBurnikelZiegler(RsaMutableBigInteger b, RsaMutableBigInteger quotient)
 	{
+		if((b == null) || (quotient == null))
+		{
+			return null;
+		}
+		
 		int r = intLen;
 		int s = b.intLen;
 		
@@ -1050,8 +1175,16 @@ class RsaMutableBigInteger
 			}
 			
 			RsaMutableBigInteger a1 = aShifted.getBlock(t - 1, t, n);
+			if(a1 == null)
+			{
+				return null;
+			}
 			
 			RsaMutableBigInteger z = aShifted.getBlock(t - 2, t, n);
+			if(z == null)
+			{
+				return null;
+			}
 			z.addDisjoint(a1, n);
 			
 			RsaMutableBigInteger qi = new RsaMutableBigInteger();
@@ -1059,12 +1192,24 @@ class RsaMutableBigInteger
 			for(int i = t - 2; i > 0; i--)
 			{
 				ri = z.divide2n1n(bShifted, qi);
+				if(ri == null)
+				{
+					return null;
+				}
 				
 				z = aShifted.getBlock(i - 1, t, n);
+				if(z == null)
+				{
+					return null;
+				}
 				z.addDisjoint(ri, n);
 				quotient.addShifted(qi, i * n);
 			}
 			ri = z.divide2n1n(bShifted, qi);
+			if(ri == null)
+			{
+				return null;
+			}
 			quotient.add(qi);
 			
 			ri.rightShift(sigma);
@@ -1074,6 +1219,11 @@ class RsaMutableBigInteger
 	
 	private RsaMutableBigInteger divide2n1n(RsaMutableBigInteger b, RsaMutableBigInteger quotient)
 	{
+		if((b == null) || (quotient == null))
+		{
+			return null;
+		}
+		
 		int n = b.intLen;
 		
 		if(((n % 2) != 0) || (n < RsaBigInteger.BURNIKEL_ZIEGLER_THRESHOLD))
@@ -1087,9 +1237,17 @@ class RsaMutableBigInteger
 		
 		RsaMutableBigInteger q1 = new RsaMutableBigInteger();
 		RsaMutableBigInteger r1 = aUpper.divide3n2n(b, q1);
+		if(r1 == null)
+		{
+			return null;
+		}
 		
 		addDisjoint(r1, n / 2);
 		RsaMutableBigInteger r2 = divide3n2n(b, quotient);
+		if(r2 == null)
+		{
+			return null;
+		}
 		
 		quotient.addDisjoint(q1, n / 2);
 		return r2;
@@ -1097,6 +1255,11 @@ class RsaMutableBigInteger
 	
 	private RsaMutableBigInteger divide3n2n(RsaMutableBigInteger b, RsaMutableBigInteger quotient)
 	{
+		if((b == null) || (quotient == null))
+		{
+			return null;
+		}
+		
 		int n = b.intLen / 2;
 		
 		RsaMutableBigInteger a12 = new RsaMutableBigInteger(this);
@@ -1105,13 +1268,31 @@ class RsaMutableBigInteger
 		RsaMutableBigInteger b1 = new RsaMutableBigInteger(b);
 		b1.safeRightShift(n * 32);
 		RsaBigInteger b2 = b.getLower(n);
+		if(b2 == null)
+		{
+			return null;
+		}
 		
 		RsaMutableBigInteger r;
 		RsaMutableBigInteger d;
 		if(compareShifted(b, n) < 0)
 		{
 			r = a12.divide2n1n(b1, quotient);
-			d = new RsaMutableBigInteger(quotient.toBigInteger().multiply(b2));
+			if(r == null)
+			{
+				return null;
+			}
+			RsaBigInteger qbigint = quotient.toBigInteger();
+			if(qbigint == null)
+			{
+				return null;
+			}
+			qbigint = qbigint.multiply(b2);
+			if(qbigint == null)
+			{
+				return null;
+			}
+			d = new RsaMutableBigInteger(qbigint);
 		}
 		else
 		{
@@ -1176,6 +1357,10 @@ class RsaMutableBigInteger
 	
 	private static void copyAndShift(int[] src, int srcFrom, int srcLen, int[] dst, int dstFrom, int shift)
 	{
+		if((src == null) || (dst == null))
+		{
+			return;
+		}
 		int n2 = 32 - shift;
 		int c = src[srcFrom];
 		for(int i = 0; i < (srcLen - 1); i++)
@@ -1189,6 +1374,10 @@ class RsaMutableBigInteger
 	
 	private RsaMutableBigInteger divideMagnitude(RsaMutableBigInteger div, RsaMutableBigInteger quotient, boolean needRemainder)
 	{
+		if((div == null) || (quotient == null))
+		{
+			return null;
+		}
 		int shift = integerNumberOfLeadingZeros(div.value[div.offset]);
 		final int dlen = div.intLen;
 		int[] divisor;
@@ -1376,7 +1565,6 @@ class RsaMutableBigInteger
 				}
 			}
 			
-			
 			int borrow;
 			rem.value[(limit - 1) + rem.offset] = 0;
 			if(needRemainder)
@@ -1399,7 +1587,6 @@ class RsaMutableBigInteger
 			
 			q[(limit - 1)] = qhat;
 		}
-		
 		
 		if(needRemainder)
 		{
@@ -1448,6 +1635,11 @@ class RsaMutableBigInteger
 	
 	public RsaMutableBigInteger hybridGCD(RsaMutableBigInteger b)
 	{
+		if(b == null)
+		{
+			return null;
+		}
+		
 		RsaMutableBigInteger a = this;
 		RsaMutableBigInteger q = new RsaMutableBigInteger();
 		
@@ -1459,6 +1651,11 @@ class RsaMutableBigInteger
 			}
 			
 			RsaMutableBigInteger r = a.divide(b, q);
+			if(r == null)
+			{
+				return null;
+			}
+			
 			a = b;
 			b = r;
 		}
@@ -1467,6 +1664,11 @@ class RsaMutableBigInteger
 	
 	private RsaMutableBigInteger binaryGCD(RsaMutableBigInteger v)
 	{
+		if(v == null)
+		{
+			return null;
+		}
+		
 		RsaMutableBigInteger u = this;
 		RsaMutableBigInteger r = new RsaMutableBigInteger();
 		
@@ -1561,6 +1763,11 @@ class RsaMutableBigInteger
 	
 	public RsaMutableBigInteger mutableModInverse(RsaMutableBigInteger p)
 	{
+		if(p == null)
+		{
+			return null;
+		}
+		
 		if(p.isOdd())
 		{
 			return modInverse(p);
@@ -1568,7 +1775,8 @@ class RsaMutableBigInteger
 		
 		if(isEven())
 		{
-			throw new ArithmeticException("BigInteger not invertible.");
+			//throw new ArithmeticException("BigInteger not invertible.");
+			return null;
 		}
 		
 		int powersOf2 = p.getLowestSetBit();
@@ -1582,11 +1790,27 @@ class RsaMutableBigInteger
 		}
 		
 		RsaMutableBigInteger oddPart = modInverse(oddMod);
+		if(oddPart == null)
+		{
+			return null;
+		}
 		
 		RsaMutableBigInteger evenPart = modInverseMP2(powersOf2);
+		if(evenPart == null)
+		{
+			return null;
+		}
 		
 		RsaMutableBigInteger y1 = modInverseBP2(oddMod, powersOf2);
+		if(y1 == null)
+		{
+			return null;
+		}
 		RsaMutableBigInteger y2 = oddMod.modInverseMP2(powersOf2);
+		if(y2 == null)
+		{
+			return null;
+		}
 		
 		RsaMutableBigInteger temp1 = new RsaMutableBigInteger();
 		RsaMutableBigInteger temp2 = new RsaMutableBigInteger();
@@ -1606,7 +1830,8 @@ class RsaMutableBigInteger
 	{
 		if(isEven())
 		{
-			throw new ArithmeticException("Non-invertible. (GCD != 1)");
+			//throw new ArithmeticException("Non-invertible. (GCD != 1)");
+			return null;
 		}
 		
 		if(k > 64)
@@ -1651,11 +1876,19 @@ class RsaMutableBigInteger
 	
 	private static RsaMutableBigInteger modInverseBP2(RsaMutableBigInteger mod, int k)
 	{
+		if(mod == null)
+		{
+			return null;
+		}
 		return fixup(new RsaMutableBigInteger(1), new RsaMutableBigInteger(mod), k);
 	}
 	
 	private RsaMutableBigInteger modInverse(RsaMutableBigInteger mod)
 	{
+		if(mod == null)
+		{
+			return null;
+		}
 		RsaMutableBigInteger p = new RsaMutableBigInteger(mod);
 		RsaMutableBigInteger f = new RsaMutableBigInteger(this);
 		RsaMutableBigInteger g = new RsaMutableBigInteger(p);
@@ -1677,7 +1910,8 @@ class RsaMutableBigInteger
 		{
 			if(f.isZero())
 			{
-				throw new ArithmeticException("BigInteger not invertible.");
+				//throw new ArithmeticException("BigInteger not invertible.");
+				return null;
 			}
 			
 			if(f.compare(g) < 0)
@@ -1717,6 +1951,11 @@ class RsaMutableBigInteger
 	
 	private static RsaMutableBigInteger fixup(RsaMutableBigInteger c, RsaMutableBigInteger p, int k)
 	{
+		if((c == null) || (p == null))
+		{
+			return null;
+		}
+		
 		RsaMutableBigInteger temp = new RsaMutableBigInteger();
 		int r = -inverseMod32(p.value[(p.offset + p.intLen) - 1]);
 		
@@ -1766,10 +2005,15 @@ class RsaMutableBigInteger
 		while(!b.isOne())
 		{
 			r = a.divide(b, q);
+			if(r == null)
+			{
+				return null;
+			}
 			
 			if(r.intLen == 0)
 			{
-				throw new ArithmeticException("BigInteger not invertible.");
+				//throw new ArithmeticException("BigInteger not invertible.");
+				return null;
 			}
 			
 			swapper = r;
@@ -1794,10 +2038,15 @@ class RsaMutableBigInteger
 			}
 			
 			r = b.divide(a, q);
+			if(r == null)
+			{
+				return null;
+			}
 			
 			if(r.intLen == 0)
 			{
-				throw new ArithmeticException("BigInteger not invertible.");
+				//throw new ArithmeticException("BigInteger not invertible.");
+				return null;
 			}
 			
 			swapper = b;

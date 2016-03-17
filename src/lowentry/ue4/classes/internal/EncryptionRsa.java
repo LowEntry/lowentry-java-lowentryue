@@ -7,21 +7,81 @@ import lowentry.ue4.classes.RsaPublicKey;
 import lowentry.ue4.classes.internal.rsa.RsaBigInteger;
 
 
-public abstract class EncryptionRsa
+public class EncryptionRsa
 {
 	public static RsaKeys generateKeys(int bits)
 	{
 		RsaBigInteger p = RsaBigInteger.probablePrime(bits);
-		RsaBigInteger q = RsaBigInteger.probablePrime(bits);
-		RsaBigInteger n = p.multiply(q);
-		RsaBigInteger m = p.subtract(RsaBigInteger.ONE).multiply(q.subtract(RsaBigInteger.ONE));
-		
-		RsaBigInteger e = RsaBigInteger.probablePrime((bits / 2));
-		while((m.gcd(e).compareTo(RsaBigInteger.ONE) > 0) && (e.compareTo(m) < 0))
+		if(p == null)
 		{
-			e.add(RsaBigInteger.ONE);
+			return null;
 		}
+		
+		RsaBigInteger q = RsaBigInteger.probablePrime(bits);
+		if(q == null)
+		{
+			return null;
+		}
+		
+		RsaBigInteger n = p.multiply(q);
+		if(n == null)
+		{
+			return null;
+		}
+		
+		p = p.subtract(RsaBigInteger.ONE);
+		if(p == null)
+		{
+			return null;
+		}
+		
+		q = q.subtract(RsaBigInteger.ONE);
+		if(q == null)
+		{
+			return null;
+		}
+		
+		RsaBigInteger m = p.multiply(q);
+		if(m == null)
+		{
+			return null;
+		}
+		
+		RsaBigInteger e = RsaBigInteger.probablePrime(bits / 2);
+		if(e == null)
+		{
+			return null;
+		}
+		
+		while(true)
+		{
+			RsaBigInteger mgcde = m.gcd(e);
+			if(mgcde == null)
+			{
+				return null;
+			}
+			
+			if(mgcde.compareTo(RsaBigInteger.ONE) <= 0)
+			{
+				break;
+			}
+			if(e.compareTo(m) >= 0)
+			{
+				break;
+			}
+			
+			e = e.add(RsaBigInteger.ONE);
+			if(e == null)
+			{
+				return null;
+			}
+		}
+		
 		RsaBigInteger d = e.modInverse(m);
+		if(d == null)
+		{
+			return null;
+		}
 		
 		return new RsaKeys(new RsaPublicKey(n, e), new RsaPrivateKey(n, d));
 	}
@@ -29,132 +89,120 @@ public abstract class EncryptionRsa
 	
 	public static byte[] encrypt(byte[] bytes, RsaPublicKey publicKey)
 	{
-		try
-		{
-			return (new RsaBigInteger(bytes)).modPow(publicKey.e, publicKey.n).toByteArray();
-		}
-		catch(Throwable e)
+		if((bytes == null) || (publicKey == null) || (publicKey.e == null) || (publicKey.n == null))
 		{
 			return new byte[0];
 		}
+		RsaBigInteger integer = new RsaBigInteger(bytes);
+		integer = integer.modPow(publicKey.e, publicKey.n);
+		if(integer == null)
+		{
+			return new byte[0];
+		}
+		return integer.toByteArray();
 	}
 	
 	public static byte[] decrypt(byte[] bytes, RsaPrivateKey privateKey)
 	{
-		try
-		{
-			return (new RsaBigInteger(bytes)).modPow(privateKey.d, privateKey.n).toByteArray();
-		}
-		catch(Throwable e)
+		if((bytes == null) || (privateKey == null) || (privateKey.d == null) || (privateKey.n == null))
 		{
 			return new byte[0];
 		}
+		RsaBigInteger integer = new RsaBigInteger(bytes);
+		integer = integer.modPow(privateKey.d, privateKey.n);
+		if(integer == null)
+		{
+			return new byte[0];
+		}
+		return integer.toByteArray();
 	}
 	
 	
 	public static byte[] publicKeyToBytes(RsaPublicKey publicKey)
 	{
-		try
-		{
-			byte[] n = publicKey.n.toByteArray();
-			byte[] e = publicKey.e.toByteArray();
-			return mergeBytes(uintegerToBytes(n.length), n, e);
-		}
-		catch(Throwable e)
+		if((publicKey == null) || (publicKey.e == null) || (publicKey.n == null))
 		{
 			return new byte[0];
 		}
+		byte[] n = publicKey.n.toByteArray();
+		byte[] e = publicKey.e.toByteArray();
+		return mergeBytes(uintegerToBytes(n.length), n, e);
 	}
 	
 	public static RsaPublicKey bytesToPublicKey(byte[] bytes)
 	{
-		try
-		{
-			int n = bytesToUinteger(bytes);
-			if(n <= 0)
-			{
-				return null;
-			}
-			int s = ((n <= 127) ? 1 : 4);
-			int e = bytes.length - (s + n);
-			return new RsaPublicKey(new RsaBigInteger(bytesSubArray(bytes, s, n)), new RsaBigInteger(bytesSubArray(bytes, s + n, e)));
-		}
-		catch(Throwable e)
+		if(bytes == null)
 		{
 			return null;
 		}
+		int n = bytesToUinteger(bytes);
+		if(n <= 0)
+		{
+			return null;
+		}
+		int s = ((n <= 127) ? 1 : 4);
+		int e = bytes.length - (s + n);
+		return new RsaPublicKey(new RsaBigInteger(bytesSubArray(bytes, s, n)), new RsaBigInteger(bytesSubArray(bytes, s + n, e)));
 	}
 	
 	public static RsaPublicKey bytesToPublicKey(byte[] bytes, int index, int length)
 	{
-		try
-		{
-			int n = bytesToUinteger(bytes, index);
-			if(n <= 0)
-			{
-				return null;
-			}
-			int s = ((n <= 127) ? 1 : 4);
-			int e = length - (s + n);
-			return new RsaPublicKey(new RsaBigInteger(bytesSubArray(bytes, index + s, n)), new RsaBigInteger(bytesSubArray(bytes, index + s + n, e)));
-		}
-		catch(Throwable e)
+		if(bytes == null)
 		{
 			return null;
 		}
+		int n = bytesToUinteger(bytes, index);
+		if(n <= 0)
+		{
+			return null;
+		}
+		int s = ((n <= 127) ? 1 : 4);
+		int e = length - (s + n);
+		return new RsaPublicKey(new RsaBigInteger(bytesSubArray(bytes, index + s, n)), new RsaBigInteger(bytesSubArray(bytes, index + s + n, e)));
 	}
 	
 	
 	public static byte[] privateKeyToBytes(RsaPrivateKey privateKey)
 	{
-		try
-		{
-			byte[] n = privateKey.n.toByteArray();
-			byte[] d = privateKey.d.toByteArray();
-			return mergeBytes(uintegerToBytes(n.length), n, d);
-		}
-		catch(Throwable e)
+		if((privateKey == null) || (privateKey.d == null) || (privateKey.n == null))
 		{
 			return new byte[0];
 		}
+		byte[] n = privateKey.n.toByteArray();
+		byte[] d = privateKey.d.toByteArray();
+		return mergeBytes(uintegerToBytes(n.length), n, d);
 	}
 	
 	public static RsaPrivateKey bytesToPrivateKey(byte[] bytes)
 	{
-		try
-		{
-			int n = bytesToUinteger(bytes);
-			if(n <= 0)
-			{
-				return null;
-			}
-			int s = ((n <= 127) ? 1 : 4);
-			int d = bytes.length - (s + n);
-			return new RsaPrivateKey(new RsaBigInteger(bytesSubArray(bytes, s, n)), new RsaBigInteger(bytesSubArray(bytes, s + n, d)));
-		}
-		catch(Throwable e)
+		if(bytes == null)
 		{
 			return null;
 		}
+		int n = bytesToUinteger(bytes);
+		if(n <= 0)
+		{
+			return null;
+		}
+		int s = ((n <= 127) ? 1 : 4);
+		int d = bytes.length - (s + n);
+		return new RsaPrivateKey(new RsaBigInteger(bytesSubArray(bytes, s, n)), new RsaBigInteger(bytesSubArray(bytes, s + n, d)));
 	}
 	
 	public static RsaPrivateKey bytesToPrivateKey(byte[] bytes, int index, int length)
 	{
-		try
-		{
-			int n = bytesToUinteger(bytes, index);
-			if(n <= 0)
-			{
-				return null;
-			}
-			int s = ((n <= 127) ? 1 : 4);
-			int d = length - (s + n);
-			return new RsaPrivateKey(new RsaBigInteger(bytesSubArray(bytes, index + s, n)), new RsaBigInteger(bytesSubArray(bytes, index + s + n, d)));
-		}
-		catch(Throwable e)
+		if(bytes == null)
 		{
 			return null;
 		}
+		int n = bytesToUinteger(bytes, index);
+		if(n <= 0)
+		{
+			return null;
+		}
+		int s = ((n <= 127) ? 1 : 4);
+		int d = length - (s + n);
+		return new RsaPrivateKey(new RsaBigInteger(bytesSubArray(bytes, index + s, n)), new RsaBigInteger(bytesSubArray(bytes, index + s + n, d)));
 	}
 	
 	

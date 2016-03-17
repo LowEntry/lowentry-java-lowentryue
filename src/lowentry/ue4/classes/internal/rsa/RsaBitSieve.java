@@ -29,6 +29,13 @@ class RsaBitSieve
 	
 	public RsaBitSieve(RsaBigInteger base, int searchLen)
 	{
+		if(base == null)
+		{
+			bits = new long[0];
+			length = 0;
+			return;
+		}
+		
 		bits = new long[(unitIndex(searchLen - 1) + 1)];
 		length = searchLen;
 		int start = 0;
@@ -68,12 +75,20 @@ class RsaBitSieve
 	private boolean get(int bitIndex)
 	{
 		int unitIndex = unitIndex(bitIndex);
+		if(unitIndex >= bits.length)
+		{
+			return false;
+		}
 		return ((bits[unitIndex] & bit(bitIndex)) != 0);
 	}
 	
 	private void set(int bitIndex)
 	{
 		int unitIndex = unitIndex(bitIndex);
+		if(unitIndex >= bits.length)
+		{
+			return;
+		}
 		bits[unitIndex] |= bit(bitIndex);
 	}
 	
@@ -108,6 +123,11 @@ class RsaBitSieve
 	
 	public RsaBigInteger retrieve(RsaBigInteger initValue, int certainty)
 	{
+		if(initValue == null)
+		{
+			return null;
+		}
+		
 		int offset = 1;
 		for(int i = 0; i < bits.length; i++)
 		{
@@ -117,6 +137,10 @@ class RsaBitSieve
 				if((nextLong & 1) == 1)
 				{
 					RsaBigInteger candidate = initValue.add(RsaBigInteger.valueOf(offset));
+					if(candidate == null)
+					{
+						return null;
+					}
 					if(candidate.primeToCertainty(certainty))
 					{
 						return candidate;

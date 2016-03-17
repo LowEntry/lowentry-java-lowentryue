@@ -14,9 +14,9 @@ public class RsaBigInteger
 	public final int[]					mag;
 	
 	
-	private int							bitLength;
-	private int							lowestSetBit;
-	private int							firstNonzeroIntNum;
+	private int							bitLength						= 0;
+	private int							lowestSetBit					= 0;
+	private int							firstNonzeroIntNum				= 0;
 	
 	
 	private final static long			LONG_MASK						= 0xffffffffL;
@@ -52,101 +52,147 @@ public class RsaBigInteger
 	
 	public RsaBigInteger(byte[] val)
 	{
-		if(val.length == 0)
+		if((val == null) || (val.length == 0))
 		{
-			throw new NumberFormatException("Zero length BigInteger");
+			//throw new NumberFormatException("Zero length BigInteger");
+			mag = new int[0];
+			signum = 0;
+			return;
 		}
 		
 		if(val[0] < 0)
 		{
-			mag = makePositive(val);
+			int[] newmag = makePositive(val);
+			if(!checkRange(newmag))
+			{
+				signum = 0;
+				mag = new int[0];
+				return;
+			}
+			mag = newmag;
 			signum = -1;
 		}
 		else
 		{
-			mag = stripLeadingZeroBytes(val);
+			int[] newmag = stripLeadingZeroBytes(val);
+			if(!checkRange(newmag))
+			{
+				signum = 0;
+				mag = new int[0];
+				return;
+			}
+			mag = newmag;
 			signum = (mag.length == 0 ? 0 : 1);
-		}
-		if(mag.length >= MAX_MAG_LENGTH)
-		{
-			checkRange();
 		}
 	}
 	
 	private RsaBigInteger(int[] val)
 	{
-		if(val.length == 0)
+		if((val == null) || (val.length == 0))
 		{
-			throw new NumberFormatException("Zero length BigInteger");
+			//throw new NumberFormatException("Zero length BigInteger");
+			mag = new int[0];
+			signum = 0;
+			return;
 		}
 		
 		if(val[0] < 0)
 		{
-			mag = makePositive(val);
+			int[] newmag = makePositive(val);
+			if(!checkRange(newmag))
+			{
+				signum = 0;
+				mag = new int[0];
+				return;
+			}
+			mag = newmag;
 			signum = -1;
 		}
 		else
 		{
-			mag = trustedStripLeadingZeroInts(val);
+			int[] newmag = trustedStripLeadingZeroInts(val);
+			if(!checkRange(newmag))
+			{
+				signum = 0;
+				mag = new int[0];
+				return;
+			}
+			mag = newmag;
 			signum = (mag.length == 0 ? 0 : 1);
-		}
-		if(mag.length >= MAX_MAG_LENGTH)
-		{
-			checkRange();
 		}
 	}
 	
 	private RsaBigInteger(int signum, byte[] magnitude)
 	{
-		this.mag = stripLeadingZeroBytes(magnitude);
-		
 		if((signum < -1) || (signum > 1))
 		{
-			throw(new NumberFormatException("Invalid signum value"));
+			//throw(new NumberFormatException("Invalid signum value"));
+			this.mag = new int[0];
+			this.signum = 0;
+			return;
 		}
 		
-		if(this.mag.length == 0)
+		int[] mag = stripLeadingZeroBytes(magnitude);
+		if(!checkRange(mag))
 		{
+			this.mag = new int[0];
+			this.signum = 0;
+			return;
+		}
+		
+		if(mag.length == 0)
+		{
+			this.mag = mag;
 			this.signum = 0;
 		}
 		else
 		{
 			if(signum == 0)
 			{
-				throw(new NumberFormatException("signum-magnitude mismatch"));
+				//throw(new NumberFormatException("signum-magnitude mismatch"));
+				this.mag = new int[0];
+				this.signum = 0;
+				return;
 			}
+			this.mag = mag;
 			this.signum = signum;
-		}
-		if(mag.length >= MAX_MAG_LENGTH)
-		{
-			checkRange();
 		}
 	}
 	
 	private RsaBigInteger(int signum, int[] magnitude)
 	{
-		this.mag = stripLeadingZeroInts(magnitude);
-		
 		if((signum < -1) || (signum > 1))
 		{
-			throw(new NumberFormatException("Invalid signum value"));
+			//throw(new NumberFormatException("Invalid signum value"));
+			this.mag = new int[0];
+			this.signum = 0;
+			return;
 		}
 		
-		if(this.mag.length == 0)
+		int[] mag = stripLeadingZeroInts(magnitude);
+		if(!checkRange(mag))
 		{
+			this.mag = new int[0];
+			this.signum = 0;
+			return;
+		}
+		
+		if(mag.length == 0)
+		{
+			this.mag = mag;
 			this.signum = 0;
 		}
 		else
 		{
 			if(signum == 0)
 			{
-				throw(new NumberFormatException("signum-magnitude mismatch"));
+				//throw(new NumberFormatException("signum-magnitude mismatch"));
+				this.mag = new int[0];
+				this.signum = 0;
+				return;
 			}
+			this.mag = mag;
 			this.signum = signum;
-		}
-		if(mag.length >= MAX_MAG_LENGTH)
-		{
-			checkRange();
 		}
 	}
 	
@@ -160,7 +206,8 @@ public class RsaBigInteger
 	{
 		if(numBits < 0)
 		{
-			throw new IllegalArgumentException("numBits must be non-negative");
+			//throw new IllegalArgumentException("numBits must be non-negative");
+			numBits = 0;
 		}
 		int numBytes = (int) (((long) numBits + 7) / 8);
 		byte[] randomBits = new byte[numBytes];
@@ -178,7 +225,8 @@ public class RsaBigInteger
 	{
 		if(bitLength < 2)
 		{
-			throw new ArithmeticException("bitLength < 2");
+			//throw new ArithmeticException("bitLength < 2");
+			return null;
 		}
 		return largePrime(bitLength, DEFAULT_PRIME_CERTAINTY);
 	}
@@ -188,18 +236,36 @@ public class RsaBigInteger
 	{
 		RsaBigInteger p;
 		p = new RsaBigInteger(bitLength).setBit(bitLength - 1);
+		if((p == null) || (p.mag.length <= 0))
+		{
+			return null;
+		}
 		p.mag[p.mag.length - 1] &= 0xfffffffe;
 		
-		int searchLen = getPrimeSearchLen(bitLength);
+		if(bitLength > (PRIME_SEARCH_BIT_LENGTH_LIMIT + 1))
+		{
+			//throw new ArithmeticException("Prime search implementation restriction on bitLength");
+			return null;
+		}
+		int searchLen = (bitLength / 20) * 64;
+		
 		RsaBitSieve searchSieve = new RsaBitSieve(p, searchLen);
 		RsaBigInteger candidate = searchSieve.retrieve(p, certainty);
 		
 		while((candidate == null) || (candidate.bitLength() != bitLength))
 		{
 			p = p.add(RsaBigInteger.valueOf(2 * searchLen));
+			if(p == null)
+			{
+				return null;
+			}
 			if(p.bitLength() != bitLength)
 			{
 				p = new RsaBigInteger(bitLength).setBit(bitLength - 1);
+			}
+			if((p == null) || (p.mag.length <= 0))
+			{
+				return null;
 			}
 			p.mag[p.mag.length - 1] &= 0xfffffffe;
 			searchSieve = new RsaBitSieve(p, searchLen);
@@ -209,20 +275,10 @@ public class RsaBigInteger
 	}
 	
 	
-	private static int getPrimeSearchLen(int bitLength)
-	{
-		if(bitLength > (PRIME_SEARCH_BIT_LENGTH_LIMIT + 1))
-		{
-			throw new ArithmeticException("Prime search implementation restriction on bitLength");
-		}
-		return (bitLength / 20) * 64;
-	}
-	
 	public boolean primeToCertainty(int certainty)
 	{
 		int rounds = 0;
 		int n = (Math.min(certainty, 0x7fffffff - 1) + 1) / 2;
-		
 		
 		int sizeInBits = this.bitLength();
 		if(sizeInBits < 100)
@@ -260,21 +316,39 @@ public class RsaBigInteger
 	private boolean passesLucasLehmer()
 	{
 		RsaBigInteger thisPlusOne = this.add(ONE);
+		if(thisPlusOne == null)
+		{
+			return true;
+		}
 		
 		int d = 5;
 		while(jacobiSymbol(d, this) != -1)
 		{
-			
 			d = (d < 0) ? Math.abs(d) + 2 : -(d + 2);
 		}
 		
 		RsaBigInteger u = lucasLehmerSequence(d, thisPlusOne, this);
+		if(u == null)
+		{
+			return true;
+		}
 		
-		return u.mod(this).equals(ZERO);
+		RsaBigInteger umod = u.mod(this);
+		if(umod == null)
+		{
+			return true;
+		}
+		
+		return umod.equals(ZERO);
 	}
 	
 	private static int jacobiSymbol(int p, RsaBigInteger n)
 	{
+		if((n == null) || (n.mag.length <= 0))
+		{
+			return -1;
+		}
+		
 		if(p == 0)
 		{
 			return 0;
@@ -315,7 +389,12 @@ public class RsaBigInteger
 			j = -j;
 		}
 		
-		u = n.mod(RsaBigInteger.valueOf(p)).intValue();
+		RsaBigInteger uobj = n.mod(RsaBigInteger.valueOf(p));
+		if(uobj == null)
+		{
+			return -1;
+		}
+		u = uobj.intValue();
 		
 		while(u != 0)
 		{
@@ -336,7 +415,11 @@ public class RsaBigInteger
 				return j;
 			}
 			
-			assert (u < p);
+			if(u < p)
+			{
+				return -1;
+			}
+			
 			int t = u;
 			u = p;
 			p = t;
@@ -352,6 +435,11 @@ public class RsaBigInteger
 	
 	private static RsaBigInteger lucasLehmerSequence(int z, RsaBigInteger k, RsaBigInteger n)
 	{
+		if((k == null) || (n == null))
+		{
+			return null;
+		}
+		
 		RsaBigInteger d = RsaBigInteger.valueOf(z);
 		RsaBigInteger u = ONE;
 		RsaBigInteger u2;
@@ -360,33 +448,126 @@ public class RsaBigInteger
 		
 		for(int i = k.bitLength() - 2; i >= 0; i--)
 		{
-			u2 = u.multiply(v).mod(n);
+			u2 = u.multiply(v);
+			if(u2 == null)
+			{
+				return null;
+			}
 			
-			v2 = v.square().add(d.multiply(u.square())).mod(n);
+			u2 = u2.mod(n);
+			if(u2 == null)
+			{
+				return null;
+			}
+			
+			v2 = v.square();
+			if(v2 == null)
+			{
+				return null;
+			}
+			
+			RsaBigInteger usqr = u.square();
+			if(usqr == null)
+			{
+				return null;
+			}
+			
+			RsaBigInteger dmultUsql = d.multiply(usqr);
+			if(dmultUsql == null)
+			{
+				return null;
+			}
+			
+			v2 = v2.add(dmultUsql);
+			if(v2 == null)
+			{
+				return null;
+			}
+			
+			v2 = v2.mod(n);
+			if(v2 == null)
+			{
+				return null;
+			}
+			
 			if(v2.testBit(0))
 			{
 				v2 = v2.subtract(n);
+				if(v2 == null)
+				{
+					return null;
+				}
 			}
 			
 			v2 = v2.shiftRight(1);
+			if(v2 == null)
+			{
+				return null;
+			}
 			
 			u = u2;
 			v = v2;
 			if(k.testBit(i))
 			{
-				u2 = u.add(v).mod(n);
+				u2 = u.add(v);
+				if(u2 == null)
+				{
+					return null;
+				}
+				
+				u2 = u2.mod(n);
+				if(u2 == null)
+				{
+					return null;
+				}
+				
 				if(u2.testBit(0))
 				{
 					u2 = u2.subtract(n);
+					if(u2 == null)
+					{
+						return null;
+					}
 				}
 				
 				u2 = u2.shiftRight(1);
-				v2 = v.add(d.multiply(u)).mod(n);
+				if(u2 == null)
+				{
+					return null;
+				}
+				
+				RsaBigInteger dmultU = d.multiply(u);
+				if(dmultU == null)
+				{
+					return null;
+				}
+				
+				v2 = v.add(dmultU);
+				if(v2 == null)
+				{
+					return null;
+				}
+				
+				v2 = v2.mod(n);
+				if(v2 == null)
+				{
+					return null;
+				}
+				
 				if(v2.testBit(0))
 				{
 					v2 = v2.subtract(n);
+					if(v2 == null)
+					{
+						return null;
+					}
 				}
+				
 				v2 = v2.shiftRight(1);
+				if(v2 == null)
+				{
+					return null;
+				}
 				
 				u = u2;
 				v = v2;
@@ -398,9 +579,17 @@ public class RsaBigInteger
 	private boolean passesMillerRabin(int iterations)
 	{
 		RsaBigInteger thisMinusOne = this.subtract(ONE);
+		if(thisMinusOne == null)
+		{
+			return true;
+		}
 		RsaBigInteger m = thisMinusOne;
 		int a = m.getLowestSetBit();
 		m = m.shiftRight(a);
+		if(m == null)
+		{
+			return true;
+		}
 		
 		for(int i = 0; i < iterations; i++)
 		{
@@ -413,6 +602,11 @@ public class RsaBigInteger
 			
 			int j = 0;
 			RsaBigInteger z = b.modPow(m, this);
+			if(z == null)
+			{
+				return true;
+			}
+			
 			while(!(((j == 0) && z.equals(ONE)) || z.equals(thisMinusOne)))
 			{
 				if(((j > 0) && z.equals(ONE)) || (++j == a))
@@ -420,6 +614,10 @@ public class RsaBigInteger
 					return false;
 				}
 				z = z.modPow(TWO, this);
+				if(z == null)
+				{
+					return true;
+				}
 			}
 		}
 		return true;
@@ -427,25 +625,24 @@ public class RsaBigInteger
 	
 	public RsaBigInteger(int[] magnitude, int signum)
 	{
+		if(!checkRange(magnitude))
+		{
+			this.signum = 0;
+			this.mag = new int[0];
+			return;
+		}
 		this.signum = (magnitude.length == 0 ? 0 : signum);
 		this.mag = magnitude;
-		if(mag.length >= MAX_MAG_LENGTH)
-		{
-			checkRange();
-		}
 	}
 	
-	private void checkRange()
+	private static boolean checkRange(int[] mag)
 	{
-		if((mag.length > MAX_MAG_LENGTH) || ((mag.length == MAX_MAG_LENGTH) && (mag[0] < 0)))
+		if((mag == null) || (mag.length > MAX_MAG_LENGTH) || ((mag.length == MAX_MAG_LENGTH) && (mag[0] < 0)))
 		{
-			reportOverflow();
+			//throw new ArithmeticException("BigInteger would overflow supported range");
+			return false;
 		}
-	}
-	
-	private static void reportOverflow()
-	{
-		throw new ArithmeticException("BigInteger would overflow supported range");
+		return true;
 	}
 	
 	
@@ -486,12 +683,20 @@ public class RsaBigInteger
 	
 	private static RsaBigInteger valueOf(int val[])
 	{
+		if((val == null) || (val.length <= 0))
+		{
+			return ZERO;
+		}
 		return (val[0] > 0 ? new RsaBigInteger(val, 1) : new RsaBigInteger(val));
 	}
 	
 	
 	public RsaBigInteger add(RsaBigInteger val)
 	{
+		if(val == null)
+		{
+			return null;
+		}
 		if(val.signum == 0)
 		{
 			return this;
@@ -518,6 +723,11 @@ public class RsaBigInteger
 	
 	private static int[] add(int[] x, int[] y)
 	{
+		if((x == null) || (y == null))
+		{
+			return new int[0];
+		}
+		
 		if(x.length < y.length)
 		{
 			int[] tmp = x;
@@ -536,7 +746,6 @@ public class RsaBigInteger
 		}
 		else
 		{
-			
 			while(yIndex > 0)
 			{
 				sum = (x[--xIndex] & LONG_MASK) + (y[--yIndex] & LONG_MASK) + (sum >>> 32);
@@ -567,6 +776,10 @@ public class RsaBigInteger
 	
 	public RsaBigInteger subtract(RsaBigInteger val)
 	{
+		if(val == null)
+		{
+			return null;
+		}
 		if(val.signum == 0)
 		{
 			return this;
@@ -592,6 +805,11 @@ public class RsaBigInteger
 	
 	private static int[] subtract(int[] big, int[] little)
 	{
+		if((big == null) || (little == null))
+		{
+			return new int[0];
+		}
+		
 		int bigIndex = big.length;
 		int result[] = new int[bigIndex];
 		int littleIndex = little.length;
@@ -618,6 +836,11 @@ public class RsaBigInteger
 	
 	public RsaBigInteger multiply(RsaBigInteger val)
 	{
+		if(val == null)
+		{
+			return null;
+		}
+		
 		if((val.signum == 0) || (signum == 0))
 		{
 			return ZERO;
@@ -738,6 +961,10 @@ public class RsaBigInteger
 	
 	private static RsaBigInteger multiplyByInt(int[] x, int y, int sign)
 	{
+		if(x == null)
+		{
+			return null;
+		}
 		if(integerBitCount(y) == 1)
 		{
 			return new RsaBigInteger(shiftLeft(x, integerNumberOfTrailingZeros(y)), sign);
@@ -766,6 +993,11 @@ public class RsaBigInteger
 	
 	private int[] multiplyToLen(int[] x, int xlen, int[] y, int ylen, int[] z)
 	{
+		if((x == null) || (y == null))
+		{
+			return new int[0];
+		}
+		
 		int xstart = xlen - 1;
 		int ystart = ylen - 1;
 		
@@ -799,22 +1031,103 @@ public class RsaBigInteger
 	
 	private static RsaBigInteger multiplyKaratsuba(RsaBigInteger x, RsaBigInteger y)
 	{
+		if((x == null) || (y == null))
+		{
+			return null;
+		}
+		
 		int xlen = x.mag.length;
 		int ylen = y.mag.length;
 		
 		int half = (Math.max(xlen, ylen) + 1) / 2;
 		
 		RsaBigInteger xl = x.getLower(half);
+		if(xl == null)
+		{
+			return null;
+		}
+		
 		RsaBigInteger xh = x.getUpper(half);
+		if(xh == null)
+		{
+			return null;
+		}
+		
 		RsaBigInteger yl = y.getLower(half);
+		if(yl == null)
+		{
+			return null;
+		}
+		
 		RsaBigInteger yh = y.getUpper(half);
+		if(yh == null)
+		{
+			return null;
+		}
+		
 		
 		RsaBigInteger p1 = xh.multiply(yh);
+		if(p1 == null)
+		{
+			return null;
+		}
+		
 		RsaBigInteger p2 = xl.multiply(yl);
+		if(p2 == null)
+		{
+			return null;
+		}
 		
-		RsaBigInteger p3 = xh.add(xl).multiply(yh.add(yl));
 		
-		RsaBigInteger result = p1.shiftLeft(32 * half).add(p3.subtract(p1).subtract(p2)).shiftLeft(32 * half).add(p2);
+		RsaBigInteger p3 = xh.add(xl);
+		if(p3 == null)
+		{
+			return null;
+		}
+		
+		RsaBigInteger yhAddY1 = yh.add(yl);
+		if(yhAddY1 == null)
+		{
+			return null;
+		}
+		
+		p3 = p3.multiply(yhAddY1);
+		if(p3 == null)
+		{
+			return null;
+		}
+		
+		RsaBigInteger p3sub = p3.subtract(p1);
+		if(p3sub == null)
+		{
+			return null;
+		}
+		p3sub = p3sub.subtract(p2);
+		if(p3sub == null)
+		{
+			return null;
+		}
+		
+		RsaBigInteger result = p1.shiftLeft(32 * half);
+		if(result == null)
+		{
+			return null;
+		}
+		result = result.add(p3sub);
+		if(result == null)
+		{
+			return null;
+		}
+		result = result.shiftLeft(32 * half);
+		if(result == null)
+		{
+			return null;
+		}
+		result = result.add(p2);
+		if(result == null)
+		{
+			return null;
+		}
 		
 		if(x.signum != y.signum)
 		{
@@ -828,6 +1141,11 @@ public class RsaBigInteger
 	
 	private static RsaBigInteger multiplyToomCook3(RsaBigInteger a, RsaBigInteger b)
 	{
+		if((a == null) || (b == null))
+		{
+			return null;
+		}
+		
 		int alen = a.mag.length;
 		int blen = b.mag.length;
 		
@@ -837,37 +1155,255 @@ public class RsaBigInteger
 		
 		int r = largest - (2 * k);
 		
+		
 		RsaBigInteger a0, a1, a2, b0, b1, b2;
+		
 		a2 = a.getToomSlice(k, r, 0, largest);
+		if(a2 == null)
+		{
+			return null;
+		}
+		
 		a1 = a.getToomSlice(k, r, 1, largest);
+		if(a1 == null)
+		{
+			return null;
+		}
+		
 		a0 = a.getToomSlice(k, r, 2, largest);
+		if(a0 == null)
+		{
+			return null;
+		}
+		
 		b2 = b.getToomSlice(k, r, 0, largest);
+		if(b2 == null)
+		{
+			return null;
+		}
+		
 		b1 = b.getToomSlice(k, r, 1, largest);
+		if(b1 == null)
+		{
+			return null;
+		}
+		
 		b0 = b.getToomSlice(k, r, 2, largest);
+		if(b0 == null)
+		{
+			return null;
+		}
+		
 		
 		RsaBigInteger v0, v1, v2, vm1, vinf, t1, t2, tm1, da1, db1;
 		
 		v0 = a0.multiply(b0);
-		da1 = a2.add(a0);
-		db1 = b2.add(b0);
-		vm1 = da1.subtract(a1).multiply(db1.subtract(b1));
-		da1 = da1.add(a1);
-		db1 = db1.add(b1);
-		v1 = da1.multiply(db1);
-		v2 = da1.add(a2).shiftLeft(1).subtract(a0).multiply(db1.add(b2).shiftLeft(1).subtract(b0));
-		vinf = a2.multiply(b2);
+		if(v0 == null)
+		{
+			return null;
+		}
 		
-		t2 = v2.subtract(vm1).exactDivideBy3();
-		tm1 = v1.subtract(vm1).shiftRight(1);
+		da1 = a2.add(a0);
+		if(da1 == null)
+		{
+			return null;
+		}
+		
+		db1 = b2.add(b0);
+		if(db1 == null)
+		{
+			return null;
+		}
+		
+		RsaBigInteger db1SubB1 = db1.subtract(b1);
+		if(db1SubB1 == null)
+		{
+			return null;
+		}
+		
+		vm1 = da1.subtract(a1);
+		if(vm1 == null)
+		{
+			return null;
+		}
+		vm1 = vm1.multiply(db1SubB1);
+		if(vm1 == null)
+		{
+			return null;
+		}
+		
+		da1 = da1.add(a1);
+		if(da1 == null)
+		{
+			return null;
+		}
+		
+		db1 = db1.add(b1);
+		if(db1 == null)
+		{
+			return null;
+		}
+		
+		v1 = da1.multiply(db1);
+		if(v1 == null)
+		{
+			return null;
+		}
+		
+		RsaBigInteger v2inner = db1.add(b2);
+		if(v2inner == null)
+		{
+			return null;
+		}
+		v2inner = v2inner.shiftLeft(1);
+		if(v2inner == null)
+		{
+			return null;
+		}
+		v2inner = v2inner.subtract(b0);
+		if(v2inner == null)
+		{
+			return null;
+		}
+		
+		v2 = da1.add(a2);
+		if(v2 == null)
+		{
+			return null;
+		}
+		v2 = v2.shiftLeft(1);
+		if(v2 == null)
+		{
+			return null;
+		}
+		v2 = v2.subtract(a0);
+		if(v2 == null)
+		{
+			return null;
+		}
+		v2 = v2.multiply(v2inner);
+		if(v2 == null)
+		{
+			return null;
+		}
+		
+		vinf = a2.multiply(b2);
+		if(vinf == null)
+		{
+			return null;
+		}
+		
+		
+		t2 = v2.subtract(vm1);
+		if(t2 == null)
+		{
+			return null;
+		}
+		t2 = t2.exactDivideBy3();
+		if(t2 == null)
+		{
+			return null;
+		}
+		
+		tm1 = v1.subtract(vm1);
+		if(tm1 == null)
+		{
+			return null;
+		}
+		tm1 = v1.shiftRight(1);
+		if(tm1 == null)
+		{
+			return null;
+		}
+		
 		t1 = v1.subtract(v0);
-		t2 = t2.subtract(t1).shiftRight(1);
-		t1 = t1.subtract(tm1).subtract(vinf);
-		t2 = t2.subtract(vinf.shiftLeft(1));
+		if(t1 == null)
+		{
+			return null;
+		}
+		
+		t2 = t2.subtract(t1);
+		if(t2 == null)
+		{
+			return null;
+		}
+		t2 = t2.shiftRight(1);
+		if(t2 == null)
+		{
+			return null;
+		}
+		
+		t1 = t1.subtract(tm1);
+		if(t1 == null)
+		{
+			return null;
+		}
+		t1 = t1.subtract(vinf);
+		if(t1 == null)
+		{
+			return null;
+		}
+		
+		RsaBigInteger vinfShiftleft = vinf.shiftLeft(1);
+		if(vinfShiftleft == null)
+		{
+			return null;
+		}
+		
+		t2 = t2.subtract(vinfShiftleft);
+		if(t2 == null)
+		{
+			return null;
+		}
+		
 		tm1 = tm1.subtract(t2);
+		if(tm1 == null)
+		{
+			return null;
+		}
 		
 		int ss = k * 32;
 		
-		RsaBigInteger result = vinf.shiftLeft(ss).add(t2).shiftLeft(ss).add(t1).shiftLeft(ss).add(tm1).shiftLeft(ss).add(v0);
+		RsaBigInteger result = vinf.shiftLeft(ss);
+		if(result == null)
+		{
+			return null;
+		}
+		result = result.add(t2);
+		if(result == null)
+		{
+			return null;
+		}
+		result = result.shiftLeft(ss);
+		if(result == null)
+		{
+			return null;
+		}
+		result = result.add(t1);
+		if(result == null)
+		{
+			return null;
+		}
+		result = result.shiftLeft(ss);
+		if(result == null)
+		{
+			return null;
+		}
+		result = result.add(tm1);
+		if(result == null)
+		{
+			return null;
+		}
+		result = result.shiftLeft(ss);
+		if(result == null)
+		{
+			return null;
+		}
+		result = result.add(v0);
+		if(result == null)
+		{
+			return null;
+		}
 		
 		if(a.signum != b.signum)
 		{
@@ -1019,6 +1555,11 @@ public class RsaBigInteger
 	
 	private static final int[] squareToLen(int[] x, int len, int[] z)
 	{
+		if(x == null)
+		{
+			return new int[0];
+		}
+		
 		int zlen = len << 1;
 		if((z == null) || (z.length < zlen))
 		{
@@ -1053,52 +1594,279 @@ public class RsaBigInteger
 		int half = (mag.length + 1) / 2;
 		
 		RsaBigInteger xl = getLower(half);
+		if(xl == null)
+		{
+			return null;
+		}
+		
 		RsaBigInteger xh = getUpper(half);
+		if(xh == null)
+		{
+			return null;
+		}
 		
 		RsaBigInteger xhs = xh.square();
-		RsaBigInteger xls = xl.square();
+		if(xhs == null)
+		{
+			return null;
+		}
 		
-		return xhs.shiftLeft(half * 32).add(xl.add(xh).square().subtract(xhs.add(xls))).shiftLeft(half * 32).add(xls);
+		RsaBigInteger xls = xl.square();
+		if(xls == null)
+		{
+			return null;
+		}
+		
+		RsaBigInteger resultA = xhs.add(xls);
+		if(resultA == null)
+		{
+			return null;
+		}
+		
+		RsaBigInteger resultB = xl.add(xh);
+		if(resultB == null)
+		{
+			return null;
+		}
+		resultB = resultB.square();
+		if(resultB == null)
+		{
+			return null;
+		}
+		resultB = resultB.subtract(resultA);
+		if(resultB == null)
+		{
+			return null;
+		}
+		
+		RsaBigInteger result = xhs.shiftLeft(half * 32);
+		if(result == null)
+		{
+			return null;
+		}
+		result = result.add(resultB);
+		if(result == null)
+		{
+			return null;
+		}
+		result = result.shiftLeft(half * 32);
+		if(result == null)
+		{
+			return null;
+		}
+		result = result.add(xls);
+		return result;
 	}
 	
 	private RsaBigInteger squareToomCook3()
 	{
 		int len = mag.length;
-		
 		int k = (len + 2) / 3;
-		
 		int r = len - (2 * k);
 		
+		
 		RsaBigInteger a0, a1, a2;
+		
 		a2 = getToomSlice(k, r, 0, len);
+		if(a2 == null)
+		{
+			return null;
+		}
+		
 		a1 = getToomSlice(k, r, 1, len);
+		if(a1 == null)
+		{
+			return null;
+		}
+		
 		a0 = getToomSlice(k, r, 2, len);
+		if(a0 == null)
+		{
+			return null;
+		}
+		
+		
 		RsaBigInteger v0, v1, v2, vm1, vinf, t1, t2, tm1, da1;
 		
 		v0 = a0.square();
-		da1 = a2.add(a0);
-		vm1 = da1.subtract(a1).square();
-		da1 = da1.add(a1);
-		v1 = da1.square();
-		vinf = a2.square();
-		v2 = da1.add(a2).shiftLeft(1).subtract(a0).square();
+		if(v0 == null)
+		{
+			return null;
+		}
 		
-		t2 = v2.subtract(vm1).exactDivideBy3();
-		tm1 = v1.subtract(vm1).shiftRight(1);
+		da1 = a2.add(a0);
+		if(da1 == null)
+		{
+			return null;
+		}
+		
+		vm1 = da1.subtract(a1);
+		if(vm1 == null)
+		{
+			return null;
+		}
+		vm1 = vm1.square();
+		if(vm1 == null)
+		{
+			return null;
+		}
+		
+		da1 = da1.add(a1);
+		if(da1 == null)
+		{
+			return null;
+		}
+		
+		v1 = da1.square();
+		if(v1 == null)
+		{
+			return null;
+		}
+		
+		vinf = a2.square();
+		if(vinf == null)
+		{
+			return null;
+		}
+		
+		v2 = da1.add(a2);
+		if(v2 == null)
+		{
+			return null;
+		}
+		v2 = v2.shiftLeft(1);
+		if(v2 == null)
+		{
+			return null;
+		}
+		v2 = v2.subtract(a0);
+		if(v2 == null)
+		{
+			return null;
+		}
+		v2 = v2.square();
+		if(v2 == null)
+		{
+			return null;
+		}
+		
+		
+		t2 = v2.subtract(vm1);
+		if(t2 == null)
+		{
+			return null;
+		}
+		t2 = t2.exactDivideBy3();
+		if(t2 == null)
+		{
+			return null;
+		}
+		
+		tm1 = v1.subtract(vm1);
+		if(tm1 == null)
+		{
+			return null;
+		}
+		tm1 = tm1.shiftRight(1);
+		if(tm1 == null)
+		{
+			return null;
+		}
+		
 		t1 = v1.subtract(v0);
-		t2 = t2.subtract(t1).shiftRight(1);
-		t1 = t1.subtract(tm1).subtract(vinf);
-		t2 = t2.subtract(vinf.shiftLeft(1));
+		if(t1 == null)
+		{
+			return null;
+		}
+		
+		t2 = t2.subtract(t1);
+		if(t2 == null)
+		{
+			return null;
+		}
+		t2 = t2.shiftRight(1);
+		if(t2 == null)
+		{
+			return null;
+		}
+		
+		t1 = t1.subtract(tm1);
+		if(t1 == null)
+		{
+			return null;
+		}
+		t1 = t1.subtract(vinf);
+		if(t1 == null)
+		{
+			return null;
+		}
+		
+		RsaBigInteger vinfShiftLeft = vinf.shiftLeft(1);
+		if(vinfShiftLeft == null)
+		{
+			return null;
+		}
+		
+		t2 = t2.subtract(vinfShiftLeft);
+		if(t2 == null)
+		{
+			return null;
+		}
+		
 		tm1 = tm1.subtract(t2);
+		if(tm1 == null)
+		{
+			return null;
+		}
 		
 		int ss = k * 32;
 		
-		return vinf.shiftLeft(ss).add(t2).shiftLeft(ss).add(t1).shiftLeft(ss).add(tm1).shiftLeft(ss).add(v0);
+		RsaBigInteger result = vinf.shiftLeft(ss);
+		if(result == null)
+		{
+			return null;
+		}
+		result = result.add(t2);
+		if(result == null)
+		{
+			return null;
+		}
+		result = result.shiftLeft(ss);
+		if(result == null)
+		{
+			return null;
+		}
+		result = result.add(t1);
+		if(result == null)
+		{
+			return null;
+		}
+		result = result.shiftLeft(ss);
+		if(result == null)
+		{
+			return null;
+		}
+		result = result.add(tm1);
+		if(result == null)
+		{
+			return null;
+		}
+		result = result.shiftLeft(ss);
+		if(result == null)
+		{
+			return null;
+		}
+		result = result.add(v0);
+		return result;
 	}
 	
 	
 	private RsaBigInteger remainder(RsaBigInteger val)
 	{
+		if(val == null)
+		{
+			return null;
+		}
 		if((val.mag.length < BURNIKEL_ZIEGLER_THRESHOLD) || ((mag.length - val.mag.length) < BURNIKEL_ZIEGLER_OFFSET))
 		{
 			return remainderKnuth(val);
@@ -1111,20 +1879,47 @@ public class RsaBigInteger
 	
 	private RsaBigInteger remainderKnuth(RsaBigInteger val)
 	{
-		RsaMutableBigInteger q = new RsaMutableBigInteger(), a = new RsaMutableBigInteger(this.mag), b = new RsaMutableBigInteger(val.mag);
-		
-		return a.divideKnuth(b, q).toBigInteger(this.signum);
+		if(val == null)
+		{
+			return null;
+		}
+		RsaMutableBigInteger q = new RsaMutableBigInteger();
+		RsaMutableBigInteger a = new RsaMutableBigInteger(this.mag);
+		RsaMutableBigInteger b = new RsaMutableBigInteger(val.mag);
+		RsaMutableBigInteger result = a.divideKnuth(b, q);
+		if(result == null)
+		{
+			return null;
+		}
+		return result.toBigInteger(this.signum);
 	}
 	
 	private RsaBigInteger remainderBurnikelZiegler(RsaBigInteger val)
 	{
-		return divideAndRemainderBurnikelZiegler(val)[1];
+		if(val == null)
+		{
+			return null;
+		}
+		RsaBigInteger[] result = divideAndRemainderBurnikelZiegler(val);
+		if((result == null) || (result.length <= 1))
+		{
+			return null;
+		}
+		return result[1];
 	}
 	
 	private RsaBigInteger[] divideAndRemainderBurnikelZiegler(RsaBigInteger val)
 	{
+		if(val == null)
+		{
+			return new RsaBigInteger[0];
+		}
 		RsaMutableBigInteger q = new RsaMutableBigInteger();
 		RsaMutableBigInteger r = new RsaMutableBigInteger(this).divideAndRemainderBurnikelZiegler(new RsaMutableBigInteger(val), q);
+		if(r == null)
+		{
+			return new RsaBigInteger[0];
+		}
 		RsaBigInteger qBigInt = q.isZero() ? ZERO : q.toBigInteger(signum * val.signum);
 		RsaBigInteger rBigInt = r.isZero() ? ZERO : r.toBigInteger(signum);
 		return new RsaBigInteger[]{qBigInt, rBigInt};
@@ -1133,6 +1928,10 @@ public class RsaBigInteger
 	
 	public RsaBigInteger gcd(RsaBigInteger val)
 	{
+		if(val == null)
+		{
+			return null;
+		}
 		if(val.signum == 0)
 		{
 			return this.abs();
@@ -1146,6 +1945,10 @@ public class RsaBigInteger
 		RsaMutableBigInteger b = new RsaMutableBigInteger(val);
 		
 		RsaMutableBigInteger result = a.hybridGCD(b);
+		if(result == null)
+		{
+			return null;
+		}
 		
 		return result.toBigInteger(1);
 	}
@@ -1157,10 +1960,19 @@ public class RsaBigInteger
 	
 	private static int[] leftShift(int[] a, int len, int n)
 	{
+		if((a == null) || (a.length <= 1))
+		{
+			return new int[0];
+		}
+		
+		if(len > a.length)
+		{
+			len = a.length;
+		}
+		
 		int nInts = n >>> 5;
 		int nBits = n & 0x1F;
 		int bitsInHighWord = bitLengthForInt(a[0]);
-		
 		
 		if(n <= (32 - bitsInHighWord))
 		{
@@ -1188,6 +2000,16 @@ public class RsaBigInteger
 	
 	private static void primitiveRightShift(int[] a, int len, int n)
 	{
+		if((a == null) || (a.length <= 1))
+		{
+			return;
+		}
+		
+		if(len > a.length)
+		{
+			len = a.length;
+		}
+		
 		int n2 = 32 - n;
 		for(int i = len - 1, c = a[i]; i > 0; i--)
 		{
@@ -1200,6 +2022,16 @@ public class RsaBigInteger
 	
 	private static void primitiveLeftShift(int[] a, int len, int n)
 	{
+		if((a == null) || (a.length <= 1))
+		{
+			return;
+		}
+		
+		if(len > a.length)
+		{
+			len = a.length;
+		}
+		
 		if((len == 0) || (n == 0))
 		{
 			return;
@@ -1217,6 +2049,10 @@ public class RsaBigInteger
 	
 	private static int bitLength(int[] val, int len)
 	{
+		if((val == null) || (val.length <= 1))
+		{
+			return 0;
+		}
 		if(len == 0)
 		{
 			return 0;
@@ -1237,20 +2073,34 @@ public class RsaBigInteger
 	
 	private RsaBigInteger mod(RsaBigInteger m)
 	{
+		if(m == null)
+		{
+			return null;
+		}
 		if(m.signum <= 0)
 		{
-			throw new ArithmeticException("BigInteger: modulus not positive");
+			//throw new ArithmeticException("BigInteger: modulus not positive");
+			return null;
 		}
 		
 		RsaBigInteger result = this.remainder(m);
+		if(result == null)
+		{
+			return null;
+		}
 		return (result.signum >= 0 ? result : result.add(m));
 	}
 	
 	public RsaBigInteger modPow(RsaBigInteger exponent, RsaBigInteger m)
 	{
+		if((exponent == null) || (m == null))
+		{
+			return null;
+		}
 		if(m.signum <= 0)
 		{
-			throw new ArithmeticException("BigInteger: modulus not positive");
+			//throw new ArithmeticException("BigInteger: modulus not positive");
+			return null;
 		}
 		
 		if(exponent.signum == 0)
@@ -1277,33 +2127,101 @@ public class RsaBigInteger
 		if(invertResult)
 		{
 			exponent = exponent.negate();
+			if(exponent == null)
+			{
+				return null;
+			}
 		}
 		
 		RsaBigInteger base = ((this.signum < 0) || (this.compareTo(m) >= 0) ? this.mod(m) : this);
+		if(base == null)
+		{
+			return null;
+		}
 		RsaBigInteger result;
 		if(m.testBit(0))
 		{
 			result = base.oddModPow(exponent, m);
+			if(result == null)
+			{
+				return null;
+			}
 		}
 		else
 		{
 			int p = m.getLowestSetBit();
 			
 			RsaBigInteger m1 = m.shiftRight(p);
+			if(m1 == null)
+			{
+				return null;
+			}
+			
 			RsaBigInteger m2 = ONE.shiftLeft(p);
+			if(m2 == null)
+			{
+				return null;
+			}
 			
 			RsaBigInteger base2 = ((this.signum < 0) || (this.compareTo(m1) >= 0) ? this.mod(m1) : this);
+			if(base2 == null)
+			{
+				return null;
+			}
 			
 			RsaBigInteger a1 = (m1.equals(ONE) ? ZERO : base2.oddModPow(exponent, m1));
+			if(a1 == null)
+			{
+				return null;
+			}
 			
 			RsaBigInteger a2 = base.modPow2(exponent, p);
+			if(a2 == null)
+			{
+				return null;
+			}
 			
 			RsaBigInteger y1 = m2.modInverse(m1);
+			if(y1 == null)
+			{
+				return null;
+			}
+			
 			RsaBigInteger y2 = m1.modInverse(m2);
+			if(y2 == null)
+			{
+				return null;
+			}
 			
 			if(m.mag.length < (MAX_MAG_LENGTH / 2))
 			{
-				result = a1.multiply(m2).multiply(y1).add(a2.multiply(m1).multiply(y2)).mod(m);
+				RsaBigInteger resultInner = a2.multiply(m1);
+				if(resultInner == null)
+				{
+					return null;
+				}
+				resultInner = resultInner.multiply(y2);
+				if(resultInner == null)
+				{
+					return null;
+				}
+				
+				result = a1.multiply(m2);
+				if(result == null)
+				{
+					return null;
+				}
+				result = result.multiply(y1);
+				if(result == null)
+				{
+					return null;
+				}
+				result = result.add(resultInner);
+				if(result == null)
+				{
+					return null;
+				}
+				result = result.mod(m);
 			}
 			else
 			{
@@ -1313,15 +2231,28 @@ public class RsaBigInteger
 				new RsaMutableBigInteger(a2.multiply(m1)).multiply(new RsaMutableBigInteger(y2), t2);
 				t1.add(t2);
 				RsaMutableBigInteger q = new RsaMutableBigInteger();
-				result = t1.divide(new RsaMutableBigInteger(m), q).toBigInteger();
+				RsaMutableBigInteger r = t1.divide(new RsaMutableBigInteger(m), q);
+				if(r == null)
+				{
+					return null;
+				}
+				result = r.toBigInteger();
+				if(result == null)
+				{
+					return null;
+				}
 			}
 		}
-		
 		return (invertResult ? result.modInverse(m) : result);
 	}
 	
 	private RsaBigInteger oddModPow(RsaBigInteger y, RsaBigInteger z)
 	{
+		if((y == null) || (z == null) || (y.mag.length <= 0) || (z.mag.length <= 0))
+		{
+			return null;
+		}
+		
 		if(y.equals(ONE))
 		{
 			return this;
@@ -1340,6 +2271,11 @@ public class RsaBigInteger
 		int wbits = 0;
 		int ebits = bitLength(exp, exp.length);
 		
+		if(ebits <= 0)
+		{
+			return null;
+		}
+		
 		if((ebits != 17) || (exp[0] != 65537))
 		{
 			while(ebits > bnExpModThreshTable[wbits])
@@ -1357,12 +2293,14 @@ public class RsaBigInteger
 		}
 		
 		int inv = -RsaMutableBigInteger.inverseMod32(mod[modLen - 1]);
-		
 		int[] a = leftShift(base, base.length, modLen << 5);
 		
 		RsaMutableBigInteger q = new RsaMutableBigInteger(), a2 = new RsaMutableBigInteger(a), b2 = new RsaMutableBigInteger(mod);
-		
 		RsaMutableBigInteger r = a2.divide(b2, q);
+		if(r == null)
+		{
+			return null;
+		}
 		table[0] = r.toIntArray();
 		
 		if(table[0].length < modLen)
@@ -1410,6 +2348,10 @@ public class RsaBigInteger
 		boolean isone = true;
 		
 		multpos = ebits - wbits;
+		if(buf == 0)
+		{
+			return null;
+		}
 		while((buf & 1) == 0)
 		{
 			buf >>>= 1;
@@ -1445,6 +2387,10 @@ public class RsaBigInteger
 			if((buf & tblmask) != 0)
 			{
 				multpos = ebits - wbits;
+				if(buf == 0)
+				{
+					return null;
+				}
 				while((buf & 1) == 0)
 				{
 					buf >>>= 1;
@@ -1472,7 +2418,7 @@ public class RsaBigInteger
 				}
 			}
 			
-			if(ebits == 0)
+			if(ebits <= 0)
 			{
 				break;
 			}
@@ -1500,6 +2446,11 @@ public class RsaBigInteger
 	
 	private static int[] montReduce(int[] n, int[] mod, int mlen, int inv)
 	{
+		if((n == null) || (mod == null))
+		{
+			return new int[0];
+		}
+		
 		int c = 0;
 		int len = mlen;
 		int offset = 0;
@@ -1515,7 +2466,12 @@ public class RsaBigInteger
 		
 		while(c > 0)
 		{
-			c += subN(n, mod, mlen);
+			int add = subN(n, mod, mlen);
+			if(add == 0)
+			{
+				return new int[0];
+			}
+			c += add;
 		}
 		
 		while(intArrayCmpToLen(n, mod, mlen) >= 0)
@@ -1528,6 +2484,11 @@ public class RsaBigInteger
 	
 	private static int intArrayCmpToLen(int[] arg1, int[] arg2, int len)
 	{
+		if((arg1 == null) || (arg2 == null) || (len > arg1.length) || (len > arg2.length))
+		{
+			return 0;
+		}
+		
 		for(int i = 0; i < len; i++)
 		{
 			long b1 = arg1[i] & LONG_MASK;
@@ -1546,19 +2507,27 @@ public class RsaBigInteger
 	
 	private static int subN(int[] a, int[] b, int len)
 	{
-		long sum = 0;
+		if((a == null) || (b == null) || (len > a.length) || (len > b.length))
+		{
+			return 0;
+		}
 		
+		long sum = 0;
 		while(--len >= 0)
 		{
 			sum = ((a[len] & LONG_MASK) - (b[len] & LONG_MASK)) + (sum >> 32);
 			a[len] = (int) sum;
 		}
-		
 		return (int) (sum >> 32);
 	}
 	
 	private static int mulAdd(int[] out, int[] in, int offset, int len, int k)
 	{
+		if((out == null) || (in == null) || (len > out.length) || (len > in.length))
+		{
+			return 0;
+		}
+		
 		long kLong = k & LONG_MASK;
 		long carry = 0;
 		
@@ -1574,6 +2543,11 @@ public class RsaBigInteger
 	
 	static int addOne(int[] a, int offset, int mlen, int carry)
 	{
+		if((a == null) || ((a.length - 1 - mlen - offset) >= a.length) || ((a.length - 1 - mlen - offset) < 0))
+		{
+			return 0;
+		}
+		
 		offset = a.length - 1 - mlen - offset;
 		long t = (a[offset] & LONG_MASK) + (carry & LONG_MASK);
 		
@@ -1602,10 +2576,19 @@ public class RsaBigInteger
 	
 	private RsaBigInteger modPow2(RsaBigInteger exponent, int p)
 	{
+		if(exponent == null)
+		{
+			return null;
+		}
+		
 		RsaBigInteger result = ONE;
 		RsaBigInteger baseToPow2 = this.mod2(p);
-		int expOffset = 0;
+		if(baseToPow2 == null)
+		{
+			return null;
+		}
 		
+		int expOffset = 0;
 		int limit = exponent.bitLength();
 		
 		if(this.testBit(0))
@@ -1617,12 +2600,30 @@ public class RsaBigInteger
 		{
 			if(exponent.testBit(expOffset))
 			{
-				result = result.multiply(baseToPow2).mod2(p);
+				result = result.multiply(baseToPow2);
+				if(result == null)
+				{
+					return null;
+				}
+				result = result.mod2(p);
+				if(result == null)
+				{
+					return null;
+				}
 			}
 			expOffset++;
 			if(expOffset < limit)
 			{
-				baseToPow2 = baseToPow2.square().mod2(p);
+				baseToPow2 = baseToPow2.square();
+				if(baseToPow2 == null)
+				{
+					return null;
+				}
+				baseToPow2 = baseToPow2.mod2(p);
+				if(baseToPow2 == null)
+				{
+					return null;
+				}
 			}
 		}
 		
@@ -1637,6 +2638,11 @@ public class RsaBigInteger
 		}
 		
 		int numInts = (p + 31) >>> 5;
+		if(numInts > this.mag.length)
+		{
+			return null;
+		}
+		
 		int[] mag = new int[numInts];
 		System.arraycopy(this.mag, (this.mag.length - numInts), mag, 0, numInts);
 		
@@ -1648,21 +2654,28 @@ public class RsaBigInteger
 	
 	public RsaBigInteger modInverse(RsaBigInteger m)
 	{
+		if(m == null)
+		{
+			return null;
+		}
 		if(m.signum != 1)
 		{
-			throw new ArithmeticException("BigInteger: modulus not positive");
+			//throw new ArithmeticException("BigInteger: modulus not positive");
+			return null;
 		}
-		
 		if(m.equals(ONE))
 		{
 			return ZERO;
 		}
 		
-		
 		RsaBigInteger modVal = this;
 		if((signum < 0) || (this.compareMagnitude(m) >= 0))
 		{
 			modVal = this.mod(m);
+			if(modVal == null)
+			{
+				return null;
+			}
 		}
 		
 		if(modVal.equals(ONE))
@@ -1674,9 +2687,12 @@ public class RsaBigInteger
 		RsaMutableBigInteger b = new RsaMutableBigInteger(m);
 		
 		RsaMutableBigInteger result = a.mutableModInverse(b);
+		if(result == null)
+		{
+			return null;
+		}
 		return result.toBigInteger(1);
 	}
-	
 	
 	private RsaBigInteger shiftLeft(int n)
 	{
@@ -1700,6 +2716,11 @@ public class RsaBigInteger
 	
 	private static int[] shiftLeft(int[] mag, int n)
 	{
+		if(mag == null)
+		{
+			return new int[0];
+		}
+		
 		int nInts = n >>> 5;
 		int nBits = n & 0x1f;
 		int magLen = mag.length;
@@ -1712,6 +2733,11 @@ public class RsaBigInteger
 		}
 		else
 		{
+			if(mag.length <= 0)
+			{
+				return new int[0];
+			}
+			
 			int i = 0;
 			int nBits2 = 32 - nBits;
 			int highBits = mag[0] >>> nBits2;
@@ -1817,6 +2843,11 @@ public class RsaBigInteger
 	
 	private int[] javaIncrement(int[] val)
 	{
+		if(val == null)
+		{
+			return new int[0];
+		}
+		
 		int lastSum = 0;
 		for(int i = val.length - 1; (i >= 0) && (lastSum == 0); i--)
 		{
@@ -1835,7 +2866,8 @@ public class RsaBigInteger
 	{
 		if(n < 0)
 		{
-			throw new ArithmeticException("Negative bit address");
+			//throw new ArithmeticException("Negative bit address");
+			return false;
 		}
 		
 		return (getInt(n >>> 5) & (1 << (n & 31))) != 0;
@@ -1845,7 +2877,8 @@ public class RsaBigInteger
 	{
 		if(n < 0)
 		{
-			throw new ArithmeticException("Negative bit address");
+			//throw new ArithmeticException("Negative bit address");
+			return null;
 		}
 		
 		int intNum = n >>> 5;
@@ -1922,6 +2955,10 @@ public class RsaBigInteger
 	
 	public int compareTo(RsaBigInteger val)
 	{
+		if(val == null)
+		{
+			return 0;
+		}
 		if(signum == val.signum)
 		{
 			switch(signum)
@@ -1939,6 +2976,10 @@ public class RsaBigInteger
 	
 	private final int compareMagnitude(RsaBigInteger val)
 	{
+		if(val == null)
+		{
+			return 0;
+		}
 		int[] m1 = mag;
 		int len1 = m1.length;
 		int[] m2 = val.mag;
@@ -1993,8 +3034,13 @@ public class RsaBigInteger
 	}
 	
 	
-	private static int[] stripLeadingZeroInts(int val[])
+	private static int[] stripLeadingZeroInts(int[] val)
 	{
+		if(val == null)
+		{
+			return new int[0];
+		}
+		
 		int vlen = val.length;
 		int keep;
 		
@@ -2005,8 +3051,13 @@ public class RsaBigInteger
 		return Arrays.copyOfRange(val, keep, vlen);
 	}
 	
-	private static int[] trustedStripLeadingZeroInts(int val[])
+	private static int[] trustedStripLeadingZeroInts(int[] val)
 	{
+		if(val == null)
+		{
+			return new int[0];
+		}
+		
 		int vlen = val.length;
 		int keep;
 		
@@ -2017,8 +3068,13 @@ public class RsaBigInteger
 		return keep == 0 ? val : Arrays.copyOfRange(val, keep, vlen);
 	}
 	
-	private static int[] stripLeadingZeroBytes(byte a[])
+	private static int[] stripLeadingZeroBytes(byte[] a)
 	{
+		if(a == null)
+		{
+			return new int[0];
+		}
+		
 		int byteLength = a.length;
 		int keep;
 		
@@ -2045,6 +3101,11 @@ public class RsaBigInteger
 	
 	private static int[] makePositive(byte a[])
 	{
+		if(a == null)
+		{
+			return new int[0];
+		}
+		
 		int keep, k;
 		int byteLength = a.length;
 		
@@ -2060,7 +3121,7 @@ public class RsaBigInteger
 		
 		int extraByte = (k == byteLength) ? 1 : 0;
 		int intLength = (((byteLength - keep) + extraByte) + 3) >>> 2;
-		int result[] = new int[intLength];
+		int[] result = new int[intLength];
 		
 		int b = byteLength - 1;
 		for(int i = intLength - 1; i >= 0; i--)
@@ -2093,6 +3154,11 @@ public class RsaBigInteger
 	
 	private static int[] makePositive(int a[])
 	{
+		if(a == null)
+		{
+			return new int[0];
+		}
+		
 		int keep, j;
 		
 		for(keep = 0; (keep < a.length) && (a[keep] == -1); keep++)
@@ -2105,7 +3171,7 @@ public class RsaBigInteger
 			;
 		}
 		int extraInt = (j == a.length ? 1 : 0);
-		int result[] = new int[(a.length - keep) + extraInt];
+		int[] result = new int[(a.length - keep) + extraInt];
 		
 		for(int i = keep; i < a.length; i++)
 		{
@@ -2170,6 +3236,11 @@ public class RsaBigInteger
 	@Override
 	public boolean equals(Object x)
 	{
+		if(x == null)
+		{
+			return false;
+		}
+		
 		if(x == this)
 		{
 			return true;
@@ -2203,5 +3274,16 @@ public class RsaBigInteger
 		}
 		
 		return true;
+	}
+	
+	@Override
+	public int hashCode()
+	{
+		int hashCode = 0;
+		for(int i = 0; i < mag.length; i++)
+		{
+			hashCode = (int) ((31 * hashCode) + (mag[i] & LONG_MASK));
+		}
+		return hashCode * signum;
 	}
 }

@@ -19,6 +19,11 @@ public class RsaSignedMutableBigInteger extends RsaMutableBigInteger
 	
 	public void signedAdd(RsaSignedMutableBigInteger addend)
 	{
+		if(addend == null)
+		{
+			return;
+		}
+		
 		if(sign == addend.sign)
 		{
 			add(addend);
@@ -31,6 +36,11 @@ public class RsaSignedMutableBigInteger extends RsaMutableBigInteger
 	
 	public void signedAdd(RsaMutableBigInteger addend)
 	{
+		if(addend == null)
+		{
+			return;
+		}
+		
 		if(sign == 1)
 		{
 			add(addend);
@@ -43,6 +53,11 @@ public class RsaSignedMutableBigInteger extends RsaMutableBigInteger
 	
 	public void signedSubtract(RsaSignedMutableBigInteger addend)
 	{
+		if(addend == null)
+		{
+			return;
+		}
+		
 		if(sign == addend.sign)
 		{
 			sign = sign * subtract(addend);

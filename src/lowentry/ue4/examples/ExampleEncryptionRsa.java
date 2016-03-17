@@ -10,8 +10,8 @@ public class ExampleEncryptionRsa
 {
 	public static void main(String[] args) throws Throwable
 	{
-		RsaKeys keysA = LowEntry.generateRsaKeys(256);
-		RsaKeys keysB = LowEntry.generateRsaKeys(256);
+		RsaKeys keysA = LowEntry.generateRsaKeys(1024);
+		RsaKeys keysB = LowEntry.generateRsaKeys(1024);
 		
 		
 		{// A sends something to B >>
