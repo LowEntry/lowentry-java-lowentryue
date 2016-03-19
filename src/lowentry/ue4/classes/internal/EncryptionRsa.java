@@ -11,13 +11,13 @@ public class EncryptionRsa
 {
 	public static RsaKeys generateKeys(int bits)
 	{
-		RsaBigInteger p = RsaBigInteger.probablePrime(bits);
+		RsaBigInteger p = RsaBigInteger.probablePrime(bits / 2);
 		if(p == null)
 		{
 			return null;
 		}
 		
-		RsaBigInteger q = RsaBigInteger.probablePrime(bits);
+		RsaBigInteger q = RsaBigInteger.probablePrime(bits / 2);
 		if(q == null)
 		{
 			return null;
@@ -47,7 +47,7 @@ public class EncryptionRsa
 			return null;
 		}
 		
-		RsaBigInteger e = RsaBigInteger.probablePrime(bits / 2);
+		RsaBigInteger e = RsaBigInteger.probablePrime(bits / 4);
 		if(e == null)
 		{
 			return null;
@@ -93,6 +93,7 @@ public class EncryptionRsa
 		{
 			return new byte[0];
 		}
+		// TODO_NOW: add hash and padding
 		RsaBigInteger integer = new RsaBigInteger(bytes);
 		integer = integer.modPow(publicKey.e, publicKey.n);
 		if(integer == null)
@@ -108,6 +109,7 @@ public class EncryptionRsa
 		{
 			return new byte[0];
 		}
+		// TODO_NOW: remove hash and padding
 		RsaBigInteger integer = new RsaBigInteger(bytes);
 		integer = integer.modPow(privateKey.d, privateKey.n);
 		if(integer == null)

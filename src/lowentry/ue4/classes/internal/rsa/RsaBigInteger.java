@@ -2918,7 +2918,7 @@ public class RsaBigInteger
 		return lsb;
 	}
 	
-	private int bitLength()
+	public int bitLength()
 	{
 		int n = bitLength - 1;
 		if(n == -1)

@@ -14,6 +14,7 @@ import java.util.Map.Entry;
 
 import javax.xml.bind.DatatypeConverter;
 
+import lowentry.ue4.classes.AesKey;
 import lowentry.ue4.classes.ByteDataReader;
 import lowentry.ue4.classes.ByteDataWriter;
 import lowentry.ue4.classes.JsonArrayItem;
@@ -1900,6 +1901,44 @@ public class LowEntry
 	}
 	
 	/**
+	 * Generates a SHA-256 hash, always returns 32 bytes.<br>
+	 * <br>
+	 * Mimics the UE4 blueprint.
+	 */
+	public static byte[] sha256(byte[] bytes)
+	{
+		return hash("SHA-256", bytes);
+	}
+	/**
+	 * Generates a SHA-256 hash, always returns 32 bytes.<br>
+	 * <br>
+	 * Mimics the UE4 blueprint.
+	 */
+	public static byte[] sha256(byte[] bytes, int index, int length)
+	{
+		return hash("SHA-256", bytes, index, length);
+	}
+	
+	/**
+	 * Generates a SHA-512 hash, always returns 64 bytes.<br>
+	 * <br>
+	 * Mimics the UE4 blueprint.
+	 */
+	public static byte[] sha512(byte[] bytes)
+	{
+		return hash("SHA-512", bytes);
+	}
+	/**
+	 * Generates a SHA-512 hash, always returns 64 bytes.<br>
+	 * <br>
+	 * Mimics the UE4 blueprint.
+	 */
+	public static byte[] sha512(byte[] bytes, int index, int length)
+	{
+		return hash("SHA-512", bytes, index, length);
+	}
+	
+	/**
 	 * Generates a BCrypt hash, always returns 24 bytes.<br>
 	 * <br>
 	 * If the given bytes contain more than 72 bytes, only the first 72 bytes will be used.<br>
@@ -2168,7 +2207,7 @@ public class LowEntry
 	{
 		System.out.println(toJsonString(node, true));
 	}
-	
+
 	
 	/**
 	 * Encrypts the given bytes with AES.<br>
@@ -2190,6 +2229,55 @@ public class LowEntry
 	 * Mimics the UE4 blueprint.
 	 */
 	public static byte[] decryptAes(byte[] data, byte[] key)
+	{
+		if((data == null) || (key == null))
+		{
+			return new byte[0];
+		}
+		return EncryptionAes.decrypt(data, key);
+	}
+	
+	/**
+	 * Creates an AES key, which can be used to encrypt and decrypt faster.<br>
+	 * <br>
+	 * This is a tradeoff for CPU vs RAM.<br>
+	 * <br>
+	 * Encrypting and decrypting with an AesKey will be 5% to 100% faster, depending on the side of the data to encrypt or decrypt. 
+	 * Doing small data encrypts and decrypts (under 16 bytes) give AesKeys the maximum performance increasement. 
+	 * Doing big data encrypts and decrypts (64+ bytes) with AesKeys yields almost no performance improvement.<br>
+	 * <br>
+	 * AesKeys use around 5-20 times as much memory as the key bytes do, with the exact formula being:<br>
+	 * byte count of AesKey = (key.length * 4) + 116
+	 */
+	public static AesKey createAesKey(byte[] key)
+	{
+		if((key == null) || (key.length <= 0))
+		{
+			return null;
+		}
+		return EncryptionAes.createKey(key);
+	}
+	
+	/**
+	 * Encrypts the given bytes with AES.<br>
+	 * <br>
+	 * Create an AES key with {@link #createAesKey(byte[] key)}
+	 */
+	public static byte[] encryptAes(byte[] data, AesKey key)
+	{
+		if((data == null) || (key == null))
+		{
+			return new byte[0];
+		}
+		return EncryptionAes.encrypt(data, key);
+	}
+	
+	/**
+	 * Decrypts the given bytes with AES.<br>
+	 * <br>
+	 * Create an AES key with {@link #createAesKey(byte[] key)}
+	 */
+	public static byte[] decryptAes(byte[] data, AesKey key)
 	{
 		if((data == null) || (key == null))
 		{

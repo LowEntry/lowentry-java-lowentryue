@@ -3,6 +3,8 @@ package lowentry.ue4.classes.internal;
 
 import java.util.Arrays;
 
+import lowentry.ue4.classes.AesKey;
+
 
 /**
  * 128-bit AES CBC implementation
@@ -318,9 +320,9 @@ public class EncryptionAes
 			i++;
 		}
 		i = nk;
+		byte[] temp = new byte[4];
 		while(i < (4 * (nr + 1)))
 		{
-			byte[] temp = new byte[4];
 			for(int k = 0; k < 4; k++)
 			{
 				temp[k] = tmp[i - 1][k];
@@ -363,12 +365,16 @@ public class EncryptionAes
 		return fixedKey;
 	}
 	
-	private byte[] _encrypt(final byte[] in, final byte[] key)
+	private byte[] _encrypt(final byte[] in, final AesKey key)
 	{
+		if((key == null) || (key.length <= 0) || (key.subkeys == null))
+		{
+			return new byte[0];
+		}
+		
 		initialize();
 		
-		byte[] fixedKey = fixKey(key);
-		nk = fixedKey.length / 4;
+		nk = key.length / 4;
 		nr = nk + 6;
 		
 		int length = 16 - (in.length % 16);
@@ -379,7 +385,7 @@ public class EncryptionAes
 		byte[] tmp = new byte[in.length + length];
 		byte[] bloc = new byte[16];
 		
-		w = generateSubkeys(fixedKey);
+		w = key.subkeys;
 		
 		int count = 0;
 		int i;
@@ -405,8 +411,12 @@ public class EncryptionAes
 		return tmp;
 	}
 	
-	private byte[] _decrypt(final byte[] in, final byte[] key)
+	private byte[] _decrypt(final byte[] in, final AesKey key)
 	{
+		if((key == null) || (key.length <= 0) || (key.subkeys == null))
+		{
+			return new byte[0];
+		}
 		if(in.length < 16)
 		{
 			return new byte[0];
@@ -418,13 +428,12 @@ public class EncryptionAes
 		
 		initialize();
 		
-		byte[] fixedKey = fixKey(key);
 		byte[] tmp = new byte[in.length];
 		byte[] bloc = new byte[16];
 		
-		nk = fixedKey.length / 4;
+		nk = key.length / 4;
 		nr = nk + 6;
-		w = generateSubkeys(fixedKey);
+		w = key.subkeys;
 		
 		int i;
 		for(i = 0; i < in.length; i++)
@@ -447,13 +456,35 @@ public class EncryptionAes
 	}
 	
 	
-	public static byte[] encrypt(final byte[] data, final byte[] key)
+	public static AesKey createKey(final byte[] key)
+	{
+		EncryptionAes aes = new EncryptionAes();
+		byte[] fixedKey = aes.fixKey(key);
+		aes.nk = fixedKey.length / 4;
+		aes.nr = aes.nk + 6;
+		byte[][] subkeys = aes.generateSubkeys(fixedKey);
+		return new AesKey(fixedKey.length, subkeys);
+	}
+	
+	
+	public static byte[] encrypt(final byte[] data, final AesKey key)
 	{
 		return new EncryptionAes()._encrypt(data, key);
 	}
 	
-	public static byte[] decrypt(final byte[] data, final byte[] key)
+	public static byte[] decrypt(final byte[] data, final AesKey key)
 	{
 		return new EncryptionAes()._decrypt(data, key);
+	}
+	
+	
+	public static byte[] encrypt(final byte[] data, final byte[] key)
+	{
+		return new EncryptionAes()._encrypt(data, createKey(key));
+	}
+	
+	public static byte[] decrypt(final byte[] data, final byte[] key)
+	{
+		return new EncryptionAes()._decrypt(data, createKey(key));
 	}
 }
