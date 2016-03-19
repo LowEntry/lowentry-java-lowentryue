@@ -2207,34 +2207,52 @@ public class LowEntry
 	{
 		System.out.println(toJsonString(node, true));
 	}
-
+	
 	
 	/**
-	 * Encrypts the given bytes with AES.<br>
+	 * Encrypts the given bytes with AES, without a validation hash.<br>
 	 * <br>
 	 * Mimics the UE4 blueprint.
 	 */
 	public static byte[] encryptAes(byte[] data, byte[] key)
 	{
-		if((data == null) || (key == null))
-		{
-			return new byte[0];
-		}
-		return EncryptionAes.encrypt(data, key);
+		return encryptAes(data, key, false);
 	}
-	
 	/**
-	 * Decrypts the given bytes with AES.<br>
+	 * Encrypts the given bytes with AES.<br>
 	 * <br>
 	 * Mimics the UE4 blueprint.
 	 */
-	public static byte[] decryptAes(byte[] data, byte[] key)
+	public static byte[] encryptAes(byte[] data, byte[] key, boolean addValidationHash)
 	{
 		if((data == null) || (key == null))
 		{
 			return new byte[0];
 		}
-		return EncryptionAes.decrypt(data, key);
+		return EncryptionAes.encrypt(data, key, addValidationHash);
+	}
+	
+	/**
+	 * Decrypts the given bytes with AES, without a validation hash.<br>
+	 * <br>
+	 * Mimics the UE4 blueprint.
+	 */
+	public static byte[] decryptAes(byte[] data, byte[] key)
+	{
+		return decryptAes(data, key, false);
+	}
+	/**
+	 * Decrypts the given bytes with AES.<br>
+	 * <br>
+	 * Mimics the UE4 blueprint.
+	 */
+	public static byte[] decryptAes(byte[] data, byte[] key, boolean addedValidationHash)
+	{
+		if((data == null) || (key == null))
+		{
+			return new byte[0];
+		}
+		return EncryptionAes.decrypt(data, key, addedValidationHash);
 	}
 	
 	/**
@@ -2242,8 +2260,8 @@ public class LowEntry
 	 * <br>
 	 * This is a tradeoff for CPU vs RAM.<br>
 	 * <br>
-	 * Encrypting and decrypting with an AesKey will be 5% to 100% faster, depending on the side of the data to encrypt or decrypt. 
-	 * Doing small data encrypts and decrypts (under 16 bytes) give AesKeys the maximum performance increasement. 
+	 * Encrypting and decrypting with an AesKey will be 5% to 100% faster, depending on the side of the data to encrypt or decrypt.
+	 * Doing small data encrypts and decrypts (under 16 bytes) give AesKeys the maximum performance increasement.
 	 * Doing big data encrypts and decrypts (64+ bytes) with AesKeys yields almost no performance improvement.<br>
 	 * <br>
 	 * AesKeys use around 5-20 times as much memory as the key bytes do, with the exact formula being:<br>
@@ -2259,31 +2277,49 @@ public class LowEntry
 	}
 	
 	/**
-	 * Encrypts the given bytes with AES.<br>
+	 * Encrypts the given bytes with AES, without a validation hash.<br>
 	 * <br>
 	 * Create an AES key with {@link #createAesKey(byte[] key)}
 	 */
 	public static byte[] encryptAes(byte[] data, AesKey key)
 	{
-		if((data == null) || (key == null))
-		{
-			return new byte[0];
-		}
-		return EncryptionAes.encrypt(data, key);
+		return encryptAes(data, key, false);
 	}
-	
 	/**
-	 * Decrypts the given bytes with AES.<br>
+	 * Encrypts the given bytes with AES.<br>
 	 * <br>
 	 * Create an AES key with {@link #createAesKey(byte[] key)}
 	 */
-	public static byte[] decryptAes(byte[] data, AesKey key)
+	public static byte[] encryptAes(byte[] data, AesKey key, boolean addValidationHash)
 	{
 		if((data == null) || (key == null))
 		{
 			return new byte[0];
 		}
-		return EncryptionAes.decrypt(data, key);
+		return EncryptionAes.encrypt(data, key, addValidationHash);
+	}
+	
+	/**
+	 * Decrypts the given bytes with AES, without a validation hash.<br>
+	 * <br>
+	 * Create an AES key with {@link #createAesKey(byte[] key)}
+	 */
+	public static byte[] decryptAes(byte[] data, AesKey key)
+	{
+		return decryptAes(data, key, false);
+	}
+	/**
+	 * Decrypts the given bytes with AES.<br>
+	 * <br>
+	 * Create an AES key with {@link #createAesKey(byte[] key)}
+	 */
+	public static byte[] decryptAes(byte[] data, AesKey key, boolean addedValidationHash)
+	{
+		if((data == null) || (key == null))
+		{
+			return new byte[0];
+		}
+		return EncryptionAes.decrypt(data, key, addedValidationHash);
 	}
 	
 	
