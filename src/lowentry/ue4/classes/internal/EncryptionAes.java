@@ -5,7 +5,6 @@ import java.util.Arrays;
 import java.util.Random;
 
 import lowentry.ue4.classes.AesKey;
-import lowentry.ue4.library.LowEntry;
 
 
 /**
@@ -247,6 +246,7 @@ public class EncryptionAes
 		{
 			return new byte[0];
 		}
+		
 		if(addedValidationHash)
 		{
 			byte[] output = new byte[newSize];
@@ -307,6 +307,31 @@ public class EncryptionAes
 		byte[] bytes = new byte[length];
 		RANDOM.nextBytes(bytes);
 		return bytes;
+	}
+	
+	private boolean areBytesEqual(byte[] a, byte[] b)
+	{
+		if((a == null) || (b == null))
+		{
+			return false;
+		}
+		if(a == b)
+		{
+			return true;
+		}
+		if(a.length != b.length)
+		{
+			return false;
+		}
+		
+		for(int i = 0; i < a.length; i++)
+		{
+			if(a[i] != b[i])
+			{
+				return false;
+			}
+		}
+		return true;
 	}
 	
 	private void encryptBloc(byte[] in)
@@ -448,7 +473,7 @@ public class EncryptionAes
 		
 		int length = 16 - ((in.length + hashLength) % 16);
 		byte[] padding = randomBytes(length);
-		byte paddingLength = (byte) ((length - 1) | (padding[padding.length - 1] << 4));
+		padding[padding.length - 1] = (byte) ((length - 1) | (padding[padding.length - 1] << 4));
 		
 		byte[] tmp = new byte[IV_LENGTH + in.length + hashLength + length];
 		byte[] bloc = new byte[16];
@@ -482,7 +507,6 @@ public class EncryptionAes
 				padi++;
 			}
 		}
-		bloc[bloc.length - 1] = paddingLength;
 		encryptBloc(bloc);
 		System.arraycopy(bloc, 0, tmp, (i - 16) + IV_LENGTH, bloc.length);
 		return tmp;
@@ -538,14 +562,14 @@ public class EncryptionAes
 			tmp = deletePadding(tmp, true);
 			
 			byte[] generatedHash = generateValidationHash(tmp);
-			if(!LowEntry.areBytesEqual(hash, generatedHash))
+			if(!areBytesEqual(hash, generatedHash))
 			{
 				return new byte[0];
 			}
 			return tmp;
 		}
 		
-		return deletePadding(tmp, addedValidationHash);
+		return deletePadding(tmp, false);
 	}
 	
 	
