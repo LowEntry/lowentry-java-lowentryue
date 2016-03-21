@@ -2326,6 +2326,13 @@ public class LowEntry
 	/**
 	 * Generates a public and private key for RSA.<br>
 	 * <br>
+	 * The amount if bits determine the maximum amount of data you can encrypt with the generated keys.<br>
+	 * The maximum amount of bytes you can encrypt is: (bits / 8) - 34.<br>
+	 * <br>
+	 * 512 bits = max 30 bytes of data<br>
+	 * 1024 bits = max 94 bytes of data<br>
+	 * 2048 bits = max 222 bytes of data<br>
+	 * <br>
 	 * Mimics the UE4 blueprint.
 	 */
 	public static RsaKeys generateRsaKeys(int bits)
@@ -2335,6 +2342,9 @@ public class LowEntry
 	
 	/**
 	 * Encrypts the given bytes with the RSA public key.<br>
+	 * <br>
+	 * The maximum amount of bytes the given data can have is: (rsa keys bits / 8) - 34.<br>
+	 * If the given data is longer, it will be cut off to the maximum amount of bytes.<br>
 	 * <br>
 	 * Mimics the UE4 blueprint.
 	 */

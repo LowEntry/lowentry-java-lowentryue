@@ -50,42 +50,6 @@ public class RsaBigInteger
 	}
 	
 	
-	public RsaBigInteger(byte[] val)
-	{
-		if((val == null) || (val.length == 0))
-		{
-			//throw new NumberFormatException("Zero length BigInteger");
-			mag = new int[0];
-			signum = 0;
-			return;
-		}
-		
-		if(val[0] < 0)
-		{
-			int[] newmag = makePositive(val);
-			if(!checkRange(newmag))
-			{
-				signum = 0;
-				mag = new int[0];
-				return;
-			}
-			mag = newmag;
-			signum = -1;
-		}
-		else
-		{
-			int[] newmag = stripLeadingZeroBytes(val);
-			if(!checkRange(newmag))
-			{
-				signum = 0;
-				mag = new int[0];
-				return;
-			}
-			mag = newmag;
-			signum = (mag.length == 0 ? 0 : 1);
-		}
-	}
-	
 	private RsaBigInteger(int[] val)
 	{
 		if((val == null) || (val.length == 0))
@@ -122,7 +86,7 @@ public class RsaBigInteger
 		}
 	}
 	
-	private RsaBigInteger(int signum, byte[] magnitude)
+	public RsaBigInteger(int signum, byte[] magnitude)
 	{
 		if((signum < -1) || (signum > 1))
 		{
@@ -3023,6 +2987,13 @@ public class RsaBigInteger
 			}
 			byteArray[i] = (byte) nextInt;
 		}
+		
+		if(byteArray[0] == 0)
+		{
+			byte[] tmp = new byte[byteArray.length - 1];
+			System.arraycopy(byteArray, 1, tmp, 0, tmp.length);
+			byteArray = tmp;
+		}
 		return byteArray;
 	}
 	
@@ -3094,59 +3065,6 @@ public class RsaBigInteger
 			for(int j = 8; j <= (bytesToTransfer << 3); j += 8)
 			{
 				result[i] |= ((a[b--] & 0xff) << j);
-			}
-		}
-		return result;
-	}
-	
-	private static int[] makePositive(byte a[])
-	{
-		if(a == null)
-		{
-			return new int[0];
-		}
-		
-		int keep, k;
-		int byteLength = a.length;
-		
-		for(keep = 0; (keep < byteLength) && (a[keep] == -1); keep++)
-		{
-			;
-		}
-		
-		for(k = keep; (k < byteLength) && (a[k] == 0); k++)
-		{
-			;
-		}
-		
-		int extraByte = (k == byteLength) ? 1 : 0;
-		int intLength = (((byteLength - keep) + extraByte) + 3) >>> 2;
-		int[] result = new int[intLength];
-		
-		int b = byteLength - 1;
-		for(int i = intLength - 1; i >= 0; i--)
-		{
-			result[i] = a[b--] & 0xff;
-			int numBytesToTransfer = Math.min(3, (b - keep) + 1);
-			if(numBytesToTransfer < 0)
-			{
-				numBytesToTransfer = 0;
-			}
-			for(int j = 8; j <= (8 * numBytesToTransfer); j += 8)
-			{
-				result[i] |= ((a[b--] & 0xff) << j);
-			}
-			
-			int mask = -1 >>> (8 * (3 - numBytesToTransfer));
-			result[i] = ~result[i] & mask;
-		}
-		
-		for(int i = result.length - 1; i >= 0; i--)
-		{
-			result[i] = (int) ((result[i] & LONG_MASK) + 1);
-			if(result[i] != 0)
-			{
-				break;
 			}
 		}
 		return result;

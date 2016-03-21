@@ -93,8 +93,8 @@ public class EncryptionRsa
 		{
 			return new byte[0];
 		}
-		// TODO_NOW: add hash and padding
-		RsaBigInteger integer = new RsaBigInteger(bytes);
+		byte[] padded = PaddingOaep.pad(bytes, (int) Math.ceil(publicKey.n.bitLength() / 8.0));
+		RsaBigInteger integer = new RsaBigInteger(1, padded);
 		integer = integer.modPow(publicKey.e, publicKey.n);
 		if(integer == null)
 		{
@@ -109,14 +109,14 @@ public class EncryptionRsa
 		{
 			return new byte[0];
 		}
-		// TODO_NOW: remove hash and padding
-		RsaBigInteger integer = new RsaBigInteger(bytes);
+		RsaBigInteger integer = new RsaBigInteger(1, bytes);
 		integer = integer.modPow(privateKey.d, privateKey.n);
 		if(integer == null)
 		{
 			return new byte[0];
 		}
-		return integer.toByteArray();
+		byte[] padded = integer.toByteArray();
+		return PaddingOaep.unpad(padded);
 	}
 	
 	
@@ -144,7 +144,7 @@ public class EncryptionRsa
 		}
 		int s = ((n <= 127) ? 1 : 4);
 		int e = bytes.length - (s + n);
-		return new RsaPublicKey(new RsaBigInteger(bytesSubArray(bytes, s, n)), new RsaBigInteger(bytesSubArray(bytes, s + n, e)));
+		return new RsaPublicKey(new RsaBigInteger(1, bytesSubArray(bytes, s, n)), new RsaBigInteger(1, bytesSubArray(bytes, s + n, e)));
 	}
 	
 	public static RsaPublicKey bytesToPublicKey(byte[] bytes, int index, int length)
@@ -160,7 +160,7 @@ public class EncryptionRsa
 		}
 		int s = ((n <= 127) ? 1 : 4);
 		int e = length - (s + n);
-		return new RsaPublicKey(new RsaBigInteger(bytesSubArray(bytes, index + s, n)), new RsaBigInteger(bytesSubArray(bytes, index + s + n, e)));
+		return new RsaPublicKey(new RsaBigInteger(1, bytesSubArray(bytes, index + s, n)), new RsaBigInteger(1, bytesSubArray(bytes, index + s + n, e)));
 	}
 	
 	
@@ -188,7 +188,7 @@ public class EncryptionRsa
 		}
 		int s = ((n <= 127) ? 1 : 4);
 		int d = bytes.length - (s + n);
-		return new RsaPrivateKey(new RsaBigInteger(bytesSubArray(bytes, s, n)), new RsaBigInteger(bytesSubArray(bytes, s + n, d)));
+		return new RsaPrivateKey(new RsaBigInteger(1, bytesSubArray(bytes, s, n)), new RsaBigInteger(1, bytesSubArray(bytes, s + n, d)));
 	}
 	
 	public static RsaPrivateKey bytesToPrivateKey(byte[] bytes, int index, int length)
@@ -204,7 +204,7 @@ public class EncryptionRsa
 		}
 		int s = ((n <= 127) ? 1 : 4);
 		int d = length - (s + n);
-		return new RsaPrivateKey(new RsaBigInteger(bytesSubArray(bytes, index + s, n)), new RsaBigInteger(bytesSubArray(bytes, index + s + n, d)));
+		return new RsaPrivateKey(new RsaBigInteger(1, bytesSubArray(bytes, index + s, n)), new RsaBigInteger(1, bytesSubArray(bytes, index + s + n, d)));
 	}
 	
 	
