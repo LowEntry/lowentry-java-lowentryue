@@ -62,9 +62,18 @@ class RsaBitSieve
 		while(step > 0);
 	}
 	
+	private static int si(int a, int b)
+	{
+		return (a >>> b);
+	}
+	private static long sl(long a, int b)
+	{
+		return (a >>> b);
+	}
+	
 	private static int unitIndex(int bitIndex)
 	{
-		return bitIndex >>> 6;
+		return si(bitIndex, 6);
 	}
 	
 	private static long bit(int bitIndex)
@@ -146,7 +155,7 @@ class RsaBitSieve
 						return candidate;
 					}
 				}
-				nextLong >>>= 1;
+				nextLong = sl(nextLong, 1);
 				offset += 2;
 			}
 		}

@@ -136,7 +136,7 @@ public class HashingSha256
 		h7 += H;
 	}
 	
-	private int s(int a, int b)
+	private static int s(int a, int b)
 	{
 		return (a >>> b);
 	}

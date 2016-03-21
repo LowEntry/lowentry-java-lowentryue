@@ -137,7 +137,7 @@ public class HashingSha512
 		h7 += H;
 	}
 	
-	private long s(long a, int b)
+	private static long s(long a, int b)
 	{
 		return (a >>> b);
 	}

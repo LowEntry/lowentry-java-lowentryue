@@ -166,6 +166,17 @@ public class RsaBigInteger
 		this(1, randomBits(numBits));
 	}
 	
+	
+	private static int si(int a, int b)
+	{
+		return (a >>> b);
+	}
+	private static long sl(long a, int b)
+	{
+		return (a >>> b);
+	}
+	
+	
 	private static byte[] randomBits(int numBits)
 	{
 		if(numBits < 0)
@@ -631,7 +642,7 @@ public class RsaBigInteger
 			signum = 1;
 		}
 		
-		int highWord = (int) (val >>> 32);
+		int highWord = (int) sl(val, 32);
 		if(highWord == 0)
 		{
 			mag = new int[1];
@@ -712,12 +723,12 @@ public class RsaBigInteger
 		{
 			while(yIndex > 0)
 			{
-				sum = (x[--xIndex] & LONG_MASK) + (y[--yIndex] & LONG_MASK) + (sum >>> 32);
+				sum = (x[--xIndex] & LONG_MASK) + (y[--yIndex] & LONG_MASK) + sl(sum, 32);
 				result[xIndex] = (int) sum;
 			}
 		}
 		
-		boolean carry = ((sum >>> 32) != 0);
+		boolean carry = (sl(sum, 32) != 0);
 		while((xIndex > 0) && carry)
 		{
 			carry = ((result[--xIndex] = x[xIndex] + 1) == 0);
@@ -849,11 +860,11 @@ public class RsaBigInteger
 	
 	private static int integerBitCount(int i)
 	{
-		i = i - ((i >>> 1) & 0x55555555);
-		i = (i & 0x33333333) + ((i >>> 2) & 0x33333333);
-		i = (i + (i >>> 4)) & 0x0f0f0f0f;
-		i = i + (i >>> 8);
-		i = i + (i >>> 16);
+		i = i - (si(i, 1) & 0x55555555);
+		i = (i & 0x33333333) + (si(i, 2) & 0x33333333);
+		i = (i + si(i, 4)) & 0x0f0f0f0f;
+		i = i + si(i, 8);
+		i = i + si(i, 16);
 		return (i & 0x3f);
 	}
 	
@@ -889,7 +900,7 @@ public class RsaBigInteger
 			n = n - 2;
 			i = y;
 		}
-		return (n - ((i << 1) >>> 31));
+		return (n - si((i << 1), 31));
 	}
 	
 	private static int integerNumberOfLeadingZeros(int i)
@@ -899,27 +910,27 @@ public class RsaBigInteger
 			return 32;
 		}
 		int n = 1;
-		if((i >>> 16) == 0)
+		if(si(i, 16) == 0)
 		{
 			n += 16;
 			i <<= 16;
 		}
-		if((i >>> 24) == 0)
+		if(si(i, 24) == 0)
 		{
 			n += 8;
 			i <<= 8;
 		}
-		if((i >>> 28) == 0)
+		if(si(i, 28) == 0)
 		{
 			n += 4;
 			i <<= 4;
 		}
-		if((i >>> 30) == 0)
+		if(si(i, 30) == 0)
 		{
 			n += 2;
 			i <<= 2;
 		}
-		n -= i >>> 31;
+		n -= si(i, 31);
 		return n;
 	}
 	
@@ -942,7 +953,7 @@ public class RsaBigInteger
 		{
 			long product = ((x[i] & LONG_MASK) * yl) + carry;
 			rmag[rstart--] = (int) product;
-			carry = product >>> 32;
+			carry = sl(product, 32);
 		}
 		if(carry == 0L)
 		{
@@ -975,7 +986,7 @@ public class RsaBigInteger
 		{
 			long product = ((y[j] & LONG_MASK) * (x[xstart] & LONG_MASK)) + carry;
 			z[k] = (int) product;
-			carry = product >>> 32;
+			carry = sl(product, 32);
 		}
 		z[xstart] = (int) carry;
 		
@@ -986,7 +997,7 @@ public class RsaBigInteger
 			{
 				long product = ((y[j] & LONG_MASK) * (x[i] & LONG_MASK)) + (z[k] & LONG_MASK) + carry;
 				z[k] = (int) product;
-				carry = product >>> 32;
+				carry = sl(product, 32);
 			}
 			z[i] = (int) carry;
 		}
@@ -1535,8 +1546,8 @@ public class RsaBigInteger
 		{
 			long piece = (x[j] & LONG_MASK);
 			long product = piece * piece;
-			z[i++] = (lastProductLowWord << 31) | (int) (product >>> 33);
-			z[i++] = (int) (product >>> 1);
+			z[i++] = (lastProductLowWord << 31) | (int) sl(product, 33);
+			z[i++] = (int) sl(product, 1);
 			lastProductLowWord = (int) product;
 		}
 		
@@ -1934,7 +1945,7 @@ public class RsaBigInteger
 			len = a.length;
 		}
 		
-		int nInts = n >>> 5;
+		int nInts = si(n, 5);
 		int nBits = n & 0x1F;
 		int bitsInHighWord = bitLengthForInt(a[0]);
 		
@@ -1979,9 +1990,9 @@ public class RsaBigInteger
 		{
 			int b = c;
 			c = a[i - 1];
-			a[i] = (c << n2) | (b >>> n);
+			a[i] = (c << n2) | si(b, n);
 		}
-		a[0] >>>= n;
+		a[0] = si(a[0], n);
 	}
 	
 	private static void primitiveLeftShift(int[] a, int len, int n)
@@ -2006,7 +2017,7 @@ public class RsaBigInteger
 		{
 			int b = c;
 			c = a[i + 1];
-			a[i] = (b << n) | (c >>> n2);
+			a[i] = (b << n) | si(c, n2);
 		}
 		a[len - 1] <<= n;
 	}
@@ -2297,7 +2308,7 @@ public class RsaBigInteger
 		for(int i = 0; i <= wbits; i++)
 		{
 			buf = (buf << 1) | (((exp[eIndex] & bitpos) != 0) ? 1 : 0);
-			bitpos >>>= 1;
+			bitpos = si(bitpos, 1);
 			if(bitpos == 0)
 			{
 				eIndex++;
@@ -2318,11 +2329,11 @@ public class RsaBigInteger
 		}
 		while((buf & 1) == 0)
 		{
-			buf >>>= 1;
+			buf = si(buf, 1);
 			multpos++;
 		}
 		
-		int[] mult = table[buf >>> 1];
+		int[] mult = table[si(buf, 1)];
 		
 		buf = 0;
 		if(multpos == ebits)
@@ -2339,7 +2350,7 @@ public class RsaBigInteger
 			if(elen != 0)
 			{
 				buf |= ((exp[eIndex] & bitpos) != 0) ? 1 : 0;
-				bitpos >>>= 1;
+				bitpos = si(bitpos, 1);
 				if(bitpos == 0)
 				{
 					eIndex++;
@@ -2357,10 +2368,10 @@ public class RsaBigInteger
 				}
 				while((buf & 1) == 0)
 				{
-					buf >>>= 1;
+					buf = si(buf, 1);
 					multpos++;
 				}
-				mult = table[buf >>> 1];
+				mult = table[si(buf, 1)];
 				buf = 0;
 			}
 			
@@ -2500,7 +2511,7 @@ public class RsaBigInteger
 		{
 			long product = ((in[j] & LONG_MASK) * kLong) + (out[offset] & LONG_MASK) + carry;
 			out[offset--] = (int) product;
-			carry = product >>> 32;
+			carry = sl(product, 32);
 		}
 		return (int) carry;
 	}
@@ -2516,7 +2527,7 @@ public class RsaBigInteger
 		long t = (a[offset] & LONG_MASK) + (carry & LONG_MASK);
 		
 		a[offset] = (int) t;
-		if((t >>> 32) == 0)
+		if(sl(t, 32) == 0)
 		{
 			return 0;
 		}
@@ -2601,7 +2612,7 @@ public class RsaBigInteger
 			return this;
 		}
 		
-		int numInts = (p + 31) >>> 5;
+		int numInts = si((p + 31), 5);
 		if(numInts > this.mag.length)
 		{
 			return null;
@@ -2685,7 +2696,7 @@ public class RsaBigInteger
 			return new int[0];
 		}
 		
-		int nInts = n >>> 5;
+		int nInts = si(n, 5);
 		int nBits = n & 0x1f;
 		int magLen = mag.length;
 		int newMag[] = null;
@@ -2704,7 +2715,7 @@ public class RsaBigInteger
 			
 			int i = 0;
 			int nBits2 = 32 - nBits;
-			int highBits = mag[0] >>> nBits2;
+			int highBits = si(mag[0], nBits2);
 			if(highBits != 0)
 			{
 				newMag = new int[magLen + nInts + 1];
@@ -2717,7 +2728,7 @@ public class RsaBigInteger
 			int j = 0;
 			while(j < (magLen - 1))
 			{
-				newMag[i++] = (mag[j++] << nBits) | (mag[j] >>> nBits2);
+				newMag[i++] = (mag[j++] << nBits) | si(mag[j], nBits2);
 			}
 			newMag[i] = mag[j] << nBits;
 		}
@@ -2746,7 +2757,7 @@ public class RsaBigInteger
 	
 	private RsaBigInteger shiftRightImpl(int n)
 	{
-		int nInts = n >>> 5;
+		int nInts = si(n, 5);
 		int nBits = n & 0x1f;
 		int magLen = mag.length;
 		int newMag[] = null;
@@ -2764,7 +2775,7 @@ public class RsaBigInteger
 		else
 		{
 			int i = 0;
-			int highBits = mag[0] >>> nBits;
+			int highBits = si(mag[0], nBits);
 			if(highBits != 0)
 			{
 				newMag = new int[magLen - nInts];
@@ -2779,7 +2790,7 @@ public class RsaBigInteger
 			int j = 0;
 			while(j < (magLen - nInts - 1))
 			{
-				newMag[i++] = (mag[j++] << nBits2) | (mag[j] >>> nBits);
+				newMag[i++] = (mag[j++] << nBits2) | si(mag[j], nBits);
 			}
 		}
 		
@@ -2834,7 +2845,7 @@ public class RsaBigInteger
 			return false;
 		}
 		
-		return (getInt(n >>> 5) & (1 << (n & 31))) != 0;
+		return (getInt(si(n, 5)) & (1 << (n & 31))) != 0;
 	}
 	
 	private RsaBigInteger setBit(int n)
@@ -2845,7 +2856,7 @@ public class RsaBigInteger
 			return null;
 		}
 		
-		int intNum = n >>> 5;
+		int intNum = si(n, 5);
 		int[] result = new int[Math.max(intLength(), intNum + 2)];
 		
 		for(int i = 0; i < result.length; i++)
@@ -2982,7 +2993,7 @@ public class RsaBigInteger
 			}
 			else
 			{
-				nextInt >>>= 8;
+				nextInt = si(nextInt, 8);
 				bytesCopied++;
 			}
 			byteArray[i] = (byte) nextInt;
@@ -3054,7 +3065,7 @@ public class RsaBigInteger
 			;
 		}
 		
-		int intLength = ((byteLength - keep) + 3) >>> 2;
+		int intLength = si(((byteLength - keep) + 3), 2);
 		int[] result = new int[intLength];
 		int b = byteLength - 1;
 		for(int i = intLength - 1; i >= 0; i--)
@@ -3107,7 +3118,7 @@ public class RsaBigInteger
 	
 	private int intLength()
 	{
-		return (bitLength() >>> 5) + 1;
+		return si(bitLength(), 5) + 1;
 	}
 	
 	private int signInt()

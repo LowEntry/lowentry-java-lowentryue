@@ -64,6 +64,15 @@ class RsaMutableBigInteger
 		value = Arrays.copyOfRange(val.value, val.offset, val.offset + intLen);
 	}
 	
+	private static int si(int a, int b)
+	{
+		return (a >>> b);
+	}
+	private static long sl(long a, int b)
+	{
+		return (a >>> b);
+	}
+	
 	private void ones(int n)
 	{
 		if(n > value.length)
@@ -302,7 +311,7 @@ class RsaMutableBigInteger
 		{
 			return;
 		}
-		int nInts = n >>> 5;
+		int nInts = si(n, 5);
 		int nBits = n & 0x1F;
 		this.intLen -= nInts;
 		if(nBits == 0)
@@ -335,7 +344,7 @@ class RsaMutableBigInteger
 		{
 			return;
 		}
-		int nInts = n >>> 5;
+		int nInts = si(n, 5);
 		int nBits = n & 0x1F;
 		int bitsInHighWord = bitLengthForInt(value[offset]);
 		
@@ -406,7 +415,7 @@ class RsaMutableBigInteger
 		{
 			long sum = (a[j] & LONG_MASK) + (result[j + offset] & LONG_MASK) + carry;
 			result[j + offset] = (int) sum;
-			carry = sum >>> 32;
+			carry = sl(sum, 32);
 		}
 		return (int) carry;
 	}
@@ -427,7 +436,7 @@ class RsaMutableBigInteger
 			long product = ((a[j] & LONG_MASK) * xLong) + carry;
 			long difference = q[offset] - product;
 			q[offset--] = (int) difference;
-			carry = (product >>> 32) + (((difference & LONG_MASK) > (((~(int) product) & LONG_MASK))) ? 1 : 0);
+			carry = sl(product, 32) + (((difference & LONG_MASK) > (((~(int) product) & LONG_MASK))) ? 1 : 0);
 		}
 		return (int) carry;
 	}
@@ -446,7 +455,7 @@ class RsaMutableBigInteger
 		{
 			long product = ((a[j] & LONG_MASK) * xLong) + carry;
 			long difference = q[offset--] - product;
-			carry = (product >>> 32) + (((difference & LONG_MASK) > (((~(int) product) & LONG_MASK))) ? 1 : 0);
+			carry = sl(product, 32) + (((difference & LONG_MASK) > (((~(int) product) & LONG_MASK))) ? 1 : 0);
 		}
 		return (int) carry;
 	}
@@ -459,9 +468,9 @@ class RsaMutableBigInteger
 		{
 			int b = c;
 			c = val[i - 1];
-			val[i] = (c << n2) | (b >>> n);
+			val[i] = (c << n2) | si(b, n);
 		}
-		val[offset] >>>= n;
+		val[offset] = si(val[offset], n);
 	}
 	
 	private final void primitiveLeftShift(int n)
@@ -472,7 +481,7 @@ class RsaMutableBigInteger
 		{
 			int b = c;
 			c = val[i + 1];
-			val[i] = (b << n) | (c >>> n2);
+			val[i] = (b << n) | si(c, n2);
 		}
 		val[(offset + intLen) - 1] <<= n;
 	}
@@ -530,7 +539,7 @@ class RsaMutableBigInteger
 			y--;
 			sum = (value[x + offset] & LONG_MASK) + (addend.value[y + addend.offset] & LONG_MASK) + carry;
 			result[rstart--] = (int) sum;
-			carry = sum >>> 32;
+			carry = sl(sum, 32);
 		}
 		
 		while(x > 0)
@@ -542,14 +551,14 @@ class RsaMutableBigInteger
 			}
 			sum = (value[x + offset] & LONG_MASK) + carry;
 			result[rstart--] = (int) sum;
-			carry = sum >>> 32;
+			carry = sl(sum, 32);
 		}
 		while(y > 0)
 		{
 			y--;
 			sum = (addend.value[y + addend.offset] & LONG_MASK) + carry;
 			result[rstart--] = (int) sum;
-			carry = sum >>> 32;
+			carry = sl(sum, 32);
 		}
 		
 		if(carry > 0)
@@ -601,7 +610,7 @@ class RsaMutableBigInteger
 			int bval = (y + addend.offset) < addend.value.length ? addend.value[y + addend.offset] : 0;
 			sum = (value[x + offset] & LONG_MASK) + (bval & LONG_MASK) + carry;
 			result[rstart--] = (int) sum;
-			carry = sum >>> 32;
+			carry = sl(sum, 32);
 		}
 		
 		while(x > 0)
@@ -613,7 +622,7 @@ class RsaMutableBigInteger
 			}
 			sum = (value[x + offset] & LONG_MASK) + carry;
 			result[rstart--] = (int) sum;
-			carry = sum >>> 32;
+			carry = sl(sum, 32);
 		}
 		while(y > 0)
 		{
@@ -621,7 +630,7 @@ class RsaMutableBigInteger
 			int bval = (y + addend.offset) < addend.value.length ? addend.value[y + addend.offset] : 0;
 			sum = (bval & LONG_MASK) + carry;
 			result[rstart--] = (int) sum;
-			carry = sum >>> 32;
+			carry = sl(sum, 32);
 		}
 		
 		if(carry > 0)
@@ -829,7 +838,7 @@ class RsaMutableBigInteger
 		{
 			long product = ((y.value[j + y.offset] & LONG_MASK) * (value[(xLen - 1) + offset] & LONG_MASK)) + carry;
 			z.value[k] = (int) product;
-			carry = product >>> 32;
+			carry = sl(product, 32);
 		}
 		z.value[xLen - 1] = (int) carry;
 		
@@ -840,7 +849,7 @@ class RsaMutableBigInteger
 			{
 				long product = ((y.value[j + y.offset] & LONG_MASK) * (value[i + offset] & LONG_MASK)) + (z.value[k] & LONG_MASK) + carry;
 				z.value[k] = (int) product;
-				carry = product >>> 32;
+				carry = sl(product, 32);
 			}
 			z.value[i] = (int) carry;
 		}
@@ -874,7 +883,7 @@ class RsaMutableBigInteger
 		{
 			long product = (ylong * (value[i + offset] & LONG_MASK)) + carry;
 			zval[i + 1] = (int) product;
-			carry = product >>> 32;
+			carry = sl(product, 32);
 		}
 		
 		if(carry == 0)
@@ -928,7 +937,7 @@ class RsaMutableBigInteger
 			n = n - 2;
 			i = y;
 		}
-		return (n - ((i << 1) >>> 31));
+		return (n - si((i << 1), 31));
 	}
 	
 	private static int integerNumberOfLeadingZeros(int i)
@@ -938,27 +947,27 @@ class RsaMutableBigInteger
 			return 32;
 		}
 		int n = 1;
-		if((i >>> 16) == 0)
+		if(si(i, 16) == 0)
 		{
 			n += 16;
 			i <<= 16;
 		}
-		if((i >>> 24) == 0)
+		if(si(i, 24) == 0)
 		{
 			n += 8;
 			i <<= 8;
 		}
-		if((i >>> 28) == 0)
+		if(si(i, 28) == 0)
 		{
 			n += 4;
 			i <<= 4;
 		}
-		if((i >>> 30) == 0)
+		if(si(i, 30) == 0)
 		{
 			n += 2;
 			i <<= 2;
 		}
-		n -= i >>> 31;
+		n -= si(i, 31);
 		return n;
 	}
 	
@@ -1017,7 +1026,7 @@ class RsaMutableBigInteger
 			{
 				long tmp = divWord(dividendEstimate, divisor);
 				q = (int) (tmp & LONG_MASK);
-				rem = (int) (tmp >>> 32);
+				rem = (int) sl(tmp, 32);
 			}
 			quotient.value[intLen - xlen] = q;
 			remLong = rem & LONG_MASK;
@@ -1367,7 +1376,7 @@ class RsaMutableBigInteger
 		{
 			int b = c;
 			c = src[++srcFrom];
-			dst[dstFrom + i] = (b << shift) | (c >>> n2);
+			dst[dstFrom + i] = (b << shift) | si(c, n2);
 		}
 		dst[(dstFrom + srcLen) - 1] = c << shift;
 	}
@@ -1407,7 +1416,7 @@ class RsaMutableBigInteger
 				{
 					int b = c;
 					c = value[rFrom];
-					remarr[i] = (b << shift) | (c >>> n2);
+					remarr[i] = (b << shift) | si(c, n2);
 				}
 				remarr[intLen + 1] = c << shift;
 			}
@@ -1471,7 +1480,7 @@ class RsaMutableBigInteger
 				{
 					long tmp = divWord(nChunk, dh);
 					qhat = (int) (tmp & LONG_MASK);
-					qrem = (int) (tmp >>> 32);
+					qrem = (int) sl(tmp, 32);
 				}
 			}
 			
@@ -1538,7 +1547,7 @@ class RsaMutableBigInteger
 			{
 				long tmp = divWord(nChunk, dh);
 				qhat = (int) (tmp & LONG_MASK);
-				qrem = (int) (tmp >>> 32);
+				qrem = (int) sl(tmp, 32);
 			}
 		}
 		if(qhat != 0)
@@ -1617,7 +1626,7 @@ class RsaMutableBigInteger
 			return (r << 32) | (q & LONG_MASK);
 		}
 		
-		q = (n >>> 1) / (dLong >>> 1);
+		q = sl(n, 1) / sl(dLong, 1);
 		r = n - (q * dLong);
 		
 		while(r < 0)
@@ -1740,8 +1749,8 @@ class RsaMutableBigInteger
 		
 		int aZeros = integerNumberOfTrailingZeros(a);
 		int bZeros = integerNumberOfTrailingZeros(b);
-		a >>>= aZeros;
-		b >>>= bZeros;
+		a = si(a, aZeros);
+		b = si(b, bZeros);
 		
 		int t = (aZeros < bZeros ? aZeros : bZeros);
 		
@@ -1750,12 +1759,12 @@ class RsaMutableBigInteger
 			if((a + 0x80000000) > (b + 0x80000000))
 			{
 				a -= b;
-				a >>>= integerNumberOfTrailingZeros(a);
+				a = si(a, integerNumberOfTrailingZeros(a));
 			}
 			else
 			{
 				b -= a;
-				b >>>= integerNumberOfTrailingZeros(b);
+				b = si(b, integerNumberOfTrailingZeros(b));
 			}
 		}
 		return a << t;
@@ -1857,7 +1866,7 @@ class RsaMutableBigInteger
 		tLong = (k == 64 ? tLong : tLong & ((1L << k) - 1));
 		
 		RsaMutableBigInteger result = new RsaMutableBigInteger(new int[2]);
-		result.value[0] = (int) (tLong >>> 32);
+		result.value[0] = (int) sl(tLong, 32);
 		result.value[1] = (int) tLong;
 		result.intLen = 2;
 		result.normalize();
