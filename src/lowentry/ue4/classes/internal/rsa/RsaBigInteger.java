@@ -1825,7 +1825,7 @@ public class RsaBigInteger
 	}
 	
 	
-	private RsaBigInteger remainder(RsaBigInteger val)
+	public RsaBigInteger remainder(RsaBigInteger val)
 	{
 		if(val == null)
 		{
