@@ -46,13 +46,14 @@ public class PaddingOaep
 		int offset = 0;
 		int i = 0;
 		byte[] mask = new byte[desiredLength];
+		//Arrays.fill(mask, (byte) 0);
 		byte[] temp = new byte[seedLength + 4];
 		System.arraycopy(seed, seedOffset, temp, 4, seedLength);
 		while(offset < desiredLength)
 		{
-			temp[0] = (byte) (i >>> 24);
-			temp[1] = (byte) (i >>> 16);
-			temp[2] = (byte) (i >>> 8);
+			temp[0] = (byte) s(i, 24);
+			temp[1] = (byte) s(i, 16);
+			temp[2] = (byte) s(i, 8);
 			temp[3] = (byte) i;
 			int remaining = desiredLength - offset;
 			System.arraycopy(hash(temp), 0, mask, offset, ((remaining < hLen) ? remaining : hLen));
@@ -60,6 +61,11 @@ public class PaddingOaep
 			i = i + 1;
 		}
 		return mask;
+	}
+	
+	private static int s(int a, int b)
+	{
+		return (a >>> b);
 	}
 	
 	public static byte[] pad(byte[] message, int length)
@@ -77,7 +83,25 @@ public class PaddingOaep
 		}
 		byte[] dataBlock = new byte[length - hLen];
 		random(dataBlock);
-		dataBlock[0] = (byte) (length - mLen - hLen - 1);
+		int padlength = (length - mLen - hLen - 1);
+		if(padlength <= 225)
+		{
+			dataBlock[0] = (byte) padlength;
+		}
+		else if(padlength <= 65535)
+		{
+			dataBlock[0] = (byte) (Math.round(((random() & 0xff) / 255.0) * 14.0) + 226);
+			dataBlock[1] = (byte) (padlength >> 8);
+			dataBlock[2] = (byte) (padlength);
+		}
+		else
+		{
+			dataBlock[0] = (byte) (Math.round(((random() & 0xff) / 255.0) * 14.0) + 241);
+			dataBlock[1] = (byte) (padlength >> 24);
+			dataBlock[2] = (byte) (padlength >> 16);
+			dataBlock[3] = (byte) (padlength >> 8);
+			dataBlock[4] = (byte) (padlength);
+		}
 		System.arraycopy(message, 0, dataBlock, (dataBlock.length - mLen), mLen);
 		byte[] seed = new byte[hLen];
 		randomSecure(seed);
@@ -92,7 +116,7 @@ public class PaddingOaep
 			seed[i] ^= seedMask[i];
 		}
 		byte[] padded = new byte[length + 1];
-		padded[0] = (byte) ((random() | 0x01) & 0x39);
+		padded[0] = (byte) ((random() & 0x3f) | 0x01);
 		System.arraycopy(seed, 0, padded, 1, hLen);
 		System.arraycopy(dataBlock, 0, padded, 1 + hLen, dataBlock.length);
 		return padded;
@@ -106,7 +130,7 @@ public class PaddingOaep
 		{
 			return new byte[0];
 		}
-		if((message[0] == 0x00) || (message[0] > 0x39))
+		if((message[0] == 0x00) || ((message[0] & ~0x7f) != 0x00))
 		{
 			return new byte[0];
 		}
@@ -123,6 +147,33 @@ public class PaddingOaep
 			copy[i] ^= dataBlockMask[i - hLen];
 		}
 		int padlength = copy[hLen] & 0xff;
+		if(padlength > 225)
+		{
+			if(padlength <= 240)
+			{
+				if((hLen + 2) >= copy.length)
+				{
+					return new byte[0];
+				}
+				padlength = ((copy[hLen + 1] & 0xFF) << 8) | (copy[hLen + 2] & 0xFF);
+				if(padlength <= 225)
+				{
+					return new byte[0];
+				}
+			}
+			else
+			{
+				if((hLen + 4) >= copy.length)
+				{
+					return new byte[0];
+				}
+				padlength = ((copy[hLen + 1] & 0xFF) << 24) | ((copy[hLen + 2] & 0xFF) << 16) | ((copy[hLen + 3] & 0xFF) << 8) | (copy[hLen + 4] & 0xFF);
+				if(padlength <= 65535)
+				{
+					return new byte[0];
+				}
+			}
+		}
 		if(mLen <= (hLen + 1 + padlength))
 		{
 			return new byte[0];
