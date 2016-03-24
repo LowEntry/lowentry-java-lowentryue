@@ -123,6 +123,11 @@ class RsaBitSieve
 	
 	private void sieveSingle(int limit, int start, int step)
 	{
+		if(step <= 0)
+		{
+			return;
+		}
+		
 		while(start < limit)
 		{
 			set(start);
@@ -137,7 +142,7 @@ class RsaBitSieve
 			return null;
 		}
 		
-		int offset = 1;
+		long offset = 1;
 		for(int i = 0; i < bits.length; i++)
 		{
 			long nextLong = ~bits[i];

@@ -11,79 +11,94 @@ public class EncryptionRsa
 {
 	public static RsaKeys generateKeys(int bits)
 	{
-		RsaBigInteger p = RsaBigInteger.probablePrime(bits / 2);
-		if(p == null)
+		for(int i = 1; i <= 100; i++)
 		{
-			return null;
-		}
-		
-		RsaBigInteger q = RsaBigInteger.probablePrime(bits / 2);
-		if(q == null)
-		{
-			return null;
-		}
-		
-		RsaBigInteger n = p.multiply(q);
-		if(n == null)
-		{
-			return null;
-		}
-		
-		RsaBigInteger pm1 = p.subtract(RsaBigInteger.ONE);
-		if(pm1 == null)
-		{
-			return null;
-		}
-		
-		RsaBigInteger qm1 = q.subtract(RsaBigInteger.ONE);
-		if(qm1 == null)
-		{
-			return null;
-		}
-		
-		RsaBigInteger m = pm1.multiply(qm1);
-		if(m == null)
-		{
-			return null;
-		}
-		
-		RsaBigInteger e = RsaBigInteger.probablePrime(bits / 4);
-		if(e == null)
-		{
-			return null;
-		}
-		
-		while(true)
-		{
-			RsaBigInteger mgcde = m.gcd(e);
-			if(mgcde == null)
+			RsaBigInteger p = RsaBigInteger.probablePrime(bits / 2);
+			if(p == null)
 			{
 				return null;
 			}
 			
-			if(mgcde.compareTo(RsaBigInteger.ONE) <= 0)
+			RsaBigInteger q = RsaBigInteger.probablePrime(bits / 2);
+			if(q == null)
 			{
-				break;
-			}
-			if(e.compareTo(m) >= 0)
-			{
-				break;
+				return null;
 			}
 			
-			e = e.add(RsaBigInteger.ONE);
+			RsaBigInteger n = p.multiply(q);
+			if(n == null)
+			{
+				return null;
+			}
+			
+			RsaBigInteger pm1 = p.subtract(RsaBigInteger.ONE);
+			if(pm1 == null)
+			{
+				return null;
+			}
+			
+			RsaBigInteger qm1 = q.subtract(RsaBigInteger.ONE);
+			if(qm1 == null)
+			{
+				return null;
+			}
+			
+			RsaBigInteger m = pm1.multiply(qm1);
+			if(m == null)
+			{
+				return null;
+			}
+			
+			RsaBigInteger e = RsaBigInteger.probablePrime(bits / 4);
 			if(e == null)
 			{
 				return null;
 			}
+			
+			while(true)
+			{
+				RsaBigInteger mgcde = m.gcd(e);
+				if(mgcde == null)
+				{
+					return null;
+				}
+				
+				if(mgcde.compareTo(RsaBigInteger.ONE) <= 0)
+				{
+					break;
+				}
+				if(e.compareTo(m) >= 0)
+				{
+					break;
+				}
+				
+				e = e.add(RsaBigInteger.ONE);
+				if(e == null)
+				{
+					return null;
+				}
+			}
+			
+			RsaBigInteger d = e.modInverse(m);
+			if(d == null)
+			{
+				return null;
+			}
+			if(d.equals(RsaBigInteger.ZERO))
+			{
+				continue;
+			}
+			
+			RsaPublicKey publicKey = new RsaPublicKey(n, e);
+			RsaPrivateKey privateKey = new RsaPrivateKey(n, d, p, q);
+			
+			if((privateKey.c2 == null) || privateKey.dp.equals(RsaBigInteger.ZERO) || privateKey.dq.equals(RsaBigInteger.ZERO))
+			{
+				continue;
+			}
+			return new RsaKeys(publicKey, privateKey);
 		}
-		
-		RsaBigInteger d = e.modInverse(m);
-		if(d == null)
-		{
-			return null;
-		}
-		
-		return new RsaKeys(new RsaPublicKey(n, e), new RsaPrivateKey(n, d, p, q));
+		return null;
 	}
 	
 	
@@ -110,7 +125,7 @@ public class EncryptionRsa
 			return new byte[0];
 		}
 		RsaBigInteger integer = new RsaBigInteger(1, bytes);
-		if(privateKey.c2 == null)
+		if((privateKey.c2 == null) || privateKey.dp.equals(RsaBigInteger.ZERO) || privateKey.dq.equals(RsaBigInteger.ZERO))
 		{
 			integer = integer.modPow(privateKey.d, privateKey.n);
 			if(integer == null)
@@ -168,7 +183,6 @@ public class EncryptionRsa
 		return PaddingOaep.unpad(padded);
 	}
 	
-	
 	public static byte[] publicKeyToBytes(RsaPublicKey publicKey)
 	{
 		if((publicKey == null) || (publicKey.e == null) || (publicKey.n == null))
@@ -194,6 +208,11 @@ public class EncryptionRsa
 		int sn = ((n <= 127) ? 1 : 4);
 		int e = bytes.length - (sn + n);
 		return new RsaPublicKey(new RsaBigInteger(1, bytesSubArray(bytes, sn, n)), new RsaBigInteger(1, bytesSubArray(bytes, sn + n, e)));
+	}
+	
+	public static RsaPublicKey bytesToPublicKey(byte[] bytes, int index, int length)
+	{
+		return bytesToPublicKey(bytesSubArray(bytes, index, length));
 	}
 	
 	
@@ -241,6 +260,11 @@ public class EncryptionRsa
 		int q = bytes.length - (sn + n + sd + d + sp + p);
 		
 		return new RsaPrivateKey(new RsaBigInteger(1, bytesSubArray(bytes, sn, n)), new RsaBigInteger(1, bytesSubArray(bytes, sn + n + sd, d)), new RsaBigInteger(1, bytesSubArray(bytes, sn + n + sd + d + sp, p)), new RsaBigInteger(1, bytesSubArray(bytes, sn + n + sd + d + sp + p, q)));
+	}
+	
+	public static RsaPrivateKey bytesToPrivateKey(byte[] bytes, int index, int length)
+	{
+		return bytesToPrivateKey(bytesSubArray(bytes, index, length));
 	}
 	
 	

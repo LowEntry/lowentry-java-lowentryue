@@ -81,7 +81,6 @@ public class HashingSha512
 		result[padding + 5] = (byte) (bits >> 16);
 		result[padding + 6] = (byte) (bits >> 8);
 		result[padding + 7] = (byte) bits;
-		padding += 8;
 		return result;
 	}
 	

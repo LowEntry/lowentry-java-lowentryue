@@ -197,12 +197,12 @@ class RsaMutableBigInteger
 		{
 			return -1;
 		}
-		int j, b;
-		for(j = intLen - 1; (j > 0) && (value[j + offset] == 0); j--)
+		int j = intLen - 1;
+		while((j > 0) && (value[j + offset] == 0))
 		{
-			;
+			j--;
 		}
-		b = value[j + offset];
+		int b = value[j + offset];
 		if(b == 0)
 		{
 			return -1;
@@ -225,11 +225,11 @@ class RsaMutableBigInteger
 		}
 		
 		int indexBound = index + intLen;
-		do
+		index++;
+		while((index < indexBound) && (value[index] == 0))
 		{
 			index++;
 		}
-		while((index < indexBound) && (value[index] == 0));
 		
 		int numZeros = index - offset;
 		intLen -= numZeros;
@@ -273,12 +273,12 @@ class RsaMutableBigInteger
 		offset = 0;
 	}
 	
-	boolean isOne()
+	private boolean isOne()
 	{
 		return (intLen == 1) && (value[offset] == 1);
 	}
 	
-	boolean isZero()
+	public boolean isZero()
 	{
 		return (intLen == 0);
 	}
@@ -462,28 +462,26 @@ class RsaMutableBigInteger
 	
 	private final void primitiveRightShift(int n)
 	{
-		int[] val = value;
 		int n2 = 32 - n;
-		for(int i = (offset + intLen) - 1, c = val[i]; i > offset; i--)
+		for(int i = (offset + intLen) - 1, c = value[i]; i > offset; i--)
 		{
 			int b = c;
-			c = val[i - 1];
-			val[i] = (c << n2) | si(b, n);
+			c = value[i - 1];
+			value[i] = (c << n2) | si(b, n);
 		}
-		val[offset] = si(val[offset], n);
+		value[offset] = si(value[offset], n);
 	}
 	
 	private final void primitiveLeftShift(int n)
 	{
-		int[] val = value;
 		int n2 = 32 - n;
-		for(int i = offset, c = val[i], m = (i + intLen) - 1; i < m; i++)
+		for(int i = offset, c = value[i], m = (i + intLen) - 1; i < m; i++)
 		{
 			int b = c;
-			c = val[i + 1];
-			val[i] = (b << n) | si(c, n2);
+			c = value[i + 1];
+			value[i] = (b << n) | si(c, n2);
 		}
-		val[(offset + intLen) - 1] <<= n;
+		value[(offset + intLen) - 1] <<= n;
 	}
 	
 	private RsaBigInteger getLower(int n)
@@ -1091,19 +1089,22 @@ class RsaMutableBigInteger
 		
 		if(intLen == 0)
 		{
-			quotient.intLen = quotient.offset = 0;
+			quotient.intLen = 0;
+			quotient.offset = 0;
 			return needRemainder ? new RsaMutableBigInteger() : null;
 		}
 		
 		int cmp = compare(b);
 		if(cmp < 0)
 		{
-			quotient.intLen = quotient.offset = 0;
+			quotient.intLen = 0;
+			quotient.offset = 0;
 			return needRemainder ? new RsaMutableBigInteger(this) : null;
 		}
 		if(cmp == 0)
 		{
-			quotient.value[0] = quotient.intLen = 1;
+			quotient.value[0] = 1;
+			quotient.intLen = 1;
 			quotient.offset = 0;
 			return needRemainder ? new RsaMutableBigInteger() : null;
 		}
@@ -1694,8 +1695,8 @@ class RsaMutableBigInteger
 		RsaMutableBigInteger t = uOdd ? v : u;
 		int tsign = uOdd ? -1 : 1;
 		
-		int lb;
-		while((lb = t.getLowestSetBit()) >= 0)
+		int lb = t.getLowestSetBit();
+		while(lb >= 0)
 		{
 			t.rightShift(lb);
 			if(tsign > 0)
@@ -1722,11 +1723,13 @@ class RsaMutableBigInteger
 				return r;
 			}
 			
-			if((tsign = u.difference(v)) == 0)
+			tsign = u.difference(v);
+			if(tsign == 0)
 			{
 				break;
 			}
 			t = (tsign >= 0) ? u : v;
+			lb = t.getLowestSetBit();
 		}
 		
 		if(k > 0)

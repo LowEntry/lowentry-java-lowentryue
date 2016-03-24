@@ -44,12 +44,6 @@ public class RsaBigInteger
 	private static int[]				bnExpModThreshTable				= {7, 25, 81, 241, 673, 1793, 0x7fffffff};
 	
 	
-	private static void randomBytes(byte[] bytes)
-	{
-		SECURE_RANDOM.nextBytes(bytes);
-	}
-	
-	
 	private RsaBigInteger(int[] val)
 	{
 		if((val == null) || (val.length == 0))
@@ -160,10 +154,47 @@ public class RsaBigInteger
 		}
 	}
 	
+	public RsaBigInteger(int[] magnitude, int signum)
+	{
+		if(!checkRange(magnitude))
+		{
+			this.signum = 0;
+			this.mag = new int[0];
+			return;
+		}
+		this.signum = (magnitude.length == 0 ? 0 : signum);
+		this.mag = magnitude;
+	}
 	
 	private RsaBigInteger(int numBits)
 	{
 		this(1, randomBits(numBits));
+	}
+	
+	private RsaBigInteger(long val)
+	{
+		if(val < 0)
+		{
+			val = -val;
+			signum = -1;
+		}
+		else
+		{
+			signum = 1;
+		}
+		
+		int highWord = (int) sl(val, 32);
+		if(highWord == 0)
+		{
+			mag = new int[1];
+			mag[0] = (int) val;
+		}
+		else
+		{
+			mag = new int[2];
+			mag[0] = highWord;
+			mag[1] = (int) val;
+		}
 	}
 	
 	
@@ -176,6 +207,11 @@ public class RsaBigInteger
 		return (a >>> b);
 	}
 	
+	
+	private static void randomBytes(byte[] bytes)
+	{
+		SECURE_RANDOM.nextBytes(bytes);
+	}
 	
 	private static byte[] randomBits(int numBits)
 	{
@@ -568,12 +604,11 @@ public class RsaBigInteger
 		
 		for(int i = 0; i < iterations; i++)
 		{
-			RsaBigInteger b;
-			do
+			RsaBigInteger b = new RsaBigInteger(this.bitLength());
+			while((b.compareTo(ONE) <= 0) || (b.compareTo(this) >= 0))
 			{
 				b = new RsaBigInteger(this.bitLength());
 			}
-			while((b.compareTo(ONE) <= 0) || (b.compareTo(this) >= 0));
 			
 			int j = 0;
 			RsaBigInteger z = b.modPow(m, this);
@@ -598,18 +633,6 @@ public class RsaBigInteger
 		return true;
 	}
 	
-	public RsaBigInteger(int[] magnitude, int signum)
-	{
-		if(!checkRange(magnitude))
-		{
-			this.signum = 0;
-			this.mag = new int[0];
-			return;
-		}
-		this.signum = (magnitude.length == 0 ? 0 : signum);
-		this.mag = magnitude;
-	}
-	
 	private static boolean checkRange(int[] mag)
 	{
 		if((mag == null) || (mag.length > MAX_MAG_LENGTH) || ((mag.length == MAX_MAG_LENGTH) && (mag[0] < 0)))
@@ -628,32 +651,6 @@ public class RsaBigInteger
 			return ZERO;
 		}
 		return new RsaBigInteger(val);
-	}
-	
-	private RsaBigInteger(long val)
-	{
-		if(val < 0)
-		{
-			val = -val;
-			signum = -1;
-		}
-		else
-		{
-			signum = 1;
-		}
-		
-		int highWord = (int) sl(val, 32);
-		if(highWord == 0)
-		{
-			mag = new int[1];
-			mag[0] = (int) val;
-		}
-		else
-		{
-			mag = new int[2];
-			mag[0] = highWord;
-			mag[1] = (int) val;
-		}
 	}
 	
 	private static RsaBigInteger valueOf(int val[])
@@ -716,14 +713,17 @@ public class RsaBigInteger
 		long sum = 0;
 		if(yIndex == 1)
 		{
-			sum = (x[--xIndex] & LONG_MASK) + (y[0] & LONG_MASK);
+			xIndex--;
+			sum = (x[xIndex] & LONG_MASK) + (y[0] & LONG_MASK);
 			result[xIndex] = (int) sum;
 		}
 		else
 		{
 			while(yIndex > 0)
 			{
-				sum = (x[--xIndex] & LONG_MASK) + (y[--yIndex] & LONG_MASK) + sl(sum, 32);
+				xIndex--;
+				yIndex--;
+				sum = (x[xIndex] & LONG_MASK) + (y[yIndex] & LONG_MASK) + sl(sum, 32);
 				result[xIndex] = (int) sum;
 			}
 		}
@@ -731,17 +731,19 @@ public class RsaBigInteger
 		boolean carry = (sl(sum, 32) != 0);
 		while((xIndex > 0) && carry)
 		{
-			carry = ((result[--xIndex] = x[xIndex] + 1) == 0);
+			xIndex--;
+			carry = ((result[xIndex] = x[xIndex] + 1) == 0);
 		}
 		
 		while(xIndex > 0)
 		{
-			result[--xIndex] = x[xIndex];
+			xIndex--;
+			result[xIndex] = x[xIndex];
 		}
 		
 		if(carry)
 		{
-			int bigger[] = new int[result.length + 1];
+			int[] bigger = new int[result.length + 1];
 			System.arraycopy(result, 0, bigger, 1, result.length);
 			bigger[0] = 0x01;
 			return bigger;
@@ -792,19 +794,23 @@ public class RsaBigInteger
 		
 		while(littleIndex > 0)
 		{
-			difference = ((big[--bigIndex] & LONG_MASK) - (little[--littleIndex] & LONG_MASK)) + (difference >> 32);
+			bigIndex--;
+			littleIndex--;
+			difference = ((big[bigIndex] & LONG_MASK) - (little[littleIndex] & LONG_MASK)) + (difference >> 32);
 			result[bigIndex] = (int) difference;
 		}
 		
 		boolean borrow = ((difference >> 32) != 0);
 		while((bigIndex > 0) && borrow)
 		{
-			borrow = ((result[--bigIndex] = big[bigIndex] - 1) == -1);
+			bigIndex--;
+			borrow = ((result[bigIndex] = big[bigIndex] - 1) == -1);
 		}
 		
 		while(bigIndex > 0)
 		{
-			result[--bigIndex] = big[bigIndex];
+			bigIndex--;
+			result[bigIndex] = big[bigIndex];
 		}
 		return result;
 	}
@@ -2516,7 +2522,7 @@ public class RsaBigInteger
 		return (int) carry;
 	}
 	
-	static int addOne(int[] a, int offset, int mlen, int carry)
+	private static int addOne(int[] a, int offset, int mlen, int carry)
 	{
 		if((a == null) || ((a.length - 1 - mlen - offset) >= a.length) || ((a.length - 1 - mlen - offset) < 0))
 		{
@@ -2728,7 +2734,9 @@ public class RsaBigInteger
 			int j = 0;
 			while(j < (magLen - 1))
 			{
-				newMag[i++] = (mag[j++] << nBits) | si(mag[j], nBits2);
+				newMag[i] = (mag[j] << nBits) | si(mag[j + 1], nBits2);
+				i++;
+				j++;
 			}
 			newMag[i] = mag[j] << nBits;
 		}
@@ -2790,13 +2798,14 @@ public class RsaBigInteger
 			int j = 0;
 			while(j < (magLen - nInts - 1))
 			{
-				newMag[i++] = (mag[j++] << nBits2) | si(mag[j], nBits);
+				newMag[i] = (mag[j] << nBits2) | si(mag[j + 1], nBits);
+				i++;
+				j++;
 			}
 		}
 		
 		if(signum < 0)
 		{
-			
 			boolean onesLost = false;
 			for(int i = magLen - 1, j = magLen - nInts; (i >= j) && !onesLost; i--)
 			{
@@ -3137,7 +3146,13 @@ public class RsaBigInteger
 			return signInt();
 		}
 		
-		int magInt = mag[mag.length - n - 1];
+		int index = mag.length - n - 1;
+		if((index < 0) || (index >= mag.length))
+		{
+			return 0;
+		}
+		
+		int magInt = mag[index];
 		
 		return (signum >= 0 ? magInt : (n <= firstNonzeroIntNum() ? -magInt : ~magInt));
 	}

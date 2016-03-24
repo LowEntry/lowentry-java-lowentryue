@@ -40,7 +40,7 @@ public class PaddingOaep
 	}
 	
 	
-	private static byte[] MGF1(byte[] seed, int seedOffset, int seedLength, int desiredLength)
+	private static byte[] mfg1(byte[] seed, int seedOffset, int seedLength, int desiredLength)
 	{
 		int hLen = 32;
 		int offset = 0;
@@ -68,6 +68,7 @@ public class PaddingOaep
 		return (a >>> b);
 	}
 	
+	
 	public static byte[] pad(byte[] message, int length)
 	{
 		length -= 1;
@@ -90,13 +91,13 @@ public class PaddingOaep
 		}
 		else if(padlength <= 65535)
 		{
-			dataBlock[0] = (byte) (Math.round(((random() & 0xff) / 255.0) * 14.0) + 226);
+			dataBlock[0] = (byte) ((((random() & 0xff) / 256.0) * 15.0) + 226);
 			dataBlock[1] = (byte) (padlength >> 8);
 			dataBlock[2] = (byte) (padlength);
 		}
 		else
 		{
-			dataBlock[0] = (byte) (Math.round(((random() & 0xff) / 255.0) * 14.0) + 241);
+			dataBlock[0] = (byte) ((((random() & 0xff) / 256.0) * 15.0) + 241);
 			dataBlock[1] = (byte) (padlength >> 24);
 			dataBlock[2] = (byte) (padlength >> 16);
 			dataBlock[3] = (byte) (padlength >> 8);
@@ -105,18 +106,23 @@ public class PaddingOaep
 		System.arraycopy(message, 0, dataBlock, (dataBlock.length - mLen), mLen);
 		byte[] seed = new byte[hLen];
 		randomSecure(seed);
-		byte[] dataBlockMask = MGF1(seed, 0, hLen, dataBlock.length);
+		byte[] dataBlockMask = mfg1(seed, 0, hLen, dataBlock.length);
 		for(int i = 0; i < dataBlock.length; i++)
 		{
 			dataBlock[i] ^= dataBlockMask[i];
 		}
-		byte[] seedMask = MGF1(dataBlock, 0, dataBlock.length, hLen);
+		byte[] seedMask = mfg1(dataBlock, 0, dataBlock.length, hLen);
 		for(int i = 0; i < hLen; i++)
 		{
 			seed[i] ^= seedMask[i];
 		}
 		byte[] padded = new byte[length + 1];
-		padded[0] = (byte) ((random() & 0x3f) | 0x01);
+		byte paddedbyte = 0x00;
+		while(paddedbyte == 0x00)
+		{
+			paddedbyte = (byte) (random() & 0x3f);
+		}
+		padded[0] = paddedbyte;
 		System.arraycopy(seed, 0, padded, 1, hLen);
 		System.arraycopy(dataBlock, 0, padded, 1 + hLen, dataBlock.length);
 		return padded;
@@ -130,18 +136,18 @@ public class PaddingOaep
 		{
 			return new byte[0];
 		}
-		if((message[0] == 0x00) || ((message[0] & ~0x7f) != 0x00))
+		if((message[0] == 0x00) || ((message[0] & ~0x3f) != 0x00))
 		{
 			return new byte[0];
 		}
 		byte[] copy = new byte[mLen];
 		System.arraycopy(message, 1, copy, 0, mLen);
-		byte[] seedMask = MGF1(copy, hLen, mLen - hLen, hLen);
+		byte[] seedMask = mfg1(copy, hLen, mLen - hLen, hLen);
 		for(int i = 0; i < hLen; i++)
 		{
 			copy[i] ^= seedMask[i];
 		}
-		byte[] dataBlockMask = MGF1(copy, 0, hLen, mLen - hLen);
+		byte[] dataBlockMask = mfg1(copy, 0, hLen, mLen - hLen);
 		for(int i = hLen; i < mLen; i++)
 		{
 			copy[i] ^= dataBlockMask[i - hLen];

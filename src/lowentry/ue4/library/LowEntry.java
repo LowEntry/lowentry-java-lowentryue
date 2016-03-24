@@ -2394,7 +2394,7 @@ public class LowEntry
 	 */
 	public static RsaPublicKey bytesToRsaPublicKey(byte[] bytes, int index, int length)
 	{
-		return EncryptionRsa.bytesToPublicKey(bytesSubArray(bytes, index, length));
+		return EncryptionRsa.bytesToPublicKey(bytes, index, length);
 	}
 	
 	/**
@@ -2428,7 +2428,7 @@ public class LowEntry
 	 */
 	public static RsaPrivateKey bytesToRsaPrivateKey(byte[] bytes, int index, int length)
 	{
-		return EncryptionRsa.bytesToPrivateKey(bytesSubArray(bytes, index, length));
+		return EncryptionRsa.bytesToPrivateKey(bytes, index, length);
 	}
 	
 	
