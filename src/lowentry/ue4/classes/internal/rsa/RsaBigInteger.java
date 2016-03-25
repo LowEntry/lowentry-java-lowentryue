@@ -7,41 +7,44 @@ import java.util.Arrays;
 
 public class RsaBigInteger
 {
-	private static final SecureRandom	SECURE_RANDOM					= new SecureRandom();
+	private static final SecureRandom		SECURE_RANDOM					= new SecureRandom();
 	
 	
-	public final int					signum;
-	public final int[]					mag;
+	public final int						signum;
+	public final int[]						mag;
 	
 	
-	private int							bitLength						= 0;
-	private int							lowestSetBit					= 0;
-	private int							firstNonzeroIntNum				= 0;
+	private int								bitLength						= 0;
+	private int								lowestSetBit					= 0;
+	private int								firstNonzeroIntNum				= 0;
 	
 	
-	private final static long			LONG_MASK						= 0xffffffffL;
-	private static final int			MAX_MAG_LENGTH					= (0x7fffffff / 32) + 1;
-	private static final int			PRIME_SEARCH_BIT_LENGTH_LIMIT	= 500000000;
-	private static final int			KARATSUBA_THRESHOLD				= 80;
-	private static final int			TOOM_COOK_THRESHOLD				= 240;
-	private static final int			KARATSUBA_SQUARE_THRESHOLD		= 128;
-	private static final int			TOOM_COOK_SQUARE_THRESHOLD		= 216;
-	public static final int				BURNIKEL_ZIEGLER_THRESHOLD		= 80;
-	public static final int				BURNIKEL_ZIEGLER_OFFSET			= 40;
-	private static final int			MULTIPLY_SQUARE_THRESHOLD		= 20;
+	private final static long				LONG_MASK						= 0xffffffffL;
+	private static final int				MAX_MAG_LENGTH					= (0x7fffffff / 32) + 1;
+	private static final int				PRIME_SEARCH_BIT_LENGTH_LIMIT	= 500000000;
+	private static final int				KARATSUBA_THRESHOLD				= 80;
+	private static final int				TOOM_COOK_THRESHOLD				= 240;
+	private static final int				KARATSUBA_SQUARE_THRESHOLD		= 128;
+	private static final int				TOOM_COOK_SQUARE_THRESHOLD		= 216;
+	public static final int					BURNIKEL_ZIEGLER_THRESHOLD		= 80;
+	public static final int					BURNIKEL_ZIEGLER_OFFSET			= 40;
+	private static final int				MULTIPLY_SQUARE_THRESHOLD		= 20;
 	
 	
-	private static final int			DEFAULT_PRIME_CERTAINTY			= 100;
+	private static final int				DEFAULT_PRIME_CERTAINTY			= 100;
 	
 	
-	public static final RsaBigInteger	ZERO							= new RsaBigInteger(new int[0], 0);
-	public static final RsaBigInteger	NEGATIVE_ONE					= valueOf(-1);
-	public static final RsaBigInteger	ONE								= valueOf(1);
-	public static final RsaBigInteger	TWO								= valueOf(2);
-	public static final RsaBigInteger	TEN								= valueOf(10);
+	private static final RsaBigInteger[]	cache_positive					= new RsaBigInteger[256];
+	private static final RsaBigInteger[]	cache_negative					= new RsaBigInteger[32];
+	
+	public static final RsaBigInteger		ZERO							= new RsaBigInteger(new int[0], 0);
+	public static final RsaBigInteger		NEGATIVE_ONE					= valueOf(-1);
+	public static final RsaBigInteger		ONE								= valueOf(1);
+	public static final RsaBigInteger		TWO								= valueOf(2);
+	public static final RsaBigInteger		TEN								= valueOf(10);
 	
 	
-	private static int[]				bnExpModThreshTable				= {7, 25, 81, 241, 673, 1793, 0x7fffffff};
+	private static int[]					bnExpModThreshTable				= {7, 25, 81, 241, 673, 1793, 0x7fffffff};
 	
 	
 	private RsaBigInteger(int[] val)
@@ -649,6 +652,32 @@ public class RsaBigInteger
 		if(val == 0)
 		{
 			return ZERO;
+		}
+		if((val > 0) && (val <= cache_positive.length))
+		{
+			synchronized(cache_positive)
+			{
+				RsaBigInteger bigint = cache_positive[((int) val) - 1];
+				if(bigint == null)
+				{
+					bigint = new RsaBigInteger(val);
+					cache_positive[((int) val) - 1] = bigint;
+				}
+				return bigint;
+			}
+		}
+		if((val < 0) && (-val <= cache_negative.length))
+		{
+			synchronized(cache_negative)
+			{
+				RsaBigInteger bigint = cache_negative[((int) -val) - 1];
+				if(bigint == null)
+				{
+					bigint = new RsaBigInteger(val);
+					cache_negative[((int) -val) - 1] = bigint;
+				}
+				return bigint;
+			}
 		}
 		return new RsaBigInteger(val);
 	}

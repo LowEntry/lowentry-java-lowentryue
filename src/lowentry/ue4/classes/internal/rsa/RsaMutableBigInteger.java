@@ -1399,17 +1399,14 @@ class RsaMutableBigInteger
 			if(integerNumberOfLeadingZeros(value[offset]) >= shift)
 			{
 				int[] remarr = new int[intLen + 1];
+				copyAndShift(value, offset, intLen, remarr, 1, shift);
 				rem = new RsaMutableBigInteger(remarr);
 				rem.intLen = intLen;
 				rem.offset = 1;
-				copyAndShift(value, offset, intLen, remarr, 1, shift);
 			}
 			else
 			{
 				int[] remarr = new int[intLen + 2];
-				rem = new RsaMutableBigInteger(remarr);
-				rem.intLen = intLen + 1;
-				rem.offset = 1;
 				int rFrom = offset;
 				int c = 0;
 				int n2 = 32 - shift;
@@ -1420,6 +1417,9 @@ class RsaMutableBigInteger
 					remarr[i] = (b << shift) | si(c, n2);
 				}
 				remarr[intLen + 1] = c << shift;
+				rem = new RsaMutableBigInteger(remarr);
+				rem.intLen = intLen + 1;
+				rem.offset = 1;
 			}
 		}
 		else
