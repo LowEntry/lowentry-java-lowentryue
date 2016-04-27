@@ -1138,6 +1138,34 @@ public class LowEntry
 	
 	
 	/**
+	 * Convert the given byte into a boolean (00000001 will return true, everything else will return false).<br>
+	 * <br>
+	 * Mimics the UE4 blueprint.
+	 */
+	public static boolean byteToBoolean(byte bytes)
+	{
+		return (bytes == BOOLEAN_TRUE_BYTE);
+	}
+	
+	/**
+	 * Converts the given boolean to a byte.<br>
+	 * <br>
+	 * Mimics the UE4 blueprint.
+	 */
+	public static byte booleanToByte(boolean value)
+	{
+		if(value)
+		{
+			return BOOLEAN_TRUE_BYTE;
+		}
+		else
+		{
+			return BOOLEAN_FALSE_BYTE;
+		}
+	}
+	
+	
+	/**
 	 * Convert the given bytes to an integer.<br>
 	 * If there are more than 4 bytes given, it will only convert the first 4 bytes to an integer.<br>
 	 * If there are less than 4 bytes given, it will prefix the bytes with 0 value bytes (so 01010101 01010101 01010101 turns into 00000000 01010101 01010101 01010101).<br>
