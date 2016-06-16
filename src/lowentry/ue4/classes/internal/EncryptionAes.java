@@ -127,11 +127,12 @@ public class EncryptionAes
 	
 	private void addRoundKey(byte[][] state, final int round)
 	{
+		int roundx4 = round * 4;
 		for(int c = 0; c < 4; c++)
 		{
 			for(int l = 0; l < 4; l++)
 			{
-				state[l][c] ^= w[(round * 4) + c][l];
+				state[l][c] ^= w[roundx4 + c][l];
 			}
 		}
 	}
@@ -295,10 +296,18 @@ public class EncryptionAes
 		{
 			for(int col = 0; col < 4; col++)
 			{
-				laststate[row][col] = bytes[ivi % IV_LENGTH];
+				laststate[row][col] = bytes[ivi];
 				ivi++;
+				if(ivi == IV_LENGTH)
+				{
+					ivi = 0;
+				}
 			}
-			ivi += IV_LENGTH - 1;
+			ivi--;
+			if(ivi == -1)
+			{
+				ivi += IV_LENGTH;
+			}
 		}
 	}
 	
@@ -336,9 +345,22 @@ public class EncryptionAes
 	
 	private void encryptBloc(byte[] in)
 	{
-		for(int i = 0; i < in.length; i++)
 		{
-			statecache[i / 4][i % 4] = in[((i % 4) * 4) + (i / 4)];
+			int im4 = 0;
+			int im4x4 = 0;
+			int id4 = 0;
+			for(int i = 0; i < in.length; i++)
+			{
+				statecache[id4][im4] = in[im4x4 + id4];
+				im4++;
+				im4x4 += 4;
+				if(im4 == 4)
+				{
+					im4 = 0;
+					im4x4 = 0;
+					id4++;
+				}
+			}
 		}
 		xorFuncState(statecache, laststate);
 		
@@ -354,9 +376,22 @@ public class EncryptionAes
 		shiftRows(statecache);
 		addRoundKey(statecache, nr);
 		
-		for(int i = 0; i < in.length; i++)
 		{
-			in[((i % 4) * 4) + (i / 4)] = statecache[i / 4][i % 4];
+			int im4 = 0;
+			int im4x4 = 0;
+			int id4 = 0;
+			for(int i = 0; i < in.length; i++)
+			{
+				in[im4x4 + id4] = statecache[id4][im4];
+				im4++;
+				im4x4 += 4;
+				if(im4 == 4)
+				{
+					im4 = 0;
+					im4x4 = 0;
+					id4++;
+				}
+			}
 		}
 		
 		byte[][] tmp = laststate;
@@ -366,9 +401,22 @@ public class EncryptionAes
 	
 	private void decryptBloc(byte[] in)
 	{
-		for(int i = 0; i < in.length; i++)
 		{
-			statecache[i / 4][i % 4] = in[((i % 4) * 4) + (i / 4)];
+			int im4 = 0;
+			int im4x4 = 0;
+			int id4 = 0;
+			for(int i = 0; i < in.length; i++)
+			{
+				statecache[id4][im4] = in[im4x4 + id4];
+				im4++;
+				im4x4 += 4;
+				if(im4 == 4)
+				{
+					im4 = 0;
+					im4x4 = 0;
+					id4++;
+				}
+			}
 		}
 		fill(tmpstate, statecache);
 		
@@ -386,9 +434,22 @@ public class EncryptionAes
 		
 		xorFuncState(statecache, laststate);
 		
-		for(int i = 0; i < in.length; i++)
 		{
-			in[((i % 4) * 4) + (i / 4)] = statecache[i / 4][i % 4];
+			int im4 = 0;
+			int im4x4 = 0;
+			int id4 = 0;
+			for(int i = 0; i < in.length; i++)
+			{
+				in[im4x4 + id4] = statecache[id4][im4];
+				im4++;
+				im4x4 += 4;
+				if(im4 == 4)
+				{
+					im4 = 0;
+					im4x4 = 0;
+					id4++;
+				}
+			}
 		}
 		
 		byte[][] tmp = laststate;
@@ -490,21 +551,28 @@ public class EncryptionAes
 		
 		int i;
 		int padi = 0;
+		int im16 = (hashLength % 16);
 		for(i = hashLength; i < (in.length + length + hashLength); i++)
 		{
-			if((i > 0) && ((i % 16) == 0))
+			if((i > 0) && (im16 == 0))
 			{
 				encryptBloc(bloc);
 				System.arraycopy(bloc, 0, tmp, (i - 16) + IV_LENGTH, bloc.length);
 			}
 			if((i - hashLength) < in.length)
 			{
-				bloc[i % 16] = in[i - hashLength];
+				bloc[im16] = in[i - hashLength];
 			}
 			else
 			{
-				bloc[i % 16] = padding[padi];
+				bloc[im16] = padding[padi];
 				padi++;
+			}
+			
+			im16++;
+			if(im16 == 16)
+			{
+				im16 = 0;
 			}
 		}
 		encryptBloc(bloc);
@@ -539,16 +607,23 @@ public class EncryptionAes
 		w = key.subkeys;
 		
 		int i;
+		int im16 = 0;
 		for(i = 0; i < tmp.length; i++)
 		{
-			if((i > 0) && ((i % 16) == 0))
+			if((i > 0) && (im16 == 0))
 			{
 				decryptBloc(bloc);
 				System.arraycopy(bloc, 0, tmp, i - 16, bloc.length);
 			}
 			if(i < tmp.length)
 			{
-				bloc[i % 16] = in[i + IV_LENGTH];
+				bloc[im16] = in[i + IV_LENGTH];
+			}
+			
+			im16++;
+			if(im16 == 16)
+			{
+				im16 = 0;
 			}
 		}
 		decryptBloc(bloc);
