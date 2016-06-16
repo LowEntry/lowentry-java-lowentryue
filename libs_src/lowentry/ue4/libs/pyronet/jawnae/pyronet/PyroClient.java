@@ -75,13 +75,25 @@ public class PyroClient
 	}
 	
 	/**
-	 * Returns the remove socket address (host+port)
+	 * Returns the remote socket address (host+port)
 	 */
 	
 	public InetSocketAddress getRemoteAddress()
 	{
 		Socket s = ((SocketChannel) key.channel()).socket();
 		return (InetSocketAddress) s.getRemoteSocketAddress();
+	}
+	
+
+	
+	/**
+	 * Returns the ip address
+	 */
+	
+	public InetAddress getInetAddress()
+	{
+		Socket s = ((SocketChannel) key.channel()).socket();
+		return s.getInetAddress();
 	}
 	
 	//

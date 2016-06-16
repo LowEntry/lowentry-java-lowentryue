@@ -84,18 +84,12 @@ public class SocketClient
 		return client.getRemoteAddress();
 	}
 	
-	
 	/**
-	 * Returns the IP, or null if it failed somehow.
+	 * Returns the IP.
 	 */
 	public InetAddress getIp()
 	{
-		InetSocketAddress address = getRemoteAddress();
-		if(address != null)
-		{
-			return address.getAddress();
-		}
-		return null;
+		return client.getInetAddress();
 	}
 	
 	
