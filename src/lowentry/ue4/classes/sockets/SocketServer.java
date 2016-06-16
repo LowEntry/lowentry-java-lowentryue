@@ -30,7 +30,7 @@ public class SocketServer implements Iterable<SocketClient>
 	protected long												lastHandshakingClientHandlerValidation	= CachedTime.nanoTime();
 	protected final LinkedHashSet<SocketServerClientHandler>	handshakingClientHandlers				= new LinkedHashSet<SocketServerClientHandler>();
 	
-	protected final ByteBuffer									clientDataBuffer						= ByteBuffer.allocateDirect(16 * 1024);
+	protected final ByteBuffer									clientDataBuffer						= ByteBuffer.allocateDirect(PyroSelector.BUFFER_SIZE);
 	
 	
 	public SocketServer(int port, SocketServerListener listener) throws Throwable
