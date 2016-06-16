@@ -58,7 +58,7 @@ public class HttpClient
 		
 		{// receive bytes >>
 			buffer.clear();
-			int size = input.read(buffer.array(), 0, Math.max(input.available(), buffer.remaining()));
+			int size = input.read(buffer.array(), 0, Math.min(input.available(), buffer.remaining()));
 			if(size <= 0)
 			{
 				if(size < 0)
