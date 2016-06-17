@@ -16,6 +16,9 @@ public class ByteDataWriter
 	protected final ByteArrayOutputStream	bytes	= new ByteArrayOutputStream();
 	
 	
+	/**
+	 * Returns the bytes of the data that has been stored so far.
+	 */
 	public byte[] getBytes()
 	{
 		return bytes.toByteArray();
@@ -59,72 +62,114 @@ public class ByteDataWriter
 	}
 	
 	
+	/**
+	 * Adds a byte.
+	 */
 	public ByteDataWriter add(byte value)
 	{
 		addByte(value);
 		return this;
 	}
+	/**
+	 * Adds an integer.
+	 */
 	public ByteDataWriter add(int value)
 	{
 		addInteger(value);
 		return this;
 	}
+	/**
+	 * Adds a long.
+	 */
 	public ByteDataWriter add(long value)
 	{
 		addLong(value);
 		return this;
 	}
+	/**
+	 * Adds a float.
+	 */
 	public ByteDataWriter add(float value)
 	{
 		addFloat(value);
 		return this;
 	}
+	/**
+	 * Adds a double.
+	 */
 	public ByteDataWriter add(double value)
 	{
 		addDouble(value);
 		return this;
 	}
+	/**
+	 * Adds a boolean.
+	 */
 	public ByteDataWriter add(boolean value)
 	{
 		addBoolean(value);
 		return this;
 	}
+	/**
+	 * Adds a String (UTF-8).
+	 */
 	public ByteDataWriter add(String value)
 	{
 		addStringUtf8(value);
 		return this;
 	}
 	
+	/**
+	 * Adds a byte array.
+	 */
 	public ByteDataWriter add(byte[] value)
 	{
 		addByteArray(value);
 		return this;
 	}
+	/**
+	 * Adds an integer array.
+	 */
 	public ByteDataWriter add(int[] value)
 	{
 		addIntegerArray(value);
 		return this;
 	}
+	/**
+	 * Adds a long array.
+	 */
 	public ByteDataWriter add(long[] value)
 	{
 		addLongArray(value);
 		return this;
 	}
+	/**
+	 * Adds a float array.
+	 */
 	public ByteDataWriter add(float[] value)
 	{
 		addFloatArray(value);
 		return this;
 	}
+	/**
+	 * Adds a double array.
+	 */
 	public ByteDataWriter add(double[] value)
 	{
 		addDoubleArray(value);
 		return this;
 	}
+	/**
+	 * Adds a boolean array.
+	 */
 	public ByteDataWriter add(boolean[] value)
 	{
 		addBooleanArray(value);
 		return this;
 	}
+	/**
+	 * Adds a String (UTF-8) array.
+	 */
 	public ByteDataWriter add(String[] value)
 	{
 		addStringUtf8Array(value);
@@ -198,11 +243,17 @@ public class ByteDataWriter
 	}
 	
 	
+	/**
+	 * Adds a byte.
+	 */
 	public ByteDataWriter addByte(byte value)
 	{
 		addRawByte(value);
 		return this;
 	}
+	/**
+	 * Adds an integer.
+	 */
 	public ByteDataWriter addInteger(int value)
 	{
 		addRawByte((byte) (value >> 24));
@@ -213,7 +264,11 @@ public class ByteDataWriter
 	}
 	protected ByteDataWriter addUinteger(int value)
 	{
-		if(value <= 127)
+		if(value <= 0)
+		{
+			addRawByte((byte) 0);
+		}
+		else if(value < 128)
 		{
 			addRawByte((byte) (value));
 		}
@@ -226,6 +281,90 @@ public class ByteDataWriter
 		}
 		return this;
 	}
+	/**
+	 * Adds a positive integer.<br>
+	 * <br>
+	 * Will store values below 128 in 1 byte, higher values will be stored in 4 bytes.<br>
+	 * <br>
+	 * The given integer has to be 0 or higher, values under 0 will be changed to 0.
+	 */
+	public ByteDataWriter addPositiveInteger1(int value)
+	{
+		if(value <= 0)
+		{
+			addRawByte((byte) 0);
+		}
+		else if(value < 128)
+		{
+			addRawByte((byte) (value));
+		}
+		else
+		{
+			addRawByte((byte) ((value >> 24) | (1 << 7)));
+			addRawByte((byte) (value >> 16));
+			addRawByte((byte) (value >> 8));
+			addRawByte((byte) (value));
+		}
+		return this;
+	}
+	/**
+	 * Adds a positive integer.<br>
+	 * <br>
+	 * Will store values below 32.768 in 2 bytes, higher values will be stored in 4 bytes.<br>
+	 * <br>
+	 * The given integer has to be 0 or higher, values under 0 will be changed to 0.
+	 */
+	public ByteDataWriter addPositiveInteger2(int value)
+	{
+		if(value <= 0)
+		{
+			addRawByte((byte) 0);
+		}
+		else if(value < 32768)
+		{
+			addRawByte((byte) (value >> 8));
+			addRawByte((byte) (value));
+		}
+		else
+		{
+			addRawByte((byte) ((value >> 24) | (1 << 7)));
+			addRawByte((byte) (value >> 16));
+			addRawByte((byte) (value >> 8));
+			addRawByte((byte) (value));
+		}
+		return this;
+	}
+	/**
+	 * Adds a positive integer.<br>
+	 * <br>
+	 * Will store values below 8.388.608 in 3 bytes, higher values will be stored in 4 bytes.<br>
+	 * <br>
+	 * The given integer has to be 0 or higher, values under 0 will be changed to 0.
+	 */
+	public ByteDataWriter addPositiveInteger3(int value)
+	{
+		if(value <= 0)
+		{
+			addRawByte((byte) 0);
+		}
+		else if(value < 8388608)
+		{
+			addRawByte((byte) (value >> 16));
+			addRawByte((byte) (value >> 8));
+			addRawByte((byte) (value));
+		}
+		else
+		{
+			addRawByte((byte) ((value >> 24) | (1 << 7)));
+			addRawByte((byte) (value >> 16));
+			addRawByte((byte) (value >> 8));
+			addRawByte((byte) (value));
+		}
+		return this;
+	}
+	/**
+	 * Adds a long.
+	 */
 	public ByteDataWriter addLong(long value)
 	{
 		addRawByte((byte) (value >> 56));
@@ -238,11 +377,17 @@ public class ByteDataWriter
 		addRawByte((byte) (value));
 		return this;
 	}
+	/**
+	 * Adds a float.
+	 */
 	public ByteDataWriter addFloat(float value)
 	{
 		addRawBytes(LowEntry.floatToBytes(value));
 		return this;
 	}
+	/**
+	 * Adds a double.
+	 */
 	public ByteDataWriter addDouble(double value)
 	{
 		addRawBytes(LowEntry.doubleToBytes(value));
@@ -260,13 +405,27 @@ public class ByteDataWriter
 		}
 		return this;
 	}
+	/**
+	 * Adds a String (UTF-8).
+	 */
 	public ByteDataWriter addStringUtf8(String value)
 	{
 		addByteArray(LowEntry.stringToBytesUtf8(value));
 		return this;
 	}
+	/**
+	 * Adds a String (Latin-1, ISO-8859-1).
+	 */
+	public ByteDataWriter addStringLatin1(String value)
+	{
+		addByteArray(LowEntry.stringToBytesLatin1(value));
+		return this;
+	}
 	
 	
+	/**
+	 * Adds a byte array.
+	 */
 	public ByteDataWriter addByteArray(byte[] value)
 	{
 		if(value == null)
@@ -279,6 +438,9 @@ public class ByteDataWriter
 		addRawBytes(value);
 		return this;
 	}
+	/**
+	 * Adds an integer array.
+	 */
 	public ByteDataWriter addIntegerArray(int[] value)
 	{
 		if(value == null)
@@ -294,6 +456,75 @@ public class ByteDataWriter
 		}
 		return this;
 	}
+	/**
+	 * Adds a positive integer array.<br>
+	 * <br>
+	 * Will store values below 128 in 1 byte, higher values will be stored in 4 bytes.<br>
+	 * <br>
+	 * The given integers have to be 0 or higher, values under 0 will be changed to 0.
+	 */
+	public ByteDataWriter addPositiveInteger1Array(int[] value)
+	{
+		if(value == null)
+		{
+			addUinteger(0);
+			return this;
+		}
+		
+		addUinteger(value.length);
+		for(int v : value)
+		{
+			addPositiveInteger1(v);
+		}
+		return this;
+	}
+	/**
+	 * Adds a positive integer array.<br>
+	 * <br>
+	 * Will store values below 32.768 in 2 bytes, higher values will be stored in 4 bytes.<br>
+	 * <br>
+	 * The given integers have to be 0 or higher, values under 0 will be changed to 0.
+	 */
+	public ByteDataWriter addPositiveInteger2Array(int[] value)
+	{
+		if(value == null)
+		{
+			addUinteger(0);
+			return this;
+		}
+		
+		addUinteger(value.length);
+		for(int v : value)
+		{
+			addPositiveInteger2(v);
+		}
+		return this;
+	}
+	/**
+	 * Adds a positive integer array.<br>
+	 * <br>
+	 * Will store values below 8.388.608 in 3 bytes, higher values will be stored in 4 bytes.<br>
+	 * <br>
+	 * The given integers have to be 0 or higher, values under 0 will be changed to 0.
+	 */
+	public ByteDataWriter addPositiveInteger3Array(int[] value)
+	{
+		if(value == null)
+		{
+			addUinteger(0);
+			return this;
+		}
+		
+		addUinteger(value.length);
+		for(int v : value)
+		{
+			addPositiveInteger3(v);
+		}
+		return this;
+	}
+	/**
+	 * Adds a long array.
+	 */
 	public ByteDataWriter addLongArray(long[] value)
 	{
 		if(value == null)
@@ -309,6 +540,9 @@ public class ByteDataWriter
 		}
 		return this;
 	}
+	/**
+	 * Adds a float array.
+	 */
 	public ByteDataWriter addFloatArray(float[] value)
 	{
 		if(value == null)
@@ -324,6 +558,9 @@ public class ByteDataWriter
 		}
 		return this;
 	}
+	/**
+	 * Adds a double array.
+	 */
 	public ByteDataWriter addDoubleArray(double[] value)
 	{
 		if(value == null)
@@ -339,6 +576,9 @@ public class ByteDataWriter
 		}
 		return this;
 	}
+	/**
+	 * Adds a boolean array.
+	 */
 	public ByteDataWriter addBooleanArray(boolean[] value)
 	{
 		if(value == null)
@@ -370,6 +610,9 @@ public class ByteDataWriter
 		}
 		return this;
 	}
+	/**
+	 * Adds a String (UTF-8) array.
+	 */
 	public ByteDataWriter addStringUtf8Array(String[] value)
 	{
 		if(value == null)
@@ -385,8 +628,29 @@ public class ByteDataWriter
 		}
 		return this;
 	}
+	/**
+	 * Adds a String (Latin-1, ISO-8859-1) array.
+	 */
+	public ByteDataWriter addStringLatin1Array(String[] value)
+	{
+		if(value == null)
+		{
+			addUinteger(0);
+			return this;
+		}
+		
+		addUinteger(value.length);
+		for(String v : value)
+		{
+			addStringLatin1(v);
+		}
+		return this;
+	}
 	
 	
+	/**
+	 * Adds a byte array.
+	 */
 	public ByteDataWriter addByteArray(Collection<Byte> value)
 	{
 		if(value == null)
@@ -409,6 +673,9 @@ public class ByteDataWriter
 		}
 		return this;
 	}
+	/**
+	 * Adds an integer array.
+	 */
 	public ByteDataWriter addIntegerArray(Collection<Integer> value)
 	{
 		if(value == null)
@@ -431,6 +698,96 @@ public class ByteDataWriter
 		}
 		return this;
 	}
+	/**
+	 * Adds a positive integer array.<br>
+	 * <br>
+	 * Will store values below 128 in 1 byte, higher values will be stored in 4 bytes.<br>
+	 * <br>
+	 * The given integers have to be 0 or higher, values under 0 will be changed to 0.
+	 */
+	public ByteDataWriter addPositiveInteger1Array(Collection<Integer> value)
+	{
+		if(value == null)
+		{
+			addUinteger(0);
+			return this;
+		}
+		
+		addUinteger(value.size());
+		for(Integer v : value)
+		{
+			if(v == null)
+			{
+				addPositiveInteger1(0);
+			}
+			else
+			{
+				addPositiveInteger1(v);
+			}
+		}
+		return this;
+	}
+	/**
+	 * Adds a positive integer array.<br>
+	 * <br>
+	 * Will store values below 32.768 in 2 bytes, higher values will be stored in 4 bytes.<br>
+	 * <br>
+	 * The given integers have to be 0 or higher, values under 0 will be changed to 0.
+	 */
+	public ByteDataWriter addPositiveInteger2Array(Collection<Integer> value)
+	{
+		if(value == null)
+		{
+			addUinteger(0);
+			return this;
+		}
+		
+		addUinteger(value.size());
+		for(Integer v : value)
+		{
+			if(v == null)
+			{
+				addPositiveInteger2(0);
+			}
+			else
+			{
+				addPositiveInteger2(v);
+			}
+		}
+		return this;
+	}
+	/**
+	 * Adds a positive integer array.<br>
+	 * <br>
+	 * Will store values below 8.388.608 in 3 bytes, higher values will be stored in 4 bytes.<br>
+	 * <br>
+	 * The given integers have to be 0 or higher, values under 0 will be changed to 0.
+	 */
+	public ByteDataWriter addPositiveInteger3Array(Collection<Integer> value)
+	{
+		if(value == null)
+		{
+			addUinteger(0);
+			return this;
+		}
+		
+		addUinteger(value.size());
+		for(Integer v : value)
+		{
+			if(v == null)
+			{
+				addPositiveInteger3(0);
+			}
+			else
+			{
+				addPositiveInteger3(v);
+			}
+		}
+		return this;
+	}
+	/**
+	 * Adds a long array.
+	 */
 	public ByteDataWriter addLongArray(Collection<Long> value)
 	{
 		if(value == null)
@@ -453,6 +810,9 @@ public class ByteDataWriter
 		}
 		return this;
 	}
+	/**
+	 * Adds a float array.
+	 */
 	public ByteDataWriter addFloatArray(Collection<Float> value)
 	{
 		if(value == null)
@@ -475,6 +835,9 @@ public class ByteDataWriter
 		}
 		return this;
 	}
+	/**
+	 * Adds a double array.
+	 */
 	public ByteDataWriter addDoubleArray(Collection<Double> value)
 	{
 		if(value == null)
@@ -497,6 +860,9 @@ public class ByteDataWriter
 		}
 		return this;
 	}
+	/**
+	 * Adds a boolean array.
+	 */
 	public ByteDataWriter addBooleanArray(Collection<Boolean> value)
 	{
 		if(value == null)
@@ -528,6 +894,9 @@ public class ByteDataWriter
 		}
 		return this;
 	}
+	/**
+	 * Adds a String (UTF-8) array.
+	 */
 	public ByteDataWriter addStringUtf8Array(Collection<String> value)
 	{
 		if(value == null)
@@ -540,6 +909,24 @@ public class ByteDataWriter
 		for(String v : value)
 		{
 			addStringUtf8(v);
+		}
+		return this;
+	}
+	/**
+	 * Adds a String (Latin-1, ISO-8859-1) array.
+	 */
+	public ByteDataWriter addStringLatin1Array(Collection<String> value)
+	{
+		if(value == null)
+		{
+			addUinteger(0);
+			return this;
+		}
+		
+		addUinteger(value.size());
+		for(String v : value)
+		{
+			addStringLatin1(v);
 		}
 		return this;
 	}

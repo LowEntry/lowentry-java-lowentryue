@@ -34,23 +34,37 @@ public class ByteDataReader
 	}
 	
 	
+	/**
+	 * Clones the clone of this ByteDataReader.<br>
+	 * <br>
+	 * Allows you to easily read and revert the position (by cloning, reading data with the clone, and then throwing the clone away).
+	 */
 	public ByteDataReader getClone()
 	{
 		return new ByteDataReader(bytes, position);
 	}
 	
 	
+	/**
+	 * Returns the current position.
+	 */
 	public int position()
 	{
 		return position;
 	}
 	
+	/**
+	 * Sets the current position.
+	 */
 	public ByteDataReader position(int position)
 	{
 		this.position = Math.max(0, position);
 		return this;
 	}
 	
+	/**
+	 * Resets the current position to 0.
+	 */
 	public ByteDataReader reset()
 	{
 		position = 0;
@@ -72,7 +86,10 @@ public class ByteDataReader
 		return pos;
 	}
 	
-	protected int remaining()
+	/**
+	 * Returns the amount of bytes left.
+	 */
+	public int remaining()
 	{
 		return bytes.length - position;
 	}
@@ -92,6 +109,9 @@ public class ByteDataReader
 	}
 	
 	
+	/**
+	 * Gets a byte.
+	 */
 	public byte getByte()
 	{
 		int pos = getAndIncreasePosition(1);
@@ -102,6 +122,9 @@ public class ByteDataReader
 		return bytes[pos];
 	}
 	
+	/**
+	 * Gets an integer.
+	 */
 	public int getInteger()
 	{
 		int pos = getAndIncreasePosition(4);
@@ -131,13 +154,106 @@ public class ByteDataReader
 			return 0;
 		}
 		int value = (((b & 0xFF) & ~(1 << 7)) << 24) | ((bytes[pos + 0] & 0xFF) << 16) | ((bytes[pos + 1] & 0xFF) << 8) | (bytes[pos + 2] & 0xFF);
-		if(value <= 127)
+		if(value < 128)
 		{
 			return 0;
 		}
 		return value;
 	}
 	
+	/**
+	 * Gets a positive integer.
+	 */
+	public int getPositiveInteger1()
+	{
+		int pos = getAndIncreasePosition(1);
+		if(bytes.length <= pos)
+		{
+			return 0;
+		}
+		byte b = bytes[pos];
+		if(((b >> 7) & 1) == 0)
+		{
+			return (b & 0xFF);
+		}
+		
+		pos = getAndIncreasePosition(3);
+		if(bytes.length <= (pos + 2))
+		{
+			return 0;
+		}
+		int value = (((b & 0xFF) & ~(1 << 7)) << 24) | ((bytes[pos + 0] & 0xFF) << 16) | ((bytes[pos + 1] & 0xFF) << 8) | (bytes[pos + 2] & 0xFF);
+		if(value < 128)
+		{
+			return 0;
+		}
+		return value;
+	}
+	
+	/**
+	 * Gets a positive integer.
+	 */
+	public int getPositiveInteger2()
+	{
+		int pos = getAndIncreasePosition(2);
+		if(bytes.length <= (pos + 1))
+		{
+			return 0;
+		}
+		byte b1 = bytes[pos + 0];
+		byte b2 = bytes[pos + 1];
+		if(((b1 >> 7) & 1) == 0)
+		{
+			return ((b1 & 0xFF) << 8) | (b2 & 0xFF);
+		}
+		
+		pos = getAndIncreasePosition(2);
+		if(bytes.length <= (pos + 1))
+		{
+			return 0;
+		}
+		int value = (((b1 & 0xFF) & ~(1 << 7)) << 24) | ((b2 & 0xFF) << 16) | ((bytes[pos + 0] & 0xFF) << 8) | (bytes[pos + 1] & 0xFF);
+		if(value < 32768)
+		{
+			return 0;
+		}
+		return value;
+	}
+	
+	/**
+	 * Gets a positive integer.
+	 */
+	public int getPositiveInteger3()
+	{
+		int pos = getAndIncreasePosition(3);
+		if(bytes.length <= (pos + 2))
+		{
+			return 0;
+		}
+		byte b1 = bytes[pos + 0];
+		byte b2 = bytes[pos + 1];
+		byte b3 = bytes[pos + 2];
+		if(((b1 >> 7) & 1) == 0)
+		{
+			return ((b1 & 0xFF) << 16) | ((b2 & 0xFF) << 8) | (b3 & 0xFF);
+		}
+		
+		pos = getAndIncreasePosition(1);
+		if(bytes.length <= pos)
+		{
+			return 0;
+		}
+		int value = (((b1 & 0xFF) & ~(1 << 7)) << 24) | ((b2 & 0xFF) << 16) | ((b3 & 0xFF) << 8) | (bytes[pos] & 0xFF);
+		if(value < 8388608)
+		{
+			return 0;
+		}
+		return value;
+	}
+	
+	/**
+	 * Gets a long.
+	 */
 	public long getLong()
 	{
 		int pos = getAndIncreasePosition(8);
@@ -148,6 +264,9 @@ public class ByteDataReader
 		return LowEntry.bytesToLong(bytes, pos, 8);
 	}
 	
+	/**
+	 * Gets a float.
+	 */
 	public float getFloat()
 	{
 		int pos = getAndIncreasePosition(4);
@@ -158,6 +277,9 @@ public class ByteDataReader
 		return LowEntry.bytesToFloat(bytes, pos, 4);
 	}
 	
+	/**
+	 * Gets a double.
+	 */
 	public double getDouble()
 	{
 		int pos = getAndIncreasePosition(8);
@@ -168,6 +290,9 @@ public class ByteDataReader
 		return LowEntry.bytesToDouble(bytes, pos, 8);
 	}
 	
+	/**
+	 * Gets a boolean.
+	 */
 	public boolean getBoolean()
 	{
 		int pos = getAndIncreasePosition(1);
@@ -178,6 +303,9 @@ public class ByteDataReader
 		return LowEntry.bytesToBoolean(bytes, pos, 1);
 	}
 	
+	/**
+	 * Gets a String (UTF-8).
+	 */
 	public String getStringUtf8()
 	{
 		int length = getUinteger();
@@ -193,7 +321,28 @@ public class ByteDataReader
 		return LowEntry.bytesToStringUtf8(bytes, pos, length);
 	}
 	
+	/**
+	 * Gets a String (Latin-1, ISO-8859-1).
+	 */
+	public String getStringLatin1()
+	{
+		int length = getUinteger();
+		if(length <= 0)
+		{
+			return "";
+		}
+		int pos = getAndIncreasePosition(length);
+		if(bytes.length <= pos)
+		{
+			return "";
+		}
+		return LowEntry.bytesToStringLatin1(bytes, pos, length);
+	}
 	
+	
+	/**
+	 * Gets a byte array.
+	 */
 	public byte[] getByteArray()
 	{
 		int length = getUinteger();
@@ -209,6 +358,9 @@ public class ByteDataReader
 		return LowEntry.bytesSubArray(bytes, pos, length);
 	}
 	
+	/**
+	 * Gets an integer array.
+	 */
 	public int[] getIntegerArray()
 	{
 		int length = getUinteger();
@@ -225,6 +377,66 @@ public class ByteDataReader
 		return array;
 	}
 	
+	/**
+	 * Gets a positive integer array.
+	 */
+	public int[] getPositiveInteger1Array()
+	{
+		int length = getUinteger();
+		length = Math.min(length, maxElementsRemaining(1));
+		if(length <= 0)
+		{
+			return new int[0];
+		}
+		int[] array = new int[length];
+		for(int i = 0; i < length; i++)
+		{
+			array[i] = getPositiveInteger1();
+		}
+		return array;
+	}
+	
+	/**
+	 * Gets a positive integer array.
+	 */
+	public int[] getPositiveInteger2Array()
+	{
+		int length = getUinteger();
+		length = Math.min(length, maxElementsRemaining(2));
+		if(length <= 0)
+		{
+			return new int[0];
+		}
+		int[] array = new int[length];
+		for(int i = 0; i < length; i++)
+		{
+			array[i] = getPositiveInteger2();
+		}
+		return array;
+	}
+	
+	/**
+	 * Gets a positive integer array.
+	 */
+	public int[] getPositiveInteger3Array()
+	{
+		int length = getUinteger();
+		length = Math.min(length, maxElementsRemaining(3));
+		if(length <= 0)
+		{
+			return new int[0];
+		}
+		int[] array = new int[length];
+		for(int i = 0; i < length; i++)
+		{
+			array[i] = getPositiveInteger3();
+		}
+		return array;
+	}
+	
+	/**
+	 * Gets a long array.
+	 */
 	public long[] getLongArray()
 	{
 		int length = getUinteger();
@@ -241,6 +453,9 @@ public class ByteDataReader
 		return array;
 	}
 	
+	/**
+	 * Gets a float array.
+	 */
 	public float[] getFloatArray()
 	{
 		int length = getUinteger();
@@ -257,6 +472,9 @@ public class ByteDataReader
 		return array;
 	}
 	
+	/**
+	 * Gets a double array.
+	 */
 	public double[] getDoubleArray()
 	{
 		int length = getUinteger();
@@ -273,6 +491,9 @@ public class ByteDataReader
 		return array;
 	}
 	
+	/**
+	 * Gets a boolean array.
+	 */
 	public boolean[] getBooleanArray()
 	{
 		int length = getUinteger();
@@ -298,10 +519,13 @@ public class ByteDataReader
 		return array;
 	}
 	
+	/**
+	 * Gets a String (UTF-8) array.
+	 */
 	public String[] getStringUtf8Array()
 	{
 		int length = getUinteger();
-		length = Math.min(length, maxElementsRemaining(4));
+		length = Math.min(length, maxElementsRemaining(1));
 		if(length <= 0)
 		{
 			return new String[0];
@@ -310,6 +534,25 @@ public class ByteDataReader
 		for(int i = 0; i < length; i++)
 		{
 			array[i] = getStringUtf8();
+		}
+		return array;
+	}
+	
+	/**
+	 * Gets a String (Latin-1, ISO-8859-1) array.
+	 */
+	public String[] getStringLatin1Array()
+	{
+		int length = getUinteger();
+		length = Math.min(length, maxElementsRemaining(1));
+		if(length <= 0)
+		{
+			return new String[0];
+		}
+		String[] array = new String[length];
+		for(int i = 0; i < length; i++)
+		{
+			array[i] = getStringLatin1();
 		}
 		return array;
 	}
