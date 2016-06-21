@@ -114,7 +114,7 @@ public class HttpServer implements Iterable<HttpClient>
 	/**
 	 * Executes pending tasks.<br>
 	 * <br>
-	 * Each listen should take about 100 milliseconds.<br>
+	 * Each listen takes between 0 and 100 milliseconds.<br>
 	 * <br>
 	 * <b>WARNING:</b> Only call this on the same thread this object was created in!<br>
 	 */
