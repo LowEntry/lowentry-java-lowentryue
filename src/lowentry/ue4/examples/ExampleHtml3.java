@@ -37,7 +37,7 @@ public class ExampleHtml3
 		};
 		
 		
-		// this is how you run both a HTTP and a HTTPS server at the same time
+		// this is how you run both an HTTP and an HTTPS server at the same time
 		// normally HTTP uses port 80, while HTTPS uses 443
 		
 		

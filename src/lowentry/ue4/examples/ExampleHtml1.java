@@ -31,7 +31,7 @@ public class ExampleHtml1
 			@Override
 			public void receivedRequest(HttpServer server, HttpClient client, HttpRequest request, HttpResponse response)
 			{
-				// this function is called when you have received a HTTP request
+				// this function is called when you have received an HTTP request
 				// interact with the response to send data back
 				System.out.println(Thread.currentThread().getName() + " " + client.getIp() + " receivedRequest to " + request.getPath());
 				response.addContent("<html>");

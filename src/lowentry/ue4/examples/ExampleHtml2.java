@@ -36,7 +36,7 @@ public class ExampleHtml2
 		};
 		
 		
-		// this shows you how to start a HTTPS (SSL) server
+		// this shows you how to start an HTTPS (SSL) server
 		
 		
 		// first of all, setup a keystore
@@ -45,11 +45,11 @@ public class ExampleHtml2
 		System.setProperty("javax.net.ssl.keyStorePassword", "JsEkey@4");
 		
 		
-		// then, start the server with the first parameter being true (that signals it should be a HTTPS server)
+		// then, start the server with the first parameter being true (that signals it should be an HTTPS server)
 		HttpServer server = new HttpServer(true, "localhost", 7784, listener);
 		
 		
-		// that's it, you are now running a HTTPS server
+		// that's it, you are now running an HTTPS server
 		
 		
 		System.out.println("Listening: " + server);
