@@ -16,9 +16,10 @@ import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroException;
 
 public class ThreadedSocketConnection
 {
-	private static int								ID				= 1;
+	private static int								ID					= 1;
+	private static final Object						idSynchronizer		= new Object();
 	
-	protected final Object							synchronizer	= new Object();
+	protected final Object							startSynchronizer	= new Object();
 	
 	protected final Thread							networkThread;
 	
@@ -28,11 +29,11 @@ public class ThreadedSocketConnection
 	
 	protected volatile SocketConnection				connection;
 	protected volatile Object						attachment;
-	protected volatile boolean						connected		= false;
-	protected volatile boolean						run				= true;
+	protected volatile boolean						connected			= false;
+	protected volatile boolean						run					= true;
 	
-	protected final SimpleBlockingQueue<Runnable>	tasks			= new SimpleBlockingQueue<Runnable>();
-	protected volatile boolean						started			= false;
+	protected final SimpleBlockingQueue<Runnable>	tasks				= new SimpleBlockingQueue<Runnable>();
+	protected volatile boolean						started				= false;
 	
 	
 	public ThreadedSocketConnection(String host, int port, SocketConnectionListener listener)
@@ -55,7 +56,7 @@ public class ThreadedSocketConnection
 	 */
 	public void start()
 	{
-		synchronized(synchronizer)
+		synchronized(startSynchronizer)
 		{
 			if(connection != null)
 			{
@@ -177,7 +178,7 @@ public class ThreadedSocketConnection
 	 */
 	public void stop()
 	{
-		synchronized(synchronizer)
+		synchronized(startSynchronizer)
 		{
 			run = false;
 			waitTillStopped();
@@ -417,7 +418,7 @@ public class ThreadedSocketConnection
 	
 	private static int getNextId()
 	{
-		synchronized(ThreadedSocketConnection.class)
+		synchronized(idSynchronizer)
 		{
 			int id = ID;
 			ID++;

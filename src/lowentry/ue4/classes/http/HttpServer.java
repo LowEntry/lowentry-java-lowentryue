@@ -6,67 +6,48 @@ import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.ByteBuffer;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.Iterator;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Locale;
+import java.util.TimeZone;
+import java.util.function.Consumer;
 
 import javax.net.ServerSocketFactory;
 import javax.net.ssl.SSLServerSocketFactory;
 
 import lowentry.ue4.classes.internal.CachedTime;
+import lowentry.ue4.libs.pyronet.craterstudio.util.concur.SimpleBlockingQueue;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroException;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroSelector;
 
 
-public class HttpServer
+public class HttpServer implements Iterable<HttpClient>
 {
-	private static final int			NEW_CONNECTIONS_QUEUE_SIZE	= 500;
+	private static final int						NEW_CONNECTIONS_QUEUE_SIZE	= 500;
 	
 	
-	protected final Thread				networkThread;
-	
-	protected final boolean				secure;
-	protected final HttpServerListener	listener;
-	
-	protected final ServerSocket		server;
-	protected final List<HttpClient>	clients						= new LinkedList<HttpClient>();
-	protected final List<HttpClient>	removeClients				= new ArrayList<HttpClient>();
-	
-	protected final ByteBuffer			networkBuffer				= ByteBuffer.allocate(PyroSelector.BUFFER_SIZE);
-	
-	protected volatile boolean			run							= true;
+	protected static final SimpleDateFormat			serverTimeFormat			= createServerTimeFormat();
 	
 	
-	public static void main(String args[]) throws Throwable
-	{
-		HttpServer server = new HttpServer(false, "localhost", 7783, new HttpServerListener()
-		{
-			@Override
-			public void clientConnected(HttpServer server, HttpClient client)
-			{
-				System.out.println(Thread.currentThread() + " " + client.getIp() + " clientConnected");
-			}
-			
-			@Override
-			public void clientDisconnected(HttpServer server, HttpClient client)
-			{
-				System.out.println(Thread.currentThread() + " " + client.getIp() + " clientDisconnected");
-			}
-			
-			@Override
-			public void receivedRequest(HttpServer server, HttpClient client, HttpRequest request, HttpResponse response)
-			{
-				System.out.println(Thread.currentThread() + " " + client.getIp() + " receivedRequest");
-			}
-		});
-		
-		System.out.println("Listening: " + server);
-		
-		while(true)
-		{
-			server.listen();
-		}
-	}
+	protected final Thread							networkThread;
+	
+	protected final boolean							secure;
+	protected final HttpServerListener				listener;
+	
+	protected final ServerSocket					server;
+	protected final List<HttpClient>				clients						= new LinkedList<HttpClient>();
+	protected final List<HttpClient>				removeClients				= new ArrayList<HttpClient>();
+	
+	protected final ByteBuffer						networkBuffer				= ByteBuffer.allocate(PyroSelector.BUFFER_SIZE);
+	
+	protected volatile boolean						run							= true;
+	
+	
+	protected final SimpleBlockingQueue<Runnable>	tasks						= new SimpleBlockingQueue<Runnable>();
 	
 	
 	public HttpServer(boolean secure, int port, HttpServerListener listener) throws Throwable
@@ -94,14 +75,16 @@ public class HttpServer
 	}
 	
 	
+	protected static SimpleDateFormat createServerTimeFormat()
+	{
+		SimpleDateFormat dateFormat = new SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss z", Locale.US);
+		dateFormat.setTimeZone(TimeZone.getTimeZone("GMT"));
+		return dateFormat;
+	}
+	
+	
 	protected ServerSocket initialize(boolean secure, InetSocketAddress end) throws Throwable
 	{
-		if(secure)
-		{
-			System.setProperty("javax.net.ssl.keyStore", "server.ks");
-			System.setProperty("javax.net.ssl.keyStorePassword", "JsEkey@4");
-		}
-		
 		ServerSocketFactory serverSocketFactory = (secure ? SSLServerSocketFactory.getDefault() : ServerSocketFactory.getDefault());
 		ServerSocket server = serverSocketFactory.createServerSocket(end.getPort(), NEW_CONNECTIONS_QUEUE_SIZE, end.getAddress());
 		server.setSoTimeout(100);
@@ -131,15 +114,44 @@ public class HttpServer
 	/**
 	 * Executes pending tasks.<br>
 	 * <br>
+	 * Each listen should take about 100 milliseconds.<br>
+	 * <br>
 	 * <b>WARNING:</b> Only call this on the same thread this object was created in!<br>
 	 */
 	public void listen()
 	{
 		checkThread();
+		executePendingTasks();
 		
 		
 		if(run)
 		{
+			{// remove disconnected clients >>
+				HttpClient[] removeClientsArray = null;
+				synchronized(removeClients)
+				{
+					if(removeClients.size() > 0)
+					{
+						removeClientsArray = removeClients.toArray(new HttpClient[removeClients.size()]);
+						removeClients.clear();
+					}
+				}
+				if(removeClientsArray != null)
+				{
+					synchronized(clients)
+					{
+						for(HttpClient client : removeClientsArray)
+						{
+							clients.remove(client);
+						}
+					}
+					for(HttpClient client : removeClientsArray)
+					{
+						internal_listenerClientDisconnected(client);
+					}
+				}
+			}// remove disconnected clients <<
+			
 			{// tick clients >>
 				long time = CachedTime.nanoTime();
 				for(HttpClient client : clients)
@@ -148,7 +160,7 @@ public class HttpServer
 					{
 						client.listen(time);
 					}
-					catch(Exception e)
+					catch(Throwable e)
 					{
 						client.disconnect();
 					}
@@ -167,13 +179,16 @@ public class HttpServer
 				}
 				if(removeClientsArray != null)
 				{
-					for(HttpClient client : removeClientsArray)
+					synchronized(clients)
 					{
-						clients.remove(client);
+						for(HttpClient client : removeClientsArray)
+						{
+							clients.remove(client);
+						}
 					}
 					for(HttpClient client : removeClientsArray)
 					{
-						listenerClientDisconnected(client);
+						internal_listenerClientDisconnected(client);
 					}
 				}
 			}// remove disconnected clients <<
@@ -183,10 +198,13 @@ public class HttpServer
 				{
 					Socket s = server.accept();
 					HttpClient client = new HttpClient(this, s);
-					clients.add(client);
-					listenerClientConnected(client);
+					internal_listenerClientConnected(client);
+					synchronized(clients)
+					{
+						clients.add(client);
+					}
 				}
-				catch(Exception e)
+				catch(Throwable e)
 				{
 				}
 			}// accept new clients <<
@@ -196,16 +214,40 @@ public class HttpServer
 		if(!run && !server.isClosed())
 		{
 			{// disconnect clients >>
-				for(HttpClient client : clients)
+				HttpClient[] removeClientsArray;
+				synchronized(removeClients)
 				{
-					client.internal_disconnect();
+					removeClientsArray = removeClients.toArray(new HttpClient[removeClients.size()]);
+					removeClients.clear();
 				}
-				for(HttpClient client : clients)
+				synchronized(clients)
 				{
-					listenerClientDisconnected(client);
+					for(HttpClient client : removeClientsArray)
+					{
+						clients.remove(client);
+					}
 				}
-				clients.clear();
-				removeClients.clear();
+				for(HttpClient client : removeClientsArray)
+				{
+					internal_listenerClientDisconnected(client);
+				}
+			}// disconnect clients <<
+			
+			{// disconnect clients >>
+				HttpClient[] removeClientsArray;
+				synchronized(clients)
+				{
+					removeClientsArray = clients.toArray(new HttpClient[clients.size()]);
+					clients.clear();
+					for(HttpClient client : removeClientsArray)
+					{
+						client.internal_disconnect();
+					}
+				}
+				for(HttpClient client : removeClientsArray)
+				{
+					internal_listenerClientDisconnected(client);
+				}
 			}// disconnect clients <<
 			
 			{// close server >>
@@ -213,34 +255,60 @@ public class HttpServer
 				{
 					server.close();
 				}
-				catch(Exception e)
+				catch(Throwable e)
 				{
 				}
 			}// close server <<
 		}
+		
+		
+		executePendingTasks();
+	}
+	
+	protected void executePendingTasks()
+	{
+		while(true)
+		{
+			Runnable task = this.tasks.poll();
+			if(task == null)
+			{
+				break;
+			}
+			
+			try
+			{
+				task.run();
+			}
+			catch(Throwable cause)
+			{
+				cause.printStackTrace();
+			}
+		}
 	}
 	
 	
-	protected void listenerClientConnected(HttpClient client)
+	protected static String internal_getServerTime()
 	{
-		// TODO_NOW: put in correct thread
+		synchronized(serverTimeFormat)
+		{
+			return serverTimeFormat.format(Calendar.getInstance().getTime());
+		}
+	}
+	
+	
+	protected void internal_listenerClientConnected(final HttpClient client)
+	{
 		listener.clientConnected(this, client);
 	}
 	
-	protected void listenerClientDisconnected(HttpClient client)
+	protected void internal_listenerClientDisconnected(final HttpClient client)
 	{
-		// TODO_NOW: put in correct thread
 		listener.clientDisconnected(this, client);
 	}
 	
-	protected void listenerReceivedRequest(HttpClient client, HttpRequest request, HttpResponse response)
+	protected void internal_listenerReceivedRequest(final HttpClient client, final HttpRequest request, final HttpResponse response)
 	{
-		// TODO_NOW: put in correct thread
 		listener.receivedRequest(this, client, request, response);
-		if(client.isConnected())
-		{
-			client.send(response.toBytes());
-		}
 	}
 	
 	
@@ -254,11 +322,65 @@ public class HttpServer
 	
 	
 	/**
+	 * Returns an iterator to access all connected clients of this server.
+	 */
+	@Override
+	public Iterator<HttpClient> iterator()
+	{
+		List<HttpClient> copy = new ArrayList<HttpClient>();
+		synchronized(clients)
+		{
+			copy.addAll(clients);
+		}
+		return copy.iterator();
+	}
+	
+	/**
+	 * Performs the given action for each element of the {@code Iterable} until
+	 * all elements have been processed or the action throws an exception.
+	 * Unless otherwise specified by the implementing class, actions are
+	 * performed in the order of iteration (if an iteration order is
+	 * specified). Exceptions thrown by the action are relayed to the caller.
+	 */
+	public void forEachClient(Consumer<HttpClient> action)
+	{
+		forEach(action);
+	}
+	
+	/**
+	 * Returns the amount of connected clients.
+	 */
+	public int getClientCount()
+	{
+		synchronized(clients)
+		{
+			return clients.size();
+		}
+	}
+	
+	
+	/**
 	 * Stops the server.
 	 */
 	public void terminate()
 	{
-		run = false;
+		this.run = false;
+	}
+	
+	
+	/**
+	 * This function will execute the given runnable on the thread this object was created in.
+	 */
+	public void execute(Runnable runnable)
+	{
+		if(isNetworkThread())
+		{
+			runnable.run();
+		}
+		else
+		{
+			tasks.put(runnable);
+		}
 	}
 	
 	

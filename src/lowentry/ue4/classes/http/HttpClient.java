@@ -10,12 +10,15 @@ import java.net.Socket;
 import java.nio.ByteBuffer;
 
 import lowentry.ue4.classes.internal.CachedTime;
+import lowentry.ue4.library.LowEntry;
 
 
 public class HttpClient
 {
 	public static final long				TIMEOUT_SECONDS			= 30;
 	public static final long				TIMEOUT_NANOS			= TIMEOUT_SECONDS * 1000000000;
+	
+	public static final long				MAX_CONTENT_LENGTH		= 20 * 1024;
 	
 	
 	protected final HttpServer				server;
@@ -27,14 +30,19 @@ public class HttpClient
 	protected final long					creationTime			= CachedTime.nanoTime();
 	
 	
-	protected ByteArrayOutputStream			handshakingPacket		= new ByteArrayOutputStream();
-	protected byte							handshakingPacketStage	= 0;
+	protected ByteArrayOutputStream			headerBytes				= new ByteArrayOutputStream();
+	protected byte							headerBytesStage		= 0;
+	protected ByteArrayOutputStream			contentBytes			= null;
+	protected int							contentBytesRemaining	= 0;
+	protected HttpRequest					request;
 	
 	
-	public HttpClient(HttpServer server, Socket client) throws Exception
+	public HttpClient(HttpServer server, Socket client) throws Throwable
 	{
 		this.server = server;
 		this.client = client;
+		
+		request = new HttpRequest(server.secure);
 		
 		input = new BufferedInputStream(client.getInputStream());
 		output = new BufferedOutputStream(client.getOutputStream());
@@ -46,11 +54,19 @@ public class HttpClient
 	 * <br>
 	 * <b>WARNING:</b> Only call this on the same thread this object was created in!<br>
 	 */
-	protected void listen(long time) throws Exception
+	protected void listen(long time) throws Throwable
 	{
 		if((time - creationTime) >= TIMEOUT_NANOS)
 		{
 			disconnect();
+			return;
+		}
+		if(request == null)
+		{
+			if(input.read() < 0)
+			{
+				disconnect();
+			}
 			return;
 		}
 		
@@ -70,7 +86,160 @@ public class HttpClient
 			buffer.limit(size);
 		}// receive bytes <<
 		
-		// TODO_NOW: read buffer content (read byte for byte to get handshaking packet, then keep reading to receive content size)
+		receivedData(buffer);
+	}
+	
+	/**
+	 * Process the received data.
+	 */
+	protected void receivedData(final ByteBuffer data) throws Throwable
+	{
+		if(request == null)
+		{
+			return;
+		}
+		
+		
+		if(headerBytes != null)
+		{
+			while(data.hasRemaining())
+			{
+				{// wait for header end >>
+					byte b = data.get();
+					headerBytes.write(b);
+					
+					if(headerBytes.size() > 8192) // 8 KB
+					{
+						// handshake packet too big
+						disconnect();
+						return;
+					}
+					
+					if(headerBytesStage == 0)
+					{
+						if(b == 13) // \r
+						{
+							headerBytesStage++;
+							continue;
+						}
+						else
+						{
+							continue;
+						}
+					}
+					if(headerBytesStage == 1)
+					{
+						if(b == 10) // \n
+						{
+							headerBytesStage++;
+							continue;
+						}
+						else
+						{
+							headerBytesStage = 0;
+							continue;
+						}
+					}
+					if(headerBytesStage == 2)
+					{
+						if(b == 13) // \r
+						{
+							headerBytesStage++;
+							continue;
+						}
+						else
+						{
+							headerBytesStage = 0;
+							continue;
+						}
+					}
+					if(headerBytesStage == 3)
+					{
+						if(b == 10) // \n
+						{
+							// done
+							headerBytesStage = 0;
+						}
+						else
+						{
+							headerBytesStage = 0;
+							continue;
+						}
+					}
+				}// wait for header end <<
+				
+				String header = LowEntry.bytesToStringLatin1(headerBytes.toByteArray()).trim();
+				
+				contentBytes = headerBytes;
+				contentBytes.reset();
+				headerBytes = null;
+				
+				{// parse header >>
+					boolean first = true;
+					for(String line : header.split("\r\n"))
+					{
+						if(first)
+						{
+							String[] meta = line.split(" ", 3);
+							if(meta.length != 3)
+							{
+								disconnect();
+								return;
+							}
+							request.internal_setMethod(meta[0]);
+							request.internal_setPath(meta[1]);
+							first = false;
+							continue;
+						}
+						
+						String[] headerparts = line.split(":", 2);
+						request.internal_setHeader(headerparts[0], ((headerparts.length == 2) ? headerparts[1] : ""));
+					}
+				}// parse header <<
+				
+				contentBytesRemaining = request.getContentLength();
+				if(contentBytesRemaining > MAX_CONTENT_LENGTH)
+				{
+					disconnect();
+					return;
+				}
+				break;
+			}
+			
+			if(headerBytes != null)
+			{
+				return;
+			}
+		}
+		
+		
+		if(contentBytesRemaining > 0)
+		{
+			while(data.hasRemaining())
+			{
+				byte b = data.get();
+				contentBytes.write(b);
+				contentBytesRemaining--;
+				
+				if(contentBytesRemaining <= 0)
+				{
+					byte[] content = contentBytes.toByteArray();
+					contentBytes = null;
+					
+					request.internal_setContent(content);
+					break;
+				}
+			}
+			
+			if(contentBytesRemaining > 0)
+			{
+				return;
+			}
+		}
+		
+		
+		server.internal_listenerReceivedRequest(this, request, new HttpResponse(this, request));
+		request = null;
 	}
 	
 	
@@ -86,7 +255,7 @@ public class HttpClient
 		
 		try
 		{
-			output.write(bytes);
+			output.write(bytes, 0, bytes.length);
 		}
 		catch(Exception e)
 		{

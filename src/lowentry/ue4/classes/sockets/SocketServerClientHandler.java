@@ -5,6 +5,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.HashMap;
+import java.util.Locale;
 
 import lowentry.ue4.classes.internal.CachedTime;
 import lowentry.ue4.classes.sockets.SocketServerClientHandler.WebsocketReceivingData.WebsocketPacketType;
@@ -48,7 +49,7 @@ public class SocketServerClientHandler implements PyroClientListener
 	};
 	
 	
-	private static final String						WEBSOCKET_KEY_STRING	= "Sec-WebSocket-Key:";
+	private static final String						WEBSOCKET_KEY_STRING	= "Sec-WebSocket-Key:".toLowerCase(Locale.ENGLISH);
 	
 	
 	protected final SocketServerListener			socketListener;
@@ -283,7 +284,7 @@ public class SocketServerClientHandler implements PyroClientListener
 				handshakingPacket = null;
 				socketServer.handshakingClientHandlers.remove(this);
 				
-				int websocketKeyStartIndex = header.indexOf(WEBSOCKET_KEY_STRING);
+				int websocketKeyStartIndex = header.toLowerCase(Locale.ENGLISH).indexOf(WEBSOCKET_KEY_STRING);
 				if(websocketKeyStartIndex >= 0)
 				{
 					// websocket
