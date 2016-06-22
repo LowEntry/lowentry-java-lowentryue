@@ -144,6 +144,7 @@ public class ThreadedSocketConnection
 					connection = null;
 				}
 			}, "Threaded-Socket-Connection-" + getNextId());
+			thread.setDaemon(true);
 			thread.start();
 			
 			waitTillStarted();

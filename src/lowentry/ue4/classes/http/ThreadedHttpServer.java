@@ -117,6 +117,7 @@ public class ThreadedHttpServer implements Iterable<HttpClient>
 				}
 			}
 		}, "Threaded-Http-Server-" + getNextId());
+		thread.setDaemon(true);
 		thread.start();
 		
 		waitTillStarted();
