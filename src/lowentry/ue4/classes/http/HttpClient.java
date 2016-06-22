@@ -20,6 +20,8 @@ public class HttpClient
 	
 	public static final long				MAX_CONTENT_LENGTH		= 20 * 1024;
 	
+	public static final int					DEFAULT_SO_TIMEOUT		= 100;
+	
 	
 	protected final HttpServer				server;
 	protected final Socket					client;
@@ -36,16 +38,21 @@ public class HttpClient
 	protected int							contentBytesRemaining	= 0;
 	protected HttpRequest					request;
 	
+	protected int							currentSoTimeout;
+	
 	
 	public HttpClient(HttpServer server, Socket client) throws Throwable
 	{
 		this.server = server;
 		this.client = client;
 		
-		request = new HttpRequest(server.secure);
+		this.request = new HttpRequest(server.secure);
 		
-		input = new BufferedInputStream(client.getInputStream());
-		output = new BufferedOutputStream(client.getOutputStream());
+		this.input = new BufferedInputStream(client.getInputStream());
+		this.output = new BufferedOutputStream(client.getOutputStream());
+		
+		currentSoTimeout = client.getSoTimeout();
+		setSoTimeout(DEFAULT_SO_TIMEOUT);
 	}
 	
 	
@@ -70,21 +77,67 @@ public class HttpClient
 			return;
 		}
 		
-		ByteBuffer buffer = server.networkBuffer;
-		
 		{// receive bytes >>
-			buffer.clear();
-			int size = input.read(buffer.array(), 0, Math.min(input.available(), buffer.remaining()));
-			if(size <= 0)
+			if(server.secure)
 			{
-				if(size < 0)
+				setSoTimeout(1);
+				try
 				{
-					disconnect();
+					read(1);
 				}
+				catch(Throwable e)
+				{
+					// no data available
+					return;
+				}
+			}
+			
+			int available = input.available();
+			if(available <= 0)
+			{
 				return;
 			}
-			buffer.limit(size);
+			
+			if(server.secure)
+			{
+				setSoTimeout(DEFAULT_SO_TIMEOUT);
+			}
+			
+			read(available);
 		}// receive bytes <<
+	}
+	
+	/**
+	 * Sets the SO_TIMEOUT.
+	 */
+	protected void setSoTimeout(int timeout) throws Throwable
+	{
+		if(currentSoTimeout == timeout)
+		{
+			return;
+		}
+		client.setSoTimeout(timeout);
+		currentSoTimeout = timeout;
+	}
+	
+	/**
+	 * Tries to read from the socket.
+	 */
+	protected void read(int max) throws Throwable
+	{
+		ByteBuffer buffer = server.networkBuffer;
+		
+		buffer.clear();
+		int size = input.read(buffer.array(), 0, Math.min(max, buffer.remaining()));
+		if(size <= 0)
+		{
+			if(size < 0)
+			{
+				disconnect();
+			}
+			return;
+		}
+		buffer.limit(size);
 		
 		receivedData(buffer);
 	}

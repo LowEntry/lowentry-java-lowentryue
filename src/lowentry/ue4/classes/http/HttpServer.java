@@ -5,6 +5,7 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.net.SocketTimeoutException;
 import java.nio.ByteBuffer;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -17,6 +18,7 @@ import java.util.TimeZone;
 import java.util.function.Consumer;
 
 import javax.net.ServerSocketFactory;
+import javax.net.ssl.SSLServerSocket;
 import javax.net.ssl.SSLServerSocketFactory;
 
 import lowentry.ue4.classes.internal.CachedTime;
@@ -87,6 +89,12 @@ public class HttpServer implements Iterable<HttpClient>
 	{
 		ServerSocketFactory serverSocketFactory = (secure ? SSLServerSocketFactory.getDefault() : ServerSocketFactory.getDefault());
 		ServerSocket server = serverSocketFactory.createServerSocket(end.getPort(), NEW_CONNECTIONS_QUEUE_SIZE, end.getAddress());
+		if(secure && (server instanceof SSLServerSocket))
+		{
+			SSLServerSocket serverssl = (SSLServerSocket) server;
+			serverssl.setEnabledCipherSuites(serverssl.getSupportedCipherSuites());
+			serverssl.setEnabledProtocols(serverssl.getSupportedProtocols());
+		}
 		server.setSoTimeout(100);
 		return server;
 	}
@@ -203,6 +211,9 @@ public class HttpServer implements Iterable<HttpClient>
 					{
 						clients.add(client);
 					}
+				}
+				catch(SocketTimeoutException e)
+				{
 				}
 				catch(Throwable e)
 				{
