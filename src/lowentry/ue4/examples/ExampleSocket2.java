@@ -106,7 +106,7 @@ public class ExampleSocket2
 			}
 		};
 		
-		SocketServer server = new SocketServer("localhost", 7780, listener);
+		SocketServer server = new SocketServer(false, 7780, listener);
 		System.out.println("Listening: " + server);
 		
 		while(true)

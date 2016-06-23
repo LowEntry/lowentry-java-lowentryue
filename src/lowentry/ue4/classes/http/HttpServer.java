@@ -2,7 +2,6 @@ package lowentry.ue4.classes.http;
 
 
 import java.net.InetAddress;
-import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.SocketTimeoutException;
@@ -52,28 +51,12 @@ public class HttpServer implements Iterable<HttpClient>
 	protected final SimpleBlockingQueue<Runnable>	tasks						= new SimpleBlockingQueue<Runnable>();
 	
 	
-	public HttpServer(boolean secure, int port, HttpServerListener listener) throws Throwable
+	public HttpServer(boolean secure, boolean acceptExternalConnections, int port, HttpServerListener listener) throws Throwable
 	{
 		this.networkThread = Thread.currentThread();
 		this.secure = secure;
 		this.listener = listener;
-		this.server = initialize(secure, new InetSocketAddress(InetAddress.getLocalHost(), port));
-	}
-	
-	public HttpServer(boolean secure, String host, int port, HttpServerListener listener) throws Throwable
-	{
-		this.networkThread = Thread.currentThread();
-		this.secure = secure;
-		this.listener = listener;
-		this.server = initialize(secure, new InetSocketAddress(host, port));
-	}
-	
-	public HttpServer(boolean secure, InetSocketAddress end, HttpServerListener listener) throws Throwable
-	{
-		this.networkThread = Thread.currentThread();
-		this.secure = secure;
-		this.listener = listener;
-		this.server = initialize(secure, end);
+		this.server = initialize(secure, acceptExternalConnections, port);
 	}
 	
 	
@@ -85,10 +68,10 @@ public class HttpServer implements Iterable<HttpClient>
 	}
 	
 	
-	protected ServerSocket initialize(boolean secure, InetSocketAddress end) throws Throwable
+	protected ServerSocket initialize(boolean secure, boolean acceptExternalConnections, int port) throws Throwable
 	{
 		ServerSocketFactory serverSocketFactory = (secure ? SSLServerSocketFactory.getDefault() : ServerSocketFactory.getDefault());
-		ServerSocket server = serverSocketFactory.createServerSocket(end.getPort(), NEW_CONNECTIONS_QUEUE_SIZE, end.getAddress());
+		ServerSocket server = serverSocketFactory.createServerSocket(port, NEW_CONNECTIONS_QUEUE_SIZE, (acceptExternalConnections ? null : InetAddress.getLoopbackAddress()));
 		if(secure && (server instanceof SSLServerSocket))
 		{
 			SSLServerSocket serverssl = (SSLServerSocket) server;

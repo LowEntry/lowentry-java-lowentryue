@@ -46,7 +46,7 @@ public class ExampleHtml2
 		
 		
 		// then, start the server with the first parameter being true (that signals it should be an HTTPS server)
-		HttpServer server = new HttpServer(true, "localhost", 7784, listener);
+		HttpServer server = new HttpServer(true, false, 7784, listener);
 		
 		
 		// that's it, you are now running an HTTPS server

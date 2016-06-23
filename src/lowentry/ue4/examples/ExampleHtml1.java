@@ -43,7 +43,7 @@ public class ExampleHtml1
 			}
 		};
 		
-		HttpServer server = new HttpServer(false, "localhost", 7783, listener); // remove "localhost" (so it becomes new HttpServer(false, 7783, listener)) if you want to accept external connections
+		HttpServer server = new HttpServer(false, true, 7783, listener); // change the second boolean to true to accept external connections (so it becomes new HttpServer(false, true, 7783, listener))
 		System.out.println("Listening: " + server);
 		
 		while(true)

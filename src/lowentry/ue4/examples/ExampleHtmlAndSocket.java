@@ -112,10 +112,10 @@ public class ExampleHtmlAndSocket
 		};
 		
 		
-		ThreadedHttpServer httpServer = new ThreadedHttpServer(false, "localhost", 7783, httpListener); // remove "localhost" (so it becomes new ThreadedHttpServer(false, 7783, listener)) if you want to accept external connections
+		ThreadedHttpServer httpServer = new ThreadedHttpServer(false, false, 7783, httpListener); // change the second boolean to true to accept external connections (so it becomes new ThreadedHttpServer(false, true, 7783, httpListener))
 		System.out.println("Listening: " + httpServer);
 		
-		SocketServer socketServer = new SocketServer("localhost", 7780, socketListener); // remove "localhost" (so it becomes new SocketServer(7780, listener)) if you want to accept external connections
+		SocketServer socketServer = new SocketServer(false, 7780, socketListener); // change the boolean to true if you want to accept external connections (so it becomes new SocketServer(true, 7780, socketListener))
 		System.out.println("Listening: " + socketServer);
 		
 		while(true)

@@ -1,8 +1,6 @@
 package lowentry.ue4.classes.http;
 
 
-import java.net.InetAddress;
-import java.net.InetSocketAddress;
 import java.util.Iterator;
 import java.util.function.Consumer;
 
@@ -22,7 +20,8 @@ public class ThreadedHttpServer implements Iterable<HttpClient>
 	protected final Thread							networkThread;
 	
 	protected final boolean							secure;
-	protected final InetSocketAddress				end;
+	protected final boolean							acceptExternalConnections;
+	protected final int								port;
 	protected final HttpServerListener				listener;
 	
 	protected volatile HttpServer					server;
@@ -32,30 +31,13 @@ public class ThreadedHttpServer implements Iterable<HttpClient>
 	protected volatile boolean						started			= false;
 	
 	
-	public ThreadedHttpServer(boolean secure, int port, HttpServerListener listener) throws Throwable
+	public ThreadedHttpServer(boolean secure, boolean acceptExternalConnections, int port, HttpServerListener listener) throws Throwable
 	{
 		this.networkThread = Thread.currentThread();
 		this.secure = secure;
 		this.listener = listener;
-		this.end = new InetSocketAddress(InetAddress.getLocalHost(), port);
-		start();
-	}
-	
-	public ThreadedHttpServer(boolean secure, String host, int port, HttpServerListener listener) throws Throwable
-	{
-		this.networkThread = Thread.currentThread();
-		this.secure = secure;
-		this.listener = listener;
-		this.end = new InetSocketAddress(host, port);
-		start();
-	}
-	
-	public ThreadedHttpServer(boolean secure, InetSocketAddress end, HttpServerListener listener) throws Throwable
-	{
-		this.networkThread = Thread.currentThread();
-		this.secure = secure;
-		this.listener = listener;
-		this.end = end;
+		this.acceptExternalConnections = acceptExternalConnections;
+		this.port = port;
 		start();
 	}
 	
@@ -95,7 +77,7 @@ public class ThreadedHttpServer implements Iterable<HttpClient>
 				Throwable exception = null;
 				try
 				{
-					server = new HttpServer(secure, end, list);
+					server = new HttpServer(secure, acceptExternalConnections, port, list);
 				}
 				catch(Throwable e)
 				{

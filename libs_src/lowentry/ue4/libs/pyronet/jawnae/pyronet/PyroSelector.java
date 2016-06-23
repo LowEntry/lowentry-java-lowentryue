@@ -137,6 +137,16 @@ public class PyroSelector
 		return this.listen(new InetSocketAddress(InetAddress.getLocalHost(), port), backlog);
 	}
 	
+	public PyroServer listen(boolean acceptExternalConnections, int port) throws IOException
+	{
+		return this.listen(new InetSocketAddress((acceptExternalConnections ? null : InetAddress.getLoopbackAddress()), port));
+	}
+	
+	public PyroServer listen(boolean acceptExternalConnections, int port, int backlog) throws IOException
+	{
+		return this.listen(new InetSocketAddress((acceptExternalConnections ? null : InetAddress.getLoopbackAddress()), port), backlog);
+	}
+	
 	public PyroClient connect(InetSocketAddress host) throws IOException
 	{
 		return this.connect(host, null);

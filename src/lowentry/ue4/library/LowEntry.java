@@ -1,9 +1,12 @@
 package lowentry.ue4.library;
 
 
+import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
+import java.io.InputStreamReader;
 import java.io.PrintStream;
 import java.lang.reflect.Array;
+import java.net.URL;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.ArrayList;
@@ -2807,5 +2810,27 @@ public class LowEntry
 			return (T[]) Array.newInstance(theClass, 0);
 		}
 		return collection.toArray((T[]) Array.newInstance(theClass, collection.size()));
+	}
+	
+	
+	/**
+	 * Reads the external IP address from http://checkip.amazonaws.com.<br>
+	 * <br>
+	 * It's probably best to cache this value whenever possible.<br>
+	 * <br>
+	 * Returns null if the external IP address could not be determined.
+	 */
+	public static String getExternalIp()
+	{
+		try
+		{
+			URL whatismyip = new URL("http://checkip.amazonaws.com");
+			BufferedReader in = new BufferedReader(new InputStreamReader(whatismyip.openStream()));
+			return in.readLine();
+		}
+		catch(Throwable e)
+		{
+			return null;
+		}
 	}
 }

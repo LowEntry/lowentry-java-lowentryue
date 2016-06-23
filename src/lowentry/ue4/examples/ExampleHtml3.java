@@ -45,10 +45,10 @@ public class ExampleHtml3
 		System.setProperty("javax.net.ssl.keyStorePassword", "JsEkey@4");
 		
 		
-		HttpServer httpServer = new HttpServer(false, "localhost", 7783, listener);
+		HttpServer httpServer = new HttpServer(false, false, 7783, listener);
 		System.out.println("Listening: " + httpServer);
 		
-		ThreadedHttpServer httpsServer = new ThreadedHttpServer(true, "localhost", 7784, listener);
+		ThreadedHttpServer httpsServer = new ThreadedHttpServer(true, false, 7784, listener);
 		System.out.println("Listening: " + httpsServer);
 		
 		

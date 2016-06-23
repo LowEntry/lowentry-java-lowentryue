@@ -2,7 +2,6 @@ package lowentry.ue4.classes.sockets;
 
 
 import java.io.IOException;
-import java.net.InetSocketAddress;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.Iterator;
@@ -33,27 +32,11 @@ public class SocketServer implements Iterable<SocketClient>
 	protected final ByteBuffer									clientDataBuffer						= ByteBuffer.allocateDirect(PyroSelector.BUFFER_SIZE);
 	
 	
-	public SocketServer(int port, SocketServerListener listener) throws Throwable
+	public SocketServer(boolean acceptExternalConnections, int port, SocketServerListener listener) throws Throwable
 	{
 		this.socketListener = listener;
 		PyroSelector selector = new PyroSelector();
-		server = selector.listen(port, NEW_CONNECTIONS_QUEUE_SIZE);
-		setupListeners();
-	}
-	
-	public SocketServer(String host, int port, SocketServerListener listener) throws Throwable
-	{
-		this.socketListener = listener;
-		PyroSelector selector = new PyroSelector();
-		server = selector.listen(new InetSocketAddress(host, port), NEW_CONNECTIONS_QUEUE_SIZE);
-		setupListeners();
-	}
-	
-	public SocketServer(InetSocketAddress end, SocketServerListener listener) throws Throwable
-	{
-		this.socketListener = listener;
-		PyroSelector selector = new PyroSelector();
-		server = selector.listen(end, NEW_CONNECTIONS_QUEUE_SIZE);
+		server = selector.listen(acceptExternalConnections, port, NEW_CONNECTIONS_QUEUE_SIZE);
 		setupListeners();
 	}
 	

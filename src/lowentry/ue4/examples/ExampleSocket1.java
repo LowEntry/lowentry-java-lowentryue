@@ -103,7 +103,7 @@ public class ExampleSocket1
 			}
 		};
 		
-		SocketServer server = new SocketServer("localhost", 7780, listener); // remove "localhost" (so it becomes new SocketServer(7780, listener)) if you want to accept external connections
+		SocketServer server = new SocketServer(false, 7780, listener); // change the boolean to true if you want to accept external connections (so it becomes new SocketServer(true, 7780, listener))
 		System.out.println("Listening: " + server);
 		
 		while(true)

@@ -115,10 +115,10 @@ public class ExampleSocket5
 			}
 		};
 		
-		SocketServer server = new SocketServer("localhost", 7780, listener); // remove "localhost" (so it becomes new SocketServer(7780, listener)) if you want to accept external connections
+		SocketServer server = new SocketServer(false, 7780, listener);
 		System.out.println("Listening: " + server);
 		
-		while(true) // this is the main loop by the way, this keeps your application/server running
+		while(true)
 		{
 			server.listen();
 		}
