@@ -3,10 +3,12 @@ package lowentry.ue4.library;
 
 import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.PrintStream;
 import java.lang.reflect.Array;
 import java.net.URL;
+import java.net.URLConnection;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.ArrayList;
@@ -2824,11 +2826,53 @@ public class LowEntry
 	{
 		try
 		{
-			URL whatismyip = new URL("http://checkip.amazonaws.com");
-			BufferedReader in = new BufferedReader(new InputStreamReader(whatismyip.openStream()));
-			return in.readLine();
+			URLConnection connection = new URL("http://checkip.amazonaws.com").openConnection();
+			InputStream in = connection.getInputStream();
+			InputStreamReader isr = null;
+			BufferedReader br = null;
+			try
+			{
+				isr = new InputStreamReader(in);
+				br = new BufferedReader(isr);
+				return br.readLine();
+			}
+			finally
+			{
+				try
+				{
+					if(br != null)
+					{
+						br.close();
+					}
+				}
+				catch(Exception e)
+				{
+				}
+				
+				try
+				{
+					if(isr != null)
+					{
+						isr.close();
+					}
+				}
+				catch(Exception e)
+				{
+				}
+				
+				try
+				{
+					if(in != null)
+					{
+						in.close();
+					}
+				}
+				catch(Exception e)
+				{
+				}
+			}
 		}
-		catch(Throwable e)
+		catch(Exception e)
 		{
 			return null;
 		}
