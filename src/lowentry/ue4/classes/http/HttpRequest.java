@@ -15,9 +15,10 @@ public class HttpRequest
 	protected String						method;
 	protected String						path;
 	protected byte[]						content;
-	protected final HashMap<String,String>	headers			= new HashMap<String,String>();
-	protected final HashMap<String,String>	getVariables	= new HashMap<String,String>();
-	protected final HashMap<String,String>	postVariables	= new HashMap<String,String>();
+	protected final HashMap<String,String>	headers				= new HashMap<String,String>();
+	protected final HashMap<String,String>	getVariables		= new HashMap<String,String>();
+	protected final HashMap<String,String>	postVariables		= new HashMap<String,String>();
+	protected final HashMap<String,String>	requestVariables	= new HashMap<String,String>();
 	
 	
 	public HttpRequest(boolean secure)
@@ -118,6 +119,15 @@ public class HttpRequest
 		catch(Throwable e)
 		{
 		}
+	}
+	
+	/**
+	 * Sets the REQUEST variables to GET and POST.
+	 */
+	protected void internal_setRequest()
+	{
+		requestVariables.putAll(postVariables);
+		requestVariables.putAll(getVariables);
 	}
 	
 	
@@ -295,6 +305,18 @@ public class HttpRequest
 		return postVariables.get(name);
 	}
 	
+	/**
+	 * Returns the value of the given REQUEST variable, returns null if the variable wasn't sent.<br>
+	 * <br>
+	 * The REQUEST variable will contain the GET value if it is set, otherwise it will contain the POST variable if set.<br>
+	 * <br>
+	 * REQUEST variable names are case sensitive.
+	 */
+	public String REQUEST(String name)
+	{
+		return requestVariables.get(name);
+	}
+	
 	
 	/**
 	 * Returns the headers.
@@ -318,5 +340,17 @@ public class HttpRequest
 	public HashMap<String,String> POST()
 	{
 		return postVariables;
+	}
+	
+	/**
+	 * Returns the sent REQUEST variables.<br>
+	 * <br>
+	 * The REQUEST variables will contain the GET and POST variables.<br>
+	 * <br>
+	 * For duplicate GET and POST variable names the value of the GET variable will be used.
+	 */
+	public HashMap<String,String> REQUEST()
+	{
+		return requestVariables;
 	}
 }

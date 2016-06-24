@@ -291,6 +291,7 @@ public class HttpClient
 		}
 		
 		
+		request.internal_setRequest();
 		server.internal_listenerReceivedRequest(this, request, new HttpResponse(this, request));
 		request = null;
 	}
