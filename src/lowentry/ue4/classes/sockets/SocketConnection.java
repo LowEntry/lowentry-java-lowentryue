@@ -543,7 +543,7 @@ public class SocketConnection
 	
 	
 	/**
-	 * Returns the local socket address (host and port).
+	 * Returns the local socket address (host and port), can return null.
 	 */
 	public InetSocketAddress getLocalAddress()
 	{
@@ -555,7 +555,7 @@ public class SocketConnection
 	}
 	
 	/**
-	 * Returns the remote socket address (host and port).
+	 * Returns the remote socket address (host and port), can return null.
 	 */
 	public InetSocketAddress getRemoteAddress()
 	{

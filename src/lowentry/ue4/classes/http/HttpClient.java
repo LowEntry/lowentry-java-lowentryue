@@ -326,7 +326,7 @@ public class HttpClient
 	
 	
 	/**
-	 * Returns the local socket address (host and port).
+	 * Returns the local socket address (host and port), can return null.
 	 */
 	public InetSocketAddress getLocalAddress()
 	{
@@ -334,7 +334,7 @@ public class HttpClient
 	}
 	
 	/**
-	 * Returns the remote socket address (host and port).
+	 * Returns the remote socket address (host and port), can return null.
 	 */
 	public InetSocketAddress getRemoteAddress()
 	{
@@ -342,11 +342,24 @@ public class HttpClient
 	}
 	
 	/**
-	 * Returns the IP.
+	 * Returns the IP, can return null.
 	 */
 	public InetAddress getIp()
 	{
 		return client.getInetAddress();
+	}
+	
+	/**
+	 * Returns the IP as a String, can return null.
+	 */
+	public String getIpString()
+	{
+		InetAddress ip  = getIp();
+		if(ip == null)
+		{
+			return null;
+		}
+		return ip.getHostAddress();
 	}
 	
 	

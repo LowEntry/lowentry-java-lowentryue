@@ -281,7 +281,7 @@ public class ThreadedSocketConnection
 	
 	
 	/**
-	 * Returns the local socket address (host and port).
+	 * Returns the local socket address (host and port), can return null.
 	 */
 	public InetSocketAddress getLocalAddress()
 	{
@@ -294,7 +294,7 @@ public class ThreadedSocketConnection
 	}
 	
 	/**
-	 * Returns the remote socket address (host and port).
+	 * Returns the remote socket address (host and port), can return null.
 	 */
 	public InetSocketAddress getRemoteAddress()
 	{
