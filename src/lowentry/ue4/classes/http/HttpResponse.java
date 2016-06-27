@@ -250,6 +250,8 @@ public class HttpResponse
 		buffer.append(HttpServer.internal_getServerTime());
 		buffer.append("\r\n");
 		
+		buffer.append("connection:close\r\n");
+		
 		buffer.append("\r\n");
 		
 		byte[] header = LowEntry.stringToBytesLatin1(buffer.toString());
@@ -272,7 +274,7 @@ public class HttpResponse
 		if(client.isConnected())
 		{
 			client.send(toBytes());
-			client.disconnect();
+			//client.disconnect(); // should be called by the client now, caused by connection:close
 		}
 	}
 }
