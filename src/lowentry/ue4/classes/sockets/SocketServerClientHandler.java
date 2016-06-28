@@ -371,6 +371,8 @@ public class SocketServerClientHandler implements PyroClientListener
 							}
 							
 							websocket.receivingStage = WebsocketReceivingStage.RECEIVE_LENGTH_1;
+							
+							continue;
 						}
 					}// get opcode <<
 					
@@ -378,11 +380,6 @@ public class SocketServerClientHandler implements PyroClientListener
 						{// 1 byte >>
 							if(websocket.receivingStage == WebsocketReceivingStage.RECEIVE_LENGTH_1)
 							{
-								if(!data.hasRemaining())
-								{
-									return;
-								}
-								
 								byte b = data.get();
 								
 								websocket.containsMask = LowEntry.isBitSet(b, 8);
@@ -406,17 +403,14 @@ public class SocketServerClientHandler implements PyroClientListener
 									websocket.payloadRemainingByteCount = size;
 									websocket.receivingStage = WebsocketReceivingStage.RECEIVE_MASK;
 								}
+								
+								continue;
 							}
 						}// 1 byte <<
 						
 						{// 2 bytes >>
 							if(websocket.receivingStage == WebsocketReceivingStage.RECEIVE_LENGTH_2)
 							{
-								if(!data.hasRemaining())
-								{
-									return;
-								}
-								
 								if((websocket.sizePacketIndex == 0) && (data.remaining() >= 2))
 								{
 									data.get(websocket.sizePacket, 0, 2);
@@ -437,17 +431,14 @@ public class SocketServerClientHandler implements PyroClientListener
 								websocket.payloadRemainingByteCount = LowEntry.bytesToLong(websocket.sizePacket, 0, 2);
 								websocket.sizePacketIndex = 0;
 								websocket.receivingStage = WebsocketReceivingStage.RECEIVE_MASK;
+								
+								continue;
 							}
 						}// 2 bytes <<
 						
 						{// 8 bytes >>
 							if(websocket.receivingStage == WebsocketReceivingStage.RECEIVE_LENGTH_8)
 							{
-								if(!data.hasRemaining())
-								{
-									return;
-								}
-								
 								if((websocket.sizePacketIndex == 0) && (data.remaining() >= 8))
 								{
 									data.get(websocket.sizePacket, 0, 8);
@@ -468,6 +459,8 @@ public class SocketServerClientHandler implements PyroClientListener
 								websocket.payloadRemainingByteCount = LowEntry.bytesToLong(websocket.sizePacket, 0, 8);
 								websocket.sizePacketIndex = 0;
 								websocket.receivingStage = WebsocketReceivingStage.RECEIVE_MASK;
+								
+								continue;
 							}
 						}// 8 bytes <<
 					}// get size <<
@@ -481,11 +474,6 @@ public class SocketServerClientHandler implements PyroClientListener
 							}
 							else
 							{
-								if(!data.hasRemaining())
-								{
-									return;
-								}
-								
 								if((websocket.maskIndex == 0) && (data.remaining() >= 4))
 								{
 									data.get(websocket.mask, 0, 4);
@@ -506,17 +494,14 @@ public class SocketServerClientHandler implements PyroClientListener
 								websocket.maskIndex = 0;
 								websocket.receivingStage = WebsocketReceivingStage.RECEIVE_PAYLOAD;
 							}
+							
+							continue;
 						}
 					}// get mask <<
 					
 					{// get payload >>
 						if(websocket.receivingStage == WebsocketReceivingStage.RECEIVE_PAYLOAD)
 						{
-							if(!data.hasRemaining())
-							{
-								return;
-							}
-							
 							{// data >>
 								if(websocket.receivingType == WebsocketPacketType.DATA)
 								{
@@ -554,6 +539,8 @@ public class SocketServerClientHandler implements PyroClientListener
 										}
 										break;
 									}
+									
+									continue;
 								}
 							}// data <<
 							
@@ -614,6 +601,8 @@ public class SocketServerClientHandler implements PyroClientListener
 										websocket.maskIndex = 0;
 										websocket.receivingStage = WebsocketReceivingStage.RECEIVE_OPCODE;
 									}
+									
+									continue;
 								}
 							}// ping <<
 							
@@ -629,8 +618,12 @@ public class SocketServerClientHandler implements PyroClientListener
 									{
 										websocket.receivingStage = WebsocketReceivingStage.RECEIVE_OPCODE;
 									}
+									
+									continue;
 								}
 							}// pong and everything else <<
+							
+							continue;
 						}
 					}// get payload <<
 				}
