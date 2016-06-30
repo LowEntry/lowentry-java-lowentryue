@@ -11,11 +11,15 @@ import java.net.URL;
 import java.net.URLConnection;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
+import java.text.DateFormat;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Collection;
+import java.util.Date;
 import java.util.Iterator;
 import java.util.Map.Entry;
+import java.util.TimeZone;
 
 import javax.xml.bind.DatatypeConverter;
 
@@ -42,14 +46,16 @@ import lowentry.ue4.libs.jackson.databind.SerializationFeature;
 
 public class LowEntry
 {
-	public static final SecureRandom	SECURE_RANDOM		= new SecureRandom();
+	public static final SecureRandom			SECURE_RANDOM		= new SecureRandom();
 	
-	public static final ObjectReader	JSON_READER;
-	public static final ObjectWriter	JSON_WRITER_PERFORMANCE;
-	public static final ObjectWriter	JSON_WRITER_READABILITY;
+	public static final ObjectReader			JSON_READER;
+	public static final ObjectWriter			JSON_WRITER_PERFORMANCE;
+	public static final ObjectWriter			JSON_WRITER_READABILITY;
 	
-	public static byte					BOOLEAN_TRUE_BYTE	= 0x01;
-	public static byte					BOOLEAN_FALSE_BYTE	= 0x00;
+	public static byte							BOOLEAN_TRUE_BYTE	= 0x01;
+	public static byte							BOOLEAN_FALSE_BYTE	= 0x00;
+	
+	public static final ThreadLocal<DateFormat>	dateformatIso8601;
 	
 	
 	static
@@ -68,6 +74,18 @@ public class LowEntry
 		
 		mapper.configure(SerializationFeature.INDENT_OUTPUT, true);
 		JSON_WRITER_READABILITY = mapper.writer();
+		
+		
+		dateformatIso8601 = new ThreadLocal<DateFormat>()
+		{
+			@Override
+			protected DateFormat initialValue()
+			{
+				DateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm.ss.SSS'Z'");
+				dateFormat.setTimeZone(TimeZone.getTimeZone("UTC"));
+				return dateFormat;
+			}
+		};
 	}
 	
 	
@@ -2876,5 +2894,22 @@ public class LowEntry
 		{
 			return null;
 		}
+	}
+	
+	
+	/**
+	 * Converts the given date into a date string in ISO-8601.
+	 */
+	public static String getDateStringIso(Date date)
+	{
+		return dateformatIso8601.get().format(date);
+	}
+	
+	/**
+	 * Converts the given time in milliseconds into a date string in ISO-8601.
+	 */
+	public static String getDateStringIso(long time)
+	{
+		return dateformatIso8601.get().format(new Date(time));
 	}
 }
