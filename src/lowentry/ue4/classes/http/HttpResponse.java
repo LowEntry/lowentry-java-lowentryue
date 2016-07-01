@@ -15,11 +15,9 @@ public class HttpResponse
 	protected final HttpClient				client;
 	protected final HttpRequest				request;
 	
-	protected final Object					responseCodeSynchonizer	= new Object();
-	
-	protected int							responseCode			= 200;
-	protected final HashMap<String,String>	headers					= new HashMap<String,String>();
-	protected final ByteArrayOutputStream	content					= new ByteArrayOutputStream();
+	protected volatile int					responseCode	= 200;
+	protected final HashMap<String,String>	headers			= new HashMap<String,String>();
+	protected final ByteArrayOutputStream	content			= new ByteArrayOutputStream();
 	
 	
 	public HttpResponse(HttpClient client, HttpRequest request)
@@ -36,10 +34,7 @@ public class HttpResponse
 	 */
 	public int getReponseCode()
 	{
-		synchronized(responseCodeSynchonizer)
-		{
-			return responseCode;
-		}
+		return responseCode;
 	}
 	
 	/**
@@ -47,10 +42,7 @@ public class HttpResponse
 	 */
 	public void setResponseCode(int responseCode)
 	{
-		synchronized(responseCodeSynchonizer)
-		{
-			this.responseCode = responseCode;
-		}
+		this.responseCode = responseCode;
 	}
 	
 	
@@ -223,10 +215,7 @@ public class HttpResponse
 		StringBuilder buffer = new StringBuilder();
 		
 		buffer.append("HTTP/1.1 ");
-		synchronized(responseCodeSynchonizer)
-		{
-			buffer.append(responseCode);
-		}
+		buffer.append(responseCode);
 		buffer.append("\r\n");
 		
 		synchronized(headers)
