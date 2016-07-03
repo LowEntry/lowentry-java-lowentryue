@@ -41,7 +41,7 @@ public class ExampleSocket1
 					c.sendMessage(LowEntry.stringToBytesUtf8("another client disconnected!"));
 				}
 			}
-
+			
 			
 			@Override
 			public void receivedConnectionValidation(SocketServer server, SocketClient client)
@@ -102,6 +102,8 @@ public class ExampleSocket1
 				response.done(null);
 			}
 		};
+		
+		//SocketServer.setDebuggingEnabled(); // uncomment to enable debugging
 		
 		SocketServer server = new SocketServer(false, 7780, listener); // change the boolean to true if you want to accept external connections (so it becomes new SocketServer(true, 7780, listener))
 		System.out.println("Listening: " + server);

@@ -97,7 +97,7 @@ public class SocketClient
 	 */
 	public String getIpString()
 	{
-		InetAddress ip  = getIp();
+		InetAddress ip = getIp();
 		if(ip == null)
 		{
 			return null;
@@ -217,6 +217,11 @@ public class SocketClient
 		}
 		catch(PyroException e)
 		{
+			if(SocketServer.IS_DEBUGGING)
+			{
+				SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Can't send a message to a client:");
+				SocketServer.DEBUGGING_PRINTSTREAM.println(LowEntry.getStackTrace(e));
+			}
 		}
 	}
 	
@@ -287,6 +292,11 @@ public class SocketClient
 		}
 		catch(PyroException e)
 		{
+			if(SocketServer.IS_DEBUGGING)
+			{
+				SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Can't send a function call response to a client:");
+				SocketServer.DEBUGGING_PRINTSTREAM.println(LowEntry.getStackTrace(e));
+			}
 		}
 	}
 	
@@ -357,6 +367,11 @@ public class SocketClient
 		}
 		catch(PyroException e)
 		{
+			if(SocketServer.IS_DEBUGGING)
+			{
+				SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Can't send a latent function call response to a client:");
+				SocketServer.DEBUGGING_PRINTSTREAM.println(LowEntry.getStackTrace(e));
+			}
 		}
 	}
 	
@@ -420,6 +435,11 @@ public class SocketClient
 		}
 		catch(PyroException e)
 		{
+			if(SocketServer.IS_DEBUGGING)
+			{
+				SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Can't send a latent function call cancel to a client:");
+				SocketServer.DEBUGGING_PRINTSTREAM.println(LowEntry.getStackTrace(e));
+			}
 		}
 	}
 	
@@ -483,6 +503,11 @@ public class SocketClient
 		}
 		catch(PyroException e)
 		{
+			if(SocketServer.IS_DEBUGGING)
+			{
+				SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Can't send a connection validation response to a client:");
+				SocketServer.DEBUGGING_PRINTSTREAM.println(LowEntry.getStackTrace(e));
+			}
 		}
 	}
 	
@@ -583,6 +608,11 @@ public class SocketClient
 			}
 			catch(PyroException e)
 			{
+				if(SocketServer.IS_DEBUGGING)
+				{
+					SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Can't send FIN + CLSOE to a client (websocket):");
+					SocketServer.DEBUGGING_PRINTSTREAM.println(LowEntry.getStackTrace(e));
+				}
 			}
 		}
 	}

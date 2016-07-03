@@ -87,11 +87,19 @@ public class SocketServerClientHandler implements PyroClientListener
 	@Override
 	public void unconnectableClient(final PyroClient client)
 	{
+		if(SocketServer.IS_DEBUGGING)
+		{
+			SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client was unconnectable");
+		}
 	}
 	
 	@Override
 	public void connectedClient(final PyroClient client)
 	{
+		if(SocketServer.IS_DEBUGGING)
+		{
+			SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client has connected");
+		}
 		synchronized(socketServer.clients)
 		{
 			socketServer.clients.add(socketClient);
@@ -103,11 +111,20 @@ public class SocketServerClientHandler implements PyroClientListener
 	@Override
 	public void droppedClient(final PyroClient client, final IOException cause)
 	{
+		if(SocketServer.IS_DEBUGGING)
+		{
+			SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client was dropped:");
+			SocketServer.DEBUGGING_PRINTSTREAM.println(LowEntry.getStackTrace(cause));
+		}
 		hasDisconnected();
 	}
 	@Override
 	public void disconnectedClient(final PyroClient client)
 	{
+		if(SocketServer.IS_DEBUGGING)
+		{
+			SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client was disconnected");
+		}
 		hasDisconnected();
 	}
 	public void hasDisconnected()
@@ -195,9 +212,13 @@ public class SocketServerClientHandler implements PyroClientListener
 		byte b4 = receivedIntegerBuffer.get();
 		receivedIntegerBuffer.clear();
 		int value = (((b1 & 0xFF) & ~(1 << 7)) << 24) | ((b2 & 0xFF) << 16) | ((b3 & 0xFF) << 8) | (b4 & 0xFF);
-		if(value <= 127)
+		if(value < 128)
 		{
 			// should not be possible
+			if(SocketServer.IS_DEBUGGING)
+			{
+				SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client returned an invalid uint, uints of 4 bytes can't be below 128, uint value: " + value);
+			}
 			disconnect();
 			return -1;
 		}
@@ -223,6 +244,10 @@ public class SocketServerClientHandler implements PyroClientListener
 					if(handshakingPacket.size() > 8192) // 8 KB
 					{
 						// handshake packet too big
+						if(SocketServer.IS_DEBUGGING)
+						{
+							SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client has sent a handshake that is too big, handshakes can't be over 8192 bytes");
+						}
 						disconnect();
 						return;
 					}
@@ -284,10 +309,19 @@ public class SocketServerClientHandler implements PyroClientListener
 				handshakingPacket = null;
 				socketServer.handshakingClientHandlers.remove(this);
 				
+				if(SocketServer.IS_DEBUGGING)
+				{
+					SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client has completed the handshake: " + LowEntry.toJsonString(header));
+				}
+				
 				int websocketKeyStartIndex = header.toLowerCase(Locale.ENGLISH).indexOf(WEBSOCKET_KEY_STRING);
 				if(websocketKeyStartIndex >= 0)
 				{
 					// websocket
+					if(SocketServer.IS_DEBUGGING)
+					{
+						SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client is a websocket");
+					}
 					
 					String key;
 					
@@ -314,6 +348,11 @@ public class SocketServerClientHandler implements PyroClientListener
 						catch(PyroException e)
 						{
 							// failed to write
+							if(SocketServer.IS_DEBUGGING)
+							{
+								SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Can't send data to a client:");
+								SocketServer.DEBUGGING_PRINTSTREAM.println(LowEntry.getStackTrace(e));
+							}
 							disconnect();
 							return;
 						}
@@ -325,6 +364,10 @@ public class SocketServerClientHandler implements PyroClientListener
 				else
 				{
 					// regular socket
+					if(SocketServer.IS_DEBUGGING)
+					{
+						SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client is a regular socket");
+					}
 					socketClient.onHandshakeCompleted(false);
 				}
 				
@@ -352,6 +395,10 @@ public class SocketServerClientHandler implements PyroClientListener
 							if(opcode == 8)
 							{
 								// CLOSE received
+								if(SocketServer.IS_DEBUGGING)
+								{
+									SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client has sent CLOSE (websocket)");
+								}
 								disconnect();
 								return;
 							}
@@ -571,6 +618,10 @@ public class SocketServerClientHandler implements PyroClientListener
 										if(websocket.pingPacket.size() > 8192) // 8 KB
 										{
 											// ping packet too big
+											if(SocketServer.IS_DEBUGGING)
+											{
+												SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client has sent a ping that is too big (websocket), pings can't be over 8192 bytes");
+											}
 											disconnect();
 											return;
 										}
@@ -593,6 +644,11 @@ public class SocketServerClientHandler implements PyroClientListener
 										catch(PyroException e)
 										{
 											// failed to write
+											if(SocketServer.IS_DEBUGGING)
+											{
+												SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Can't send data to a client:");
+												SocketServer.DEBUGGING_PRINTSTREAM.println(LowEntry.getStackTrace(e));
+											}
 											disconnect();
 											return;
 										}
@@ -669,6 +725,10 @@ public class SocketServerClientHandler implements PyroClientListener
 						else
 						{
 							// received invalid type
+							if(SocketServer.IS_DEBUGGING)
+							{
+								SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client received an invalid packet type, receiving stage: RECEIVE_TYPE, packet type: " + receivingType);
+							}
 							disconnect();
 							return;
 						}
@@ -737,8 +797,24 @@ public class SocketServerClientHandler implements PyroClientListener
 						{
 							startReceiving = socketListener.startReceivingLatentFunctionCall(socketServer, socketClient, receivingPacketSize);
 						}
-						if(!startReceiving) // received invalid type or it got declined
+						else
 						{
+							// received invalid type
+							if(SocketServer.IS_DEBUGGING)
+							{
+								SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client received an invalid packet type, receiving stage: RECEIVE_PACKET_SIZE, packet type: " + receivingType);
+							}
+							disconnect();
+							return;
+						}
+						
+						if(!startReceiving)
+						{
+							// it got declined
+							if(SocketServer.IS_DEBUGGING)
+							{
+								SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Declined a client packet, packet type: " + receivingType + ", packet size: " + receivingPacketSize + " bytes");
+							}
 							disconnect();
 							return;
 						}
@@ -788,6 +864,10 @@ public class SocketServerClientHandler implements PyroClientListener
 							else
 							{
 								// received invalid type
+								if(SocketServer.IS_DEBUGGING)
+								{
+									SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client received an invalid packet type, receiving stage: RECEIVE_PACKET, packet type: " + receivingType);
+								}
 								disconnect();
 								return;
 							}

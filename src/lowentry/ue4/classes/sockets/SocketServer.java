@@ -2,6 +2,7 @@ package lowentry.ue4.classes.sockets;
 
 
 import java.io.IOException;
+import java.io.PrintStream;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.Iterator;
@@ -10,6 +11,7 @@ import java.util.List;
 import java.util.function.Consumer;
 
 import lowentry.ue4.classes.internal.CachedTime;
+import lowentry.ue4.library.LowEntry;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroClient;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroSelector;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroServer;
@@ -18,6 +20,10 @@ import lowentry.ue4.libs.pyronet.jawnae.pyronet.events.PyroServerListener;
 
 public class SocketServer implements Iterable<SocketClient>
 {
+	public static boolean										IS_DEBUGGING							= false;
+	public static PrintStream									DEBUGGING_PRINTSTREAM					= System.out;
+	
+	
 	private static final int									NEW_CONNECTIONS_QUEUE_SIZE				= 500;
 	
 	
@@ -30,6 +36,28 @@ public class SocketServer implements Iterable<SocketClient>
 	protected final LinkedHashSet<SocketServerClientHandler>	handshakingClientHandlers				= new LinkedHashSet<SocketServerClientHandler>();
 	
 	protected final ByteBuffer									clientDataBuffer						= ByteBuffer.allocateDirect(PyroSelector.BUFFER_SIZE);
+	
+	
+	/**
+	 * Causes debug messages to be printed.<br>
+	 * <br>
+	 * Only call this function if you have not yet created any SocketServers, and only call this function on the same thread you will create your SocketServers in, otherwise you might run into threading problems.
+	 */
+	public static void setDebuggingEnabled()
+	{
+		SocketServer.IS_DEBUGGING = true;
+	}
+	
+	/**
+	 * Causes debug messages to be printed to the given PrintStream.<br>
+	 * <br>
+	 * Only call this function if you have not yet created any SocketServers, and only call this function on the same thread you will create your SocketServers in, otherwise you might run into threading problems.
+	 */
+	public static void setDebuggingEnabled(PrintStream printstream)
+	{
+		SocketServer.IS_DEBUGGING = true;
+		SocketServer.DEBUGGING_PRINTSTREAM = printstream;
+	}
 	
 	
 	public SocketServer(boolean acceptExternalConnections, int port, SocketServerListener listener) throws Throwable
@@ -51,10 +79,27 @@ public class SocketServer implements Iterable<SocketClient>
 				try
 				{
 					client.setKeepAlive(true);
+				}
+				catch(Throwable e)
+				{
+					if(SocketServer.IS_DEBUGGING)
+					{
+						SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Couldn't set the socket-keep-alive of a client to true:");
+						SocketServer.DEBUGGING_PRINTSTREAM.println(LowEntry.getStackTrace(e));
+					}
+				}
+				
+				try
+				{
 					client.setLinger(false, 0);
 				}
 				catch(Throwable e)
 				{
+					if(SocketServer.IS_DEBUGGING)
+					{
+						SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Couldn't set the socket-linger of a client to false:");
+						SocketServer.DEBUGGING_PRINTSTREAM.println(LowEntry.getStackTrace(e));
+					}
 				}
 				
 				SocketServer socketServer = SocketServer.this;
@@ -112,6 +157,11 @@ public class SocketServer implements Iterable<SocketClient>
 		}
 		catch(Throwable e)
 		{
+			if(SocketServer.IS_DEBUGGING)
+			{
+				SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Server listen caused an exception:");
+				SocketServer.DEBUGGING_PRINTSTREAM.println(LowEntry.getStackTrace(e));
+			}
 		}
 	}
 	
@@ -136,6 +186,10 @@ public class SocketServer implements Iterable<SocketClient>
 				// this is the oldest clientHandler
 				// if this didn't timeout, the others didn't either
 				return;
+			}
+			if(SocketServer.IS_DEBUGGING)
+			{
+				SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client was disconnected because the handshake took too long, maximum time for a handshake is 15 seconds");
 			}
 			iterator.remove();
 			clientHandler.disconnect();

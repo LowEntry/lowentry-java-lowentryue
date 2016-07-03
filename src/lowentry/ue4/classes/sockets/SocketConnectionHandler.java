@@ -67,7 +67,10 @@ public class SocketConnectionHandler implements PyroClientListener
 		{
 			connectingStage = ConnectingStage.CONNECTED;
 		}
-		
+	}
+	
+	public void callConnected()
+	{
 		if(!socketListenerCalledConnected)
 		{
 			socketListenerCalledConnected = true;

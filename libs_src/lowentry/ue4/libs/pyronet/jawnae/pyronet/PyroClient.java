@@ -12,6 +12,8 @@ import java.nio.channels.NotYetConnectedException;
 import java.nio.channels.SelectionKey;
 import java.nio.channels.SocketChannel;
 
+import lowentry.ue4.classes.sockets.SocketServer;
+import lowentry.ue4.library.LowEntry;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.events.PyroClientListener;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.traffic.ByteStream;
 
@@ -84,7 +86,7 @@ public class PyroClient
 		return (InetSocketAddress) s.getRemoteSocketAddress();
 	}
 	
-
+	
 	
 	/**
 	 * Returns the ip address
@@ -474,6 +476,12 @@ public class PyroClient
 			});
 			
 			return;
+		}
+		
+		if(SocketServer.IS_DEBUGGING && (cause instanceof Throwable))
+		{
+			SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client received a connection error:");
+			SocketServer.DEBUGGING_PRINTSTREAM.println(LowEntry.getStackTrace((Throwable) cause));
 		}
 		
 		if(cause instanceof ConnectException)

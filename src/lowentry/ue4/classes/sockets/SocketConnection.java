@@ -147,6 +147,11 @@ public class SocketConnection
 			connection.setLinger(false, 0);
 			
 			connection.write(ByteBuffer.wrap(new byte[]{13, 10, 13, 10})); // \r\n\r\n
+			
+			if(isConnected())
+			{
+				listener.callConnected();
+			}
 		}
 		catch(Throwable e)
 		{
