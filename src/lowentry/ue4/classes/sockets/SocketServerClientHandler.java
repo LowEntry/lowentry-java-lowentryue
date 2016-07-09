@@ -217,7 +217,7 @@ public class SocketServerClientHandler implements PyroClientListener
 			// should not be possible
 			if(SocketServer.IS_DEBUGGING)
 			{
-				SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client returned an invalid uint, uints of 4 bytes can't be below 128, uint value: " + value);
+				SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client has sent an invalid uint, uints of 4 bytes can't be below 128, uint value: " + value);
 			}
 			disconnect();
 			return -1;
