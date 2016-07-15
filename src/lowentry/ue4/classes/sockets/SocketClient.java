@@ -610,7 +610,7 @@ public class SocketClient
 			{
 				if(SocketServer.IS_DEBUGGING)
 				{
-					SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Can't send FIN + CLSOE to a client (websocket):");
+					SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Can't send FIN + CLOSE to a client (websocket):");
 					SocketServer.DEBUGGING_PRINTSTREAM.println(LowEntry.getStackTrace(e));
 				}
 			}
