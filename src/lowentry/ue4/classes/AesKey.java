@@ -3,13 +3,15 @@ package lowentry.ue4.classes;
 
 public class AesKey
 {
-	public final int		length;
-	public final byte[][]	subkeys;
+	public final int		rounds;
+	public final int[][]	encryptionW;
+	public final int[][]	decryptionW;
 	
 	
-	public AesKey(int length, byte[][] subkeys)
+	public AesKey(int rounds, int[][] encryptionW, int[][] decryptionW)
 	{
-		this.length = length;
-		this.subkeys = subkeys;
+		this.rounds = rounds;
+		this.encryptionW = encryptionW;
+		this.decryptionW = decryptionW;
 	}
 }

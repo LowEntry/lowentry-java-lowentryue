@@ -2311,12 +2311,9 @@ public class LowEntry
 	 * <br>
 	 * This is a tradeoff for CPU vs RAM.<br>
 	 * <br>
-	 * Encrypting and decrypting with an AesKey will be 5% to 100% faster, depending on the side of the data to encrypt or decrypt.
-	 * Doing small data encrypts and decrypts (under 16 bytes) give AesKeys the maximum performance increasement.
-	 * Doing big data encrypts and decrypts (64+ bytes) with AesKeys yields almost no performance improvement.<br>
-	 * <br>
-	 * AesKeys use around 5-20 times as much memory as the key bytes do, with the exact formula being:<br>
-	 * byte count of AesKey = (key.length * 4) + 116
+	 * Encrypting and decrypting with an AesKey will be 5% to 300% faster, depending on the side of the data to encrypt or decrypt.<br>
+	 * Doing small data encrypts and decrypts (under 128 bytes) with AesKeys get the maximum performance increasement, and it is highly recommended to use AesKeys then.<br>
+	 * Doing big data encrypts and decrypts (1024+ bytes) with AesKeys yields almost no performance increasement, and it is not recommended to spend memory on storing AesKeys then.
 	 */
 	public static AesKey createAesKey(byte[] key)
 	{
