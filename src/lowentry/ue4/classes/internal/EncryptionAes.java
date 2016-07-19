@@ -5,7 +5,6 @@ import java.util.Arrays;
 import java.util.Random;
 
 import lowentry.ue4.classes.AesKey;
-import lowentry.ue4.classes.internal.aes.AESFastEngine;
 
 
 /**
@@ -203,7 +202,7 @@ public class EncryptionAes
 			System.arraycopy(hash, 0, bloc, 0, HASH_LENGTH);
 		}
 		
-		AESFastEngine engine = new AESFastEngine(key);
+		EncryptionAesFastEngine engine = new EncryptionAesFastEngine(key);
 		engine.loadIv(expandIv(iv));
 		
 		int i;
@@ -253,7 +252,7 @@ public class EncryptionAes
 		byte[] tmp = new byte[in.length - IV_LENGTH];
 		byte[] bloc = new byte[16];
 		
-		AESFastEngine engine = new AESFastEngine(key);
+		EncryptionAesFastEngine engine = new EncryptionAesFastEngine(key);
 		engine.loadIv(expandIv(in));
 		
 		int i;
@@ -298,11 +297,11 @@ public class EncryptionAes
 	
 	public static AesKey createKey(final byte[] key)
 	{
-		return AESFastEngine.generateAesKey(fixKey(key));
+		return EncryptionAesFastEngine.generateAesKey(fixKey(key));
 	}
 	public static AesKey createKey(final byte[] key, boolean forEncryption, boolean forDecryption)
 	{
-		return AESFastEngine.generateAesKey(fixKey(key), forEncryption, forDecryption);
+		return EncryptionAesFastEngine.generateAesKey(fixKey(key), forEncryption, forDecryption);
 	}
 	
 	
