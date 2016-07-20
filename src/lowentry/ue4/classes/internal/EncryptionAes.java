@@ -303,7 +303,7 @@ public class EncryptionAes
 	}
 	
 	
-	private static byte[] encrypt(final byte[] in, final AesKey1D key, final boolean addValidationHash)
+	private static byte[] encrypt1D(final byte[] in, final AesKey1D key, final boolean addValidationHash)
 	{
 		if((in == null) || (key == null) || (key.rounds <= 0) || (key.encryptionW == null))
 		{
@@ -361,7 +361,7 @@ public class EncryptionAes
 		return tmp;
 	}
 	
-	private static byte[] decrypt(final byte[] in, final AesKey1D key, final boolean addedValidationHash)
+	private static byte[] decrypt1D(final byte[] in, final AesKey1D key, final boolean addedValidationHash)
 	{
 		if((in == null) || (key == null) || (key.rounds <= 0) || (key.decryptionW == null))
 		{
@@ -427,17 +427,17 @@ public class EncryptionAes
 		return EncryptionAesFastEngine.generateAesKey(fixKey(key));
 	}
 	
-	private static AesKey createKey(final byte[] key, final boolean forEncryption, final boolean forDecryption)
+	private static AesKey createKeyCustom(final byte[] key, final boolean forEncryption, final boolean forDecryption)
 	{
-		return EncryptionAesFastEngine.generateAesKey(fixKey(key), forEncryption, forDecryption);
+		return EncryptionAesFastEngine.generateAesKeyCustom(fixKey(key), forEncryption, forDecryption);
 	}
-	private static AesKey1D createKey1D(final byte[] key, final boolean forEncryption, final boolean forDecryption)
+	private static AesKey1D createKey1DCustom(final byte[] key, final boolean forEncryption, final boolean forDecryption)
 	{
-		return EncryptionAesFastEngine1D.generateAesKey(fixKey(key), forEncryption, forDecryption);
+		return EncryptionAesFastEngine1D.generateAesKeyCustom(fixKey(key), forEncryption, forDecryption);
 	}
 	
 	
-	public static byte[] encrypt(final byte[] data, final byte[] key, final boolean addValidationHash)
+	public static byte[] encryptBytes(final byte[] data, final byte[] key, final boolean addValidationHash)
 	{
 		if(data == null)
 		{
@@ -445,14 +445,14 @@ public class EncryptionAes
 		}
 		if(data.length <= 2400)
 		{
-			return encrypt(data, createKey1D(key, true, false), addValidationHash);
+			return encrypt1D(data, createKey1DCustom(key, true, false), addValidationHash);
 		}
 		else
 		{
-			return encrypt(data, createKey(key, true, false), addValidationHash);
+			return encrypt(data, createKeyCustom(key, true, false), addValidationHash);
 		}
 	}
-	public static byte[] decrypt(final byte[] data, final byte[] key, final boolean addedValidationHash)
+	public static byte[] decryptBytes(final byte[] data, final byte[] key, final boolean addedValidationHash)
 	{
 		if(data == null)
 		{
@@ -460,11 +460,11 @@ public class EncryptionAes
 		}
 		if(data.length <= 650)
 		{
-			return decrypt(data, createKey1D(key, false, true), addedValidationHash);
+			return decrypt1D(data, createKey1DCustom(key, false, true), addedValidationHash);
 		}
 		else
 		{
-			return decrypt(data, createKey(key, false, true), addedValidationHash);
+			return decrypt(data, createKeyCustom(key, false, true), addedValidationHash);
 		}
 	}
 }

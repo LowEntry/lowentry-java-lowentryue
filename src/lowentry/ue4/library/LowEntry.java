@@ -2271,7 +2271,7 @@ public class LowEntry
 	 */
 	public static byte[] encryptAes(byte[] data, byte[] key)
 	{
-		return EncryptionAes.encrypt(data, key, false);
+		return EncryptionAes.encryptBytes(data, key, false);
 	}
 	/**
 	 * Encrypts the given bytes with AES.<br>
@@ -2284,7 +2284,7 @@ public class LowEntry
 	 */
 	public static byte[] encryptAes(byte[] data, byte[] key, boolean addValidationHash)
 	{
-		return EncryptionAes.encrypt(data, key, addValidationHash);
+		return EncryptionAes.encryptBytes(data, key, addValidationHash);
 	}
 	
 	/**
@@ -2294,7 +2294,7 @@ public class LowEntry
 	 */
 	public static byte[] decryptAes(byte[] data, byte[] key)
 	{
-		return EncryptionAes.decrypt(data, key, false);
+		return EncryptionAes.decryptBytes(data, key, false);
 	}
 	/**
 	 * Decrypts the given bytes with AES.<br>
@@ -2303,7 +2303,7 @@ public class LowEntry
 	 */
 	public static byte[] decryptAes(byte[] data, byte[] key, boolean addedValidationHash)
 	{
-		return EncryptionAes.decrypt(data, key, addedValidationHash);
+		return EncryptionAes.decryptBytes(data, key, addedValidationHash);
 	}
 	
 	/**

@@ -23,9 +23,9 @@ public class EncryptionAesFastEngine1D
 	
 	public static AesKey1D generateAesKey(final byte[] key)
 	{
-		return generateAesKey(key, true, true);
+		return generateAesKeyCustom(key, true, true);
 	}
-	public static AesKey1D generateAesKey(final byte[] key, final boolean forEncryption, final boolean forDecryption)
+	public static AesKey1D generateAesKeyCustom(final byte[] key, final boolean forEncryption, final boolean forDecryption)
 	{
 		if(key == null)
 		{
