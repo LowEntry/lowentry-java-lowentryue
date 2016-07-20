@@ -2263,23 +2263,27 @@ public class LowEntry
 	/**
 	 * Encrypts the given bytes with AES, without a validation hash.<br>
 	 * <br>
+	 * AES-128 will be used if the given key is &lt;= 16 bytes (the given key will be converted to 16 bytes then).<br>
+	 * AES-192 will be used if the given key is &gt; 16 bytes and &lt;= 24 bytes (the given key will be converted to 24 bytes then).<br>
+	 * AES-256 will be used if the given key is &gt; 25 bytes (the given key will be converted to 32 bytes then).<br>
+	 * <br>
 	 * Mimics the UE4 blueprint.
 	 */
 	public static byte[] encryptAes(byte[] data, byte[] key)
 	{
-		return encryptAes(data, key, false);
+		return EncryptionAes.encrypt(data, key, false);
 	}
 	/**
 	 * Encrypts the given bytes with AES.<br>
+	 * <br>
+	 * AES-128 will be used if the given key is &lt;= 16 bytes (the given key will be converted to 16 bytes then).<br>
+	 * AES-192 will be used if the given key is &gt; 16 bytes and &lt;= 24 bytes (the given key will be converted to 24 bytes then).<br>
+	 * AES-256 will be used if the given key is &gt; 25 bytes (the given key will be converted to 32 bytes then).<br>
 	 * <br>
 	 * Mimics the UE4 blueprint.
 	 */
 	public static byte[] encryptAes(byte[] data, byte[] key, boolean addValidationHash)
 	{
-		if((data == null) || (key == null))
-		{
-			return new byte[0];
-		}
 		return EncryptionAes.encrypt(data, key, addValidationHash);
 	}
 	
@@ -2290,7 +2294,7 @@ public class LowEntry
 	 */
 	public static byte[] decryptAes(byte[] data, byte[] key)
 	{
-		return decryptAes(data, key, false);
+		return EncryptionAes.decrypt(data, key, false);
 	}
 	/**
 	 * Decrypts the given bytes with AES.<br>
@@ -2299,10 +2303,6 @@ public class LowEntry
 	 */
 	public static byte[] decryptAes(byte[] data, byte[] key, boolean addedValidationHash)
 	{
-		if((data == null) || (key == null))
-		{
-			return new byte[0];
-		}
 		return EncryptionAes.decrypt(data, key, addedValidationHash);
 	}
 	
@@ -2311,39 +2311,39 @@ public class LowEntry
 	 * <br>
 	 * This is a tradeoff for CPU vs RAM.<br>
 	 * <br>
-	 * Encrypting and decrypting with an AesKey will be 5% to 300% faster, depending on the side of the data to encrypt or decrypt.<br>
-	 * Doing small data encrypts and decrypts (under 128 bytes) with AesKeys get the maximum performance increasement, and it is highly recommended to use AesKeys then.<br>
-	 * Doing big data encrypts and decrypts (1024+ bytes) with AesKeys yields almost no performance increasement, and it is not recommended to spend memory on storing AesKeys then.
+	 * Encrypting and decrypting with an AesKey will be 10% to 50% faster, depending on the side of the data to encrypt or decrypt.<br>
+	 * Doing small data encrypts and decrypts (under 128 bytes) with AesKeys get the maximum performance increasement, and it is recommended to use AesKeys then.<br>
+	 * Doing big data encrypts and decrypts (1024+ bytes) with AesKeys yields almost no performance increasement, and it is not recommended to spend memory on storing AesKeys then.<br>
+	 * <br>
+	 * An AES-128 key will be created if the given key is &lt;= 16 bytes (the given key will be converted to 16 bytes then).<br>
+	 * An AES-192 key will be created if the given key is &gt; 16 bytes and &lt;= 24 bytes (the given key will be converted to 24 bytes then).<br>
+	 * An AES-256 key will be created if the given key is &gt; 25 bytes (the given key will be converted to 32 bytes then).<br>
 	 */
 	public static AesKey createAesKey(byte[] key)
 	{
-		if((key == null) || (key.length <= 0))
-		{
-			return null;
-		}
 		return EncryptionAes.createKey(key);
 	}
 	
 	/**
 	 * Encrypts the given bytes with AES, without a validation hash.<br>
 	 * <br>
-	 * Create an AES key with {@link #createAesKey(byte[] key)}
+	 * Create an AES key with {@link #createAesKey(byte[] key)}<br>
+	 * <br>
+	 * What AES it will use depends on the given key, see {@link #createAesKey(byte[] key)}.
 	 */
 	public static byte[] encryptAes(byte[] data, AesKey key)
 	{
-		return encryptAes(data, key, false);
+		return EncryptionAes.encrypt(data, key, false);
 	}
 	/**
 	 * Encrypts the given bytes with AES.<br>
 	 * <br>
-	 * Create an AES key with {@link #createAesKey(byte[] key)}
+	 * Create an AES key with {@link #createAesKey(byte[] key)}<br>
+	 * <br>
+	 * What AES it will use depends on the given key, see {@link #createAesKey(byte[] key)}.
 	 */
 	public static byte[] encryptAes(byte[] data, AesKey key, boolean addValidationHash)
 	{
-		if((data == null) || (key == null))
-		{
-			return new byte[0];
-		}
 		return EncryptionAes.encrypt(data, key, addValidationHash);
 	}
 	
@@ -2354,7 +2354,7 @@ public class LowEntry
 	 */
 	public static byte[] decryptAes(byte[] data, AesKey key)
 	{
-		return decryptAes(data, key, false);
+		return EncryptionAes.decrypt(data, key, false);
 	}
 	/**
 	 * Decrypts the given bytes with AES.<br>
@@ -2363,10 +2363,6 @@ public class LowEntry
 	 */
 	public static byte[] decryptAes(byte[] data, AesKey key, boolean addedValidationHash)
 	{
-		if((data == null) || (key == null))
-		{
-			return new byte[0];
-		}
 		return EncryptionAes.decrypt(data, key, addedValidationHash);
 	}
 	
