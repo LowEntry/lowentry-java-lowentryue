@@ -13,6 +13,34 @@ import lowentry.ue4.classes.AesKey;
  */
 public class EncryptionAesFastEngine_NonJava
 {
+	private final int		ROUNDS;
+	private final int[][]	EW;
+	private final int[][]	DW;
+	
+	public int				C0			= 0;
+	public int				C1			= 0;
+	public int				C2			= 0;
+	public int				C3			= 0;
+	
+	public int				C0store1	= 0;
+	public int				C1store1	= 0;
+	public int				C2store1	= 0;
+	public int				C3store1	= 0;
+	
+	public int				C0store2	= 0;
+	public int				C1store2	= 0;
+	public int				C2store2	= 0;
+	public int				C3store2	= 0;
+	
+	
+	public EncryptionAesFastEngine_NonJava(final AesKey key)
+	{
+		ROUNDS = key.rounds;
+		EW = key.encryptionW;
+		DW = key.decryptionW;
+	}
+	
+	
 	private static int s(final int a, final int b)
 	{
 		return (a >>> b);
@@ -220,23 +248,24 @@ public class EncryptionAesFastEngine_NonJava
 		}
 		else
 		{
-			int[][] dw;
 			if(!forEncryption)
 			{
-				dw = ew;
-				ew = null;
+				//int[][] dw = ew;
+				//ew = null;
 				
 				for(int j = 1; j < rounds; j++)
 				{
-					dw[j][0] = EncryptionAesFastEngineGeneral_NonJava.inv_mcol(dw[j][0]);
-					dw[j][1] = EncryptionAesFastEngineGeneral_NonJava.inv_mcol(dw[j][1]);
-					dw[j][2] = EncryptionAesFastEngineGeneral_NonJava.inv_mcol(dw[j][2]);
-					dw[j][3] = EncryptionAesFastEngineGeneral_NonJava.inv_mcol(dw[j][3]);
+					ew[j][0] = EncryptionAesFastEngineGeneral_NonJava.inv_mcol(ew[j][0]);
+					ew[j][1] = EncryptionAesFastEngineGeneral_NonJava.inv_mcol(ew[j][1]);
+					ew[j][2] = EncryptionAesFastEngineGeneral_NonJava.inv_mcol(ew[j][2]);
+					ew[j][3] = EncryptionAesFastEngineGeneral_NonJava.inv_mcol(ew[j][3]);
 				}
+				
+				return new AesKey(rounds, null, ew);
 			}
 			else
 			{
-				dw = new int[rounds + 1][4];
+				int[][] dw = new int[rounds + 1][4];
 				
 				//dw[0] = Arrays.copyOf(ew[0], 4);
 				dw[0][0] = ew[0][0];
@@ -256,37 +285,10 @@ public class EncryptionAesFastEngine_NonJava
 					dw[j][2] = EncryptionAesFastEngineGeneral_NonJava.inv_mcol(ew[j][2]);
 					dw[j][3] = EncryptionAesFastEngineGeneral_NonJava.inv_mcol(ew[j][3]);
 				}
+				
+				return new AesKey(rounds, ew, dw);
 			}
-			return new AesKey(rounds, ew, dw);
 		}
-	}
-	
-	
-	private final int		ROUNDS;
-	private final int[][]	EW;
-	private final int[][]	DW;
-	
-	public int				C0			= 0;
-	public int				C1			= 0;
-	public int				C2			= 0;
-	public int				C3			= 0;
-	
-	public int				C0store1	= 0;
-	public int				C1store1	= 0;
-	public int				C2store1	= 0;
-	public int				C3store1	= 0;
-	
-	public int				C0store2	= 0;
-	public int				C1store2	= 0;
-	public int				C2store2	= 0;
-	public int				C3store2	= 0;
-	
-	
-	public EncryptionAesFastEngine_NonJava(final AesKey key)
-	{
-		ROUNDS = key.rounds;
-		EW = key.encryptionW;
-		DW = key.decryptionW;
 	}
 	
 	

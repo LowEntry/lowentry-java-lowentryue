@@ -2280,6 +2280,8 @@ public class LowEntry
 	 * AES-192 will be used if the given key is &gt; 16 bytes and &lt;= 24 bytes (the given key will be converted to 24 bytes then).<br>
 	 * AES-256 will be used if the given key is &gt; 25 bytes (the given key will be converted to 32 bytes then).<br>
 	 * <br>
+	 * You can choose to add a hash to the encrypted data. With it, the decryption function can determine if the data was (probably) not modified.<br>
+	 * <br>
 	 * Mimics the UE4 blueprint.
 	 */
 	public static byte[] encryptAes(byte[] data, byte[] key, boolean addValidationHash)
@@ -2298,6 +2300,8 @@ public class LowEntry
 	}
 	/**
 	 * Decrypts the given bytes with AES.<br>
+	 * <br>
+	 * If (during encryption) you've added a hash to the data, you'll have to give pass true for 'addedValidationHash'.<br>
 	 * <br>
 	 * Mimics the UE4 blueprint.
 	 */
@@ -2340,7 +2344,9 @@ public class LowEntry
 	 * <br>
 	 * Create an AES key with {@link #createAesKey(byte[] key)}<br>
 	 * <br>
-	 * What AES it will use depends on the given key, see {@link #createAesKey(byte[] key)}.
+	 * What AES it will use depends on the given key, see {@link #createAesKey(byte[] key)}.<br>
+	 * <br>
+	 * You can choose to add a hash to the encrypted data. With it, the decryption function can determine if the data was (probably) not modified.
 	 */
 	public static byte[] encryptAes(byte[] data, AesKey key, boolean addValidationHash)
 	{
@@ -2359,7 +2365,9 @@ public class LowEntry
 	/**
 	 * Decrypts the given bytes with AES.<br>
 	 * <br>
-	 * Create an AES key with {@link #createAesKey(byte[] key)}
+	 * Create an AES key with {@link #createAesKey(byte[] key)}<br>
+	 * <br>
+	 * If (during encryption) you've added a hash to the data, you'll have to give pass true for 'addedValidationHash'.
 	 */
 	public static byte[] decryptAes(byte[] data, AesKey key, boolean addedValidationHash)
 	{

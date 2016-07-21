@@ -15,6 +15,34 @@ import lowentry.ue4.classes.AesKey1D;
  */
 public class EncryptionAesFastEngine1D_NonJava
 {
+	private final int	ROUNDS;
+	private final int[]	EW;
+	private final int[]	DW;
+	
+	public int			C0			= 0;
+	public int			C1			= 0;
+	public int			C2			= 0;
+	public int			C3			= 0;
+	
+	public int			C0store1	= 0;
+	public int			C1store1	= 0;
+	public int			C2store1	= 0;
+	public int			C3store1	= 0;
+	
+	public int			C0store2	= 0;
+	public int			C1store2	= 0;
+	public int			C2store2	= 0;
+	public int			C3store2	= 0;
+	
+	
+	public EncryptionAesFastEngine1D_NonJava(final AesKey1D key)
+	{
+		ROUNDS = key.rounds;
+		EW = key.encryptionW;
+		DW = key.decryptionW;
+	}
+	
+	
 	private static int s(final int a, final int b)
 	{
 		return (a >>> b);
@@ -226,20 +254,21 @@ public class EncryptionAesFastEngine1D_NonJava
 		}
 		else
 		{
-			int[] dw;
 			if(!forEncryption)
 			{
-				dw = ew;
-				ew = null;
+				//int[] dw = ew;
+				//ew = null;
 				
 				for(int i = 4; i < roundsx4; i++)
 				{
-					dw[i] = EncryptionAesFastEngineGeneral_NonJava.inv_mcol(dw[i]);
+					ew[i] = EncryptionAesFastEngineGeneral_NonJava.inv_mcol(ew[i]);
 				}
+				
+				return new AesKey1D(rounds, null, ew);
 			}
 			else
 			{
-				dw = new int[ew.length];
+				int[] dw = new int[ew.length];
 				
 				dw[0] = ew[0];
 				dw[1] = ew[1];
@@ -255,37 +284,10 @@ public class EncryptionAesFastEngine1D_NonJava
 				{
 					dw[i] = EncryptionAesFastEngineGeneral_NonJava.inv_mcol(ew[i]);
 				}
+				
+				return new AesKey1D(rounds, ew, dw);
 			}
-			return new AesKey1D(rounds, ew, dw);
 		}
-	}
-	
-	
-	private final int	ROUNDS;
-	private final int[]	EW;
-	private final int[]	DW;
-	
-	public int			C0			= 0;
-	public int			C1			= 0;
-	public int			C2			= 0;
-	public int			C3			= 0;
-	
-	public int			C0store1	= 0;
-	public int			C1store1	= 0;
-	public int			C2store1	= 0;
-	public int			C3store1	= 0;
-	
-	public int			C0store2	= 0;
-	public int			C1store2	= 0;
-	public int			C2store2	= 0;
-	public int			C3store2	= 0;
-	
-	
-	public EncryptionAesFastEngine1D_NonJava(final AesKey1D key)
-	{
-		ROUNDS = key.rounds;
-		EW = key.encryptionW;
-		DW = key.decryptionW;
 	}
 	
 	
