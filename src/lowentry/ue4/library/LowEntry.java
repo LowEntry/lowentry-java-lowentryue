@@ -36,6 +36,7 @@ import lowentry.ue4.classes.internal.CompressionLzf;
 import lowentry.ue4.classes.internal.EncryptionAes;
 import lowentry.ue4.classes.internal.EncryptionRsa;
 import lowentry.ue4.classes.internal.HashingBCrypt;
+import lowentry.ue4.classes.internal.HashingPearson;
 import lowentry.ue4.libs.jackson.core.JsonFactory;
 import lowentry.ue4.libs.jackson.databind.JsonNode;
 import lowentry.ue4.libs.jackson.databind.ObjectMapper;
@@ -1912,6 +1913,25 @@ public class LowEntry
 		}
 	}
 	
+	
+	/**
+	 * Generates a Pearson hash, returns the given hashLength number of bytes.<br>
+	 * <br>
+	 * Mimics the UE4 blueprint.
+	 */
+	public static byte[] pearson(byte[] bytes, int hashLength)
+	{
+		return HashingPearson.generatePearsonHash(bytes, hashLength);
+	}
+	/**
+	 * Generates a Pearson hash, returns the given hashLength number of bytes.<br>
+	 * <br>
+	 * Mimics the UE4 blueprint.
+	 */
+	public static byte[] pearson(byte[] bytes, int index, int length, int hashLength)
+	{
+		return HashingPearson.generatePearsonHash(bytes, index, length, hashLength);
+	}
 	
 	/**
 	 * Generates a MD5 hash, always returns 16 bytes.<br>
