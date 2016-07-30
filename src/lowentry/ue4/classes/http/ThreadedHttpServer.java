@@ -14,6 +14,9 @@ import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroException;
 
 public class ThreadedHttpServer implements Iterable<HttpClient>
 {
+	protected static final Iterator<HttpClient>		nullIterator;
+	
+	
 	private static int								ID				= 1;
 	private static final Object						idSynchronizer	= new Object();
 	
@@ -31,6 +34,24 @@ public class ThreadedHttpServer implements Iterable<HttpClient>
 	protected volatile boolean						started			= false;
 	
 	
+	static
+	{
+		nullIterator = new Iterator<HttpClient>()
+		{
+			@Override
+			public HttpClient next()
+			{
+				return null;
+			}
+			@Override
+			public boolean hasNext()
+			{
+				return false;
+			}
+		};
+	}
+	
+	
 	public ThreadedHttpServer(boolean secure, boolean acceptExternalConnections, int port, HttpServerListener listener) throws Throwable
 	{
 		this.networkThread = Thread.currentThread();
@@ -39,6 +60,23 @@ public class ThreadedHttpServer implements Iterable<HttpClient>
 		this.acceptExternalConnections = acceptExternalConnections;
 		this.port = port;
 		start();
+	}
+	
+	
+	/**
+	 * Returns the port this server is listening to.
+	 */
+	public int getPort()
+	{
+		return port;
+	}
+	
+	/**
+	 * Returns true if it uses SSL/TLS (HTTPS), returns false otherwise (HTTP).
+	 */
+	public boolean isSecure()
+	{
+		return secure;
 	}
 	
 	
@@ -130,7 +168,12 @@ public class ThreadedHttpServer implements Iterable<HttpClient>
 	@Override
 	public Iterator<HttpClient> iterator()
 	{
-		return server.iterator();
+		final HttpServer finalServer = server;
+		if(finalServer != null)
+		{
+			return finalServer.iterator();
+		}
+		return nullIterator;
 	}
 	
 	/**
@@ -142,7 +185,11 @@ public class ThreadedHttpServer implements Iterable<HttpClient>
 	 */
 	public void forEachClient(Consumer<HttpClient> action)
 	{
-		server.forEach(action);
+		final HttpServer finalServer = server;
+		if(finalServer != null)
+		{
+			finalServer.forEach(action);
+		}
 	}
 	
 	/**
@@ -150,7 +197,12 @@ public class ThreadedHttpServer implements Iterable<HttpClient>
 	 */
 	public int getClientCount()
 	{
-		return server.getClientCount();
+		final HttpServer finalServer = server;
+		if(finalServer != null)
+		{
+			return finalServer.getClientCount();
+		}
+		return 0;
 	}
 	
 	

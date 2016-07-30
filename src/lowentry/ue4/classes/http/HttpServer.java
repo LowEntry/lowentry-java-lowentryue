@@ -37,6 +37,7 @@ public class HttpServer implements Iterable<HttpClient>
 	protected final Thread							networkThread;
 	
 	protected final boolean							secure;
+	protected final int								port;
 	protected final HttpServerListener				listener;
 	
 	protected final ServerSocket					server;
@@ -55,6 +56,7 @@ public class HttpServer implements Iterable<HttpClient>
 	{
 		this.networkThread = Thread.currentThread();
 		this.secure = secure;
+		this.port = port;
 		this.listener = listener;
 		this.server = initialize(secure, acceptExternalConnections, port);
 	}
@@ -80,6 +82,23 @@ public class HttpServer implements Iterable<HttpClient>
 		}
 		server.setSoTimeout(100);
 		return server;
+	}
+	
+	
+	/**
+	 * Returns the port this server is listening to.
+	 */
+	public int getPort()
+	{
+		return port;
+	}
+	
+	/**
+	 * Returns true if it uses SSL/TLS (HTTPS), returns false otherwise (HTTP).
+	 */
+	public boolean isSecure()
+	{
+		return secure;
 	}
 	
 	
