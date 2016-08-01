@@ -10,6 +10,7 @@ import java.lang.reflect.Array;
 import java.net.URL;
 import java.net.URLConnection;
 import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.text.DateFormat;
 import java.text.SimpleDateFormat;
@@ -28,6 +29,7 @@ import lowentry.ue4.classes.ByteDataReader;
 import lowentry.ue4.classes.ByteDataWriter;
 import lowentry.ue4.classes.JsonArrayItem;
 import lowentry.ue4.classes.JsonObjectItem;
+import lowentry.ue4.classes.ParsedHashCash;
 import lowentry.ue4.classes.RsaKeys;
 import lowentry.ue4.classes.RsaPrivateKey;
 import lowentry.ue4.classes.RsaPublicKey;
@@ -36,6 +38,7 @@ import lowentry.ue4.classes.internal.CompressionLzf;
 import lowentry.ue4.classes.internal.EncryptionAes;
 import lowentry.ue4.classes.internal.EncryptionRsa;
 import lowentry.ue4.classes.internal.HashingBCrypt;
+import lowentry.ue4.classes.internal.HashingHashCash;
 import lowentry.ue4.classes.internal.HashingPearson;
 import lowentry.ue4.libs.jackson.core.JsonFactory;
 import lowentry.ue4.libs.jackson.databind.JsonNode;
@@ -47,16 +50,22 @@ import lowentry.ue4.libs.jackson.databind.SerializationFeature;
 
 public class LowEntry
 {
-	public static final SecureRandom			SECURE_RANDOM		= new SecureRandom();
+	public static final SecureRandom				SECURE_RANDOM		= new SecureRandom();
 	
-	public static final ObjectReader			JSON_READER;
-	public static final ObjectWriter			JSON_WRITER_PERFORMANCE;
-	public static final ObjectWriter			JSON_WRITER_READABILITY;
+	public static final ObjectReader				JSON_READER;
+	public static final ObjectWriter				JSON_WRITER_PERFORMANCE;
+	public static final ObjectWriter				JSON_WRITER_READABILITY;
 	
-	public static byte							BOOLEAN_TRUE_BYTE	= 0x01;
-	public static byte							BOOLEAN_FALSE_BYTE	= 0x00;
+	public static byte								BOOLEAN_TRUE_BYTE	= 0x01;
+	public static byte								BOOLEAN_FALSE_BYTE	= 0x00;
 	
-	public static final ThreadLocal<DateFormat>	dateformatIso8601;
+	
+	public static final ThreadLocal<DateFormat>		dateformatIso8601;
+	
+	public static final ThreadLocal<MessageDigest>	hashingDigestMd5;
+	public static final ThreadLocal<MessageDigest>	hashingDigestSha1;
+	public static final ThreadLocal<MessageDigest>	hashingDigestSha256;
+	public static final ThreadLocal<MessageDigest>	hashingDigestSha512;
 	
 	
 	static
@@ -85,6 +94,74 @@ public class LowEntry
 				DateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm.ss.SSS'Z'");
 				dateFormat.setTimeZone(TimeZone.getTimeZone("UTC"));
 				return dateFormat;
+			}
+		};
+		
+		hashingDigestMd5 = new ThreadLocal<MessageDigest>()
+		{
+			@Override
+			protected MessageDigest initialValue()
+			{
+				try
+				{
+					return MessageDigest.getInstance("MD5");
+				}
+				catch(NoSuchAlgorithmException e)
+				{
+					// can never happen
+					throw new RuntimeException(e);
+				}
+			}
+		};
+		
+		hashingDigestSha1 = new ThreadLocal<MessageDigest>()
+		{
+			@Override
+			protected MessageDigest initialValue()
+			{
+				try
+				{
+					return MessageDigest.getInstance("SHA1");
+				}
+				catch(NoSuchAlgorithmException e)
+				{
+					// can never happen
+					throw new RuntimeException(e);
+				}
+			}
+		};
+		
+		hashingDigestSha256 = new ThreadLocal<MessageDigest>()
+		{
+			@Override
+			protected MessageDigest initialValue()
+			{
+				try
+				{
+					return MessageDigest.getInstance("SHA-256");
+				}
+				catch(NoSuchAlgorithmException e)
+				{
+					// can never happen
+					throw new RuntimeException(e);
+				}
+			}
+		};
+		
+		hashingDigestSha512 = new ThreadLocal<MessageDigest>()
+		{
+			@Override
+			protected MessageDigest initialValue()
+			{
+				try
+				{
+					return MessageDigest.getInstance("SHA-512");
+				}
+				catch(NoSuchAlgorithmException e)
+				{
+					// can never happen
+					throw new RuntimeException(e);
+				}
 			}
 		};
 	}
@@ -1940,7 +2017,7 @@ public class LowEntry
 	 */
 	public static byte[] md5(byte[] bytes)
 	{
-		return hash("MD5", bytes);
+		return hash(hashingDigestMd5.get(), bytes);
 	}
 	/**
 	 * Generates a MD5 hash, always returns 16 bytes.<br>
@@ -1949,7 +2026,7 @@ public class LowEntry
 	 */
 	public static byte[] md5(byte[] bytes, int index, int length)
 	{
-		return hash("MD5", bytes, index, length);
+		return hash(hashingDigestMd5.get(), bytes, index, length);
 	}
 	
 	/**
@@ -1959,7 +2036,7 @@ public class LowEntry
 	 */
 	public static byte[] sha1(byte[] bytes)
 	{
-		return hash("SHA1", bytes);
+		return hash(hashingDigestSha1.get(), bytes);
 	}
 	/**
 	 * Generates a SHA1 hash, always returns 20 bytes.<br>
@@ -1968,7 +2045,7 @@ public class LowEntry
 	 */
 	public static byte[] sha1(byte[] bytes, int index, int length)
 	{
-		return hash("SHA1", bytes, index, length);
+		return hash(hashingDigestSha1.get(), bytes, index, length);
 	}
 	
 	/**
@@ -1978,7 +2055,7 @@ public class LowEntry
 	 */
 	public static byte[] sha256(byte[] bytes)
 	{
-		return hash("SHA-256", bytes);
+		return hash(hashingDigestSha256.get(), bytes);
 	}
 	/**
 	 * Generates a SHA-256 hash, always returns 32 bytes.<br>
@@ -1987,7 +2064,7 @@ public class LowEntry
 	 */
 	public static byte[] sha256(byte[] bytes, int index, int length)
 	{
-		return hash("SHA-256", bytes, index, length);
+		return hash(hashingDigestSha256.get(), bytes, index, length);
 	}
 	
 	/**
@@ -1997,7 +2074,7 @@ public class LowEntry
 	 */
 	public static byte[] sha512(byte[] bytes)
 	{
-		return hash("SHA-512", bytes);
+		return hash(hashingDigestSha512.get(), bytes);
 	}
 	/**
 	 * Generates a SHA-512 hash, always returns 64 bytes.<br>
@@ -2006,7 +2083,7 @@ public class LowEntry
 	 */
 	public static byte[] sha512(byte[] bytes, int index, int length)
 	{
-		return hash("SHA-512", bytes, index, length);
+		return hash(hashingDigestSha512.get(), bytes, index, length);
 	}
 	
 	/**
@@ -2043,6 +2120,135 @@ public class LowEntry
 	}
 	
 	/**
+	 * Creates HashCash hashes, each will have a variable amount of characters, this function will never return null.<br>
+	 * <br>
+	 * The strength (or value) of the HashCash hashes is determined by the amount of given bits.<br>
+	 * <br>
+	 * 20 is an average amount of bits.<br>
+	 * 22 is a good amount of bits.<br>
+	 * 24 is a very good amount of bits.<br>
+	 * 26+ is mental.<br>
+	 * <br>
+	 * The given 'resource' is basically an ID of the service you are 'buying' with this HashCash, like an action or an email address or whatever, something that is unique-ish but not necessarily unique.<br>
+	 * <br>
+	 * HashCash hashes are only valid for a certain amount of time (depending on the receiver of the HashCash), this function uses the current date and time as the creation date of the HashCash hashes (which is what you normally want).<br>
+	 * <br>
+	 * You can validate HashCash hashes with {@link #parseHashcash(String[] hashcashes)}.<br>
+	 * <br>
+	 * Mimics the UE4 blueprint.
+	 */
+	public static String[] hashcash(String[] resource, int bits)
+	{
+		return HashingHashCash.hash(resource, null, bits);
+	}
+	/**
+	 * Creates HashCash hashes, each will have a variable amount of characters, this function will never return null.<br>
+	 * <br>
+	 * The strength (or value) of the HashCash hashes is determined by the amount of given bits.<br>
+	 * <br>
+	 * 20 is an average amount of bits.<br>
+	 * 22 is a good amount of bits.<br>
+	 * 24 is a very good amount of bits.<br>
+	 * 26+ is mental.<br>
+	 * <br>
+	 * The given 'resource' is basically an ID of the service you are 'buying' with this HashCash, like an action or an email address or whatever, something that is unique-ish but not necessarily unique.<br>
+	 * <br>
+	 * HashCash hashes are only valid for a certain amount of time (depending on the receiver of the HashCash), the given Date is used as the creation date of the HashCash hashes.<br>
+	 * <br>
+	 * You can validate HashCash hashes with {@link #parseHashcash(String[] hashcashes)}.<br>
+	 * <br>
+	 * Mimics the UE4 blueprint.
+	 */
+	public static String[] hashcash(String[] resources, Date date, int bits)
+	{
+		return HashingHashCash.hash(resources, date, bits);
+	}
+	
+	/**
+	 * Creates a HashCash hash, returns a variable amount of characters, will never return null.<br>
+	 * <br>
+	 * The strength (or value) of the HashCash hash is determined by the amount of given bits.<br>
+	 * <br>
+	 * 20 is an average amount of bits.<br>
+	 * 22 is a good amount of bits.<br>
+	 * 24 is a very good amount of bits.<br>
+	 * 26+ is mental.<br>
+	 * <br>
+	 * The given 'resource' is basically an ID of the service you are 'buying' with this HashCash, like an action or an email address or whatever, something that is unique-ish but not necessarily unique.<br>
+	 * <br>
+	 * HashCash hashes are only valid for a certain amount of time (depending on the receiver of the HashCash), this function uses the current date and time as the creation date of the HashCash hash (which is what you normally want).<br>
+	 * <br>
+	 * You can validate a HashCash hash with {@link #parseHashcash(String hashcash)}.<br>
+	 * <br>
+	 * Mimics the UE4 blueprint.
+	 */
+	public static String hashcash(String resource, int bits)
+	{
+		return HashingHashCash.hash(resource, null, bits);
+	}
+	/**
+	 * Creates HashCash hashes, returns a variable amount of characters, will never return null.<br>
+	 * <br>
+	 * The strength (or value) of the HashCash hash is determined by the amount of given bits.<br>
+	 * <br>
+	 * 20 is an average amount of bits.<br>
+	 * 22 is a good amount of bits.<br>
+	 * 24 is a very good amount of bits.<br>
+	 * 26+ is mental.<br>
+	 * <br>
+	 * The given 'resource' is basically an ID of the service you are 'buying' with this HashCash, like an action or an email address or whatever, something that is unique-ish but not necessarily unique.<br>
+	 * <br>
+	 * HashCash hashes are only valid for a certain amount of time (depending on the receiver of the HashCash), the given Date is used as the creation date of the HashCash hash.<br>
+	 * <br>
+	 * You can validate a HashCash hash with {@link #parseHashcash(String hashcash)}.<br>
+	 * <br>
+	 * Mimics the UE4 blueprint.
+	 */
+	public static String hashcash(String resource, Date date, int bits)
+	{
+		return HashingHashCash.hash(resource, date, bits);
+	}
+	
+	/**
+	 * Parses and validates a HashCash hash, will never return null.<br>
+	 * <br>
+	 * To successfully validate a HashCash hash, do the following:<br>
+	 * 1) call this method to parse the hashes<br>
+	 * 2) check if the returned ParsedHashCashes return true for isValid()<br>
+	 * 3) check if the amount of bits of the returned ParsedHashCashes are of a desired number<br>
+	 * 4) check if the resources of the returned ParsedHashCashes matches the expected string<br>
+	 * 5) check if the dates of the returned ParsedHashCashes are not in the future and are not too long ago<br>
+	 * 6) check if the hash hasn't been used already (save the used HashCash hashes in a HashSet or in a database for example)<br>
+	 * <br>
+	 * You can change the order of actions if desired.<br>
+	 * <br>
+	 * Mimics the UE4 blueprint.
+	 */
+	public static ParsedHashCash[] parseHashcash(String[] hashcashes)
+	{
+		return HashingHashCash.parse(hashcashes);
+	}
+	/**
+	 * Parses and validates a HashCash hash, will never return null.<br>
+	 * <br>
+	 * To successfully validate a HashCash hash, do the following:<br>
+	 * 1) call this method to parse the hash<br>
+	 * 2) check if the returned ParsedHashCash returns true for isValid()<br>
+	 * 3) check if the amount of bits of the returned ParsedHashCash is of a desired number<br>
+	 * 4) check if the resource of the returned ParsedHashCash matches the expected string<br>
+	 * 5) check if the date of the returned ParsedHashCash is not in the future and is not too long ago<br>
+	 * 6) check if the hash hasn't been used already (save the used HashCash hashes in a HashSet or in a database for example)<br>
+	 * <br>
+	 * You can change the order of actions if desired.<br>
+	 * <br>
+	 * Mimics the UE4 blueprint.
+	 */
+	public static ParsedHashCash parseHashcash(String hashcash)
+	{
+		return HashingHashCash.parse(hashcash);
+	}
+	
+	/**
 	 * Generates a hash, returns 0 bytes on failure.<br>
 	 * <br>
 	 * It is advised to use {@link #md5(byte[])}, {@link #sha1(byte[])} or {@link #bcrypt(byte[])} instead, since they should always work.
@@ -2051,7 +2257,23 @@ public class LowEntry
 	{
 		try
 		{
-			MessageDigest hasher = MessageDigest.getInstance(algorithm);
+			return hash(MessageDigest.getInstance(algorithm), bytes);
+		}
+		catch(Exception e)
+		{
+			return new byte[0];
+		}
+	}
+	/**
+	 * Generates a hash, returns 0 bytes on failure.<br>
+	 * <br>
+	 * It is advised to use {@link #md5(byte[])}, {@link #sha1(byte[])} or {@link #bcrypt(byte[])} instead, since they should always work.
+	 */
+	public static byte[] hash(MessageDigest hasher, byte[] bytes)
+	{
+		try
+		{
+			hasher.reset();
 			if((bytes != null) && (bytes.length > 0))
 			{
 				hasher.update(bytes);
@@ -2063,12 +2285,29 @@ public class LowEntry
 			return new byte[0];
 		}
 	}
+	
 	/**
 	 * Generates a hash, returns 0 bytes on failure.<br>
 	 * <br>
 	 * It is advised to use {@link #md5(byte[], int, int)} or {@link #sha1(byte[], int, int)} instead, since they should always work.
 	 */
 	public static byte[] hash(String algorithm, byte[] bytes, int index, int length)
+	{
+		try
+		{
+			return hash(MessageDigest.getInstance(algorithm), bytes, index, length);
+		}
+		catch(Exception e)
+		{
+			return new byte[0];
+		}
+	}
+	/**
+	 * Generates a hash, returns 0 bytes on failure.<br>
+	 * <br>
+	 * It is advised to use {@link #md5(byte[], int, int)} or {@link #sha1(byte[], int, int)} instead, since they should always work.
+	 */
+	public static byte[] hash(MessageDigest hasher, byte[] bytes, int index, int length)
 	{
 		if(bytes == null)
 		{
@@ -2089,7 +2328,7 @@ public class LowEntry
 		
 		try
 		{
-			MessageDigest hasher = MessageDigest.getInstance(algorithm);
+			hasher.reset();
 			if(length > 0)
 			{
 				hasher.update(bytes, index, length);
@@ -2923,6 +3162,10 @@ public class LowEntry
 	 */
 	public static String getDateStringIso(Date date)
 	{
+		if(date == null)
+		{
+			date = new Date(CachedTime.currentTimeMillis());
+		}
 		return dateformatIso8601.get().format(date);
 	}
 	

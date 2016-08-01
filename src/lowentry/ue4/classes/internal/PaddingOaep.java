@@ -51,9 +51,9 @@ public class PaddingOaep
 		System.arraycopy(seed, seedOffset, temp, 4, seedLength);
 		while(offset < desiredLength)
 		{
-			temp[0] = (byte) s(i, 24);
-			temp[1] = (byte) s(i, 16);
-			temp[2] = (byte) s(i, 8);
+			temp[0] = (byte) (i >> 24);
+			temp[1] = (byte) (i >> 16);
+			temp[2] = (byte) (i >> 8);
 			temp[3] = (byte) i;
 			int remaining = desiredLength - offset;
 			System.arraycopy(hash(temp), 0, mask, offset, ((remaining < hLen) ? remaining : hLen));
@@ -61,11 +61,6 @@ public class PaddingOaep
 			i = i + 1;
 		}
 		return mask;
-	}
-	
-	private static int s(int a, int b)
-	{
-		return (a >>> b);
 	}
 	
 	

@@ -4,7 +4,6 @@ package lowentry.ue4.classes.internal;
 import java.nio.ByteBuffer;
 import java.security.DigestException;
 import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.text.DateFormat;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
@@ -21,14 +20,13 @@ public class HashingHashCash
 {
 	private static final int						version				= 1;
 	private static final int						maxCounter			= 1048576;
-	private static final String						dateFormatString	= "yyMMddHHmm";
+	private static final String						dateFormatString	= "yyMMddHHmmss";
 	private static final String						dateFormatStringB	= "yyMMdd";
-	private static final String						dateFormatStringC	= "yyMMddHHmmss";
+	private static final String						dateFormatStringC	= "yyMMddHHmm";
 	
 	private static final ThreadLocal<DateFormat>	dateFormat;
 	private static final ThreadLocal<DateFormat>	dateFormatB;
 	private static final ThreadLocal<DateFormat>	dateFormatC;
-	private static final ThreadLocal<MessageDigest>	sha1;
 	
 	private static final byte[][]					base64cache			= new byte[maxCounter][];
 	
@@ -71,23 +69,6 @@ public class HashingHashCash
 			}
 		};
 		
-		sha1 = new ThreadLocal<MessageDigest>()
-		{
-			@Override
-			protected MessageDigest initialValue()
-			{
-				try
-				{
-					return MessageDigest.getInstance("SHA1");
-				}
-				catch(NoSuchAlgorithmException e)
-				{
-					// can never happen
-					throw new RuntimeException(e);
-				}
-			}
-		};
-		
 		for(int i = 0; i < base64cache.length; i++)
 		{
 			base64cache[i] = base64WithoutLeadingZeroBytes(i);
@@ -95,10 +76,44 @@ public class HashingHashCash
 	}
 	
 	
-	//TODO_NOW: add methods to LowEntry class
-	public static String generateHashCash(String resource, Date date, int bits)
+	public static String[] hash(String[] resource, int bits)
 	{
-		MessageDigest hasher = sha1.get();
+		return hash(resource, null, bits);
+	}
+	public static String[] hash(String[] resources, Date date, int bits)
+	{
+		if(resources == null)
+		{
+			return new String[0];
+		}
+		if(date == null)
+		{
+			date = new Date(CachedTime.currentTimeMillis());
+		}
+		String[] result = new String[resources.length];
+		for(int i = 0; i < resources.length; i++)
+		{
+			result[i] = hash(resources[i], date, bits);
+		}
+		return result;
+	}
+	
+	public static String hash(String resource, int bits)
+	{
+		return hash(resource, null, bits);
+	}
+	public static String hash(String resource, Date date, int bits)
+	{
+		if(resource == null)
+		{
+			resource = "";
+		}
+		if(date == null)
+		{
+			date = new Date(CachedTime.currentTimeMillis());
+		}
+		
+		MessageDigest hasher = LowEntry.hashingDigestSha1.get();
 		byte[] hashBuffer = new byte[160];
 		
 		String dataPrefix = version + ":" + bits + ":" + getDateString(date) + ":" + resource + "::";
@@ -140,54 +155,59 @@ public class HashingHashCash
 	}
 	
 	
-	public static boolean validateHashCash(String hashcash)
+	public static ParsedHashCash[] parse(String[] hashcashes)
 	{
-		try
+		if(hashcashes == null)
 		{
-			String[] parts = hashcash.split(":");
-			int version = Integer.parseInt(parts[0]);
-			if(version == 0)
-			{
-				return (countLeadingZeroBits(LowEntry.sha1(LowEntry.stringToBytesUtf8(hashcash))) == 20);
-			}
-			if(version == 1)
-			{
-				int bits = Integer.parseInt(parts[1]);
-				return (countLeadingZeroBits(LowEntry.sha1(LowEntry.stringToBytesUtf8(hashcash))) >= bits);
-			}
-			return false;
+			return new ParsedHashCash[0];
 		}
-		catch(Throwable e)
+		ParsedHashCash[] result = new ParsedHashCash[hashcashes.length];
+		for(int i = 0; i < hashcashes.length; i++)
 		{
-			return false;
+			result[i] = parse(hashcashes[i]);
 		}
+		return result;
 	}
 	
-	
-	public static ParsedHashCash parseHashCash(String hashcash)
+	public static ParsedHashCash parse(String hashcash)
 	{
-		try
+		if(hashcash != null)
 		{
-			String[] parts = hashcash.split(":");
-			int version = Integer.parseInt(parts[0]);
-			if(version == 0)
+			try
 			{
-				if(countLeadingZeroBits(LowEntry.sha1(LowEntry.stringToBytesUtf8(hashcash))) == 20)
+				String[] parts = hashcash.split(":");
+				int version = Integer.parseInt(parts[0]);
+				if(version == 0)
 				{
-					return new ParsedHashCash(true, parts[2], parseDateString(parts[1]), 20);
+					Date date = parseDateString(parts[1]);
+					int bits = countLeadingZeroBits(LowEntry.sha1(LowEntry.stringToBytesUtf8(hashcash)));
+					StringBuilder resource = new StringBuilder(parts[2]);
+					for(int i = 3; i < (parts.length - 3); i++)
+					{
+						resource.append(':');
+						resource.append(parts[i]);
+					}
+					return new ParsedHashCash(true, resource.toString(), date, bits);
+				}
+				else if(version == 1)
+				{
+					Date date = parseDateString(parts[2]);
+					int bits = Integer.parseInt(parts[1]);
+					if(countLeadingZeroBits(LowEntry.sha1(LowEntry.stringToBytesUtf8(hashcash))) >= bits)
+					{
+						StringBuilder resource = new StringBuilder(parts[3]);
+						for(int i = 4; i < (parts.length - 3); i++)
+						{
+							resource.append(':');
+							resource.append(parts[i]);
+						}
+						return new ParsedHashCash(true, resource.toString(), date, bits);
+					}
 				}
 			}
-			else if(version == 1)
+			catch(Throwable e)
 			{
-				int bits = Integer.parseInt(parts[1]);
-				if(countLeadingZeroBits(LowEntry.sha1(LowEntry.stringToBytesUtf8(hashcash))) >= bits)
-				{
-					return new ParsedHashCash(true, parts[3], parseDateString(parts[2]), bits);
-				}
 			}
-		}
-		catch(Throwable e)
-		{
 		}
 		return new ParsedHashCash(false, null, null, 0);
 	}

@@ -6,11 +6,11 @@ import java.util.Date;
 
 public class ParsedHashCash
 {
-	private final boolean	valid;
+	protected final boolean	valid;
 	
-	private final String	resource;
-	private final Date		date;
-	private final int		bits;
+	protected final String	resource;
+	protected final Date	date;
+	protected final int		bits;
 	
 	
 	public ParsedHashCash(boolean valid, String resource, Date date, int bits)
@@ -24,7 +24,7 @@ public class ParsedHashCash
 	
 	
 	/**
-	 * Returns true if the HashCash is valid, false if not valid.
+	 * Returns true if this HashCash is valid, returns false if it is not valid.
 	 */
 	public boolean isValid()
 	{
@@ -32,7 +32,7 @@ public class ParsedHashCash
 	}
 	
 	/**
-	 * Returns the resource given during the creation of the HashCash.
+	 * Returns the resource (basically the service ID) of this HashCash.
 	 */
 	public String getResource()
 	{
@@ -40,7 +40,7 @@ public class ParsedHashCash
 	}
 	
 	/**
-	 * Returns the date given during the creation of the HashCash.
+	 * Returns the creation date of this HashCash.
 	 */
 	public Date getDate()
 	{
@@ -48,7 +48,7 @@ public class ParsedHashCash
 	}
 	
 	/**
-	 * Returns the bits (the strength) of this HashCash.
+	 * Returns the bits (the strength, the value) of this HashCash.
 	 */
 	public int getBits()
 	{
