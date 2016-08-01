@@ -21,6 +21,7 @@ import java.util.Date;
 import java.util.Iterator;
 import java.util.Map.Entry;
 import java.util.TimeZone;
+import java.util.concurrent.ThreadLocalRandom;
 
 import javax.xml.bind.DatatypeConverter;
 
@@ -29,7 +30,7 @@ import lowentry.ue4.classes.ByteDataReader;
 import lowentry.ue4.classes.ByteDataWriter;
 import lowentry.ue4.classes.JsonArrayItem;
 import lowentry.ue4.classes.JsonObjectItem;
-import lowentry.ue4.classes.ParsedHashCash;
+import lowentry.ue4.classes.ParsedHashcash;
 import lowentry.ue4.classes.RsaKeys;
 import lowentry.ue4.classes.RsaPrivateKey;
 import lowentry.ue4.classes.RsaPublicKey;
@@ -38,7 +39,7 @@ import lowentry.ue4.classes.internal.CompressionLzf;
 import lowentry.ue4.classes.internal.EncryptionAes;
 import lowentry.ue4.classes.internal.EncryptionRsa;
 import lowentry.ue4.classes.internal.HashingBCrypt;
-import lowentry.ue4.classes.internal.HashingHashCash;
+import lowentry.ue4.classes.internal.HashingHashcash;
 import lowentry.ue4.classes.internal.HashingPearson;
 import lowentry.ue4.libs.jackson.core.JsonFactory;
 import lowentry.ue4.libs.jackson.databind.JsonNode;
@@ -569,6 +570,75 @@ public class LowEntry
 		
 		byte[] bytes = new byte[length];
 		SECURE_RANDOM.nextBytes(bytes);
+		return bytes;
+	}
+	
+	
+	/**
+	 * Returns random bytes, this function generates not cryptographically secure random bytes.
+	 */
+	public static byte[] generateRandomBytesFast(int length)
+	{
+		if(length <= 0)
+		{
+			return new byte[0];
+		}
+		
+		byte[] bytes = new byte[length];
+		ThreadLocalRandom.current().nextBytes(bytes);
+		return bytes;
+	}
+	
+	/**
+	 * Returns random bytes, this function generates not cryptographically secure random bytes.
+	 */
+	public static byte[] generateRandomBytesFast(int minLength, int maxLength)
+	{
+		if(minLength < 0)
+		{
+			minLength = 0;
+		}
+		if(maxLength < 0)
+		{
+			maxLength = 0;
+		}
+		
+		int diff = 0;
+		int min = 0;
+		if(maxLength >= minLength)
+		{
+			diff = maxLength - minLength;
+			min = minLength;
+		}
+		else
+		{
+			diff = minLength - maxLength;
+			min = maxLength;
+		}
+		if(min < 0)
+		{
+			min = 0;
+		}
+		if(diff < 0)
+		{
+			diff = 0;
+		}
+		
+		if((min == 0) && (diff == 0))
+		{
+			return new byte[0];
+		}
+		
+		ThreadLocalRandom random = ThreadLocalRandom.current();
+		
+		int length = random.nextInt(diff + 1) + min;
+		if(length <= 0)
+		{
+			return new byte[0];
+		}
+		
+		byte[] bytes = new byte[length];
+		random.nextBytes(bytes);
 		return bytes;
 	}
 	
@@ -2120,132 +2190,128 @@ public class LowEntry
 	}
 	
 	/**
-	 * Creates HashCash hashes, each will have a variable amount of characters, this function will never return null.<br>
+	 * Creates Hashcash hashes, each will have a variable amount of characters, this function will never return null.<br>
 	 * <br>
-	 * The strength (or value) of the HashCash hashes is determined by the amount of given bits.<br>
+	 * The strength (or value) of the Hashcash hashes is determined by the amount of given bits.<br>
 	 * <br>
 	 * 20 is an average amount of bits.<br>
 	 * 22 is a good amount of bits.<br>
 	 * 24 is a very good amount of bits.<br>
-	 * 26+ is mental.<br>
 	 * <br>
-	 * The given 'resource' is basically an ID of the service you are 'buying' with this HashCash, like an action or an email address or whatever, something that is unique-ish but not necessarily unique.<br>
+	 * The given 'resources' are basically IDs of the service you are 'buying' with this Hashcash, like actions or an email addresses or whatever, something that is unique-ish but not necessarily unique.<br>
 	 * <br>
-	 * HashCash hashes are only valid for a certain amount of time (depending on the receiver of the HashCash), this function uses the current date and time as the creation date of the HashCash hashes (which is what you normally want).<br>
+	 * Hashcash hashes are only valid for a certain amount of time (depending on the receiver of the Hashcash), this function uses the current date and time as the creation date of the Hashcash hashes (which is what you normally want).<br>
 	 * <br>
-	 * You can validate HashCash hashes with {@link #parseHashcash(String[] hashcashes)}.<br>
+	 * You can validate Hashcash hashes with {@link #parseHashcash(String[] hashcashes)}.<br>
 	 * <br>
 	 * Mimics the UE4 blueprint.
 	 */
-	public static String[] hashcash(String[] resource, int bits)
+	public static String[] hashcash(String[] resources, int bits)
 	{
-		return HashingHashCash.hash(resource, null, bits);
+		return HashingHashcash.hash(resources, null, bits);
 	}
 	/**
-	 * Creates HashCash hashes, each will have a variable amount of characters, this function will never return null.<br>
+	 * Creates Hashcash hashes, each will have a variable amount of characters, this function will never return null.<br>
 	 * <br>
-	 * The strength (or value) of the HashCash hashes is determined by the amount of given bits.<br>
+	 * The strength (or value) of the Hashcash hashes is determined by the amount of given bits.<br>
 	 * <br>
 	 * 20 is an average amount of bits.<br>
 	 * 22 is a good amount of bits.<br>
 	 * 24 is a very good amount of bits.<br>
-	 * 26+ is mental.<br>
 	 * <br>
-	 * The given 'resource' is basically an ID of the service you are 'buying' with this HashCash, like an action or an email address or whatever, something that is unique-ish but not necessarily unique.<br>
+	 * The given 'resources' are basically IDs of the service you are 'buying' with this Hashcash, like actions or an email addresses or whatever, something that is unique-ish but not necessarily unique.<br>
 	 * <br>
-	 * HashCash hashes are only valid for a certain amount of time (depending on the receiver of the HashCash), the given Date is used as the creation date of the HashCash hashes.<br>
+	 * Hashcash hashes are only valid for a certain amount of time (depending on the receiver of the Hashcash), the given Date is used as the creation date of the Hashcash hashes.<br>
 	 * <br>
-	 * You can validate HashCash hashes with {@link #parseHashcash(String[] hashcashes)}.<br>
+	 * You can validate Hashcash hashes with {@link #parseHashcash(String[] hashcashes)}.<br>
 	 * <br>
 	 * Mimics the UE4 blueprint.
 	 */
 	public static String[] hashcash(String[] resources, Date date, int bits)
 	{
-		return HashingHashCash.hash(resources, date, bits);
+		return HashingHashcash.hash(resources, date, bits);
 	}
 	
 	/**
-	 * Creates a HashCash hash, returns a variable amount of characters, will never return null.<br>
+	 * Creates a Hashcash hash, returns a variable amount of characters, will never return null.<br>
 	 * <br>
-	 * The strength (or value) of the HashCash hash is determined by the amount of given bits.<br>
+	 * The strength (or value) of the Hashcash hash is determined by the amount of given bits.<br>
 	 * <br>
 	 * 20 is an average amount of bits.<br>
 	 * 22 is a good amount of bits.<br>
 	 * 24 is a very good amount of bits.<br>
-	 * 26+ is mental.<br>
 	 * <br>
-	 * The given 'resource' is basically an ID of the service you are 'buying' with this HashCash, like an action or an email address or whatever, something that is unique-ish but not necessarily unique.<br>
+	 * The given 'resource' is basically an ID of the service you are 'buying' with this Hashcash, like an action or an email address or whatever, something that is unique-ish but not necessarily unique.<br>
 	 * <br>
-	 * HashCash hashes are only valid for a certain amount of time (depending on the receiver of the HashCash), this function uses the current date and time as the creation date of the HashCash hash (which is what you normally want).<br>
+	 * Hashcash hashes are only valid for a certain amount of time (depending on the receiver of the Hashcash), this function uses the current date and time as the creation date of the Hashcash hash (which is what you normally want).<br>
 	 * <br>
-	 * You can validate a HashCash hash with {@link #parseHashcash(String hashcash)}.<br>
+	 * You can validate a Hashcash hash with {@link #parseHashcash(String hashcash)}.<br>
 	 * <br>
 	 * Mimics the UE4 blueprint.
 	 */
 	public static String hashcash(String resource, int bits)
 	{
-		return HashingHashCash.hash(resource, null, bits);
+		return HashingHashcash.hash(resource, null, bits);
 	}
 	/**
-	 * Creates HashCash hashes, returns a variable amount of characters, will never return null.<br>
+	 * Creates Hashcash hashes, returns a variable amount of characters, will never return null.<br>
 	 * <br>
-	 * The strength (or value) of the HashCash hash is determined by the amount of given bits.<br>
+	 * The strength (or value) of the Hashcash hash is determined by the amount of given bits.<br>
 	 * <br>
 	 * 20 is an average amount of bits.<br>
 	 * 22 is a good amount of bits.<br>
 	 * 24 is a very good amount of bits.<br>
-	 * 26+ is mental.<br>
 	 * <br>
-	 * The given 'resource' is basically an ID of the service you are 'buying' with this HashCash, like an action or an email address or whatever, something that is unique-ish but not necessarily unique.<br>
+	 * The given 'resource' is basically an ID of the service you are 'buying' with this Hashcash, like an action or an email address or whatever, something that is unique-ish but not necessarily unique.<br>
 	 * <br>
-	 * HashCash hashes are only valid for a certain amount of time (depending on the receiver of the HashCash), the given Date is used as the creation date of the HashCash hash.<br>
+	 * Hashcash hashes are only valid for a certain amount of time (depending on the receiver of the Hashcash), the given Date is used as the creation date of the Hashcash hash.<br>
 	 * <br>
-	 * You can validate a HashCash hash with {@link #parseHashcash(String hashcash)}.<br>
+	 * You can validate a Hashcash hash with {@link #parseHashcash(String hashcash)}.<br>
 	 * <br>
 	 * Mimics the UE4 blueprint.
 	 */
 	public static String hashcash(String resource, Date date, int bits)
 	{
-		return HashingHashCash.hash(resource, date, bits);
+		return HashingHashcash.hash(resource, date, bits);
 	}
 	
 	/**
-	 * Parses and validates a HashCash hash, will never return null.<br>
+	 * Parses and validates a Hashcash hash, will never return null.<br>
 	 * <br>
-	 * To successfully validate a HashCash hash, do the following:<br>
+	 * To successfully validate a Hashcash hash, do the following:<br>
 	 * 1) call this method to parse the hashes<br>
-	 * 2) check if the returned ParsedHashCashes return true for isValid()<br>
-	 * 3) check if the amount of bits of the returned ParsedHashCashes are of a desired number<br>
-	 * 4) check if the resources of the returned ParsedHashCashes matches the expected string<br>
-	 * 5) check if the dates of the returned ParsedHashCashes are not in the future and are not too long ago<br>
-	 * 6) check if the hash hasn't been used already (save the used HashCash hashes in a HashSet or in a database for example)<br>
+	 * 2) check if the returned ParsedHashcashes return true for isValid()<br>
+	 * 3) check if the amount of bits of the returned ParsedHashcashes are of a desired number<br>
+	 * 4) check if the resources of the returned ParsedHashcashes matches the expected string<br>
+	 * 5) check if the dates of the returned ParsedHashcashes are not in the future and are not too long ago<br>
+	 * 6) check if the hash hasn't been used already (save the used Hashcash hashes in a HashSet or in a database for example)<br>
 	 * <br>
 	 * You can change the order of actions if desired.<br>
 	 * <br>
 	 * Mimics the UE4 blueprint.
 	 */
-	public static ParsedHashCash[] parseHashcash(String[] hashcashes)
+	public static ParsedHashcash[] parseHashcash(String[] hashes)
 	{
-		return HashingHashCash.parse(hashcashes);
+		return HashingHashcash.parse(hashes);
 	}
 	/**
-	 * Parses and validates a HashCash hash, will never return null.<br>
+	 * Parses and validates a Hashcash hash, will never return null.<br>
 	 * <br>
-	 * To successfully validate a HashCash hash, do the following:<br>
+	 * To successfully validate a Hashcash hash, do the following:<br>
 	 * 1) call this method to parse the hash<br>
-	 * 2) check if the returned ParsedHashCash returns true for isValid()<br>
-	 * 3) check if the amount of bits of the returned ParsedHashCash is of a desired number<br>
-	 * 4) check if the resource of the returned ParsedHashCash matches the expected string<br>
-	 * 5) check if the date of the returned ParsedHashCash is not in the future and is not too long ago<br>
-	 * 6) check if the hash hasn't been used already (save the used HashCash hashes in a HashSet or in a database for example)<br>
+	 * 2) check if the returned ParsedHashcash returns true for isValid()<br>
+	 * 3) check if the amount of bits of the returned ParsedHashcash is of a desired number<br>
+	 * 4) check if the resource of the returned ParsedHashcash matches the expected string<br>
+	 * 5) check if the date of the returned ParsedHashcash is not in the future and is not too long ago<br>
+	 * 6) check if the hash hasn't been used already (save the used Hashcash hashes in a HashSet or in a database for example)<br>
 	 * <br>
 	 * You can change the order of actions if desired.<br>
 	 * <br>
 	 * Mimics the UE4 blueprint.
 	 */
-	public static ParsedHashCash parseHashcash(String hashcash)
+	public static ParsedHashcash parseHashcash(String hash)
 	{
-		return HashingHashCash.parse(hashcash);
+		return HashingHashcash.parse(hash);
 	}
 	
 	/**

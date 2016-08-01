@@ -10,36 +10,40 @@ import java.text.SimpleDateFormat;
 import java.util.Base64;
 import java.util.Date;
 import java.util.TimeZone;
-import java.util.concurrent.ThreadLocalRandom;
 
-import lowentry.ue4.classes.ParsedHashCash;
+import lowentry.ue4.classes.ParsedHashcash;
 import lowentry.ue4.library.LowEntry;
 
 
-public class HashingHashCash
+public class HashingHashcash
 {
-	private static final int						version				= 1;
-	private static final int						maxCounter			= 1048576;
-	private static final String						dateFormatString	= "yyMMddHHmmss";
-	private static final String						dateFormatStringB	= "yyMMdd";
-	private static final String						dateFormatStringC	= "yyMMddHHmm";
+	private static final int						VERSION					= 1;
+	private static final int						MAX_COUNTER				= 1048576;
+	private static final String						DATE_FORMAT_STRING		= "yyMMddHHmmss";
+	private static final String						DATE_FORMAT_STRING_B	= "yyMMdd";
+	private static final String						DATE_FORMAT_STRING_C	= "yyMMddHHmm";
+	
+	private static final byte[][]					BASE_64_CACHE			= new byte[MAX_COUNTER][];
 	
 	private static final ThreadLocal<DateFormat>	dateFormat;
 	private static final ThreadLocal<DateFormat>	dateFormatB;
 	private static final ThreadLocal<DateFormat>	dateFormatC;
 	
-	private static final byte[][]					base64cache			= new byte[maxCounter][];
-	
 	
 	static
 	{
+		for(int i = 0; i < BASE_64_CACHE.length; i++)
+		{
+			BASE_64_CACHE[i] = base64WithoutLeadingZeroBytes(i);
+		}
+		
 		dateFormat = new ThreadLocal<DateFormat>()
 		{
 			@Override
 			protected DateFormat initialValue()
 			{
-				DateFormat dateFormat = new SimpleDateFormat(dateFormatString);
-				dateFormat.setTimeZone(TimeZone.getTimeZone("GMT"));
+				DateFormat dateFormat = new SimpleDateFormat(DATE_FORMAT_STRING);
+				dateFormat.setTimeZone(TimeZone.getTimeZone("UTC"));
 				dateFormat.setLenient(false);
 				return dateFormat;
 			}
@@ -50,8 +54,8 @@ public class HashingHashCash
 			@Override
 			protected DateFormat initialValue()
 			{
-				DateFormat dateFormat = new SimpleDateFormat(dateFormatStringB);
-				dateFormat.setTimeZone(TimeZone.getTimeZone("GMT"));
+				DateFormat dateFormat = new SimpleDateFormat(DATE_FORMAT_STRING_B);
+				dateFormat.setTimeZone(TimeZone.getTimeZone("UTC"));
 				dateFormat.setLenient(false);
 				return dateFormat;
 			}
@@ -62,17 +66,12 @@ public class HashingHashCash
 			@Override
 			protected DateFormat initialValue()
 			{
-				DateFormat dateFormat = new SimpleDateFormat(dateFormatStringC);
-				dateFormat.setTimeZone(TimeZone.getTimeZone("GMT"));
+				DateFormat dateFormat = new SimpleDateFormat(DATE_FORMAT_STRING_C);
+				dateFormat.setTimeZone(TimeZone.getTimeZone("UTC"));
 				dateFormat.setLenient(false);
 				return dateFormat;
 			}
 		};
-		
-		for(int i = 0; i < base64cache.length; i++)
-		{
-			base64cache[i] = base64WithoutLeadingZeroBytes(i);
-		}
 	}
 	
 	
@@ -116,7 +115,7 @@ public class HashingHashCash
 		MessageDigest hasher = LowEntry.hashingDigestSha1.get();
 		byte[] hashBuffer = new byte[160];
 		
-		String dataPrefix = version + ":" + bits + ":" + getDateString(date) + ":" + resource + "::";
+		String dataPrefix = VERSION + ":" + bits + ":" + getDateString(date) + ":" + resource + "::";
 		byte[] dataPrefixBytes = LowEntry.stringToBytesUtf8(dataPrefix);
 		
 		ByteBuffer buffer = ByteBuffer.allocate(dataPrefixBytes.length + 17 + 8);
@@ -127,9 +126,9 @@ public class HashingHashCash
 		while(true)
 		{
 			buffer.position(prefixpos);
-			buffer.put(LowEntry.stringToBytesUtf8(LowEntry.bytesToBase64(generateRandomBytes(12)) + ":"));
+			buffer.put(LowEntry.stringToBytesUtf8(LowEntry.bytesToBase64(LowEntry.generateRandomBytesFast(12)) + ":"));
 			
-			for(byte[] base64counter : base64cache)
+			for(byte[] base64counter : BASE_64_CACHE)
 			{
 				try
 				{
@@ -155,61 +154,67 @@ public class HashingHashCash
 	}
 	
 	
-	public static ParsedHashCash[] parse(String[] hashcashes)
+	public static ParsedHashcash[] parse(String[] hashes)
 	{
-		if(hashcashes == null)
+		if(hashes == null)
 		{
-			return new ParsedHashCash[0];
+			return new ParsedHashcash[0];
 		}
-		ParsedHashCash[] result = new ParsedHashCash[hashcashes.length];
-		for(int i = 0; i < hashcashes.length; i++)
+		ParsedHashcash[] result = new ParsedHashcash[hashes.length];
+		for(int i = 0; i < hashes.length; i++)
 		{
-			result[i] = parse(hashcashes[i]);
+			result[i] = parse(hashes[i]);
 		}
 		return result;
 	}
 	
-	public static ParsedHashCash parse(String hashcash)
+	public static ParsedHashcash parse(String hash)
 	{
-		if(hashcash != null)
+		if(hash != null)
 		{
-			try
+			String[] parts = hash.split(":");
+			if(parts.length >= 6)
 			{
-				String[] parts = hashcash.split(":");
-				int version = Integer.parseInt(parts[0]);
-				if(version == 0)
+				String version = parts[0];
+				if("0".equals(version))
 				{
 					Date date = parseDateString(parts[1]);
-					int bits = countLeadingZeroBits(LowEntry.sha1(LowEntry.stringToBytesUtf8(hashcash)));
-					StringBuilder resource = new StringBuilder(parts[2]);
-					for(int i = 3; i < (parts.length - 3); i++)
+					if(date != null)
 					{
-						resource.append(':');
-						resource.append(parts[i]);
-					}
-					return new ParsedHashCash(true, resource.toString(), date, bits);
-				}
-				else if(version == 1)
-				{
-					Date date = parseDateString(parts[2]);
-					int bits = Integer.parseInt(parts[1]);
-					if(countLeadingZeroBits(LowEntry.sha1(LowEntry.stringToBytesUtf8(hashcash))) >= bits)
-					{
-						StringBuilder resource = new StringBuilder(parts[3]);
-						for(int i = 4; i < (parts.length - 3); i++)
+						int bits = countLeadingZeroBits(LowEntry.sha1(LowEntry.stringToBytesUtf8(hash)));
+						StringBuilder resource = new StringBuilder(parts[2]);
+						for(int i = 3; i < (parts.length - 3); i++)
 						{
 							resource.append(':');
 							resource.append(parts[i]);
 						}
-						return new ParsedHashCash(true, resource.toString(), date, bits);
+						return new ParsedHashcash(true, resource.toString(), date, bits);
+					}
+				}
+				else if("1".equals(version))
+				{
+					if(parts.length >= 7)
+					{
+						Date date = parseDateString(parts[2]);
+						if(date != null)
+						{
+							int bits = Integer.parseInt(parts[1]);
+							if(countLeadingZeroBits(LowEntry.sha1(LowEntry.stringToBytesUtf8(hash))) >= bits)
+							{
+								StringBuilder resource = new StringBuilder(parts[3]);
+								for(int i = 4; i < (parts.length - 3); i++)
+								{
+									resource.append(':');
+									resource.append(parts[i]);
+								}
+								return new ParsedHashcash(true, resource.toString(), date, bits);
+							}
+						}
 					}
 				}
 			}
-			catch(Throwable e)
-			{
-			}
 		}
-		return new ParsedHashCash(false, null, null, 0);
+		return new ParsedHashcash(false, null, null, 0);
 	}
 	
 	
@@ -240,20 +245,12 @@ public class HashingHashCash
 	}
 	
 	
-	private static byte[] generateRandomBytes(int count)
-	{
-		byte[] randomBytes = new byte[count];
-		ThreadLocalRandom.current().nextBytes(randomBytes);
-		return randomBytes;
-	}
-	
-	
 	private static String getDateString(Date date)
 	{
 		return dateFormat.get().format(date);
 	}
 	
-	private static Date parseDateString(String date) throws ParseException
+	private static Date parseDateString(String date)
 	{
 		try
 		{
@@ -267,7 +264,14 @@ public class HashingHashCash
 			}
 			catch(ParseException e2)
 			{
-				return dateFormatC.get().parse(date);
+				try
+				{
+					return dateFormatC.get().parse(date);
+				}
+				catch(ParseException e3)
+				{
+					return null;
+				}
 			}
 		}
 	}

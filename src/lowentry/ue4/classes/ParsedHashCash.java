@@ -4,7 +4,7 @@ package lowentry.ue4.classes;
 import java.util.Date;
 
 
-public class ParsedHashCash
+public class ParsedHashcash
 {
 	protected final boolean	valid;
 	
@@ -13,7 +13,7 @@ public class ParsedHashCash
 	protected final int		bits;
 	
 	
-	public ParsedHashCash(boolean valid, String resource, Date date, int bits)
+	public ParsedHashcash(boolean valid, String resource, Date date, int bits)
 	{
 		this.valid = valid;
 		

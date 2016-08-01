@@ -1,7 +1,7 @@
 package lowentry.ue4.examples;
 
 
-import lowentry.ue4.classes.ParsedHashCash;
+import lowentry.ue4.classes.ParsedHashcash;
 import lowentry.ue4.library.LowEntry;
 
 
@@ -44,7 +44,7 @@ public class ExampleHashes
 		
 		
 		String hashcash = LowEntry.hashcash(data, 20);
-		ParsedHashCash parsedHashcash = LowEntry.parseHashcash(hashcash);
+		ParsedHashcash parsedHashcash = LowEntry.parseHashcash(hashcash);
 		
 		System.out.println("hashcash:            " + hashcash);
 		System.out.println("parsed hashcash:     " + parsedHashcash);
