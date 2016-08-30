@@ -1,10 +1,10 @@
 package lowentry.ue4.classes;
 
 
-import java.io.ByteArrayOutputStream;
 import java.util.Collection;
 import java.util.Iterator;
 
+import lowentry.ue4.classes.internal.FastByteArrayOutputStream;
 import lowentry.ue4.library.LowEntry;
 
 
@@ -13,11 +13,11 @@ import lowentry.ue4.library.LowEntry;
  */
 public class ByteDataWriter
 {
-	protected final ByteArrayOutputStream	bytes	= new ByteArrayOutputStream();
+	protected final FastByteArrayOutputStream	bytes	= new FastByteArrayOutputStream();
 	
 	
 	/**
-	 * Returns the bytes of the data that has been stored so far.
+	 * Returns the bytes that have been stored so far.
 	 */
 	public byte[] getBytes()
 	{
@@ -37,14 +37,9 @@ public class ByteDataWriter
 	
 	protected void addRawByte(byte value)
 	{
-		try
-		{
-			bytes.write(value);
-		}
-		catch(Throwable e)
-		{
-		}
+		bytes.write(value);
 	}
+	
 	protected void addRawBytes(byte[] value)
 	{
 		if(value == null)
@@ -52,12 +47,67 @@ public class ByteDataWriter
 			return;
 		}
 		
-		try
+		bytes.write(value);
+	}
+	
+	protected void addUinteger(int value)
+	{
+		if(value <= 0)
 		{
-			bytes.write(value);
+			addRawByte((byte) 0);
 		}
-		catch(Throwable e)
+		else if(value < 128)
 		{
+			addRawByte((byte) (value));
+		}
+		else
+		{
+			addingUnsafe(4);
+			addRawByteUnsafe((byte) ((value >> 24) | (1 << 7)));
+			addRawByteUnsafe((byte) (value >> 16));
+			addRawByteUnsafe((byte) (value >> 8));
+			addRawByteUnsafe((byte) (value));
+		}
+	}
+	
+	
+	protected void addingUnsafe(int count)
+	{
+		bytes.ensureAdditionalCapacity(count);
+	}
+	
+	
+	protected void addRawByteUnsafe(byte value)
+	{
+		bytes.writeUnsafe(value);
+	}
+	
+	protected void addRawBytesUnsafe(byte[] value)
+	{
+		if(value == null)
+		{
+			return;
+		}
+		
+		bytes.writeUnsafe(value);
+	}
+	
+	protected void addUintegerUnsafe(int value)
+	{
+		if(value <= 0)
+		{
+			addRawByteUnsafe((byte) 0);
+		}
+		else if(value < 128)
+		{
+			addRawByteUnsafe((byte) (value));
+		}
+		else
+		{
+			addRawByteUnsafe((byte) ((value >> 24) | (1 << 7)));
+			addRawByteUnsafe((byte) (value >> 16));
+			addRawByteUnsafe((byte) (value >> 8));
+			addRawByteUnsafe((byte) (value));
 		}
 	}
 	
@@ -120,6 +170,55 @@ public class ByteDataWriter
 	}
 	
 	/**
+	 * Adds a byte.
+	 */
+	public ByteDataWriter add(Byte value)
+	{
+		addByte(value);
+		return this;
+	}
+	/**
+	 * Adds an integer.
+	 */
+	public ByteDataWriter add(Integer value)
+	{
+		addInteger(value);
+		return this;
+	}
+	/**
+	 * Adds a long.
+	 */
+	public ByteDataWriter add(Long value)
+	{
+		addLong(value);
+		return this;
+	}
+	/**
+	 * Adds a float.
+	 */
+	public ByteDataWriter add(Float value)
+	{
+		addFloat(value);
+		return this;
+	}
+	/**
+	 * Adds a double.
+	 */
+	public ByteDataWriter add(Double value)
+	{
+		addDouble(value);
+		return this;
+	}
+	/**
+	 * Adds a boolean.
+	 */
+	public ByteDataWriter add(Boolean value)
+	{
+		addBoolean(value);
+		return this;
+	}
+	
+	/**
 	 * Adds a byte array.
 	 */
 	public ByteDataWriter add(byte[] value)
@@ -173,6 +272,55 @@ public class ByteDataWriter
 	public ByteDataWriter add(String[] value)
 	{
 		addStringUtf8Array(value);
+		return this;
+	}
+	
+	/**
+	 * Adds a byte array.
+	 */
+	public ByteDataWriter add(Byte[] value)
+	{
+		addByteArray(value);
+		return this;
+	}
+	/**
+	 * Adds an integer array.
+	 */
+	public ByteDataWriter add(Integer[] value)
+	{
+		addIntegerArray(value);
+		return this;
+	}
+	/**
+	 * Adds a long array.
+	 */
+	public ByteDataWriter add(Long[] value)
+	{
+		addLongArray(value);
+		return this;
+	}
+	/**
+	 * Adds a float array.
+	 */
+	public ByteDataWriter add(Float[] value)
+	{
+		addFloatArray(value);
+		return this;
+	}
+	/**
+	 * Adds a double array.
+	 */
+	public ByteDataWriter add(Double[] value)
+	{
+		addDoubleArray(value);
+		return this;
+	}
+	/**
+	 * Adds a boolean array.
+	 */
+	public ByteDataWriter add(Boolean[] value)
+	{
+		addBooleanArray(value);
 		return this;
 	}
 	
@@ -256,29 +404,11 @@ public class ByteDataWriter
 	 */
 	public ByteDataWriter addInteger(int value)
 	{
-		addRawByte((byte) (value >> 24));
-		addRawByte((byte) (value >> 16));
-		addRawByte((byte) (value >> 8));
-		addRawByte((byte) (value));
-		return this;
-	}
-	protected ByteDataWriter addUinteger(int value)
-	{
-		if(value <= 0)
-		{
-			addRawByte((byte) 0);
-		}
-		else if(value < 128)
-		{
-			addRawByte((byte) (value));
-		}
-		else
-		{
-			addRawByte((byte) ((value >> 24) | (1 << 7)));
-			addRawByte((byte) (value >> 16));
-			addRawByte((byte) (value >> 8));
-			addRawByte((byte) (value));
-		}
+		addingUnsafe(4);
+		addRawByteUnsafe((byte) (value >> 24));
+		addRawByteUnsafe((byte) (value >> 16));
+		addRawByteUnsafe((byte) (value >> 8));
+		addRawByteUnsafe((byte) (value));
 		return this;
 	}
 	/**
@@ -300,10 +430,11 @@ public class ByteDataWriter
 		}
 		else
 		{
-			addRawByte((byte) ((value >> 24) | (1 << 7)));
-			addRawByte((byte) (value >> 16));
-			addRawByte((byte) (value >> 8));
-			addRawByte((byte) (value));
+			addingUnsafe(4);
+			addRawByteUnsafe((byte) ((value >> 24) | (1 << 7)));
+			addRawByteUnsafe((byte) (value >> 16));
+			addRawByteUnsafe((byte) (value >> 8));
+			addRawByteUnsafe((byte) (value));
 		}
 		return this;
 	}
@@ -322,15 +453,17 @@ public class ByteDataWriter
 		}
 		else if(value < 32768)
 		{
-			addRawByte((byte) (value >> 8));
-			addRawByte((byte) (value));
+			addingUnsafe(2);
+			addRawByteUnsafe((byte) (value >> 8));
+			addRawByteUnsafe((byte) (value));
 		}
 		else
 		{
-			addRawByte((byte) ((value >> 24) | (1 << 7)));
-			addRawByte((byte) (value >> 16));
-			addRawByte((byte) (value >> 8));
-			addRawByte((byte) (value));
+			addingUnsafe(4);
+			addRawByteUnsafe((byte) ((value >> 24) | (1 << 7)));
+			addRawByteUnsafe((byte) (value >> 16));
+			addRawByteUnsafe((byte) (value >> 8));
+			addRawByteUnsafe((byte) (value));
 		}
 		return this;
 	}
@@ -349,16 +482,18 @@ public class ByteDataWriter
 		}
 		else if(value < 8388608)
 		{
-			addRawByte((byte) (value >> 16));
-			addRawByte((byte) (value >> 8));
-			addRawByte((byte) (value));
+			addingUnsafe(3);
+			addRawByteUnsafe((byte) (value >> 16));
+			addRawByteUnsafe((byte) (value >> 8));
+			addRawByteUnsafe((byte) (value));
 		}
 		else
 		{
-			addRawByte((byte) ((value >> 24) | (1 << 7)));
-			addRawByte((byte) (value >> 16));
-			addRawByte((byte) (value >> 8));
-			addRawByte((byte) (value));
+			addingUnsafe(4);
+			addRawByteUnsafe((byte) ((value >> 24) | (1 << 7)));
+			addRawByteUnsafe((byte) (value >> 16));
+			addRawByteUnsafe((byte) (value >> 8));
+			addRawByteUnsafe((byte) (value));
 		}
 		return this;
 	}
@@ -367,14 +502,15 @@ public class ByteDataWriter
 	 */
 	public ByteDataWriter addLong(long value)
 	{
-		addRawByte((byte) (value >> 56));
-		addRawByte((byte) (value >> 48));
-		addRawByte((byte) (value >> 40));
-		addRawByte((byte) (value >> 32));
-		addRawByte((byte) (value >> 24));
-		addRawByte((byte) (value >> 16));
-		addRawByte((byte) (value >> 8));
-		addRawByte((byte) (value));
+		addingUnsafe(8);
+		addRawByteUnsafe((byte) (value >> 56));
+		addRawByteUnsafe((byte) (value >> 48));
+		addRawByteUnsafe((byte) (value >> 40));
+		addRawByteUnsafe((byte) (value >> 32));
+		addRawByteUnsafe((byte) (value >> 24));
+		addRawByteUnsafe((byte) (value >> 16));
+		addRawByteUnsafe((byte) (value >> 8));
+		addRawByteUnsafe((byte) (value));
 		return this;
 	}
 	/**
@@ -382,7 +518,7 @@ public class ByteDataWriter
 	 */
 	public ByteDataWriter addFloat(float value)
 	{
-		addRawBytes(LowEntry.floatToBytes(value));
+		addInteger(Float.floatToIntBits(value));
 		return this;
 	}
 	/**
@@ -390,9 +526,12 @@ public class ByteDataWriter
 	 */
 	public ByteDataWriter addDouble(double value)
 	{
-		addRawBytes(LowEntry.doubleToBytes(value));
+		addLong(Double.doubleToLongBits(value));
 		return this;
 	}
+	/**
+	 * Adds a boolean.
+	 */
 	public ByteDataWriter addBoolean(boolean value)
 	{
 		if(value)
@@ -419,6 +558,155 @@ public class ByteDataWriter
 	public ByteDataWriter addStringLatin1(String value)
 	{
 		addByteArray(LowEntry.stringToBytesLatin1(value));
+		return this;
+	}
+	
+	
+	/**
+	 * Adds a byte.
+	 */
+	public ByteDataWriter addByte(Byte value)
+	{
+		if(value == null)
+		{
+			addByte((byte) 0);
+		}
+		else
+		{
+			addByte(value.byteValue());
+		}
+		return this;
+	}
+	/**
+	 * Adds an integer.
+	 */
+	public ByteDataWriter addInteger(Integer value)
+	{
+		if(value == null)
+		{
+			addInteger(0);
+		}
+		else
+		{
+			addInteger(value.intValue());
+		}
+		return this;
+	}
+	/**
+	 * Adds a positive integer.<br>
+	 * <br>
+	 * Will store values below 128 in 1 byte, higher values will be stored in 4 bytes.<br>
+	 * <br>
+	 * The given integer has to be 0 or higher, values under 0 will be changed to 0.
+	 */
+	public ByteDataWriter addPositiveInteger1(Integer value)
+	{
+		if(value == null)
+		{
+			addPositiveInteger1(0);
+		}
+		else
+		{
+			addPositiveInteger1(value.intValue());
+		}
+		return this;
+	}
+	/**
+	 * Adds a positive integer.<br>
+	 * <br>
+	 * Will store values below 32.768 in 2 bytes, higher values will be stored in 4 bytes.<br>
+	 * <br>
+	 * The given integer has to be 0 or higher, values under 0 will be changed to 0.
+	 */
+	public ByteDataWriter addPositiveInteger2(Integer value)
+	{
+		if(value == null)
+		{
+			addPositiveInteger2(0);
+		}
+		else
+		{
+			addPositiveInteger2(value.intValue());
+		}
+		return this;
+	}
+	/**
+	 * Adds a positive integer.<br>
+	 * <br>
+	 * Will store values below 8.388.608 in 3 bytes, higher values will be stored in 4 bytes.<br>
+	 * <br>
+	 * The given integer has to be 0 or higher, values under 0 will be changed to 0.
+	 */
+	public ByteDataWriter addPositiveInteger3(Integer value)
+	{
+		if(value == null)
+		{
+			addPositiveInteger3(0);
+		}
+		else
+		{
+			addPositiveInteger3(value.intValue());
+		}
+		return this;
+	}
+	/**
+	 * Adds a long.
+	 */
+	public ByteDataWriter addLong(Long value)
+	{
+		if(value == null)
+		{
+			addLong(0);
+		}
+		else
+		{
+			addLong(value.longValue());
+		}
+		return this;
+	}
+	/**
+	 * Adds a float.
+	 */
+	public ByteDataWriter addFloat(Float value)
+	{
+		if(value == null)
+		{
+			addFloat(0);
+		}
+		else
+		{
+			addFloat(value.floatValue());
+		}
+		return this;
+	}
+	/**
+	 * Adds a double.
+	 */
+	public ByteDataWriter addDouble(Double value)
+	{
+		if(value == null)
+		{
+			addDouble(0);
+		}
+		else
+		{
+			addDouble(value.doubleValue());
+		}
+		return this;
+	}
+	/**
+	 * Adds a boolean.
+	 */
+	public ByteDataWriter addBoolean(Boolean value)
+	{
+		if(value == null)
+		{
+			addBoolean(false);
+		}
+		else
+		{
+			addBoolean(value.booleanValue());
+		}
 		return this;
 	}
 	
@@ -651,6 +939,198 @@ public class ByteDataWriter
 	/**
 	 * Adds a byte array.
 	 */
+	public ByteDataWriter addByteArray(Byte[] value)
+	{
+		if(value == null)
+		{
+			addUinteger(0);
+			return this;
+		}
+		
+		addUinteger(value.length);
+		for(Byte v : value)
+		{
+			addByte(v);
+		}
+		return this;
+	}
+	/**
+	 * Adds an integer array.
+	 */
+	public ByteDataWriter addIntegerArray(Integer[] value)
+	{
+		if(value == null)
+		{
+			addUinteger(0);
+			return this;
+		}
+		
+		addUinteger(value.length);
+		for(Integer v : value)
+		{
+			addInteger(v);
+		}
+		return this;
+	}
+	/**
+	 * Adds a positive integer array.<br>
+	 * <br>
+	 * Will store values below 128 in 1 byte, higher values will be stored in 4 bytes.<br>
+	 * <br>
+	 * The given integers have to be 0 or higher, values under 0 will be changed to 0.
+	 */
+	public ByteDataWriter addPositiveInteger1Array(Integer[] value)
+	{
+		if(value == null)
+		{
+			addUinteger(0);
+			return this;
+		}
+		
+		addUinteger(value.length);
+		for(Integer v : value)
+		{
+			addPositiveInteger1(v);
+		}
+		return this;
+	}
+	/**
+	 * Adds a positive integer array.<br>
+	 * <br>
+	 * Will store values below 32.768 in 2 bytes, higher values will be stored in 4 bytes.<br>
+	 * <br>
+	 * The given integers have to be 0 or higher, values under 0 will be changed to 0.
+	 */
+	public ByteDataWriter addPositiveInteger2Array(Integer[] value)
+	{
+		if(value == null)
+		{
+			addUinteger(0);
+			return this;
+		}
+		
+		addUinteger(value.length);
+		for(Integer v : value)
+		{
+			addPositiveInteger2(v);
+		}
+		return this;
+	}
+	/**
+	 * Adds a positive integer array.<br>
+	 * <br>
+	 * Will store values below 8.388.608 in 3 bytes, higher values will be stored in 4 bytes.<br>
+	 * <br>
+	 * The given integers have to be 0 or higher, values under 0 will be changed to 0.
+	 */
+	public ByteDataWriter addPositiveInteger3Array(Integer[] value)
+	{
+		if(value == null)
+		{
+			addUinteger(0);
+			return this;
+		}
+		
+		addUinteger(value.length);
+		for(Integer v : value)
+		{
+			addPositiveInteger3(v);
+		}
+		return this;
+	}
+	/**
+	 * Adds a long array.
+	 */
+	public ByteDataWriter addLongArray(Long[] value)
+	{
+		if(value == null)
+		{
+			addUinteger(0);
+			return this;
+		}
+		
+		addUinteger(value.length);
+		for(Long v : value)
+		{
+			addLong(v);
+		}
+		return this;
+	}
+	/**
+	 * Adds a float array.
+	 */
+	public ByteDataWriter addFloatArray(Float[] value)
+	{
+		if(value == null)
+		{
+			addUinteger(0);
+			return this;
+		}
+		
+		addUinteger(value.length);
+		for(Float v : value)
+		{
+			addFloat(v);
+		}
+		return this;
+	}
+	/**
+	 * Adds a double array.
+	 */
+	public ByteDataWriter addDoubleArray(Double[] value)
+	{
+		if(value == null)
+		{
+			addUinteger(0);
+			return this;
+		}
+		
+		addUinteger(value.length);
+		for(Double v : value)
+		{
+			addDouble(v);
+		}
+		return this;
+	}
+	/**
+	 * Adds a boolean array.
+	 */
+	public ByteDataWriter addBooleanArray(Boolean[] value)
+	{
+		if(value == null)
+		{
+			addUinteger(0);
+			return this;
+		}
+		
+		addUinteger(value.length);
+		byte b = 0;
+		int bIndex = 0;
+		for(Boolean v : value)
+		{
+			if(v)
+			{
+				b |= (1 << (7 - bIndex));
+			}
+			bIndex++;
+			if(bIndex == 8)
+			{
+				addRawByte(b);
+				b = 0;
+				bIndex = 0;
+			}
+		}
+		if(bIndex > 0)
+		{
+			addRawByte(b);
+		}
+		return this;
+	}
+	
+	
+	/**
+	 * Adds a byte array.
+	 */
 	public ByteDataWriter addByteArray(Collection<Byte> value)
 	{
 		if(value == null)
@@ -662,14 +1142,7 @@ public class ByteDataWriter
 		addUinteger(value.size());
 		for(Byte v : value)
 		{
-			if(v == null)
-			{
-				addByte((byte) 0);
-			}
-			else
-			{
-				addByte(v);
-			}
+			addByte(v);
 		}
 		return this;
 	}
@@ -687,14 +1160,7 @@ public class ByteDataWriter
 		addUinteger(value.size());
 		for(Integer v : value)
 		{
-			if(v == null)
-			{
-				addInteger(0);
-			}
-			else
-			{
-				addInteger(v);
-			}
+			addInteger(v);
 		}
 		return this;
 	}
@@ -716,14 +1182,7 @@ public class ByteDataWriter
 		addUinteger(value.size());
 		for(Integer v : value)
 		{
-			if(v == null)
-			{
-				addPositiveInteger1(0);
-			}
-			else
-			{
-				addPositiveInteger1(v);
-			}
+			addPositiveInteger1(v);
 		}
 		return this;
 	}
@@ -745,14 +1204,7 @@ public class ByteDataWriter
 		addUinteger(value.size());
 		for(Integer v : value)
 		{
-			if(v == null)
-			{
-				addPositiveInteger2(0);
-			}
-			else
-			{
-				addPositiveInteger2(v);
-			}
+			addPositiveInteger2(v);
 		}
 		return this;
 	}
@@ -774,14 +1226,7 @@ public class ByteDataWriter
 		addUinteger(value.size());
 		for(Integer v : value)
 		{
-			if(v == null)
-			{
-				addPositiveInteger3(0);
-			}
-			else
-			{
-				addPositiveInteger3(v);
-			}
+			addPositiveInteger3(v);
 		}
 		return this;
 	}
@@ -799,14 +1244,7 @@ public class ByteDataWriter
 		addUinteger(value.size());
 		for(Long v : value)
 		{
-			if(v == null)
-			{
-				addLong(0);
-			}
-			else
-			{
-				addLong(v);
-			}
+			addLong(v);
 		}
 		return this;
 	}
@@ -824,14 +1262,7 @@ public class ByteDataWriter
 		addUinteger(value.size());
 		for(Float v : value)
 		{
-			if(v == null)
-			{
-				addFloat(0);
-			}
-			else
-			{
-				addFloat(v);
-			}
+			addFloat(v);
 		}
 		return this;
 	}
@@ -849,14 +1280,7 @@ public class ByteDataWriter
 		addUinteger(value.size());
 		for(Double v : value)
 		{
-			if(v == null)
-			{
-				addDouble(0);
-			}
-			else
-			{
-				addDouble(v);
-			}
+			addDouble(v);
 		}
 		return this;
 	}

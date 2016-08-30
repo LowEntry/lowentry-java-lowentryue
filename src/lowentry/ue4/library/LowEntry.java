@@ -26,6 +26,8 @@ import java.util.concurrent.ThreadLocalRandom;
 import javax.xml.bind.DatatypeConverter;
 
 import lowentry.ue4.classes.AesKey;
+import lowentry.ue4.classes.BitDataReader;
+import lowentry.ue4.classes.BitDataWriter;
 import lowentry.ue4.classes.ByteDataReader;
 import lowentry.ue4.classes.ByteDataWriter;
 import lowentry.ue4.classes.JsonArrayItem;
@@ -1677,7 +1679,7 @@ public class LowEntry
 		}
 		if(bit1)
 		{
-			b |= (1 << 0);
+			b |= 1;
 		}
 		return b;
 	}
@@ -1732,7 +1734,7 @@ public class LowEntry
 		}
 		if((bits.length >= 8) && bits[7])
 		{
-			b |= (1 << 0);
+			b |= 1;
 		}
 		return b;
 	}
@@ -1801,7 +1803,7 @@ public class LowEntry
 		}
 		if((length >= 8) && bits[index + 7])
 		{
-			b |= (1 << 0);
+			b |= 1;
 		}
 		return b;
 	}
@@ -1829,7 +1831,7 @@ public class LowEntry
 		bits[4] = (((b >> 3) & 1) != 0);
 		bits[5] = (((b >> 2) & 1) != 0);
 		bits[6] = (((b >> 1) & 1) != 0);
-		bits[7] = (((b >> 0) & 1) != 0);
+		bits[7] = ((b & 1) != 0);
 		return bits;
 	}
 	
@@ -2465,11 +2467,42 @@ public class LowEntry
 	}
 	
 	/**
-	 * Creates a new ByteDataReader.
+	 * Creates a new ByteDataWriter.
 	 */
 	public static ByteDataWriter writeByteData()
 	{
 		return new ByteDataWriter();
+	}
+	
+	
+	/**
+	 * Creates a new BitDataReader.
+	 */
+	public static BitDataReader readBitData(byte[] bytes)
+	{
+		return new BitDataReader(bytes);
+	}
+	
+	/**
+	 * Creates a new BitDataReader.
+	 */
+	public static BitDataReader readBitData(byte[] bytes, int index, int length)
+	{
+		return new BitDataReader(bytes, index, length);
+	}
+	
+	/**
+	 * Creates a new BitDataWriter.<br>
+	 * <br>
+	 * This is basically a ByteDataWriter, except that it adds certain methods, like methods to add individual bits, and methods to only add a certain number of bits of a given byte or integer.<br>
+	 * <br>
+	 * Booleans are also always stored in 1 bit with a BitDataWriter, with a ByteDataWriter it will take 1 full byte to store a boolean.<br>
+	 * <br>
+	 * This allows you to create smaller results than you can with the ByteDataWriter, but it costs a little bit more processing power to write data with the BitDataWriter, and it also costs a little bit more processing power to read data with the BitDataReader.
+	 */
+	public static BitDataWriter writeBitData()
+	{
+		return new BitDataWriter();
 	}
 	
 	

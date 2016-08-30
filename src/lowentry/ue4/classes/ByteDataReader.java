@@ -27,15 +27,10 @@ public class ByteDataReader
 		this.bytes = bytes;
 		this.position = position;
 	}
-	protected ByteDataReader(byte[] bytes, int index, int length, int position)
-	{
-		this.bytes = LowEntry.bytesSubArray(bytes, index, length);
-		this.position = position;
-	}
 	
 	
 	/**
-	 * Clones the clone of this ByteDataReader.<br>
+	 * Creates a clone of this ByteDataReader.<br>
 	 * <br>
 	 * Allows you to easily read and revert the position (by cloning, reading data with the clone, and then throwing the clone away).
 	 */
@@ -71,7 +66,19 @@ public class ByteDataReader
 		return this;
 	}
 	
+	/**
+	 * Causes remaining() to return 0.
+	 */
+	public ByteDataReader empty()
+	{
+		position = bytes.length;
+		return this;
+	}
 	
+	
+	/**
+	 * Increases the position and returns the previous position.
+	 */
 	protected int getAndIncreasePosition(int increasement)
 	{
 		int pos = position;
@@ -94,6 +101,9 @@ public class ByteDataReader
 		return bytes.length - position;
 	}
 	
+	/**
+	 * Calculates how many elements can possible be remaining.
+	 */
 	protected int maxElementsRemaining(int minimumSizePerElement)
 	{
 		int remaining = remaining();
@@ -106,6 +116,33 @@ public class ByteDataReader
 			return remaining;
 		}
 		return (remaining / minimumSizePerElement) + 1;
+	}
+	
+	
+	protected int getUinteger()
+	{
+		int pos = getAndIncreasePosition(1);
+		if(bytes.length <= pos)
+		{
+			return 0;
+		}
+		byte b = bytes[pos];
+		if(((b >> 7) & 1) == 0)
+		{
+			return (b & 0xFF);
+		}
+		
+		pos = getAndIncreasePosition(3);
+		if(bytes.length <= (pos + 2))
+		{
+			return 0;
+		}
+		int value = (((b & 0xFF) & ~(1 << 7)) << 24) | ((bytes[pos + 0] & 0xFF) << 16) | ((bytes[pos + 1] & 0xFF) << 8) | (bytes[pos + 2] & 0xFF);
+		if(value < 128)
+		{
+			return 0;
+		}
+		return value;
 	}
 	
 	
@@ -133,32 +170,6 @@ public class ByteDataReader
 			return 0;
 		}
 		return LowEntry.bytesToInteger(bytes, pos, 4);
-	}
-	
-	protected int getUinteger()
-	{
-		int pos = getAndIncreasePosition(1);
-		if(bytes.length <= pos)
-		{
-			return 0;
-		}
-		byte b = bytes[pos];
-		if(((b >> 7) & 1) == 0)
-		{
-			return (b & 0xFF);
-		}
-		
-		pos = getAndIncreasePosition(3);
-		if(bytes.length <= (pos + 2))
-		{
-			return 0;
-		}
-		int value = (((b & 0xFF) & ~(1 << 7)) << 24) | ((bytes[pos + 0] & 0xFF) << 16) | ((bytes[pos + 1] & 0xFF) << 8) | (bytes[pos + 2] & 0xFF);
-		if(value < 128)
-		{
-			return 0;
-		}
-		return value;
 	}
 	
 	/**
@@ -269,12 +280,7 @@ public class ByteDataReader
 	 */
 	public float getFloat()
 	{
-		int pos = getAndIncreasePosition(4);
-		if(bytes.length <= pos)
-		{
-			return 0;
-		}
-		return LowEntry.bytesToFloat(bytes, pos, 4);
+		return Float.intBitsToFloat(getInteger());
 	}
 	
 	/**
@@ -282,12 +288,7 @@ public class ByteDataReader
 	 */
 	public double getDouble()
 	{
-		int pos = getAndIncreasePosition(8);
-		if(bytes.length <= pos)
-		{
-			return 0;
-		}
-		return LowEntry.bytesToDouble(bytes, pos, 8);
+		return Double.longBitsToDouble(getLong());
 	}
 	
 	/**
