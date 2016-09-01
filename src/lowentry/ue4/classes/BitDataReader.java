@@ -49,19 +49,48 @@ public class BitDataReader
 	
 	
 	/**
-	 * Returns the current position.
+	 * Returns the current position.<br>
+	 * <br>
+	 * Because this data writer works with bits, this function will only work correctly till 268.435.455 bytes (256 MB), beyond that, please use getClone() to rollback the position instead.
 	 */
 	public int position()
 	{
-		return position;
+		return (position * 8) + currentBytePosition;
 	}
 	
 	/**
-	 * Sets the current position.
+	 * Sets the current position.<br>
+	 * <br>
+	 * Because this data writer works with bits, this function will only work correctly till 268.435.455 bytes (256 MB), beyond that, please use getClone() to rollback the position instead.
 	 */
 	public BitDataReader position(int position)
 	{
-		this.position = Math.max(0, position);
+		if(position < 0)
+		{
+			reset();
+		}
+		else
+		{
+			this.position = position / 8;
+			currentBytePosition = position % 8;
+			currentByte = 0;
+			if(this.position > bytes.length)
+			{
+				this.position = bytes.length;
+				currentBytePosition = 0;
+			}
+			else if(currentBytePosition > 0)
+			{
+				if(this.position == 0)
+				{
+					currentBytePosition = 0;
+				}
+				else
+				{
+					currentByte = bytes[this.position - 1];
+				}
+			}
+		}
 		return this;
 	}
 	
@@ -71,6 +100,8 @@ public class BitDataReader
 	public BitDataReader reset()
 	{
 		position = 0;
+		currentBytePosition = 0;
+		currentByte = 0;
 		return this;
 	}
 	
@@ -81,6 +112,7 @@ public class BitDataReader
 	{
 		position = bytes.length;
 		currentBytePosition = 0;
+		currentByte = 0;
 		return this;
 	}
 	
@@ -185,7 +217,7 @@ public class BitDataReader
 		}
 	}
 	
-	protected byte getRawByte(int bits)
+	protected byte getPartialRawByte(int bits)
 	{
 		if(bits == 0)
 		{
@@ -283,7 +315,7 @@ public class BitDataReader
 	
 	
 	/**
-	 * Gets a bit, this does the same as getting a boolean.
+	 * Gets a bit.
 	 */
 	public boolean getBit()
 	{
@@ -301,7 +333,7 @@ public class BitDataReader
 		{
 			return 0;
 		}
-		return getRawByte(bitcount);
+		return getPartialRawByte(bitcount);
 	}
 	
 	/**
@@ -315,7 +347,7 @@ public class BitDataReader
 		{
 			return 0;
 		}
-		return getRawByte(-bitcount);
+		return getPartialRawByte(-bitcount);
 	}
 	
 	/**
@@ -342,25 +374,25 @@ public class BitDataReader
 			byte b1 = getRawByte();
 			byte b2 = getRawByte();
 			byte b3 = getRawByte();
-			byte b4 = getRawByte(bitcount - 24);
+			byte b4 = getPartialRawByte(bitcount - 24);
 			return ((b4 & 0xFF) << 24) | ((b3 & 0xFF) << 16) | ((b2 & 0xFF) << 8) | (b1 & 0xFF);
 		}
 		else if(bitcount > 16)
 		{
 			byte b1 = getRawByte();
 			byte b2 = getRawByte();
-			byte b3 = getRawByte(bitcount - 16);
+			byte b3 = getPartialRawByte(bitcount - 16);
 			return ((b3 & 0xFF) << 16) | ((b2 & 0xFF) << 8) | (b1 & 0xFF);
 		}
 		else if(bitcount > 8)
 		{
 			byte b1 = getRawByte();
-			byte b2 = getRawByte(bitcount - 8);
+			byte b2 = getPartialRawByte(bitcount - 8);
 			return ((b2 & 0xFF) << 8) | (b1 & 0xFF);
 		}
 		else
 		{
-			byte b1 = getRawByte(bitcount);
+			byte b1 = getPartialRawByte(bitcount);
 			return (b1 & 0xFF);
 		}
 	}
@@ -387,7 +419,7 @@ public class BitDataReader
 		}
 		else if(bitcount < -24)
 		{
-			byte b1 = getRawByte(bitcount + 24);
+			byte b1 = getPartialRawByte(bitcount + 24);
 			byte b2 = getRawByte();
 			byte b3 = getRawByte();
 			byte b4 = getRawByte();
@@ -395,20 +427,20 @@ public class BitDataReader
 		}
 		else if(bitcount < -16)
 		{
-			byte b1 = getRawByte(bitcount + 16);
+			byte b1 = getPartialRawByte(bitcount + 16);
 			byte b2 = getRawByte();
 			byte b3 = getRawByte();
 			return ((b3 & 0xFF) << 24) | ((b2 & 0xFF) << 16) | ((b1 & 0xFF) << 8);
 		}
 		else if(bitcount < -8)
 		{
-			byte b1 = getRawByte(bitcount + 8);
+			byte b1 = getPartialRawByte(bitcount + 8);
 			byte b2 = getRawByte();
 			return ((b2 & 0xFF) << 24) | ((b1 & 0xFF) << 16);
 		}
 		else
 		{
-			byte b1 = getRawByte(bitcount);
+			byte b1 = getPartialRawByte(bitcount);
 			return ((b1 & 0xFF) << 24);
 		}
 	}
@@ -652,7 +684,7 @@ public class BitDataReader
 	}
 	
 	/**
-	 * Gets a boolean.
+	 * Gets a boolean, this does the same as getting a bit.
 	 */
 	public boolean getBoolean()
 	{
@@ -709,7 +741,7 @@ public class BitDataReader
 	
 	
 	/**
-	 * Gets a bit array, this does the same as getting a boolean array.
+	 * Gets a bit array.
 	 */
 	public boolean[] getBitArray()
 	{
@@ -757,7 +789,7 @@ public class BitDataReader
 	 * <br>
 	 * The bitcount can be anything between 0 and 8, values higher or lower will be clamped to 0 to 8.
 	 */
-	public byte[] addByteArrayMostSignificantBits(int bitcount)
+	public byte[] getByteArrayMostSignificantBits(int bitcount)
 	{
 		int length = getUinteger();
 		if(bitcount <= 0)
@@ -985,7 +1017,7 @@ public class BitDataReader
 	}
 	
 	/**
-	 * Gets a boolean array.
+	 * Gets a boolean array, this does the same as getting a bit array.
 	 */
 	public boolean[] getBooleanArray()
 	{

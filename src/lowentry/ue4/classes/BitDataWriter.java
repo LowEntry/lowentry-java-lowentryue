@@ -82,7 +82,7 @@ public class BitDataWriter
 		}
 	}
 	
-	protected void addRawByte(byte b, int bits)
+	protected void addPartialRawByte(byte b, int bits)
 	{
 		if(bits == 0)
 		{
@@ -200,7 +200,7 @@ public class BitDataWriter
 		}
 	}
 	
-	protected void addRawByteUnsafe(byte b, int bits)
+	protected void addPartialRawByteUnsafe(byte b, int bits)
 	{
 		if(bits == 0)
 		{
@@ -569,7 +569,7 @@ public class BitDataWriter
 	 * Adds a byte, will only add a certain amount of bits from the given byte.<br>
 	 * <br>
 	 * For example, take 63 as the value (bitwise this is: 0011 1111).<br>
-	 * If you do addByteLeastSignificantBits((byte) 63, 4), only the lowest 4 bits will be added, meaning only 1111 will be added, which will then have a value of 15 when read again.<br>
+	 * If you use this function with value 63 and bitcount 4, only the lowest 4 bits will be added, meaning only 1111 will be added, which will then have a value of 15 when read again.<br>
 	 * <br>
 	 * The bitcount can be anything between 0 and 8, values higher or lower will be clamped to 0 to 8.
 	 */
@@ -577,7 +577,7 @@ public class BitDataWriter
 	{
 		if(bitcount > 0)
 		{
-			addRawByte(value, bitcount);
+			addPartialRawByte(value, bitcount);
 		}
 		return this;
 	}
@@ -585,7 +585,7 @@ public class BitDataWriter
 	 * Adds a byte, will only add a certain amount of bits from the given byte.<br>
 	 * <br>
 	 * For example, take 63 as the value (bitwise this is: 0011 1111).<br>
-	 * If you do addByteMostSignificantBits((byte) 63, 4), only the highest 4 bits will be added, meaning only 0011 will be added, which will then have a value of 48 when read again.<br>
+	 * If you use this function with value 63 and bitcount 4, only the highest 4 bits will be added, meaning only 0011 will be added, which will then have a value of 48 when read again.<br>
 	 * <br>
 	 * The bitcount can be anything between 0 and 8, values higher or lower will be clamped to 0 to 8.
 	 */
@@ -593,7 +593,7 @@ public class BitDataWriter
 	{
 		if(bitcount > 0)
 		{
-			addRawByte(value, -bitcount);
+			addPartialRawByte(value, -bitcount);
 		}
 		return this;
 	}
@@ -601,7 +601,7 @@ public class BitDataWriter
 	 * Adds an integer, will only add a certain amount of bits from the given integer.<br>
 	 * <br>
 	 * For example, take 268435471 as the value (bitwise this is: 00010000 00000000 00000000 00001111).<br>
-	 * If you do addIntegerLeastSignificantBits(268435471, 4), only the lowest 4 bits will be added, meaning only 1111 will be added, which will then have a value of 15 when read again.<br>
+	 * If you use this function with value 268435471 and bitcount 4, only the lowest 4 bits will be added, meaning only 1111 will be added, which will then have a value of 15 when read again.<br>
 	 * <br>
 	 * The bitcount can be anything between 0 and 32, values higher or lower will be clamped to 0 to 32.
 	 */
@@ -623,24 +623,24 @@ public class BitDataWriter
 				addRawByteUnsafe((byte) (value));
 				addRawByteUnsafe((byte) (value >> 8));
 				addRawByteUnsafe((byte) (value >> 16));
-				addRawByteUnsafe((byte) (value >> 24), (bitcount - 24));
+				addPartialRawByteUnsafe((byte) (value >> 24), (bitcount - 24));
 			}
 			else if(bitcount > 16)
 			{
 				addingUnsafe(3);
 				addRawByteUnsafe((byte) (value));
 				addRawByteUnsafe((byte) (value >> 8));
-				addRawByteUnsafe((byte) (value >> 16), (bitcount - 16));
+				addPartialRawByteUnsafe((byte) (value >> 16), (bitcount - 16));
 			}
 			else if(bitcount > 8)
 			{
 				addingUnsafe(2);
 				addRawByteUnsafe((byte) (value));
-				addRawByteUnsafe((byte) (value >> 8), (bitcount - 8));
+				addPartialRawByteUnsafe((byte) (value >> 8), (bitcount - 8));
 			}
 			else
 			{
-				addRawByte((byte) (value), bitcount);
+				addPartialRawByte((byte) (value), bitcount);
 			}
 		}
 		return this;
@@ -649,7 +649,7 @@ public class BitDataWriter
 	 * Adds an integer, will only add a certain amount of bits from the given integer.<br>
 	 * <br>
 	 * For example, take 268435471 as the value (bitwise this is: 00010000 00000000 00000000 00001111).<br>
-	 * If you do addIntegerMostSignificantBits(268435471, 4), only the highest 4 bits will be added, meaning only 0001 will be added, which will then have a value of 268435456 when read again.<br>
+	 * If you use this function with value 268435471 and bitcount 4, only the highest 4 bits will be added, meaning only 0001 will be added, which will then have a value of 268435456 when read again.<br>
 	 * <br>
 	 * The bitcount can be anything between 0 and 32, values higher or lower will be clamped to 0 to 32.
 	 */
@@ -669,7 +669,7 @@ public class BitDataWriter
 			else if(bitcount < -24)
 			{
 				addingUnsafe(4);
-				addRawByteUnsafe((byte) (value), (bitcount + 24));
+				addPartialRawByteUnsafe((byte) (value), (bitcount + 24));
 				addRawByteUnsafe((byte) (value >> 8));
 				addRawByteUnsafe((byte) (value >> 16));
 				addRawByteUnsafe((byte) (value >> 24));
@@ -677,19 +677,19 @@ public class BitDataWriter
 			else if(bitcount < -16)
 			{
 				addingUnsafe(3);
-				addRawByteUnsafe((byte) (value >> 8), (bitcount + 16));
+				addPartialRawByteUnsafe((byte) (value >> 8), (bitcount + 16));
 				addRawByteUnsafe((byte) (value >> 16));
 				addRawByteUnsafe((byte) (value >> 24));
 			}
 			else if(bitcount < -8)
 			{
 				addingUnsafe(2);
-				addRawByteUnsafe((byte) (value >> 16), (bitcount + 8));
+				addPartialRawByteUnsafe((byte) (value >> 16), (bitcount + 8));
 				addRawByteUnsafe((byte) (value >> 24));
 			}
 			else
 			{
-				addRawByte((byte) (value >> 24), bitcount);
+				addPartialRawByte((byte) (value >> 24), bitcount);
 			}
 		}
 		return this;
@@ -877,7 +877,7 @@ public class BitDataWriter
 	 * Adds a byte, will only add a certain amount of bits from the given byte.<br>
 	 * <br>
 	 * For example, take 63 as the value (bitwise this is: 0011 1111).<br>
-	 * If you do addByteLeastSignificantBits((byte) 63, 4), only the lowest 4 bits will be added, meaning only 1111 will be added, which will then have a value of 15 when read again.<br>
+	 * If you use this function with value 63 and bitcount 4, only the lowest 4 bits will be added, meaning only 1111 will be added, which will then have a value of 15 when read again.<br>
 	 * <br>
 	 * The bitcount can be anything between 0 and 8, values higher or lower will be clamped to 0 to 8.
 	 */
@@ -897,7 +897,7 @@ public class BitDataWriter
 	 * Adds a byte, will only add a certain amount of bits from the given byte.<br>
 	 * <br>
 	 * For example, take 63 as the value (bitwise this is: 0011 1111).<br>
-	 * If you do addByteMostSignificantBits((byte) 63, 4), only the highest 4 bits will be added, meaning only 0011 will be added, which will then have a value of 48 when read again.<br>
+	 * If you use this function with value 63 and bitcount 4, only the highest 4 bits will be added, meaning only 0011 will be added, which will then have a value of 48 when read again.<br>
 	 * <br>
 	 * The bitcount can be anything between 0 and 8, values higher or lower will be clamped to 0 to 8.
 	 */
@@ -917,7 +917,7 @@ public class BitDataWriter
 	 * Adds an integer, will only add a certain amount of bits from the given integer.<br>
 	 * <br>
 	 * For example, take 268435471 as the value (bitwise this is: 00010000 00000000 00000000 00001111).<br>
-	 * If you do addIntegerLeastSignificantBits(268435471, 4), only the lowest 4 bits will be added, meaning only 1111 will be added, which will then have a value of 15 when read again.<br>
+	 * If you use this function with value 268435471 and bitcount 4, only the lowest 4 bits will be added, meaning only 1111 will be added, which will then have a value of 15 when read again.<br>
 	 * <br>
 	 * The bitcount can be anything between 0 and 32, values higher or lower will be clamped to 0 to 32.
 	 */
@@ -937,7 +937,7 @@ public class BitDataWriter
 	 * Adds an integer, will only add a certain amount of bits from the given integer.<br>
 	 * <br>
 	 * For example, take 268435471 as the value (bitwise this is: 00010000 00000000 00000000 00001111).<br>
-	 * If you do addIntegerMostSignificantBits(268435471, 4), only the highest 4 bits will be added, meaning only 0001 will be added, which will then have a value of 268435456 when read again.<br>
+	 * If you use this function with value 268435471 and bitcount 4, only the highest 4 bits will be added, meaning only 0001 will be added, which will then have a value of 268435456 when read again.<br>
 	 * <br>
 	 * The bitcount can be anything between 0 and 32, values higher or lower will be clamped to 0 to 32.
 	 */
@@ -1124,7 +1124,7 @@ public class BitDataWriter
 	 * Adds a byte array, will only add a certain amount of bits from every given byte.<br>
 	 * <br>
 	 * For example, take 63 as the value (bitwise this is: 0011 1111).<br>
-	 * If you do addByteLeastSignificantBits((byte) 63, 4), only the lowest 4 bits will be added, meaning only 1111 will be added, which will then have a value of 15 when read again.<br>
+	 * If you use this function with value {63, 63, 63} and bitcount 4, only the lowest 4 bits of each byte will be added, meaning only 1111 1111 1111 will be added, which will then have a value of 15 for each byte when read again.<br>
 	 * <br>
 	 * The bitcount can be anything between 0 and 8, values higher or lower will be clamped to 0 to 8.
 	 */
@@ -1149,7 +1149,7 @@ public class BitDataWriter
 	 * Adds a byte array, will only add a certain amount of bits from every given byte.<br>
 	 * <br>
 	 * For example, take 63 as the value (bitwise this is: 0011 1111).<br>
-	 * If you do addByteMostSignificantBits((byte) 63, 4), only the highest 4 bits will be added, meaning only 0011 will be added, which will then have a value of 48 when read again.<br>
+	 * If you use this function with value {63, 63, 63} and bitcount 4, only the highest 4 bits of each byte will be added, meaning only 0011 0011 0011 will be added, which will then have a value of 48 for each byte when read again.<br>
 	 * <br>
 	 * The bitcount can be anything between 0 and 8, values higher or lower will be clamped to 0 to 8.
 	 */
@@ -1172,7 +1172,7 @@ public class BitDataWriter
 	 * Adds an integer array, will only add a certain amount of bits from every given integer.<br>
 	 * <br>
 	 * For example, take 268435471 as the value (bitwise this is: 00010000 00000000 00000000 00001111).<br>
-	 * If you do addIntegerLeastSignificantBits(268435471, 4), only the lowest 4 bits will be added, meaning only 1111 will be added, which will then have a value of 15 when read again.<br>
+	 * If you use this function with value {268435471, 268435471, 268435471} and bitcount 4, only the lowest 4 bits of each integer will be added, meaning only 1111 1111 1111 will be added, which will then have a value of 15 for each integer when read again.<br>
 	 * <br>
 	 * The bitcount can be anything between 0 and 32, values higher or lower will be clamped to 0 to 32.
 	 */
@@ -1195,7 +1195,7 @@ public class BitDataWriter
 	 * Adds an integer array, will only add a certain amount of bits from every given integer.<br>
 	 * <br>
 	 * For example, take 268435471 as the value (bitwise this is: 00010000 00000000 00000000 00001111).<br>
-	 * If you do addIntegerMostSignificantBits(268435471, 4), only the highest 4 bits will be added, meaning only 0001 will be added, which will then have a value of 268435456 when read again.<br>
+	 * If you use this function with value {268435471, 268435471, 268435471} and bitcount 4, only the highest 4 bits of each integer will be added, meaning only 0001 0001 0001 will be added, which will then have a value of 268435456 for each integer when read again.<br>
 	 * <br>
 	 * The bitcount can be anything between 0 and 32, values higher or lower will be clamped to 0 to 32.
 	 */
@@ -1445,7 +1445,7 @@ public class BitDataWriter
 	 * Adds a byte array, will only add a certain amount of bits from every given byte.<br>
 	 * <br>
 	 * For example, take 63 as the value (bitwise this is: 0011 1111).<br>
-	 * If you do addByteLeastSignificantBits((byte) 63, 4), only the lowest 4 bits will be added, meaning only 1111 will be added, which will then have a value of 15 when read again.<br>
+	 * If you use this function with value {63, 63, 63} and bitcount 4, only the lowest 4 bits of each byte will be added, meaning only 1111 1111 1111 will be added, which will then have a value of 15 for each byte when read again.<br>
 	 * <br>
 	 * The bitcount can be anything between 0 and 8, values higher or lower will be clamped to 0 to 8.
 	 */
@@ -1468,7 +1468,7 @@ public class BitDataWriter
 	 * Adds a byte array, will only add a certain amount of bits from every given byte.<br>
 	 * <br>
 	 * For example, take 63 as the value (bitwise this is: 0011 1111).<br>
-	 * If you do addByteMostSignificantBits((byte) 63, 4), only the highest 4 bits will be added, meaning only 0011 will be added, which will then have a value of 48 when read again.<br>
+	 * If you use this function with value {63, 63, 63} and bitcount 4, only the highest 4 bits of each byte will be added, meaning only 0011 0011 0011 will be added, which will then have a value of 48 for each byte when read again.<br>
 	 * <br>
 	 * The bitcount can be anything between 0 and 8, values higher or lower will be clamped to 0 to 8.
 	 */
@@ -1491,7 +1491,7 @@ public class BitDataWriter
 	 * Adds an integer array, will only add a certain amount of bits from every given integer.<br>
 	 * <br>
 	 * For example, take 268435471 as the value (bitwise this is: 00010000 00000000 00000000 00001111).<br>
-	 * If you do addIntegerLeastSignificantBits(268435471, 4), only the lowest 4 bits will be added, meaning only 1111 will be added, which will then have a value of 15 when read again.<br>
+	 * If you use this function with value {268435471, 268435471, 268435471} and bitcount 4, only the lowest 4 bits of each integer will be added, meaning only 1111 1111 1111 will be added, which will then have a value of 15 for each integer when read again.<br>
 	 * <br>
 	 * The bitcount can be anything between 0 and 32, values higher or lower will be clamped to 0 to 32.
 	 */
@@ -1514,7 +1514,7 @@ public class BitDataWriter
 	 * Adds an integer array, will only add a certain amount of bits from every given integer.<br>
 	 * <br>
 	 * For example, take 268435471 as the value (bitwise this is: 00010000 00000000 00000000 00001111).<br>
-	 * If you do addIntegerMostSignificantBits(268435471, 4), only the highest 4 bits will be added, meaning only 0001 will be added, which will then have a value of 268435456 when read again.<br>
+	 * If you use this function with value {268435471, 268435471, 268435471} and bitcount 4, only the highest 4 bits of each integer will be added, meaning only 0001 0001 0001 will be added, which will then have a value of 268435456 for each integer when read again.<br>
 	 * <br>
 	 * The bitcount can be anything between 0 and 32, values higher or lower will be clamped to 0 to 32.
 	 */
@@ -1731,7 +1731,7 @@ public class BitDataWriter
 	 * Adds a byte array, will only add a certain amount of bits from every given byte.<br>
 	 * <br>
 	 * For example, take 63 as the value (bitwise this is: 0011 1111).<br>
-	 * If you do addByteLeastSignificantBits((byte) 63, 4), only the lowest 4 bits will be added, meaning only 1111 will be added, which will then have a value of 15 when read again.<br>
+	 * If you use this function with value {63, 63, 63} and bitcount 4, only the lowest 4 bits of each byte will be added, meaning only 1111 1111 1111 will be added, which will then have a value of 15 for each byte when read again.<br>
 	 * <br>
 	 * The bitcount can be anything between 0 and 8, values higher or lower will be clamped to 0 to 8.
 	 */
@@ -1754,7 +1754,7 @@ public class BitDataWriter
 	 * Adds a byte array, will only add a certain amount of bits from every given byte.<br>
 	 * <br>
 	 * For example, take 63 as the value (bitwise this is: 0011 1111).<br>
-	 * If you do addByteMostSignificantBits((byte) 63, 4), only the highest 4 bits will be added, meaning only 0011 will be added, which will then have a value of 48 when read again.<br>
+	 * If you use this function with value {63, 63, 63} and bitcount 4, only the highest 4 bits of each byte will be added, meaning only 0011 0011 0011 will be added, which will then have a value of 48 for each byte when read again.<br>
 	 * <br>
 	 * The bitcount can be anything between 0 and 8, values higher or lower will be clamped to 0 to 8.
 	 */
@@ -1777,7 +1777,7 @@ public class BitDataWriter
 	 * Adds an integer array, will only add a certain amount of bits from every given integer.<br>
 	 * <br>
 	 * For example, take 268435471 as the value (bitwise this is: 00010000 00000000 00000000 00001111).<br>
-	 * If you do addIntegerLeastSignificantBits(268435471, 4), only the lowest 4 bits will be added, meaning only 1111 will be added, which will then have a value of 15 when read again.<br>
+	 * If you use this function with value {268435471, 268435471, 268435471} and bitcount 4, only the lowest 4 bits of each integer will be added, meaning only 1111 1111 1111 will be added, which will then have a value of 15 for each integer when read again.<br>
 	 * <br>
 	 * The bitcount can be anything between 0 and 32, values higher or lower will be clamped to 0 to 32.
 	 */
@@ -1800,7 +1800,7 @@ public class BitDataWriter
 	 * Adds an integer array, will only add a certain amount of bits from every given integer.<br>
 	 * <br>
 	 * For example, take 268435471 as the value (bitwise this is: 00010000 00000000 00000000 00001111).<br>
-	 * If you do addIntegerMostSignificantBits(268435471, 4), only the highest 4 bits will be added, meaning only 0001 will be added, which will then have a value of 268435456 when read again.<br>
+	 * If you use this function with value {268435471, 268435471, 268435471} and bitcount 4, only the highest 4 bits of each integer will be added, meaning only 0001 0001 0001 will be added, which will then have a value of 268435456 for each integer when read again.<br>
 	 * <br>
 	 * The bitcount can be anything between 0 and 32, values higher or lower will be clamped to 0 to 32.
 	 */
