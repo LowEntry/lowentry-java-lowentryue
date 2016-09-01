@@ -1144,20 +1144,24 @@ public class LowEntry
 	
 	
 	/**
-	 * Converts the given bytes into a Binary (Base2) string, reversed, without spaces.<br>
+	 * Converts the given bytes into a Binary (Base2) string, with each byte reversed, and without spaces.<br>
 	 * <br>
-	 * Prints the bits in this order: 12345678
+	 * Prints the bits in this order: 12345678<br>
+	 * <br>
+	 * Mimics the UE4 blueprint.
 	 */
 	public static String bytesToBitString(byte[] bytes)
 	{
 		return bytesToBitString(bytes, false);
 	}
 	/**
-	 * Converts the given bytes into a Binary (Base2) string, reversed.<br>
+	 * Converts the given bytes into a Binary (Base2) string, with each byte reversed.<br>
 	 * <br>
 	 * Prints the bits in this order: 12345678<br>
 	 * <br>
-	 * If addSpaces is true, it will add a space after every byte (except the last one).
+	 * If addSpaces is true, it will add a space after every byte (except the last one).<br>
+	 * <br>
+	 * Mimics the UE4 blueprint.
 	 */
 	public static String bytesToBitString(byte[] bytes, boolean addSpaces)
 	{
@@ -1168,7 +1172,7 @@ public class LowEntry
 		StringBuilder stringBuilder = new StringBuilder(bytes.length * (addSpaces ? 9 : 8));
 		for(int i = 1; i <= bytes.length; i++)
 		{
-			for(int j = 0; j <= 7; j++)
+			for(int j = 0; j < 8; j++)
 			{
 				if((bytes[i - 1] & (1 << j)) > 0)
 				{
@@ -1187,20 +1191,24 @@ public class LowEntry
 		return stringBuilder.toString();
 	}
 	/**
-	 * Converts the given bytes into a Binary (Base2) string, reversed, without spaces.<br>
+	 * Converts the given bytes into a Binary (Base2) string, with each byte reversed, and without spaces.<br>
 	 * <br>
-	 * Prints the bits in this order: 12345678
+	 * Prints the bits in this order: 12345678<br>
+	 * <br>
+	 * Mimics the UE4 blueprint.
 	 */
 	public static String bytesToBitString(byte[] bytes, int index, int length)
 	{
 		return bytesToBitString(bytes, index, length, false);
 	}
 	/**
-	 * Converts the given bytes into a Binary (Base2) string, reversed.<br>
+	 * Converts the given bytes into a Binary (Base2) string, with each byte reversed.<br>
 	 * <br>
 	 * Prints the bits in this order: 12345678<br>
 	 * <br>
-	 * If addSpaces is true, it will add a space after every byte (except the last one).
+	 * If addSpaces is true, it will add a space after every byte (except the last one).<br>
+	 * <br>
+	 * Mimics the UE4 blueprint.
 	 */
 	public static String bytesToBitString(byte[] bytes, int index, int length, boolean addSpaces)
 	{
@@ -1226,7 +1234,7 @@ public class LowEntry
 		StringBuilder stringBuilder = new StringBuilder(length * (addSpaces ? 9 : 8));
 		for(int i = 1; i <= length; i++)
 		{
-			for(int j = 0; j <= 7; j++)
+			for(int j = 0; j < 8; j++)
 			{
 				if((bytes[index + (i - 1)] & (1 << j)) > 0)
 				{
@@ -1243,6 +1251,51 @@ public class LowEntry
 			}
 		}
 		return stringBuilder.toString();
+	}
+	
+	/**
+	 * Tries to convert the given Binary (Base2) string (with each byte reversed) into bytes, returns an empty array if it fails.<br>
+	 * This method will fail if the given string is not a Binary (Base2) string.<br>
+	 * <br>
+	 * Mimics the UE4 blueprint.
+	 */
+	public static byte[] bitStringToBytes(String bits)
+	{
+		if((bits == null) || (bits.length() <= 0))
+		{
+			return new byte[0];
+		}
+		bits = bits.replaceAll(" ", "");
+		if((bits.length() <= 0) || ((bits.length() % 8) != 0))
+		{
+			return new byte[0];
+		}
+		char[] bitss = bits.toCharArray();
+		byte[] bytes = new byte[bits.length() / 8];
+		int index = 0;
+		for(int i = 0; i < bits.length(); i += 8)
+		{
+			byte b = 0;
+			for(int j = 0; j < 8; j++)
+			{
+				if(bitss[i + j] == '0')
+				{
+					continue;
+				}
+				else if(bitss[i + j] == '1')
+				{
+					b += (1 << j);
+				}
+				else
+				{
+					// encountered invalid character
+					return new byte[0];
+				}
+			}
+			bytes[index] = b;
+			index++;
+		}
+		return bytes;
 	}
 	
 	
