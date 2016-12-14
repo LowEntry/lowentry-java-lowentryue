@@ -28,16 +28,17 @@ public class PyroClient
 	
 	
 	// called by PyroSelector.connect()
-	PyroClient(PyroSelector selector, InetSocketAddress bind, InetSocketAddress host) throws IOException
+	PyroClient(PyroSelector selector, InetSocketAddress bind, InetSocketAddress host, PyroClientListener listener) throws IOException
 	{
-		this(selector, PyroClient.bindAndConfigure(selector, SocketChannel.open(), bind));
+		this(selector, PyroClient.bindAndConfigure(selector, SocketChannel.open(), bind), listener);
 		
 		((SocketChannel) this.key.channel()).connect(host);
 	}
 	
 	// called by PyroClient and PyroServer
-	PyroClient(PyroSelector selector, SelectionKey key)
+	PyroClient(PyroSelector selector, SelectionKey key, PyroClientListener listener)
 	{
+		this.listener = listener;
 		this.selector = selector;
 		this.selector.checkThread();
 		
@@ -46,7 +47,6 @@ public class PyroClient
 		
 		this.outbound = new ByteStream();
 	}
-	
 	
 	public void setListener(PyroClientListener listener)
 	{
@@ -58,7 +58,6 @@ public class PyroClient
 	/**
 	 * Returns the PyroSelector that created this client
 	 */
-	
 	public PyroSelector selector()
 	{
 		return this.selector;
@@ -69,7 +68,6 @@ public class PyroClient
 	/**
 	 * Returns the local socket address (host+port)
 	 */
-	
 	public InetSocketAddress getLocalAddress()
 	{
 		Socket s = ((SocketChannel) key.channel()).socket();
@@ -79,19 +77,15 @@ public class PyroClient
 	/**
 	 * Returns the remote socket address (host+port)
 	 */
-	
 	public InetSocketAddress getRemoteAddress()
 	{
 		Socket s = ((SocketChannel) key.channel()).socket();
 		return (InetSocketAddress) s.getRemoteSocketAddress();
 	}
 	
-	
-	
 	/**
 	 * Returns the ip address
 	 */
-	
 	public InetAddress getInetAddress()
 	{
 		Socket s = ((SocketChannel) key.channel()).socket();
@@ -129,7 +123,6 @@ public class PyroClient
 	 * If enabled, causes calls to write() to make an attempt to write the bytes,
 	 * without waiting for the selector to signal writable state.
 	 */
-	
 	public void setEagerWrite(boolean enabled)
 	{
 		this.doEagerWrite = enabled;
@@ -151,7 +144,6 @@ public class PyroClient
 	 * @throws PyroException
 	 *             when shutdown() has been called.
 	 */
-	
 	public void write(ByteBuffer data) throws PyroException
 	{
 		this.selector.checkThread();
@@ -194,7 +186,6 @@ public class PyroClient
 	/**
 	 * Writes as many as possible bytes to the socket buffer
 	 */
-	
 	public int flush()
 	{
 		int total = 0;
@@ -230,7 +221,6 @@ public class PyroClient
 	 * @throws PyroException
 	 *             on failure
 	 */
-	
 	public int flushOrDie() throws PyroException
 	{
 		int total = 0;
@@ -263,7 +253,6 @@ public class PyroClient
 	 * Returns whether there are bytes left in the
 	 * outbound queue.
 	 */
-	
 	public boolean hasDataEnqueued()
 	{
 		this.selector.checkThread();
@@ -279,7 +268,6 @@ public class PyroClient
 	 * Enqueuing new bytes after shutdown, is not allowed
 	 * and will throw an exception
 	 */
-	
 	public void shutdown()
 	{
 		this.selector.checkThread();
@@ -297,7 +285,6 @@ public class PyroClient
 	 * pending outbound bytes. Actual behaviour depends on
 	 * the socket linger settings.
 	 */
-	
 	public void dropConnection()
 	{
 		this.selector.checkThread();
@@ -335,7 +322,6 @@ public class PyroClient
 	/**
 	 * Returns whether the connection is connected to a remote client.
 	 */
-	
 	public boolean isDisconnected()
 	{
 		this.selector.checkThread();
@@ -383,10 +369,7 @@ public class PyroClient
 		this.selector.adjustInterestOp(key, SelectionKey.OP_CONNECT, false);
 		((SocketChannel) key.channel()).finishConnect();
 		
-		if(listener != null)
-		{
-			listener.connectedClient(this);
-		}
+		listener.connectedClient(this);
 	}
 	
 	private void onReadyToRead() throws IOException
@@ -406,10 +389,7 @@ public class PyroClient
 		}
 		buffer.flip();
 		
-		if(listener != null)
-		{
-			listener.receivedData(this, buffer);
-		}
+		listener.receivedData(this, buffer);
 	}
 	
 	private int onReadyToWrite() throws IOException
@@ -436,10 +416,7 @@ public class PyroClient
 			this.outbound.discard(sent);
 		}
 		
-		if(listener != null)
-		{
-			listener.sentData(this, sent);
-		}
+		listener.sentData(this, sent);
 		
 		this.adjustWriteOp();
 		
@@ -486,24 +463,15 @@ public class PyroClient
 		
 		if(cause instanceof ConnectException)
 		{
-			if(listener != null)
-			{
-				listener.unconnectableClient(this);
-			}
+			listener.unconnectableClient(this);
 		}
 		else if(cause instanceof EOFException) // after read=-1
 		{
-			if(listener != null)
-			{
-				listener.disconnectedClient(this);
-			}
+			listener.disconnectedClient(this);
 		}
 		else if(cause instanceof IOException)
 		{
-			if(listener != null)
-			{
-				listener.droppedClient(this, (IOException) cause);
-			}
+			listener.droppedClient(this, (IOException) cause);
 		}
 		else if(!(cause instanceof String))
 		{
@@ -511,44 +479,16 @@ public class PyroClient
 		}
 		else if(cause.equals("local"))
 		{
-			if(listener != null)
-			{
-				listener.disconnectedClient(this);
-			}
+			listener.disconnectedClient(this);
 		}
 		else if(cause.equals("remote"))
 		{
-			if(listener != null)
-			{
-				listener.droppedClient(this, null);
-			}
+			listener.droppedClient(this, null);
 		}
 		else
 		{
 			throw new IllegalStateException("illegal cause: " + cause);
 		}
-	}
-	
-	@Override
-	public String toString()
-	{
-		return this.getClass().getSimpleName() + "[" + this.getAddressText() + "]";
-	}
-	
-	private final String getAddressText()
-	{
-		if(!this.key.channel().isOpen())
-		{
-			return "closed";
-		}
-		
-		InetSocketAddress sockaddr = this.getRemoteAddress();
-		if(sockaddr == null)
-		{
-			return "connecting";
-		}
-		InetAddress inetaddr = sockaddr.getAddress();
-		return inetaddr.getHostAddress() + "@" + sockaddr.getPort();
 	}
 	
 	//
@@ -576,10 +516,9 @@ public class PyroClient
 		selector.checkThread();
 		
 		channel.configureBlocking(false);
-		//channel.socket().setSoLinger(false, 0); // this will b0rk your connections
-		channel.socket().setSoLinger(true, 4);
+		channel.socket().setSoLinger(false, 0);
 		channel.socket().setReuseAddress(true);
-		channel.socket().setKeepAlive(false);
+		channel.socket().setKeepAlive(true);
 		channel.socket().setTcpNoDelay(true);
 		channel.socket().setReceiveBufferSize(PyroSelector.BUFFER_SIZE);
 		channel.socket().setSendBufferSize(PyroSelector.BUFFER_SIZE);
@@ -591,5 +530,29 @@ public class PyroClient
 		}
 		
 		return selector.register(channel, ops);
+	}
+	
+	//
+	
+	@Override
+	public String toString()
+	{
+		return this.getClass().getSimpleName() + "[" + this.getAddressText() + "]";
+	}
+	
+	private final String getAddressText()
+	{
+		if(!this.key.channel().isOpen())
+		{
+			return "closed";
+		}
+		
+		InetSocketAddress sockaddr = this.getRemoteAddress();
+		if(sockaddr == null)
+		{
+			return "connecting";
+		}
+		InetAddress inetaddr = sockaddr.getAddress();
+		return inetaddr.getHostAddress() + ":" + sockaddr.getPort();
 	}
 }

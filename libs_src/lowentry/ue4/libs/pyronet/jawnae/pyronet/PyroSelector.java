@@ -14,19 +14,21 @@ import java.nio.channels.SocketChannel;
 import java.util.Iterator;
 
 import lowentry.ue4.libs.pyronet.craterstudio.util.concur.SimpleBlockingQueue;
+import lowentry.ue4.libs.pyronet.jawnae.pyronet.events.PyroClientListener;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.events.PyroSelectorListener;
+import lowentry.ue4.libs.pyronet.jawnae.pyronet.events.PyroServerListener;
 
 
 public class PyroSelector
 {
-	public static boolean		DO_NOT_CHECK_NETWORK_THREAD	= false;
+	public static final boolean			DO_NOT_CHECK_NETWORK_THREAD	= false;
 	
-	public static final int		BUFFER_SIZE					= 16 * 1024;
+	public static final int				BUFFER_SIZE					= 512 * 1024;
 	
-	Thread						networkThread;
-	final Selector				nioSelector;
-	final ByteBuffer			networkBuffer;
-	final PyroSelectorListener	listener;
+	private Thread						networkThread;
+	private final Selector				nioSelector;
+	public final ByteBuffer				networkBuffer;
+	private final PyroSelectorListener	listener;
 	
 	public PyroSelector()
 	{
@@ -52,14 +54,9 @@ public class PyroSelector
 	
 	//
 	
-	public ByteBuffer malloc(int size)
-	{
-		return ByteBuffer.allocate(size);
-	}
-	
 	public ByteBuffer malloc(byte[] array)
 	{
-		ByteBuffer copy = this.malloc(array.length);
+		ByteBuffer copy = ByteBuffer.allocate(array.length);
 		copy.put(array);
 		copy.flip();
 		return copy;
@@ -67,9 +64,10 @@ public class PyroSelector
 	
 	public ByteBuffer copy(ByteBuffer buffer)
 	{
-		ByteBuffer copy = this.malloc(buffer.remaining());
+		int pos = buffer.position();
+		ByteBuffer copy = ByteBuffer.allocate(buffer.remaining());
 		copy.put(buffer);
-		buffer.position(buffer.position() - copy.remaining());
+		buffer.position(pos);
 		copy.flip();
 		return copy;
 	}
@@ -104,11 +102,11 @@ public class PyroSelector
 		}
 	}
 	
-	public PyroServer listen(InetSocketAddress end, int backlog) throws IOException
+	public PyroServer listen(InetSocketAddress end, int backlog, PyroServerListener listener) throws IOException
 	{
 		try
 		{
-			return new PyroServer(this, nioSelector, end, backlog);
+			return new PyroServer(this, nioSelector, end, backlog, listener);
 		}
 		catch(IOException exc)
 		{
@@ -122,41 +120,41 @@ public class PyroSelector
 		}
 	}
 	
-	public PyroServer listen(InetSocketAddress end) throws IOException
+	public PyroServer listen(InetSocketAddress end, PyroServerListener listener) throws IOException
 	{
-		return this.listen(end, 50);
+		return this.listen(end, 50, listener);
 	}
 	
-	public PyroServer listen(int port) throws IOException
+	public PyroServer listen(int port, PyroServerListener listener) throws IOException
 	{
-		return this.listen(new InetSocketAddress(InetAddress.getLocalHost(), port));
+		return this.listen(new InetSocketAddress(InetAddress.getLocalHost(), port), listener);
 	}
 	
-	public PyroServer listen(int port, int backlog) throws IOException
+	public PyroServer listen(int port, int backlog, PyroServerListener listener) throws IOException
 	{
-		return this.listen(new InetSocketAddress(InetAddress.getLocalHost(), port), backlog);
+		return this.listen(new InetSocketAddress(InetAddress.getLocalHost(), port), backlog, listener);
 	}
 	
-	public PyroServer listen(boolean acceptExternalConnections, int port) throws IOException
+	public PyroServer listen(boolean acceptExternalConnections, int port, PyroServerListener listener) throws IOException
 	{
-		return this.listen(new InetSocketAddress((acceptExternalConnections ? null : InetAddress.getLoopbackAddress()), port));
+		return this.listen(new InetSocketAddress((acceptExternalConnections ? null : InetAddress.getLoopbackAddress()), port), listener);
 	}
 	
-	public PyroServer listen(boolean acceptExternalConnections, int port, int backlog) throws IOException
+	public PyroServer listen(boolean acceptExternalConnections, int port, int backlog, PyroServerListener listener) throws IOException
 	{
-		return this.listen(new InetSocketAddress((acceptExternalConnections ? null : InetAddress.getLoopbackAddress()), port), backlog);
+		return this.listen(new InetSocketAddress((acceptExternalConnections ? null : InetAddress.getLoopbackAddress()), port), backlog, listener);
 	}
 	
-	public PyroClient connect(InetSocketAddress host) throws IOException
+	public PyroClient connect(InetSocketAddress host, PyroClientListener listener) throws IOException
 	{
-		return this.connect(host, null);
+		return this.connect(host, null, listener);
 	}
 	
-	public PyroClient connect(InetSocketAddress host, InetSocketAddress bind) throws IOException
+	public PyroClient connect(InetSocketAddress host, InetSocketAddress bind, PyroClientListener listener) throws IOException
 	{
 		try
 		{
-			return new PyroClient(this, bind, host);
+			return new PyroClient(this, bind, host, listener);
 		}
 		catch(IOException exc)
 		{

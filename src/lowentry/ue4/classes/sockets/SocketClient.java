@@ -17,6 +17,8 @@ public class SocketClient
 	protected final SocketServer	server;
 	protected final PyroClient		client;
 	
+	protected InetSocketAddress		clientUdpAddress;
+	
 	protected volatile Object		attachment;
 	
 	protected boolean				isDisconnecting					= false;
@@ -30,6 +32,27 @@ public class SocketClient
 	{
 		this.server = server;
 		this.client = client;
+	}
+	
+	
+	/**
+	 * Call this after receiving the remote UDP port.
+	 */
+	protected void setRemoteUdpPort(int port)
+	{
+		if(port <= 0)
+		{
+			clientUdpAddress = null;
+		}
+		else
+		{
+			clientUdpAddress = new InetSocketAddress(client.getRemoteAddress().getAddress(), port);
+		}
+		
+		if(SocketServer.IS_DEBUGGING)
+		{
+			SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client" + (isWebsocket ? " (websocket) " : " ") + "has send UDP port " + port + " which resulted in UDP address: " + clientUdpAddress);
+		}
 	}
 	
 	
@@ -82,6 +105,26 @@ public class SocketClient
 	public InetSocketAddress getRemoteAddress()
 	{
 		return client.getRemoteAddress();
+	}
+	
+	/**
+	 * Returns the remote UDP socket address (host and port), can return null.
+	 */
+	public InetSocketAddress getRemoteAddressUdp()
+	{
+		return clientUdpAddress;
+	}
+	
+	/**
+	 * Returns the remote UDP port, returns 0 if there is no UDP connection.
+	 */
+	public int getRemotePortUdp()
+	{
+		if(clientUdpAddress == null)
+		{
+			return 0;
+		}
+		return clientUdpAddress.getPort();
 	}
 	
 	/**
@@ -144,6 +187,175 @@ public class SocketClient
 		return isWebsocket;
 	}
 	
+	
+	/**
+	 * Will send the bytes immediately.
+	 */
+	public void sendUnreliableMessage(final byte[]... bytes)
+	{
+		sendUnreliableMessage(LowEntry.mergeBytes(bytes));
+	}
+	/**
+	 * Will send the bytes immediately.
+	 */
+	public void sendUnreliableMessage(final byte[] bytes)
+	{
+		if(client.selector().isNetworkThread())
+		{
+			if(bytes == null)
+			{
+				sendUnreliableMessageCode(ByteBuffer.allocate(0), true);
+			}
+			else
+			{
+				sendUnreliableMessageCode(ByteBuffer.wrap(bytes), true);
+			}
+		}
+		else
+		{
+			if(bytes == null)
+			{
+				client.selector().scheduleTask(new Runnable()
+				{
+					@Override
+					public void run()
+					{
+						sendUnreliableMessageCode(ByteBuffer.allocate(0), true);
+					}
+				});
+			}
+			else
+			{
+				client.selector().scheduleTask(new Runnable()
+				{
+					@Override
+					public void run()
+					{
+						sendUnreliableMessageCode(ByteBuffer.wrap(bytes), true);
+					}
+				});
+			}
+		}
+	}
+	/**
+	 * Will send the bytes immediately, the ByteBuffer can be cleared and reused after calling this function.
+	 */
+	public void sendUnreliableMessage(final ByteBuffer bytes)
+	{
+		if(client.selector().isNetworkThread())
+		{
+			if(bytes == null)
+			{
+				sendUnreliableMessageCode(ByteBuffer.allocate(0), true);
+			}
+			else
+			{
+				sendUnreliableMessageCode(bytes, false);
+			}
+		}
+		else
+		{
+			if(bytes == null)
+			{
+				client.selector().scheduleTask(new Runnable()
+				{
+					@Override
+					public void run()
+					{
+						sendUnreliableMessageCode(ByteBuffer.allocate(0), true);
+					}
+				});
+			}
+			else
+			{
+				final ByteBuffer b = LowEntry.cloneByteBuffer(bytes, false);
+				client.selector().scheduleTask(new Runnable()
+				{
+					@Override
+					public void run()
+					{
+						sendUnreliableMessageCode(b, true);
+					}
+				});
+			}
+		}
+	}
+	protected void sendUnreliableMessageCode(final ByteBuffer bytes, final boolean clonedBytes)
+	{
+		if(server.serverUdp == null)
+		{
+			return;
+		}
+		
+		if(isWebsocket())
+		{
+			if(!isConnected())
+			{
+				return;
+			}
+			
+			if(!isHandshakeCompleted())
+			{
+				//bufferedMessagesDuringHandshake.add(bytes);
+				return;
+			}
+			
+			byte opcode = -128 | 2; // FIN + BINARY DATA
+			int size = (1 + SocketFunctions.uintByteCount(bytes.remaining()) + bytes.remaining());
+			
+			ByteBuffer buffer = ByteBuffer.allocate(1 + SocketFunctions.websocketSizeByteCount(size) + 1 + SocketFunctions.uintByteCount(bytes.remaining()));
+			buffer.put(opcode);
+			SocketFunctions.putWebsocketSizeBytes(buffer, size);
+			buffer.put(SocketMessageType.SIMULATED_UNRELIABLE_MESSAGE);
+			SocketFunctions.putUint(buffer, bytes.remaining());
+			
+			buffer.flip();
+			
+			try
+			{
+				client.write(buffer);
+				if(bytes.remaining() > 0)
+				{
+					if(clonedBytes)
+					{
+						client.write(bytes);
+					}
+					else
+					{
+						client.writeCopy(bytes);
+					}
+				}
+			}
+			catch(PyroException e)
+			{
+				if(SocketServer.IS_DEBUGGING)
+				{
+					SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Can't send an unreliable message to a client:");
+					SocketServer.DEBUGGING_PRINTSTREAM.println(LowEntry.getStackTrace(e));
+				}
+			}
+		}
+		else
+		{
+			if(!isConnectedUdp())
+			{
+				return;
+			}
+			
+			if(!isHandshakeCompleted())
+			{
+				//bufferedMessagesDuringHandshake.add(bytes);
+				return;
+			}
+			
+			if(clientUdpAddress == null)
+			{
+				return;
+			}
+			
+			server.serverUdp.write(bytes, clientUdpAddress);
+		}
+	}
 	
 	/**
 	 * Will enqueue the bytes to send them.
@@ -627,6 +839,14 @@ public class SocketClient
 	{
 		client.selector().checkThread();
 		return (!isDisconnecting && !client.isDisconnected());
+	}
+	
+	/**
+	 * Returns true when the client is connected (ment for UDP methods).
+	 */
+	protected boolean isConnectedUdp()
+	{
+		return !isDisconnecting;
 	}
 	
 	

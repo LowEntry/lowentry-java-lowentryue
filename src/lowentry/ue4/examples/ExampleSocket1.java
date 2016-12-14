@@ -1,6 +1,8 @@
 package lowentry.ue4.examples;
 
 
+import java.nio.ByteBuffer;
+
 import lowentry.ue4.classes.sockets.LatentResponse;
 import lowentry.ue4.classes.sockets.SocketClient;
 import lowentry.ue4.classes.sockets.SocketServer;
@@ -47,6 +49,24 @@ public class ExampleSocket1
 			public void receivedConnectionValidation(SocketServer server, SocketClient client)
 			{
 				// this function is called when a client is validating the connection
+			}
+			
+			
+			@Override
+			public boolean startReceivingUnreliableMessage(SocketServer server, SocketClient client, int bytes)
+			{
+				// this function is called when you start receiving an unreliable (UDP) message packet
+				// return true to start receiving the packet, return false to disconnect the client
+				System.out.println("[" + Thread.currentThread().getName() + "] Start Receiving Unreliable Message");
+				return (bytes <= (1 * 1024));
+			}
+			
+			@Override
+			public void receivedUnreliableMessage(SocketServer server, SocketClient client, ByteBuffer bytes)
+			{
+				// this function is called when you have received an unreliable (UDP) message packet
+				// PS: normally you would read the data in with LowEntry.readByteData(bytes), for maximum performance
+				System.out.println("[" + Thread.currentThread().getName() + "] Received Unreliable Message: \"" + LowEntry.bytesToStringUtf8(LowEntry.getBytesFromByteBuffer(bytes)) + "\"");
 			}
 			
 			
@@ -105,7 +125,7 @@ public class ExampleSocket1
 		
 		//SocketServer.setDebuggingEnabled(); // uncomment to enable debugging
 		
-		SocketServer server = new SocketServer(false, 7780, listener); // change the boolean to true if you want to accept external connections (so it becomes new SocketServer(true, 7780, listener))
+		SocketServer server = new SocketServer(false, 7780, 7880, listener); // change the boolean to true if you want to accept external connections (true, 7780, 7880, listener), remove the second port to not listen to UDP (false, 7780, listener), combinations of these 2 switches are possible
 		System.out.println("Listening: " + server);
 		
 		while(true)

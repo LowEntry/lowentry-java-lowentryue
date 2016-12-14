@@ -7,26 +7,9 @@ import lowentry.ue4.library.LowEntry;
 /**
  * This class is NOT thread safe!
  */
-public class ByteDataReader
+public abstract class ByteDataReader
 {
-	protected final byte[]	bytes;
-	protected int			position	= 0;
-	
-	
-	public ByteDataReader(byte[] bytes)
-	{
-		this.bytes = bytes;
-	}
-	public ByteDataReader(byte[] bytes, int index, int length)
-	{
-		this.bytes = LowEntry.bytesSubArray(bytes, index, length);
-	}
-	
-	protected ByteDataReader(byte[] bytes, int position)
-	{
-		this.bytes = bytes;
-		this.position = position;
-	}
+	protected int	position	= 0;
 	
 	
 	/**
@@ -34,10 +17,11 @@ public class ByteDataReader
 	 * <br>
 	 * Allows you to easily read and revert the position (by cloning, reading data with the clone, and then throwing the clone away).
 	 */
-	public ByteDataReader getClone()
-	{
-		return new ByteDataReader(bytes, position);
-	}
+	public abstract ByteDataReader getClone();
+	
+
+	protected abstract int getTotalCountImplementation();
+	protected abstract byte getByteImplementation(int index);
 	
 	
 	/**
@@ -71,7 +55,7 @@ public class ByteDataReader
 	 */
 	public ByteDataReader empty()
 	{
-		position = bytes.length;
+		position = getTotalCountImplementation();
 		return this;
 	}
 	
@@ -81,10 +65,12 @@ public class ByteDataReader
 	 */
 	protected int getAndIncreasePosition(int increasement)
 	{
+		int count = getTotalCountImplementation();
+		
 		int pos = position;
-		if((bytes.length - increasement) <= position)
+		if((count - increasement) <= position)
 		{
-			position = bytes.length;
+			position = count;
 		}
 		else
 		{
@@ -98,7 +84,7 @@ public class ByteDataReader
 	 */
 	public int remaining()
 	{
-		return bytes.length - position;
+		return getTotalCountImplementation() - position;
 	}
 	
 	/**
@@ -121,23 +107,25 @@ public class ByteDataReader
 	
 	protected int getUinteger()
 	{
+		int count = getTotalCountImplementation();
+		
 		int pos = getAndIncreasePosition(1);
-		if(bytes.length <= pos)
+		if(count <= pos)
 		{
 			return 0;
 		}
-		byte b = bytes[pos];
+		byte b = getByteImplementation(pos);
 		if(((b >> 7) & 1) == 0)
 		{
 			return (b & 0xFF);
 		}
 		
 		pos = getAndIncreasePosition(3);
-		if(bytes.length <= (pos + 2))
+		if(count <= (pos + 2))
 		{
 			return 0;
 		}
-		int value = (((b & 0xFF) & ~(1 << 7)) << 24) | ((bytes[pos + 0] & 0xFF) << 16) | ((bytes[pos + 1] & 0xFF) << 8) | (bytes[pos + 2] & 0xFF);
+		int value = (((b & 0xFF) & ~(1 << 7)) << 24) | ((getByteImplementation(pos) & 0xFF) << 16) | ((getByteImplementation(pos + 1) & 0xFF) << 8) | (getByteImplementation(pos + 2) & 0xFF);
 		if(value < 128)
 		{
 			return 0;
@@ -152,11 +140,11 @@ public class ByteDataReader
 	public byte getByte()
 	{
 		int pos = getAndIncreasePosition(1);
-		if(bytes.length <= pos)
+		if(getTotalCountImplementation() <= pos)
 		{
 			return 0;
 		}
-		return bytes[pos];
+		return getByteImplementation(pos);
 	}
 	
 	/**
@@ -164,12 +152,26 @@ public class ByteDataReader
 	 */
 	public int getInteger()
 	{
+		int count = getTotalCountImplementation();
+		
 		int pos = getAndIncreasePosition(4);
-		if(bytes.length <= pos)
+		if(count <= pos)
 		{
 			return 0;
 		}
-		return LowEntry.bytesToInteger(bytes, pos, 4);
+		if(count <= (pos + 1))
+		{
+			return (getByteImplementation(pos) & 0xFF);
+		}
+		if(count <= (pos + 2))
+		{
+			return ((getByteImplementation(pos) & 0xFF) << 8) | (getByteImplementation(pos + 1) & 0xFF);
+		}
+		if(count <= (pos + 3))
+		{
+			return ((getByteImplementation(pos) & 0xFF) << 16) | ((getByteImplementation(pos + 1) & 0xFF) << 8) | (getByteImplementation(pos + 2) & 0xFF);
+		}
+		return ((getByteImplementation(pos) & 0xFF) << 24) | ((getByteImplementation(pos + 1) & 0xFF) << 16) | ((getByteImplementation(pos + 2) & 0xFF) << 8) | (getByteImplementation(pos + 3) & 0xFF);
 	}
 	
 	/**
@@ -177,23 +179,25 @@ public class ByteDataReader
 	 */
 	public int getPositiveInteger1()
 	{
+		int count = getTotalCountImplementation();
+		
 		int pos = getAndIncreasePosition(1);
-		if(bytes.length <= pos)
+		if(count <= pos)
 		{
 			return 0;
 		}
-		byte b = bytes[pos];
+		byte b = getByteImplementation(pos);
 		if(((b >> 7) & 1) == 0)
 		{
 			return (b & 0xFF);
 		}
 		
 		pos = getAndIncreasePosition(3);
-		if(bytes.length <= (pos + 2))
+		if(count <= (pos + 2))
 		{
 			return 0;
 		}
-		int value = (((b & 0xFF) & ~(1 << 7)) << 24) | ((bytes[pos + 0] & 0xFF) << 16) | ((bytes[pos + 1] & 0xFF) << 8) | (bytes[pos + 2] & 0xFF);
+		int value = (((b & 0xFF) & ~(1 << 7)) << 24) | ((getByteImplementation(pos) & 0xFF) << 16) | ((getByteImplementation(pos + 1) & 0xFF) << 8) | (getByteImplementation(pos + 2) & 0xFF);
 		if(value < 128)
 		{
 			return 0;
@@ -206,24 +210,26 @@ public class ByteDataReader
 	 */
 	public int getPositiveInteger2()
 	{
+		int count = getTotalCountImplementation();
+		
 		int pos = getAndIncreasePosition(2);
-		if(bytes.length <= (pos + 1))
+		if(count <= (pos + 1))
 		{
 			return 0;
 		}
-		byte b1 = bytes[pos + 0];
-		byte b2 = bytes[pos + 1];
+		byte b1 = getByteImplementation(pos);
+		byte b2 = getByteImplementation(pos + 1);
 		if(((b1 >> 7) & 1) == 0)
 		{
 			return ((b1 & 0xFF) << 8) | (b2 & 0xFF);
 		}
 		
 		pos = getAndIncreasePosition(2);
-		if(bytes.length <= (pos + 1))
+		if(count <= (pos + 1))
 		{
 			return 0;
 		}
-		int value = (((b1 & 0xFF) & ~(1 << 7)) << 24) | ((b2 & 0xFF) << 16) | ((bytes[pos + 0] & 0xFF) << 8) | (bytes[pos + 1] & 0xFF);
+		int value = (((b1 & 0xFF) & ~(1 << 7)) << 24) | ((b2 & 0xFF) << 16) | ((getByteImplementation(pos) & 0xFF) << 8) | (getByteImplementation(pos + 1) & 0xFF);
 		if(value < 32768)
 		{
 			return 0;
@@ -236,25 +242,27 @@ public class ByteDataReader
 	 */
 	public int getPositiveInteger3()
 	{
+		int count = getTotalCountImplementation();
+		
 		int pos = getAndIncreasePosition(3);
-		if(bytes.length <= (pos + 2))
+		if(count <= (pos + 2))
 		{
 			return 0;
 		}
-		byte b1 = bytes[pos + 0];
-		byte b2 = bytes[pos + 1];
-		byte b3 = bytes[pos + 2];
+		byte b1 = getByteImplementation(pos);
+		byte b2 = getByteImplementation(pos + 1);
+		byte b3 = getByteImplementation(pos + 2);
 		if(((b1 >> 7) & 1) == 0)
 		{
 			return ((b1 & 0xFF) << 16) | ((b2 & 0xFF) << 8) | (b3 & 0xFF);
 		}
 		
 		pos = getAndIncreasePosition(1);
-		if(bytes.length <= pos)
+		if(count <= pos)
 		{
 			return 0;
 		}
-		int value = (((b1 & 0xFF) & ~(1 << 7)) << 24) | ((b2 & 0xFF) << 16) | ((b3 & 0xFF) << 8) | (bytes[pos] & 0xFF);
+		int value = (((b1 & 0xFF) & ~(1 << 7)) << 24) | ((b2 & 0xFF) << 16) | ((b3 & 0xFF) << 8) | (getByteImplementation(pos) & 0xFF);
 		if(value < 8388608)
 		{
 			return 0;
@@ -267,12 +275,42 @@ public class ByteDataReader
 	 */
 	public long getLong()
 	{
+		int count = getTotalCountImplementation();
+		
 		int pos = getAndIncreasePosition(8);
-		if(bytes.length <= pos)
+		if(count <= pos)
 		{
 			return 0;
 		}
-		return LowEntry.bytesToLong(bytes, pos, 8);
+		if(count <= (pos + 1))
+		{
+			return ((long) getByteImplementation(pos) & 0xFF);
+		}
+		if(count <= (pos + 2))
+		{
+			return (((long) getByteImplementation(pos) & 0xFF) << 8) | ((long) getByteImplementation(pos + 1) & 0xFF);
+		}
+		if(count <= (pos + 3))
+		{
+			return (((long) getByteImplementation(pos) & 0xFF) << 16) | (((long) getByteImplementation(pos + 1) & 0xFF) << 8) | ((long) getByteImplementation(pos + 2) & 0xFF);
+		}
+		if(count <= (pos + 4))
+		{
+			return (((long) getByteImplementation(pos) & 0xFF) << 24) | (((long) getByteImplementation(pos + 1) & 0xFF) << 16) | (((long) getByteImplementation(pos + 2) & 0xFF) << 8) | ((long) getByteImplementation(pos + 3) & 0xFF);
+		}
+		if(count <= (pos + 5))
+		{
+			return (((long) getByteImplementation(pos) & 0xFF) << 32) | (((long) getByteImplementation(pos + 1) & 0xFF) << 24) | (((long) getByteImplementation(pos + 2) & 0xFF) << 16) | (((long) getByteImplementation(pos + 3) & 0xFF) << 8) | ((long) getByteImplementation(pos + 4) & 0xFF);
+		}
+		if(count <= (pos + 6))
+		{
+			return (((long) getByteImplementation(pos) & 0xFF) << 40) | (((long) getByteImplementation(pos + 1) & 0xFF) << 32) | (((long) getByteImplementation(pos + 2) & 0xFF) << 24) | (((long) getByteImplementation(pos + 3) & 0xFF) << 16) | (((long) getByteImplementation(pos + 4) & 0xFF) << 8) | ((long) getByteImplementation(pos + 5) & 0xFF);
+		}
+		if(count <= (pos + 7))
+		{
+			return (((long) getByteImplementation(pos) & 0xFF) << 48) | (((long) getByteImplementation(pos + 1) & 0xFF) << 40) | (((long) getByteImplementation(pos + 2) & 0xFF) << 32) | (((long) getByteImplementation(pos + 3) & 0xFF) << 24) | (((long) getByteImplementation(pos + 4) & 0xFF) << 16) | (((long) getByteImplementation(pos + 5) & 0xFF) << 8) | ((long) getByteImplementation(pos + 6) & 0xFF);
+		}
+		return (((long) getByteImplementation(pos) & 0xFF) << 56) | (((long) getByteImplementation(pos + 1) & 0xFF) << 48) | (((long) getByteImplementation(pos + 2) & 0xFF) << 40) | (((long) getByteImplementation(pos + 3) & 0xFF) << 32) | (((long) getByteImplementation(pos + 4) & 0xFF) << 24) | (((long) getByteImplementation(pos + 5) & 0xFF) << 16) | (((long) getByteImplementation(pos + 6) & 0xFF) << 8) | ((long) getByteImplementation(pos + 7) & 0xFF);
 	}
 	
 	/**
@@ -297,11 +335,11 @@ public class ByteDataReader
 	public boolean getBoolean()
 	{
 		int pos = getAndIncreasePosition(1);
-		if(bytes.length <= pos)
+		if(getTotalCountImplementation() <= pos)
 		{
 			return false;
 		}
-		return LowEntry.bytesToBoolean(bytes, pos, 1);
+		return (getByteImplementation(pos) == LowEntry.BOOLEAN_TRUE_BYTE);
 	}
 	
 	/**
@@ -309,36 +347,52 @@ public class ByteDataReader
 	 */
 	public String getStringUtf8()
 	{
+		int count = getTotalCountImplementation();
+		
 		int length = getUinteger();
 		if(length <= 0)
 		{
 			return "";
 		}
 		int pos = getAndIncreasePosition(length);
-		if(bytes.length <= pos)
+		if(count <= pos)
 		{
 			return "";
 		}
-		return LowEntry.bytesToStringUtf8(bytes, pos, length);
+		int maxLength = count - pos;
+		if(length > maxLength)
+		{
+			length = maxLength;
+		}
+		return getStringUtf8Implementation(pos, length);
 	}
+	protected abstract String getStringUtf8Implementation(int index, int length);
 	
 	/**
 	 * Gets a String (Latin-1, ISO-8859-1).
 	 */
 	public String getStringLatin1()
 	{
+		int count = getTotalCountImplementation();
+		
 		int length = getUinteger();
 		if(length <= 0)
 		{
 			return "";
 		}
 		int pos = getAndIncreasePosition(length);
-		if(bytes.length <= pos)
+		if(count <= pos)
 		{
 			return "";
 		}
-		return LowEntry.bytesToStringLatin1(bytes, pos, length);
+		int maxLength = count - pos;
+		if(length > maxLength)
+		{
+			length = maxLength;
+		}
+		return getStringLatin1Implementation(pos, length);
 	}
+	protected abstract String getStringLatin1Implementation(int index, int length);
 	
 	
 	/**
@@ -346,18 +400,26 @@ public class ByteDataReader
 	 */
 	public byte[] getByteArray()
 	{
+		int count = getTotalCountImplementation();
+		
 		int length = getUinteger();
 		if(length <= 0)
 		{
 			return new byte[0];
 		}
 		int pos = getAndIncreasePosition(length);
-		if(bytes.length <= pos)
+		if(count <= pos)
 		{
 			return new byte[0];
 		}
-		return LowEntry.bytesSubArray(bytes, pos, length);
+		int maxLength = count - pos;
+		if(length > maxLength)
+		{
+			length = maxLength;
+		}
+		return getByteArrayImplementation(pos, length);
 	}
+	protected abstract byte[] getByteArrayImplementation(int index, int length);
 	
 	/**
 	 * Gets an integer array.

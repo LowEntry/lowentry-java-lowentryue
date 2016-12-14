@@ -43,6 +43,26 @@ public class SocketTasks
 		}
 	}
 	
+	public static class ReceivedUnreliableMessageSocketConnection implements Runnable
+	{
+		private SocketConnectionListener	listener;
+		private SocketConnection			connection;
+		private byte[]						bytes;
+		
+		public ReceivedUnreliableMessageSocketConnection(SocketConnectionListener listener, SocketConnection connection, byte[] bytes)
+		{
+			this.listener = listener;
+			this.connection = connection;
+			this.bytes = bytes;
+		}
+		
+		@Override
+		public void run()
+		{
+			listener.receivedUnreliableMessage(connection, bytes);
+		}
+	}
+	
 	public static class ReceivedMessageSocketConnection implements Runnable
 	{
 		private SocketConnectionListener	listener;

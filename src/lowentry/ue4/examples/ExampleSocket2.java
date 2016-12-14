@@ -1,6 +1,8 @@
 package lowentry.ue4.examples;
 
 
+import java.nio.ByteBuffer;
+
 import lowentry.ue4.classes.sockets.LatentResponse;
 import lowentry.ue4.classes.sockets.SocketClient;
 import lowentry.ue4.classes.sockets.SocketServer;
@@ -41,6 +43,19 @@ public class ExampleSocket2
 			
 			@Override
 			public void receivedConnectionValidation(SocketServer server, SocketClient client)
+			{
+			}
+			
+			
+			@Override
+			public boolean startReceivingUnreliableMessage(SocketServer server, SocketClient client, int bytes)
+			{
+				// don't allow UDP packets
+				return false;
+			}
+			
+			@Override
+			public void receivedUnreliableMessage(SocketServer server, SocketClient client, ByteBuffer bytes)
 			{
 			}
 			
@@ -106,7 +121,7 @@ public class ExampleSocket2
 			}
 		};
 		
-		SocketServer server = new SocketServer(false, 7780, listener);
+		SocketServer server = new SocketServer(false, 7780, listener); // only the TCP port has been given, so the server won't listen to UDP
 		System.out.println("Listening: " + server);
 		
 		while(true)

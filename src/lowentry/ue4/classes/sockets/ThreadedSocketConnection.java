@@ -2,6 +2,7 @@ package lowentry.ue4.classes.sockets;
 
 
 import java.net.InetSocketAddress;
+import java.nio.ByteBuffer;
 
 import lowentry.ue4.classes.sockets.SocketConnection.FunctionCallListener;
 import lowentry.ue4.classes.sockets.SocketConnection.LatentFunctionCallListener;
@@ -10,6 +11,7 @@ import lowentry.ue4.classes.sockets.SocketTasks.DisconnectedSocketConnection;
 import lowentry.ue4.classes.sockets.SocketTasks.FailedFunctionCallListener;
 import lowentry.ue4.classes.sockets.SocketTasks.FailedLatentFunctionCallListener;
 import lowentry.ue4.classes.sockets.SocketTasks.ReceivedMessageSocketConnection;
+import lowentry.ue4.classes.sockets.SocketTasks.ReceivedUnreliableMessageSocketConnection;
 import lowentry.ue4.libs.pyronet.craterstudio.util.concur.SimpleBlockingQueue;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroException;
 
@@ -24,7 +26,8 @@ public class ThreadedSocketConnection
 	protected final Thread							networkThread;
 	
 	protected final String							host;
-	protected final int								port;
+	protected final int								portTcp;
+	protected final int								portUdp;
 	protected final SocketConnectionListener		listener;
 	
 	protected volatile SocketConnection				connection;
@@ -36,12 +39,23 @@ public class ThreadedSocketConnection
 	protected volatile boolean						started				= false;
 	
 	
-	public ThreadedSocketConnection(String host, int port, SocketConnectionListener listener)
+	public ThreadedSocketConnection(String host, int portTcp, SocketConnectionListener listener)
 	{
 		this.networkThread = Thread.currentThread();
 		
 		this.host = host;
-		this.port = port;
+		this.portTcp = portTcp;
+		this.portUdp = 0;
+		this.listener = listener;
+	}
+	
+	public ThreadedSocketConnection(String host, int portTcp, int portUdp, SocketConnectionListener listener)
+	{
+		this.networkThread = Thread.currentThread();
+		
+		this.host = host;
+		this.portTcp = portTcp;
+		this.portUdp = portUdp;
 		this.listener = listener;
 	}
 	
@@ -94,6 +108,16 @@ public class ThreadedSocketConnection
 						}
 						
 						@Override
+						public void receivedUnreliableMessage(SocketConnection connection, byte[] bytes)
+						{
+							if(!run)
+							{
+								return;
+							}
+							tasks.put(new ReceivedUnreliableMessageSocketConnection(listener, connection, bytes));
+						}
+						
+						@Override
 						public void receivedMessage(SocketConnection connection, byte[] bytes)
 						{
 							if(!run)
@@ -103,7 +127,7 @@ public class ThreadedSocketConnection
 							tasks.put(new ReceivedMessageSocketConnection(listener, connection, bytes));
 						}
 					};
-					connection = new SocketConnection(host, port, listenerWrapper, tasks);
+					connection = new SocketConnection(host, portTcp, portUdp, listenerWrapper, tasks);
 					connected = connection.connect();
 					started = true;
 					
@@ -304,6 +328,46 @@ public class ThreadedSocketConnection
 			return null;
 		}
 		return finalConnection.getRemoteAddress();
+	}
+	
+	
+	/**
+	 * Will send the bytes immediately.
+	 */
+	public void sendUnreliableMessage(final byte[]... bytes)
+	{
+		final SocketConnection finalConnection = connection;
+		if(!connected || (finalConnection == null))
+		{
+			return;
+		}
+		finalConnection.sendUnreliableMessage(bytes);
+	}
+	
+	/**
+	 * Will send the bytes immediately.
+	 */
+	public void sendUnreliableMessage(final byte[] bytes)
+	{
+		final SocketConnection finalConnection = connection;
+		if(!connected || (finalConnection == null))
+		{
+			return;
+		}
+		finalConnection.sendUnreliableMessage(bytes);
+	}
+	
+	/**
+	 * Will send the bytes immediately, the ByteBuffer can be cleared and reused after calling this function.
+	 */
+	public void sendUnreliableMessage(final ByteBuffer bytes)
+	{
+		final SocketConnection finalConnection = connection;
+		if(!connected || (finalConnection == null))
+		{
+			return;
+		}
+		finalConnection.sendUnreliableMessage(bytes);
 	}
 	
 	

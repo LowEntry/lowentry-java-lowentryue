@@ -29,7 +29,7 @@ public class PyroByteSinkFeeder extends PyroClientAdapter
 	public PyroByteSinkFeeder(PyroSelector selector, int bufferSize)
 	{
 		this.selector = selector;
-		this.buf = this.selector.malloc(bufferSize);
+		this.buf = ByteBuffer.allocate(bufferSize);
 		this.inbound = new ByteStream();
 		this.sinks = new LinkedList<ByteSink>();
 	}
@@ -47,7 +47,7 @@ public class PyroByteSinkFeeder extends PyroClientAdapter
 	public ByteBuffer shutdown()
 	{
 		int bytes = this.inbound.getByteCount();
-		ByteBuffer tmp = this.selector.malloc(bytes);
+		ByteBuffer tmp = ByteBuffer.allocate(bytes);
 		this.inbound.get(tmp);
 		this.inbound.discard(bytes);
 		tmp.flip();

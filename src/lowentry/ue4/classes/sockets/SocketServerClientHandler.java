@@ -3,6 +3,7 @@ package lowentry.ue4.classes.sockets;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.net.SocketAddress;
 import java.nio.ByteBuffer;
 import java.util.HashMap;
 import java.util.Locale;
@@ -49,31 +50,33 @@ public class SocketServerClientHandler implements PyroClientListener
 	};
 	
 	
-	private static final String						WEBSOCKET_KEY_STRING	= "Sec-WebSocket-Key:".toLowerCase(Locale.ENGLISH);
+	private static final String						WEBSOCKET_KEY_STRING		= "Sec-WebSocket-Key:".toLowerCase(Locale.ENGLISH);
 	
 	
 	protected final SocketServerListener			socketListener;
 	protected final SocketServer					socketServer;
 	protected final SocketClient					socketClient;
 	
-	protected final HashMap<Integer,LatentResponse>	latentResponses			= new HashMap<Integer,LatentResponse>();
+	protected final HashMap<Integer,LatentResponse>	latentResponses				= new HashMap<Integer,LatentResponse>();
 	
-	protected boolean								stopReceivingAnything	= false;
+	protected boolean								stopReceivingAnything		= false;
 	
-	protected long									handshakingStartTime	= CachedTime.nanoTime();
-	protected ByteArrayOutputStream					handshakingPacket		= new ByteArrayOutputStream();
-	protected byte									handshakingPacketStage	= 0;
+	protected long									handshakingStartTime		= CachedTime.nanoTime();
+	protected ByteArrayOutputStream					handshakingPacket			= new ByteArrayOutputStream();
+	protected byte									handshakingPacketStage		= 0;
 	
-	protected WebsocketReceivingData				websocket				= null;
+	protected WebsocketReceivingData				websocket					= null;
 	
-	protected ReceivingStage						receivingStage			= ReceivingStage.RECEIVE_TYPE;
-	protected byte									receivingType			= 0;
-	protected int									receivingFunctionCallId	= 0;
-	protected int									receivingPacketSize		= 0;
-	protected byte[]								receivingPacket			= null;
-	protected int									receivingPacketPosition	= 0;
+	protected boolean								hasReceivedRemoteUdpPort	= false;
 	
-	protected ByteBuffer							receivedIntegerBuffer	= ByteBuffer.allocate(4);
+	protected ReceivingStage						receivingStage				= ReceivingStage.RECEIVE_TYPE;
+	protected byte									receivingType				= 0;
+	protected int									receivingFunctionCallId		= 0;
+	protected int									receivingPacketSize			= 0;
+	protected byte[]								receivingPacket				= null;
+	protected int									receivingPacketPosition		= 0;
+	
+	protected ByteBuffer							receivedIntegerBuffer		= ByteBuffer.allocate(4);
 	
 	
 	public SocketServerClientHandler(SocketServerListener socketListener, SocketServer socketServer, SocketClient socketClient)
@@ -137,6 +140,7 @@ public class SocketServerClientHandler implements PyroClientListener
 		{
 			socketServer.handshakingClientHandlers.remove(this);
 		}
+		socketServer.removeUdpClient(this);
 		
 		stopReceivingAnything = true;
 		receivingPacket = null;
@@ -178,6 +182,55 @@ public class SocketServerClientHandler implements PyroClientListener
 		socketClient.disconnect();
 	}
 	
+	public void receivedDataUdp(final SocketAddress client, final ByteBuffer data)
+	{
+		if(stopReceivingAnything)
+		{
+			return;
+		}
+		
+		if(socketListener.startReceivingUnreliableMessage(socketServer, socketClient, data.remaining()))
+		{
+			socketListener.receivedUnreliableMessage(socketServer, socketClient, data);
+		}
+		else
+		{
+			// it got declined
+			if(SocketServer.IS_DEBUGGING)
+			{
+				SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Declined a client packet, packet type: " + SocketMessageType.UNRELIABLE_MESSAGE + ", packet size: " + data.remaining() + " bytes");
+			}
+			disconnect();
+		}
+	}
+	
+	/**
+	 * Returns null if it failed.
+	 */
+	protected Integer receiveInt(final ByteBuffer data)
+	{
+		if(!data.hasRemaining())
+		{
+			return null;
+		}
+		while(data.hasRemaining() && (receivedIntegerBuffer.position() < 4))
+		{
+			receivedIntegerBuffer.put(data.get());
+		}
+		if(receivedIntegerBuffer.position() < 4)
+		{
+			// not enough bytes to get the integer
+			return null;
+		}
+		receivedIntegerBuffer.flip();
+		byte b1 = receivedIntegerBuffer.get();
+		byte b2 = receivedIntegerBuffer.get();
+		byte b3 = receivedIntegerBuffer.get();
+		byte b4 = receivedIntegerBuffer.get();
+		receivedIntegerBuffer.clear();
+		return (((b1 & 0xFF) & ~(1 << 7)) << 24) | ((b2 & 0xFF) << 16) | ((b3 & 0xFF) << 8) | (b4 & 0xFF);
+	}
+	
 	/**
 	 * Returns -1 if it failed.
 	 */
@@ -202,7 +255,7 @@ public class SocketServerClientHandler implements PyroClientListener
 		}
 		if(receivedIntegerBuffer.position() < 4)
 		{
-			// not enough bytes to get the an integer
+			// not enough bytes to get the integer
 			return -1;
 		}
 		receivedIntegerBuffer.flip();
@@ -697,12 +750,94 @@ public class SocketServerClientHandler implements PyroClientListener
 			
 			while(d.hasRemaining())
 			{
+				{// get remote UDP port >>
+					if(!hasReceivedRemoteUdpPort)
+					{
+						Integer receivedInt = receiveInt(d);
+						if(receivedInt == null)
+						{
+							return;
+						}
+						hasReceivedRemoteUdpPort = true;
+						
+						if(receivedInt < 0)
+						{
+							// received invalid remote UDP port
+							if(SocketServer.IS_DEBUGGING)
+							{
+								SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client received an invalid remote UDP port: " + receivedInt);
+							}
+							disconnect();
+							return;
+						}
+						
+						if(websocket != null)
+						{
+							socketClient.setRemoteUdpPort(0);
+						}
+						else
+						{
+							if((receivedInt == 0) && (socketServer.serverUdp != null))
+							{
+								// client didn't try to connect over UDP, even though the server is listening for UDP
+								if(SocketServer.IS_DEBUGGING)
+								{
+									SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client didn't try to connect over UDP, even though the server is listening for UDP");
+								}
+								disconnect();
+								return;
+							}
+							else if((receivedInt > 0) && (socketServer.serverUdp == null))
+							{
+								// client tries to connect over UDP, even though the server isn't listening for UDP
+								if(SocketServer.IS_DEBUGGING)
+								{
+									SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client tried to connect over UDP, even though the server isn't listening for UDP");
+								}
+								disconnect();
+								return;
+							}
+							socketClient.setRemoteUdpPort(receivedInt);
+						}
+						
+						socketServer.addUdpClient(this);
+					}
+				}// get remote UDP port <<
+				
 				{// get type >>
 					if(receivingStage == ReceivingStage.RECEIVE_TYPE)
 					{
+						if(!d.hasRemaining())
+						{
+							return;
+						}
 						receivingType = d.get();
 						
-						if(receivingType == SocketMessageType.MESSAGE)
+						if(receivingType == SocketMessageType.SIMULATED_UNRELIABLE_MESSAGE)
+						{
+							if(websocket == null)
+							{
+								// received simulated unreliable message when not needed
+								if(SocketServer.IS_DEBUGGING)
+								{
+									SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client received a simulated unreliable message while not being a websocket");
+								}
+								disconnect();
+								return;
+							}
+							if(socketServer.serverUdp == null)
+							{
+								// received simulated unreliable message when not listening for UDP
+								if(SocketServer.IS_DEBUGGING)
+								{
+									SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client received a simulated unreliable message while the server isn't listening for UDP");
+								}
+								disconnect();
+								return;
+							}
+							receivingStage = ReceivingStage.RECEIVE_PACKET_SIZE;
+						}
+						else if(receivingType == SocketMessageType.MESSAGE)
 						{
 							receivingStage = ReceivingStage.RECEIVE_PACKET_SIZE;
 						}
@@ -785,7 +920,11 @@ public class SocketServerClientHandler implements PyroClientListener
 						receivingPacketSize = receivedUint;
 						
 						boolean startReceiving = false;
-						if(receivingType == SocketMessageType.MESSAGE)
+						if(receivingType == SocketMessageType.SIMULATED_UNRELIABLE_MESSAGE)
+						{
+							startReceiving = socketListener.startReceivingUnreliableMessage(socketServer, socketClient, receivingPacketSize);
+						}
+						else if(receivingType == SocketMessageType.MESSAGE)
 						{
 							startReceiving = socketListener.startReceivingMessage(socketServer, socketClient, receivingPacketSize);
 						}
@@ -848,7 +987,11 @@ public class SocketServerClientHandler implements PyroClientListener
 						
 						if(receivingPacketPosition >= receivingPacketSize) // packetBytesRemaining <= 0
 						{
-							if(receivingType == SocketMessageType.MESSAGE)
+							if(receivingType == SocketMessageType.SIMULATED_UNRELIABLE_MESSAGE)
+							{
+								socketListener.receivedUnreliableMessage(socketServer, socketClient, ByteBuffer.wrap(receivingPacket));
+							}
+							else if(receivingType == SocketMessageType.MESSAGE)
 							{
 								socketListener.receivedMessage(socketServer, socketClient, receivingPacket);
 							}

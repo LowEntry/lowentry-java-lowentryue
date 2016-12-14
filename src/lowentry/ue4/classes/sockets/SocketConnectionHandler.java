@@ -8,9 +8,10 @@ import lowentry.ue4.classes.sockets.SocketConnection.InternalFunctionCall;
 import lowentry.ue4.classes.sockets.SocketConnection.InternalLatentFunctionCall;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroClient;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.events.PyroClientListener;
+import lowentry.ue4.libs.pyronet.lowentry.pyronet.udp.event.PyroClientUdpListener;
 
 
-public class SocketConnectionHandler implements PyroClientListener
+public class SocketConnectionHandler implements PyroClientListener, PyroClientUdpListener
 {
 	protected static enum ConnectingStage
 	{
@@ -115,6 +116,17 @@ public class SocketConnectionHandler implements PyroClientListener
 		receivingPacket = null;
 		receivedIntegerBuffer = null;
 		connection.disconnect();
+	}
+	
+	@Override
+	public void receivedDataUdp(ByteBuffer data)
+	{
+		if(connection.connectionUdp != null)
+		{
+			byte[] bytes = new byte[data.remaining()];
+			data.get(bytes);
+			socketListener.receivedUnreliableMessage(connection, bytes);
+		}
 	}
 	
 	/**

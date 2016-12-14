@@ -7,34 +7,14 @@ import lowentry.ue4.library.LowEntry;
 /**
  * This class is NOT thread safe!
  */
-public class BitDataReader
+public abstract class BitDataReader
 {
 	protected static final byte[]	mask				= new byte[]{(byte) 0x00, (byte) 0x01, (byte) 0x03, (byte) 0x07, (byte) 0x0F, (byte) 0x1F, (byte) 0x3F, (byte) 0x7F, (byte) 0xFF};
 	
-	
-	protected final byte[]			bytes;
 	protected int					position			= 0;
 	
 	protected byte					currentByte			= 0;
 	protected int					currentBytePosition	= 0;
-	
-	
-	public BitDataReader(byte[] bytes)
-	{
-		this.bytes = bytes;
-	}
-	public BitDataReader(byte[] bytes, int index, int length)
-	{
-		this.bytes = LowEntry.bytesSubArray(bytes, index, length);
-	}
-	
-	protected BitDataReader(byte[] bytes, int position, byte currentByte, int currentBytePosition)
-	{
-		this.bytes = bytes;
-		this.position = position;
-		this.currentByte = currentByte;
-		this.currentBytePosition = currentBytePosition;
-	}
 	
 	
 	/**
@@ -42,10 +22,11 @@ public class BitDataReader
 	 * <br>
 	 * Allows you to easily read and revert the position (by cloning, reading data with the clone, and then throwing the clone away).
 	 */
-	public BitDataReader getClone()
-	{
-		return new BitDataReader(bytes, position, currentByte, currentBytePosition);
-	}
+	public abstract BitDataReader getClone();
+	
+
+	protected abstract int getTotalCountImplementation();
+	protected abstract byte getByteImplementation(int index);
 	
 	
 	/**
@@ -71,12 +52,14 @@ public class BitDataReader
 		}
 		else
 		{
+			int count = getTotalCountImplementation();
+			
 			this.position = position / 8;
 			currentBytePosition = position % 8;
 			currentByte = 0;
-			if(this.position > bytes.length)
+			if(this.position > count)
 			{
-				this.position = bytes.length;
+				this.position = count;
 				currentBytePosition = 0;
 			}
 			else if(currentBytePosition > 0)
@@ -87,7 +70,7 @@ public class BitDataReader
 				}
 				else
 				{
-					currentByte = bytes[this.position - 1];
+					currentByte = getByteImplementation(this.position - 1);
 				}
 			}
 		}
@@ -110,7 +93,7 @@ public class BitDataReader
 	 */
 	public BitDataReader empty()
 	{
-		position = bytes.length;
+		position = getTotalCountImplementation();
 		currentBytePosition = 0;
 		currentByte = 0;
 		return this;
@@ -122,10 +105,12 @@ public class BitDataReader
 	 */
 	protected int getAndIncreasePosition(int increasement)
 	{
+		int count = getTotalCountImplementation();
+		
 		int pos = position;
-		if((bytes.length - increasement) <= position)
+		if((count - increasement) <= position)
 		{
-			position = bytes.length;
+			position = count;
 		}
 		else
 		{
@@ -139,11 +124,13 @@ public class BitDataReader
 	 */
 	public int remaining()
 	{
+		int count = getTotalCountImplementation();
+		
 		if(currentBytePosition != 0)
 		{
-			return (bytes.length - position) + 1;
+			return (count - position) + 1;
 		}
-		return bytes.length - position;
+		return count - position;
 	}
 	
 	/**
@@ -169,11 +156,11 @@ public class BitDataReader
 		if(currentBytePosition == 0)
 		{
 			int pos = getAndIncreasePosition(1);
-			if(bytes.length <= pos)
+			if(getTotalCountImplementation() <= pos)
 			{
 				return false;
 			}
-			currentByte = bytes[pos];
+			currentByte = getByteImplementation(pos);
 		}
 		
 		boolean bit = (((currentByte >> currentBytePosition) & 1) != 0);
@@ -195,23 +182,23 @@ public class BitDataReader
 		if(currentBytePosition == 0)
 		{
 			int pos = getAndIncreasePosition(1);
-			if(bytes.length <= pos)
+			if(getTotalCountImplementation() <= pos)
 			{
 				return 0;
 			}
-			return bytes[pos];
+			return getByteImplementation(pos);
 		}
 		else
 		{
 			byte b = (byte) ((currentByte >> currentBytePosition) & mask[8 - currentBytePosition]);
 			
 			int pos = getAndIncreasePosition(1);
-			if(bytes.length <= pos)
+			if(getTotalCountImplementation() <= pos)
 			{
 				currentBytePosition = 0;
 				return b;
 			}
-			currentByte = bytes[pos];
+			currentByte = getByteImplementation(pos);
 			
 			return (byte) (b | (currentByte << (8 - currentBytePosition)));
 		}
@@ -228,14 +215,16 @@ public class BitDataReader
 			return getRawByte();
 		}
 		
+		int count = getTotalCountImplementation();
+		
 		if(currentBytePosition == 0)
 		{
 			int pos = getAndIncreasePosition(1);
-			if(bytes.length <= pos)
+			if(count <= pos)
 			{
 				return 0;
 			}
-			currentByte = bytes[pos];
+			currentByte = getByteImplementation(pos);
 		}
 		
 		boolean mostSignificantBits = false;
@@ -251,7 +240,7 @@ public class BitDataReader
 		if(currentBytePosition >= 8)
 		{
 			int pos = getAndIncreasePosition(1);
-			if(bytes.length <= pos)
+			if(count <= pos)
 			{
 				currentBytePosition = 0;
 				b = (byte) (b & mask[bits]);
@@ -261,7 +250,7 @@ public class BitDataReader
 				}
 				return b;
 			}
-			currentByte = bytes[pos];
+			currentByte = getByteImplementation(pos);
 			currentBytePosition -= 8;
 			
 			if(currentBytePosition != 0)
@@ -705,7 +694,7 @@ public class BitDataReader
 		if(currentBytePosition == 0)
 		{
 			int pos = getAndIncreasePosition(length);
-			return LowEntry.bytesToStringUtf8(bytes, pos, length);
+			return getStringUtf8Implementation(pos, length);
 		}
 		byte[] array = new byte[length];
 		for(int i = 0; i < length; i++)
@@ -714,6 +703,7 @@ public class BitDataReader
 		}
 		return LowEntry.bytesToStringUtf8(array);
 	}
+	protected abstract String getStringUtf8Implementation(int index, int length);
 	
 	/**
 	 * Gets a String (Latin-1, ISO-8859-1).
@@ -729,7 +719,7 @@ public class BitDataReader
 		if(currentBytePosition == 0)
 		{
 			int pos = getAndIncreasePosition(length);
-			return LowEntry.bytesToStringLatin1(bytes, pos, length);
+			return getStringLatin1Implementation(pos, length);
 		}
 		byte[] array = new byte[length];
 		for(int i = 0; i < length; i++)
@@ -738,6 +728,7 @@ public class BitDataReader
 		}
 		return LowEntry.bytesToStringLatin1(array);
 	}
+	protected abstract String getStringLatin1Implementation(int index, int length);
 	
 	
 	/**
@@ -873,7 +864,7 @@ public class BitDataReader
 		if(currentBytePosition == 0)
 		{
 			int pos = getAndIncreasePosition(length);
-			return LowEntry.bytesSubArray(bytes, pos, length);
+			return getByteArrayImplementation(pos, length);
 		}
 		byte[] array = new byte[length];
 		for(int i = 0; i < length; i++)
@@ -882,6 +873,7 @@ public class BitDataReader
 		}
 		return array;
 	}
+	protected abstract byte[] getByteArrayImplementation(int index, int length);
 	
 	/**
 	 * Gets an integer array.

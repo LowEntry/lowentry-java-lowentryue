@@ -31,6 +31,13 @@ public class ExampleSocket3
 			}
 			
 			@Override
+			public void receivedUnreliableMessage(final SocketConnection connection, final byte[] bytes)
+			{
+				// this function is called when you have received a message packet
+				System.out.println("[" + Thread.currentThread().getName() + "] Received Message: \"" + LowEntry.bytesToStringUtf8(bytes) + "\"");
+			}
+			
+			@Override
 			public void receivedMessage(final SocketConnection connection, final byte[] bytes)
 			{
 				// this function is called when you have received a message packet
@@ -39,15 +46,16 @@ public class ExampleSocket3
 		};
 		
 		
-		final SocketConnection connection = new SocketConnection("localhost", 7780, listener);
+		final SocketConnection connection = new SocketConnection("localhost", 7780, 7880, listener); // you can remove the 2nd port (which is the UDP port) to not connect to the server over UDP. By the way, know that you always have to connect over UDP if the server listens for UDP, otherwise the server will disconnect you. 
 		if(!connection.connect())
 		{
 			System.out.println("Failed to connect");
 			System.exit(1);
 		}
 		
-		
+
 		connection.sendMessage(LowEntry.stringToBytesUtf8("test message"));
+		connection.sendUnreliableMessage(LowEntry.stringToBytesUtf8("test udp message"));
 		
 		
 		connection.sendFunctionCall(LowEntry.stringToBytesUtf8("test function call"), new FunctionCallListener()

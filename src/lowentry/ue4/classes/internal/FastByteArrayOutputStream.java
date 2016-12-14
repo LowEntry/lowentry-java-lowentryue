@@ -17,7 +17,7 @@ public class FastByteArrayOutputStream
 	private static final int	MAX_ARRAY_SIZE	= Integer.MAX_VALUE - 8;
 	
 	
-	public byte					buf[];
+	public byte[]				buf;
 	public int					count;
 	
 	

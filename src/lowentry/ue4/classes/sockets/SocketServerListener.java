@@ -1,6 +1,9 @@
 package lowentry.ue4.classes.sockets;
 
 
+import java.nio.ByteBuffer;
+
+
 public interface SocketServerListener
 {
 	/**
@@ -30,6 +33,24 @@ public interface SocketServerListener
 	 * This function is called after a connection validation has been received and responded to.
 	 */
 	public void receivedConnectionValidation(final SocketServer server, final SocketClient client);
+	
+	
+	/**
+	 * This function is called when you start receiving an unreliable message packet.<br>
+	 * Return true to start receiving the packet, return false to disconnect the client.
+	 */
+	public boolean startReceivingUnreliableMessage(final SocketServer server, final SocketClient client, final int bytes);
+	
+	/**
+	 * This function is called when you have received an unreliable (UDP) message packet.<br>
+	 * <br>
+	 * This function can every only be called if the UDP port has been given to the server (otherwise the server won't listen to UDP packets).<br>
+	 * <br>
+	 * This function is called with a ByteBuffer instead of a byte array for maximum performance (since UDP packets are always received in its entirety).<br>
+	 * The buffer will only be valid to be used inside this function, you can't store the buffer for later.<br>
+	 * If you want to use the bytes later, retrieve the bytes out of the ByteBuffer and use that later.
+	 */
+	public void receivedUnreliableMessage(final SocketServer server, final SocketClient client, final ByteBuffer bytes);
 	
 	
 	/**

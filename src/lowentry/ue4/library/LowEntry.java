@@ -9,6 +9,7 @@ import java.io.PrintStream;
 import java.lang.reflect.Array;
 import java.net.URL;
 import java.net.URLConnection;
+import java.nio.ByteBuffer;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
@@ -36,6 +37,18 @@ import lowentry.ue4.classes.ParsedHashcash;
 import lowentry.ue4.classes.RsaKeys;
 import lowentry.ue4.classes.RsaPrivateKey;
 import lowentry.ue4.classes.RsaPublicKey;
+import lowentry.ue4.classes.bitdata.reader.BitArrayDataReader;
+import lowentry.ue4.classes.bitdata.reader.BitBufferDataReader;
+import lowentry.ue4.classes.bitdata.reader.BitSubArrayDataReader;
+import lowentry.ue4.classes.bitdata.reader.BitSubBufferDataReader;
+import lowentry.ue4.classes.bitdata.writer.BitBufferDataWriter;
+import lowentry.ue4.classes.bitdata.writer.BitStreamDataWriter;
+import lowentry.ue4.classes.bytedata.reader.ByteArrayDataReader;
+import lowentry.ue4.classes.bytedata.reader.ByteBufferDataReader;
+import lowentry.ue4.classes.bytedata.reader.ByteSubArrayDataReader;
+import lowentry.ue4.classes.bytedata.reader.ByteSubBufferDataReader;
+import lowentry.ue4.classes.bytedata.writer.ByteBufferDataWriter;
+import lowentry.ue4.classes.bytedata.writer.ByteStreamDataWriter;
 import lowentry.ue4.classes.internal.CachedTime;
 import lowentry.ue4.classes.internal.CompressionLzf;
 import lowentry.ue4.classes.internal.EncryptionAes;
@@ -254,6 +267,30 @@ public class LowEntry
 	public static long cachedNanoTime()
 	{
 		return CachedTime.nanoTime();
+	}
+	
+	/**
+	 * Returns the amount of milliseconds that have elapsed since the beginning of this application.<br>
+	 * <br>
+	 * This value is cached and updates after every Thread.sleep(10).<br>
+	 * <br>
+	 * PS: does the same as {@link LowEntry#millis()}, this is just a more descriptive function name.
+	 */
+	public static long millisSinceStart()
+	{
+		return CachedTime.millisSinceStart();
+	}
+	
+	/**
+	 * Returns the amount of milliseconds that have elapsed since the beginning of this application.<br>
+	 * <br>
+	 * This value is cached and updates after every Thread.sleep(10).<br>
+	 * <br>
+	 * PS: does the same as {@link LowEntry#millisSinceStart()}, this is just a shorter function name.
+	 */
+	public static long millis()
+	{
+		return CachedTime.millisSinceStart();
 	}
 	
 	
@@ -642,6 +679,60 @@ public class LowEntry
 		byte[] bytes = new byte[length];
 		random.nextBytes(bytes);
 		return bytes;
+	}
+	
+	
+	/**
+	 * Gets the bytes out of a ByteBuffer, without changing the ByteBuffer in any way.
+	 */
+	public static byte[] getBytesFromByteBuffer(ByteBuffer buffer)
+	{
+		if(buffer == null)
+		{
+			return new byte[0];
+		}
+		byte[] bytes = new byte[buffer.remaining()];
+		int pos = buffer.position();
+		buffer.get(bytes);
+		buffer.position(pos);
+		return bytes;
+	}
+	
+	/**
+	 * Creates a copy of the ByteBuffer (including the contents), without changing the ByteBuffer in any way.
+	 */
+	public static ByteBuffer cloneByteBuffer(ByteBuffer buffer)
+	{
+		if(buffer == null)
+		{
+			return null;
+		}
+		return cloneByteBuffer(buffer, buffer.isDirect());
+	}
+	
+	/**
+	 * Creates a copy of the ByteBuffer (including the contents), without changing the ByteBuffer in any way.
+	 */
+	public static ByteBuffer cloneByteBuffer(ByteBuffer buffer, boolean shouldCopyUseAllocateDirect)
+	{
+		if(buffer == null)
+		{
+			return null;
+		}
+		int pos = buffer.position();
+		ByteBuffer copy;
+		if(shouldCopyUseAllocateDirect)
+		{
+			copy = ByteBuffer.allocateDirect(buffer.remaining());
+		}
+		else
+		{
+			copy = ByteBuffer.allocate(buffer.remaining());
+		}
+		copy.put(buffer);
+		buffer.position(pos);
+		copy.flip();
+		return copy;
 	}
 	
 	
@@ -2508,7 +2599,7 @@ public class LowEntry
 	 */
 	public static ByteDataReader readByteData(byte[] bytes)
 	{
-		return new ByteDataReader(bytes);
+		return new ByteArrayDataReader(bytes);
 	}
 	
 	/**
@@ -2516,7 +2607,62 @@ public class LowEntry
 	 */
 	public static ByteDataReader readByteData(byte[] bytes, int index, int length)
 	{
-		return new ByteDataReader(bytes, index, length);
+		if(bytes == null)
+		{
+			return new ByteArrayDataReader(bytes);
+		}
+		if(index < 0)
+		{
+			length += index;
+			index = 0;
+		}
+		if(length > (bytes.length - index))
+		{
+			length = bytes.length - index;
+		}
+		if(index == 0)
+		{
+			return new ByteArrayDataReader(bytes, length);
+		}
+		return new ByteSubArrayDataReader(bytes, index, length);
+	}
+	
+	/**
+	 * Creates a new ByteDataReader.
+	 */
+	public static ByteDataReader readByteData(ByteBuffer bytes)
+	{
+		if((bytes == null) || (bytes.position() <= 0))
+		{
+			return new ByteBufferDataReader(bytes);
+		}
+		return new ByteSubBufferDataReader(bytes, bytes.position(), bytes.remaining());
+	}
+	
+	/**
+	 * Creates a new ByteDataReader.
+	 */
+	public static ByteDataReader readByteData(ByteBuffer bytes, int index, int length)
+	{
+		if(bytes == null)
+		{
+			return new ByteBufferDataReader(bytes);
+		}
+		index += bytes.position();
+		if(index < 0)
+		{
+			length += index;
+			index = 0;
+		}
+		if(length > (bytes.remaining() - index))
+		{
+			length = bytes.remaining() - index;
+		}
+		if(index == 0)
+		{
+			return new ByteBufferDataReader(bytes, length);
+		}
+		return new ByteSubBufferDataReader(bytes, index, length);
 	}
 	
 	/**
@@ -2524,7 +2670,15 @@ public class LowEntry
 	 */
 	public static ByteDataWriter writeByteData()
 	{
-		return new ByteDataWriter();
+		return new ByteStreamDataWriter();
+	}
+	
+	/**
+	 * Creates a new ByteDataWriter.
+	 */
+	public static ByteDataWriter writeByteData(ByteBuffer buffer)
+	{
+		return new ByteBufferDataWriter(buffer);
 	}
 	
 	
@@ -2533,7 +2687,7 @@ public class LowEntry
 	 */
 	public static BitDataReader readBitData(byte[] bytes)
 	{
-		return new BitDataReader(bytes);
+		return new BitArrayDataReader(bytes);
 	}
 	
 	/**
@@ -2541,7 +2695,62 @@ public class LowEntry
 	 */
 	public static BitDataReader readBitData(byte[] bytes, int index, int length)
 	{
-		return new BitDataReader(bytes, index, length);
+		if(bytes == null)
+		{
+			return new BitArrayDataReader(bytes);
+		}
+		if(index < 0)
+		{
+			length += index;
+			index = 0;
+		}
+		if(length > (bytes.length - index))
+		{
+			length = bytes.length - index;
+		}
+		if(index == 0)
+		{
+			return new BitArrayDataReader(bytes, length);
+		}
+		return new BitSubArrayDataReader(bytes, index, length);
+	}
+	
+	/**
+	 * Creates a new ByteDataReader.
+	 */
+	public static BitDataReader readBitData(ByteBuffer bytes)
+	{
+		if((bytes == null) || (bytes.position() <= 0))
+		{
+			return new BitBufferDataReader(bytes);
+		}
+		return new BitSubBufferDataReader(bytes, bytes.position(), bytes.remaining());
+	}
+	
+	/**
+	 * Creates a new ByteDataReader.
+	 */
+	public static BitDataReader readBitData(ByteBuffer bytes, int index, int length)
+	{
+		if(bytes == null)
+		{
+			return new BitBufferDataReader(bytes);
+		}
+		index += bytes.position();
+		if(index < 0)
+		{
+			length += index;
+			index = 0;
+		}
+		if(length > (bytes.remaining() - index))
+		{
+			length = bytes.remaining() - index;
+		}
+		if(index == 0)
+		{
+			return new BitBufferDataReader(bytes, length);
+		}
+		return new BitSubBufferDataReader(bytes, index, length);
 	}
 	
 	/**
@@ -2555,7 +2764,21 @@ public class LowEntry
 	 */
 	public static BitDataWriter writeBitData()
 	{
-		return new BitDataWriter();
+		return new BitStreamDataWriter();
+	}
+	
+	/**
+	 * Creates a new BitDataWriter.<br>
+	 * <br>
+	 * This is basically a ByteDataWriter, except that it adds certain methods, like methods to add individual bits, and methods to only add a certain number of bits of a given byte or integer.<br>
+	 * <br>
+	 * Booleans are also always stored in 1 bit with a BitDataWriter, with a ByteDataWriter it will take 1 full byte to store a boolean.<br>
+	 * <br>
+	 * This allows you to create smaller results than you can with the ByteDataWriter, but it costs a little bit more processing power to write data with the BitDataWriter, and it also costs a little bit more processing power to read data with the BitDataReader.
+	 */
+	public static BitDataWriter writeBitData(ByteBuffer buffer)
+	{
+		return new BitBufferDataWriter(buffer);
 	}
 	
 	

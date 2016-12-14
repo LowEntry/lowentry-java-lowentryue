@@ -1,25 +1,46 @@
 package lowentry.ue4.classes;
 
 
+import java.nio.ByteBuffer;
 import java.util.Collection;
 import java.util.Iterator;
 
-import lowentry.ue4.classes.internal.FastByteArrayOutputStream;
 import lowentry.ue4.library.LowEntry;
 
 
 /**
  * This class is NOT thread safe!
  */
-public class BitDataWriter
+public abstract class BitDataWriter
 {
-	protected static final byte[]				mask				= new byte[]{(byte) 0x00, (byte) 0x01, (byte) 0x03, (byte) 0x07, (byte) 0x0F, (byte) 0x1F, (byte) 0x3F, (byte) 0x7F, (byte) 0xFF};
+	protected static final byte[]	mask				= new byte[]{(byte) 0x00, (byte) 0x01, (byte) 0x03, (byte) 0x07, (byte) 0x0F, (byte) 0x1F, (byte) 0x3F, (byte) 0x7F, (byte) 0xFF};
+	
+	protected byte					currentByte			= 0;
+	protected int					currentBytePosition	= 0;
 	
 	
-	protected final FastByteArrayOutputStream	bytes				= new FastByteArrayOutputStream();
+	protected abstract byte[] getBytesImplementation();
+	protected abstract byte[] getBytesImplementation(byte addByteToEnd);
 	
-	protected byte								currentByte			= 0;
-	protected int								currentBytePosition	= 0;
+	protected ByteBuffer getByteBufferImplementation()
+	{
+		return ByteBuffer.wrap(getBytesImplementation());
+	}
+	protected ByteBuffer getByteBufferImplementation(byte addByteToEnd)
+	{
+		return ByteBuffer.wrap(getBytesImplementation(addByteToEnd));
+	}
+	
+	
+	protected abstract void resetImplementation();
+	
+	
+	protected abstract void addRawByteImplementation(byte value);
+	protected abstract void addRawBytesImplementation(byte[] value);
+	
+	protected abstract void addingUnsafeImplementation(int count);
+	protected abstract void addRawByteUnsafeImplementation(byte value);
+	protected abstract void addRawBytesUnsafeImplementation(byte[] value);
 	
 	
 	/**
@@ -29,11 +50,26 @@ public class BitDataWriter
 	{
 		if(currentBytePosition == 0)
 		{
-			return bytes.toByteArray();
+			return getBytesImplementation();
 		}
 		else
 		{
-			return bytes.toByteArray(currentByte);
+			return getBytesImplementation(currentByte);
+		}
+	}
+	
+	/**
+	 * Returns the bytes that have been stored so far.
+	 */
+	public ByteBuffer getByteBuffer()
+	{
+		if(currentBytePosition == 0)
+		{
+			return getByteBufferImplementation();
+		}
+		else
+		{
+			return getByteBufferImplementation(currentByte);
 		}
 	}
 	
@@ -42,7 +78,7 @@ public class BitDataWriter
 	 */
 	public BitDataWriter reset()
 	{
-		bytes.reset();
+		resetImplementation();
 		currentByte = 0;
 		currentBytePosition = 0;
 		return this;
@@ -58,7 +94,7 @@ public class BitDataWriter
 		
 		if(currentBytePosition == 7)
 		{
-			bytes.write(currentByte);
+			addRawByteImplementation(currentByte);
 			currentByte = 0;
 			currentBytePosition = 0;
 		}
@@ -72,12 +108,12 @@ public class BitDataWriter
 	{
 		if(currentBytePosition == 0)
 		{
-			bytes.write(b);
+			addRawByteImplementation(b);
 		}
 		else
 		{
 			currentByte |= (b << currentBytePosition);
-			bytes.write(currentByte);
+			addRawByteImplementation(currentByte);
 			currentByte = (byte) ((b >> (8 - currentBytePosition)) & mask[currentBytePosition]);
 		}
 	}
@@ -107,7 +143,7 @@ public class BitDataWriter
 		
 		if(currentBytePosition >= 8)
 		{
-			bytes.write(currentByte);
+			addRawByteImplementation(currentByte);
 			currentBytePosition -= 8;
 			if(currentBytePosition == 0)
 			{
@@ -129,7 +165,7 @@ public class BitDataWriter
 		
 		if(currentBytePosition == 0)
 		{
-			bytes.write(value);
+			addRawBytesImplementation(value);
 		}
 		else
 		{
@@ -141,30 +177,10 @@ public class BitDataWriter
 		}
 	}
 	
-	protected void addUinteger(int value)
-	{
-		if(value <= 0)
-		{
-			addRawByte((byte) 0);
-		}
-		else if(value < 128)
-		{
-			addRawByte((byte) (value));
-		}
-		else
-		{
-			addingUnsafe(4);
-			addRawByteUnsafe((byte) ((value >> 24) | (1 << 7)));
-			addRawByteUnsafe((byte) (value >> 16));
-			addRawByteUnsafe((byte) (value >> 8));
-			addRawByteUnsafe((byte) (value));
-		}
-	}
-	
 	
 	protected void addingUnsafe(int count)
 	{
-		bytes.ensureAdditionalCapacity(count);
+		addingUnsafeImplementation(count);
 	}
 	
 	protected void addRawBitUnsafe(boolean bit)
@@ -176,7 +192,7 @@ public class BitDataWriter
 		
 		if(currentBytePosition == 7)
 		{
-			bytes.writeUnsafe(currentByte);
+			addRawByteUnsafeImplementation(currentByte);
 			currentByte = 0;
 			currentBytePosition = 0;
 		}
@@ -190,12 +206,12 @@ public class BitDataWriter
 	{
 		if(currentBytePosition == 0)
 		{
-			bytes.writeUnsafe(b);
+			addRawByteUnsafeImplementation(b);
 		}
 		else
 		{
 			currentByte |= (b << currentBytePosition);
-			bytes.writeUnsafe(currentByte);
+			addRawByteUnsafeImplementation(currentByte);
 			currentByte = (byte) ((b >> (8 - currentBytePosition)) & mask[currentBytePosition]);
 		}
 	}
@@ -225,7 +241,7 @@ public class BitDataWriter
 		
 		if(currentBytePosition >= 8)
 		{
-			bytes.writeUnsafe(currentByte);
+			addRawByteUnsafeImplementation(currentByte);
 			currentBytePosition -= 8;
 			if(currentBytePosition == 0)
 			{
@@ -247,7 +263,7 @@ public class BitDataWriter
 		
 		if(currentBytePosition == 0)
 		{
-			bytes.writeUnsafe(value);
+			addRawBytesUnsafeImplementation(value);
 		}
 		else
 		{
@@ -255,6 +271,27 @@ public class BitDataWriter
 			{
 				addRawByteUnsafe(b);
 			}
+		}
+	}
+	
+	
+	protected void addUinteger(int value)
+	{
+		if(value <= 0)
+		{
+			addRawByte((byte) 0);
+		}
+		else if(value < 128)
+		{
+			addRawByte((byte) (value));
+		}
+		else
+		{
+			addingUnsafe(4);
+			addRawByteUnsafe((byte) ((value >> 24) | (1 << 7)));
+			addRawByteUnsafe((byte) (value >> 16));
+			addRawByteUnsafe((byte) (value >> 8));
+			addRawByteUnsafe((byte) (value));
 		}
 	}
 	

@@ -35,6 +35,11 @@ public class ExampleSocket4
 			}
 			
 			@Override
+			public void receivedUnreliableMessage(SocketConnection connection, byte[] bytes)
+			{
+			}
+			
+			@Override
 			public void receivedMessage(final SocketConnection connection, final byte[] bytes)
 			{
 			}
@@ -46,7 +51,7 @@ public class ExampleSocket4
 		{
 			try
 			{
-				SocketConnection connection = new SocketConnection("localhost", 7780, listener);
+				SocketConnection connection = new SocketConnection("localhost", 7780, 7880, listener);
 				if(connection.connect())
 				{
 					connections.add(connection);

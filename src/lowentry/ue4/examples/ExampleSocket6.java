@@ -30,6 +30,13 @@ public class ExampleSocket6
 				// this function is called after the connection closes
 				System.out.println("[" + Thread.currentThread().getName() + "] Disconnected: " + connection);
 			}
+
+			@Override
+			public void receivedUnreliableMessage(SocketConnection connection, byte[] bytes)
+			{
+				// this function is called when you have received an unreliable (UDP message packet
+				System.out.println("[" + Thread.currentThread().getName() + "] Received Unreliable Message: \"" + LowEntry.bytesToStringUtf8(bytes) + "\"");
+			}
 			
 			@Override
 			public void receivedMessage(final SocketConnection connection, final byte[] bytes)
@@ -40,7 +47,7 @@ public class ExampleSocket6
 		};
 		
 		
-		final ThreadedSocketConnection connection = new ThreadedSocketConnection("localhost", 7780, listener);
+		final ThreadedSocketConnection connection = new ThreadedSocketConnection("localhost", 7780, 7880, listener);
 		connection.start();
 		if(!connection.isConnected())
 		{

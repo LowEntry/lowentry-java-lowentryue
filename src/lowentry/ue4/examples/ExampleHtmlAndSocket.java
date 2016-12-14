@@ -1,6 +1,8 @@
 package lowentry.ue4.examples;
 
 
+import java.nio.ByteBuffer;
+
 import lowentry.ue4.classes.http.HttpClient;
 import lowentry.ue4.classes.http.HttpRequest;
 import lowentry.ue4.classes.http.HttpResponse;
@@ -64,6 +66,20 @@ public class ExampleHtmlAndSocket
 			@Override
 			public void receivedConnectionValidation(SocketServer server, SocketClient client)
 			{
+			}
+			
+			
+			@Override
+			public boolean startReceivingUnreliableMessage(SocketServer server, SocketClient client, int bytes)
+			{
+				System.out.println("[" + Thread.currentThread().getName() + "] Start Receiving Unreliable Message");
+				return (bytes <= (1 * 1024));
+			}
+			
+			@Override
+			public void receivedUnreliableMessage(SocketServer server, SocketClient client, ByteBuffer bytes)
+			{
+				System.out.println("[" + Thread.currentThread().getName() + "] Received Unreliable Message: \"" + LowEntry.bytesToStringUtf8(LowEntry.getBytesFromByteBuffer(bytes)) + "\"");
 			}
 			
 			

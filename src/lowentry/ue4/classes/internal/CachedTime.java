@@ -5,8 +5,11 @@ public class CachedTime
 {
 	private final static Thread		thread;
 	
+	private static final long		START_TIME_NANOS	= System.nanoTime();
+	
 	private static volatile long	currentTimeMillis	= System.currentTimeMillis();
 	private static volatile long	nanoTime			= System.nanoTime();
+	private static volatile long	millisSinceStart	= 0;
 	
 	
 	static
@@ -20,6 +23,7 @@ public class CachedTime
 				{
 					currentTimeMillis = System.currentTimeMillis();
 					nanoTime = System.nanoTime();
+					millisSinceStart = (nanoTime - START_TIME_NANOS) / 1000000L;
 					try
 					{
 						Thread.sleep(10);
@@ -55,5 +59,15 @@ public class CachedTime
 	public static long nanoTime()
 	{
 		return nanoTime;
+	}
+	
+	/**
+	 * Returns the amount of milliseconds that have elapsed since the beginning of this application.<br>
+	 * <br>
+	 * This value is cached and updates after every Thread.sleep(10).
+	 */
+	public static long millisSinceStart()
+	{
+		return millisSinceStart;
 	}
 }

@@ -2,7 +2,9 @@ package lowentry.ue4.libs.pyronet.jawnae.pyronet;
 
 
 import java.io.IOException;
+import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.net.ServerSocket;
 import java.nio.channels.SelectionKey;
 import java.nio.channels.Selector;
 import java.nio.channels.ServerSocketChannel;
@@ -16,12 +18,13 @@ public class PyroServer
 {
 	protected final PyroSelector		selector;
 	public final SelectionKey			serverKey;
+	private final PyroServerListener	listener;
 	
-	private PyroServerListener			listener;
 	
-	
-	PyroServer(PyroSelector selector, Selector nioSelector, InetSocketAddress endpoint, int backlog) throws IOException
+	PyroServer(PyroSelector selector, Selector nioSelector, InetSocketAddress endpoint, int backlog, PyroServerListener listener) throws IOException
 	{
+		this.listener = listener;
+		
 		this.selector = selector;
 		this.selector.checkThread();
 		
@@ -35,21 +38,26 @@ public class PyroServer
 	}
 	
 	
-	public void setListener(PyroServerListener listener)
-	{
-		this.selector.checkThread();
-		
-		this.listener = listener;
-	}
-	
 	/**
 	 * Returns the network that created this server
 	 */
-	
 	public PyroSelector selector()
 	{
 		return this.selector;
 	}
+	
+	//
+	
+	/**
+	 * Returns the local socket address (host+port)
+	 */
+	public InetSocketAddress getLocalAddress()
+	{
+		ServerSocket s = ((ServerSocketChannel) serverKey.channel()).socket();
+		return (InetSocketAddress) s.getLocalSocketAddress();
+	}
+	
+	//
 	
 	private PyroSelectorProvider	selectorProvider;
 	
@@ -58,7 +66,6 @@ public class PyroServer
 	 * PyroSelector used to do the I/O of a PyroClient.
 	 * This can be used for multi-threading your network code
 	 */
-	
 	public void installSelectorProvider(PyroSelectorProvider selectorProvider)
 	{
 		this.selector().checkThread();
@@ -89,7 +96,6 @@ public class PyroServer
 	/**
 	 * Closes the server socket. Any current connections will continue.
 	 */
-	
 	public void close() throws IOException
 	{
 		this.selector.checkThread();
@@ -118,7 +124,7 @@ public class PyroServer
 		if(acceptedClientSelector == this.selector)
 		{
 			SelectionKey clientKey = PyroClient.configure(acceptedClientSelector, channel, false);
-			PyroClient client = new PyroClient(acceptedClientSelector, clientKey);
+			PyroClient client = new PyroClient(acceptedClientSelector, clientKey, null);
 			this.fireAcceptedClient(client);
 		}
 		else
@@ -138,7 +144,7 @@ public class PyroServer
 					{
 						throw new IllegalStateException(exc);
 					}
-					final PyroClient client = new PyroClient(acceptedClientSelector, clientKey);
+					final PyroClient client = new PyroClient(acceptedClientSelector, clientKey, null);
 					PyroServer.this.fireAcceptedClient(client);
 				}
 			});
@@ -148,15 +154,30 @@ public class PyroServer
 	
 	void fireAcceptedClient(PyroClient client)
 	{
-		if(listener != null)
-		{
-			listener.acceptedClient(client);
-		}
+		listener.acceptedClient(client);
 	}
+	
+	//
 	
 	@Override
 	public String toString()
 	{
-		return this.getClass().getSimpleName() + "[" + this.serverKey.channel() + "]";
+		return this.getClass().getSimpleName() + "[" + this.getAddressText() + "]";
+	}
+	
+	private final String getAddressText()
+	{
+		if(!this.serverKey.channel().isOpen())
+		{
+			return "closed";
+		}
+		
+		InetSocketAddress sockaddr = this.getLocalAddress();
+		if(sockaddr == null)
+		{
+			return "connecting";
+		}
+		InetAddress inetaddr = sockaddr.getAddress();
+		return inetaddr.getHostAddress() + ":" + sockaddr.getPort();
 	}
 }

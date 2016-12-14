@@ -20,6 +20,7 @@ import lowentry.ue4.libs.pyronet.craterstudio.util.concur.SimpleBlockingQueue;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroClient;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroException;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroSelector;
+import lowentry.ue4.libs.pyronet.lowentry.pyronet.udp.PyroClientUdp;
 
 
 public class SocketConnection
@@ -54,6 +55,7 @@ public class SocketConnection
 	
 	protected final PyroSelector								selector;
 	protected final InetSocketAddress							address;
+	protected final InetSocketAddress							addressUdp;
 	protected final SocketConnectionListener					socketListener;
 	
 	protected final SimpleBlockingQueue<Runnable>				tasks;
@@ -61,6 +63,9 @@ public class SocketConnection
 	protected PyroClient										connection;
 	protected volatile Object									attachment;
 	protected boolean											isDisconnecting;
+	
+	protected PyroClientUdp										connectionUdp;
+	protected final ByteBuffer									connectionUdpNetworkBuffer;
 	
 	protected int												nextFunctionCallId				= 0;
 	protected final HashMap<Integer,InternalFunctionCall>		functionCalls					= new HashMap<Integer,InternalFunctionCall>();
@@ -71,37 +76,85 @@ public class SocketConnection
 	protected long												lastFunctionCallTimeoutCheck	= CachedTime.nanoTime();
 	
 	
-	public SocketConnection(String host, int port, SocketConnectionListener listener)
+	public SocketConnection(String host, int portTcp, SocketConnectionListener listener)
 	{
 		this.socketListener = listener;
 		this.tasks = null;
 		selector = new PyroSelector();
-		address = new InetSocketAddress(host, port);
+		address = new InetSocketAddress(host, portTcp);
+		addressUdp = null;
+		connectionUdpNetworkBuffer = null;
 	}
 	
-	public SocketConnection(InetSocketAddress end, SocketConnectionListener listener)
+	public SocketConnection(InetSocketAddress endTcp, SocketConnectionListener listener)
 	{
 		this.socketListener = listener;
 		this.tasks = null;
 		selector = new PyroSelector();
-		address = end;
+		address = endTcp;
+		addressUdp = null;
+		connectionUdpNetworkBuffer = null;
+	}
+	
+	public SocketConnection(String host, int portTcp, int portUdp, SocketConnectionListener listener)
+	{
+		this.socketListener = listener;
+		this.tasks = null;
+		selector = new PyroSelector();
+		address = new InetSocketAddress(host, portTcp);
+		addressUdp = ((portUdp <= 0) ? null : new InetSocketAddress(host, portUdp));
+		connectionUdpNetworkBuffer = ((addressUdp == null) ? null : ByteBuffer.allocate(PyroSelector.BUFFER_SIZE));
+	}
+	
+	public SocketConnection(InetSocketAddress endTcp, InetSocketAddress endUdp, SocketConnectionListener listener)
+	{
+		this.socketListener = listener;
+		this.tasks = null;
+		selector = new PyroSelector();
+		address = endTcp;
+		addressUdp = endUdp;
+		connectionUdpNetworkBuffer = ((addressUdp == null) ? null : ByteBuffer.allocate(PyroSelector.BUFFER_SIZE));
 	}
 	
 	
-	public SocketConnection(String host, int port, SocketConnectionListener listener, SimpleBlockingQueue<Runnable> tasks)
+	public SocketConnection(String host, int portTcp, SocketConnectionListener listener, SimpleBlockingQueue<Runnable> tasks)
 	{
 		this.socketListener = listener;
 		this.tasks = tasks;
 		selector = new PyroSelector();
-		address = new InetSocketAddress(host, port);
+		address = new InetSocketAddress(host, portTcp);
+		addressUdp = null;
+		connectionUdpNetworkBuffer = null;
 	}
 	
-	public SocketConnection(InetSocketAddress end, SocketConnectionListener listener, SimpleBlockingQueue<Runnable> tasks)
+	public SocketConnection(InetSocketAddress endTcp, SocketConnectionListener listener, SimpleBlockingQueue<Runnable> tasks)
 	{
 		this.socketListener = listener;
 		this.tasks = tasks;
 		selector = new PyroSelector();
-		address = end;
+		address = endTcp;
+		addressUdp = null;
+		connectionUdpNetworkBuffer = null;
+	}
+	
+	public SocketConnection(String host, int portTcp, int portUdp, SocketConnectionListener listener, SimpleBlockingQueue<Runnable> tasks)
+	{
+		this.socketListener = listener;
+		this.tasks = tasks;
+		selector = new PyroSelector();
+		address = new InetSocketAddress(host, portTcp);
+		addressUdp = ((portUdp <= 0) ? null : new InetSocketAddress(host, portUdp));
+		connectionUdpNetworkBuffer = ((addressUdp == null) ? null : ByteBuffer.allocate(PyroSelector.BUFFER_SIZE));
+	}
+	
+	public SocketConnection(InetSocketAddress endTcp, InetSocketAddress endUdp, SocketConnectionListener listener, SimpleBlockingQueue<Runnable> tasks)
+	{
+		this.socketListener = listener;
+		this.tasks = tasks;
+		selector = new PyroSelector();
+		address = endTcp;
+		addressUdp = endUdp;
+		connectionUdpNetworkBuffer = ((addressUdp == null) ? null : ByteBuffer.allocate(PyroSelector.BUFFER_SIZE));
 	}
 	
 	
@@ -114,6 +167,11 @@ public class SocketConnection
 	{
 		selector.checkThread();
 		
+		if(connectionUdp != null)
+		{
+			connectionUdp.shutdown();
+			connectionUdp = null;
+		}
 		if(connection != null)
 		{
 			connection.shutdown();
@@ -125,9 +183,9 @@ public class SocketConnection
 		{
 			isDisconnecting = false;
 			
-			connection = selector.connect(address);
-			SocketConnectionHandler listener = setupListeners();
-			if(listener == null)
+			SocketConnectionHandler listener = createListener();
+			connection = selector.connect(address, listener);
+			if(connection == null)
 			{
 				return false;
 			}
@@ -143,34 +201,43 @@ public class SocketConnection
 				return false;
 			}
 			
-			connection.setKeepAlive(true);
-			connection.setLinger(false, 0);
-			
 			connection.write(ByteBuffer.wrap(new byte[]{13, 10, 13, 10})); // \r\n\r\n
 			
 			if(isConnected())
 			{
+				if(addressUdp != null)
+				{
+					connectionUdp = new PyroClientUdp(addressUdp, listener);
+				}
+				connection.write(ByteBuffer.wrap(LowEntry.integerToBytes(getLocalPortUdp())));
+				
 				listener.callConnected();
+			}
+			else
+			{
+				throw new Exception();
 			}
 		}
 		catch(Throwable e)
 		{
-			connection.shutdown();
-			connection = null;
+			if(connectionUdp != null)
+			{
+				connectionUdp.shutdown();
+				connectionUdp = null;
+			}
+			if(connection != null)
+			{
+				connection.shutdown();
+				connection = null;
+			}
 			return false;
 		}
 		return true;
 	}
 	
-	protected SocketConnectionHandler setupListeners()
+	protected SocketConnectionHandler createListener()
 	{
-		if(connection == null)
-		{
-			return null;
-		}
-		SocketConnectionHandler handler = new SocketConnectionHandler(socketListener, this);
-		connection.setListener(handler);
-		return handler;
+		return new SocketConnectionHandler(socketListener, this);
 	}
 	
 	
@@ -193,7 +260,7 @@ public class SocketConnection
 	{
 		selector.checkThread();
 		
-		if(eventTimeout <= 20) // too small for CachedTime.nanoTime()
+		if(eventTimeout <= 10) // too small for CachedTime.nanoTime()
 		{
 			pyroListen(eventTimeout);
 			handleFunctionCallTimeouts();
@@ -202,23 +269,57 @@ public class SocketConnection
 		
 		long startTime = CachedTime.nanoTime();
 		pyroListen(eventTimeout);
-		long timeSpend = (CachedTime.nanoTime() - startTime) / 1000000L;
-		while(timeSpend < eventTimeout)
+		long lastTime = CachedTime.nanoTime();
+		long timeSpend = (lastTime - startTime) / 1000000L;
+		while(timeSpend < (eventTimeout - 10))
 		{
 			pyroListen(eventTimeout - timeSpend);
-			timeSpend = (CachedTime.nanoTime() - startTime) / 1000000L;
+			long newTime = CachedTime.nanoTime();
+			if(newTime != lastTime)
+			{
+				lastTime = newTime;
+				timeSpend = (lastTime - startTime) / 1000000L;
+			}
 		}
 		
 		handleFunctionCallTimeouts();
 	}
+	
 	private void pyroListen(long eventTimeout)
 	{
-		try
+		if(connectionUdp != null)
 		{
-			selector.select(eventTimeout);
+			for(long i = 1; i <= eventTimeout; i++)
+			{
+				try
+				{
+					connectionUdp.listen(connectionUdpNetworkBuffer);
+				}
+				catch(Throwable e)
+				{
+				}
+				
+				try
+				{
+					selector.select(1);
+				}
+				catch(Throwable e)
+				{
+				}
+			}
 		}
-		catch(Throwable e)
+		else
 		{
+			for(long i = 1; i <= eventTimeout; i++)
+			{
+				try
+				{
+					selector.select(1);
+				}
+				catch(Throwable e)
+				{
+				}
+			}
 		}
 	}
 	
@@ -571,6 +672,121 @@ public class SocketConnection
 		return connection.getRemoteAddress();
 	}
 	
+	/**
+	 * Returns the local UDP port, returns 0 if there is no UDP connection.
+	 */
+	public int getLocalPortUdp()
+	{
+		if(connectionUdp == null)
+		{
+			return 0;
+		}
+		return connectionUdp.getLocalPort();
+	}
+	
+	
+	/**
+	 * Will send the bytes immediately.
+	 */
+	public void sendUnreliableMessage(final byte[]... bytes)
+	{
+		sendUnreliableMessage(LowEntry.mergeBytes(bytes));
+	}
+	/**
+	 * Will send the bytes immediately.
+	 */
+	public void sendUnreliableMessage(final byte[] bytes)
+	{
+		if(selector.isNetworkThread())
+		{
+			if(bytes == null)
+			{
+				sendUnreliableMessageCode(ByteBuffer.allocate(0), true);
+			}
+			else
+			{
+				sendUnreliableMessageCode(ByteBuffer.wrap(bytes), true);
+			}
+		}
+		else
+		{
+			if(bytes == null)
+			{
+				selector.scheduleTask(new Runnable()
+				{
+					@Override
+					public void run()
+					{
+						sendUnreliableMessageCode(ByteBuffer.allocate(0), true);
+					}
+				});
+			}
+			else
+			{
+				selector.scheduleTask(new Runnable()
+				{
+					@Override
+					public void run()
+					{
+						sendUnreliableMessageCode(ByteBuffer.wrap(bytes), true);
+					}
+				});
+			}
+		}
+	}
+	/**
+	 * Will send the bytes immediately, the ByteBuffer can be cleared and reused after calling this function.
+	 */
+	public void sendUnreliableMessage(final ByteBuffer bytes)
+	{
+		if(selector.isNetworkThread())
+		{
+			if(bytes == null)
+			{
+				sendUnreliableMessageCode(ByteBuffer.allocate(0), true);
+			}
+			else
+			{
+				sendUnreliableMessageCode(bytes, false);
+			}
+		}
+		else
+		{
+			if(bytes == null)
+			{
+				selector.scheduleTask(new Runnable()
+				{
+					@Override
+					public void run()
+					{
+						sendUnreliableMessageCode(ByteBuffer.allocate(0), true);
+					}
+				});
+			}
+			else
+			{
+				final ByteBuffer b = LowEntry.cloneByteBuffer(bytes, false);
+				selector.scheduleTask(new Runnable()
+				{
+					@Override
+					public void run()
+					{
+						sendUnreliableMessageCode(b, true);
+					}
+				});
+			}
+		}
+	}
+	protected void sendUnreliableMessageCode(final ByteBuffer bytes, final boolean clonedBytes)
+	{
+		if(!isConnectedUdp())
+		{
+			return;
+		}
+		
+		connectionUdp.write(bytes);
+	}
+	
 	
 	/**
 	 * Will enqueue the bytes to send them.
@@ -837,6 +1053,11 @@ public class SocketConnection
 				@Override
 				public void run()
 				{
+					if(connectionUdp != null)
+					{
+						connectionUdp.shutdown();
+						connectionUdp = null;
+					}
 					if(connection != null)
 					{
 						connection.shutdown();
@@ -858,6 +1079,11 @@ public class SocketConnection
 					}
 					isDisconnecting = true;
 					
+					if(connectionUdp != null)
+					{
+						connectionUdp.shutdown();
+						connectionUdp = null;
+					}
 					if(connection != null)
 					{
 						connection.shutdown();
@@ -888,6 +1114,11 @@ public class SocketConnection
 				@Override
 				public void run()
 				{
+					if(connectionUdp != null)
+					{
+						connectionUdp.shutdown();
+						connectionUdp = null;
+					}
 					if(connection != null)
 					{
 						connection.dropConnection();
@@ -909,6 +1140,11 @@ public class SocketConnection
 					}
 					isDisconnecting = true;
 					
+					if(connectionUdp != null)
+					{
+						connectionUdp.shutdown();
+						connectionUdp = null;
+					}
 					if(connection != null)
 					{
 						connection.dropConnection();
@@ -930,6 +1166,15 @@ public class SocketConnection
 		return (!isDisconnecting && (connection != null) && !connection.isDisconnected());
 	}
 	
+	/**
+	 * Returns true when the connection is open (for UDP).
+	 */
+	protected boolean isConnectedUdp()
+	{
+		selector.checkThread();
+		return (!isDisconnecting && (connectionUdp != null));
+	}
+	
 	
 	/**
 	 * Returns the PyroNet object of this wrapper.
@@ -945,6 +1190,14 @@ public class SocketConnection
 	public PyroSelector selector()
 	{
 		return selector;
+	}
+	
+	/**
+	 * Returns the PyroNet UDP object of this wrapper.
+	 */
+	public PyroClientUdp pyroUdp()
+	{
+		return connectionUdp;
 	}
 	
 	
@@ -975,10 +1228,14 @@ public class SocketConnection
 	@Override
 	public String toString()
 	{
-		if(connection != null)
+		if(connection == null)
 		{
-			return connection.toString();
+			return getClass().getSimpleName() + "[closed]";
 		}
-		return super.toString();
+		if(connectionUdp == null)
+		{
+			return getClass().getSimpleName() + "[" + connection + "]";
+		}
+		return getClass().getSimpleName() + "[" + connection + ", " + connectionUdp + "]";
 	}
 }

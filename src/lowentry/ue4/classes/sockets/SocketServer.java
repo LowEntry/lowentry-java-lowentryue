@@ -1,10 +1,11 @@
 package lowentry.ue4.classes.sockets;
 
 
-import java.io.IOException;
 import java.io.PrintStream;
+import java.net.SocketAddress;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.Iterator;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -16,26 +17,32 @@ import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroClient;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroSelector;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroServer;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.events.PyroServerListener;
+import lowentry.ue4.libs.pyronet.lowentry.pyronet.udp.PyroServerUdp;
+import lowentry.ue4.libs.pyronet.lowentry.pyronet.udp.event.PyroServerUdpListener;
 
 
 public class SocketServer implements Iterable<SocketClient>
 {
-	public static boolean										IS_DEBUGGING							= false;
-	public static PrintStream									DEBUGGING_PRINTSTREAM					= System.out;
+	public static boolean												IS_DEBUGGING							= false;
+	public static PrintStream											DEBUGGING_PRINTSTREAM					= System.out;
 	
 	
-	private static final int									NEW_CONNECTIONS_QUEUE_SIZE				= 500;
+	private static final int											NEW_CONNECTIONS_QUEUE_SIZE				= 500;
 	
 	
-	protected final PyroServer									server;
-	protected final List<SocketClient>							clients									= new ArrayList<SocketClient>();
+	protected final PyroServer											server;
+	protected final List<SocketClient>									clients									= new ArrayList<SocketClient>();
 	
-	protected final SocketServerListener						socketListener;
+	protected final PyroServerUdp										serverUdp;
+	protected final HashMap<SocketAddress,SocketServerClientHandler>	serverUdpClientHandlers					= new HashMap<SocketAddress,SocketServerClientHandler>();
+	protected final ByteBuffer											serverUdpNetworkBuffer;
 	
-	protected long												lastHandshakingClientHandlerValidation	= CachedTime.nanoTime();
-	protected final LinkedHashSet<SocketServerClientHandler>	handshakingClientHandlers				= new LinkedHashSet<SocketServerClientHandler>();
+	protected final SocketServerListener								socketListener;
 	
-	protected final ByteBuffer									clientDataBuffer						= ByteBuffer.allocateDirect(PyroSelector.BUFFER_SIZE);
+	protected long														lastHandshakingClientHandlerValidation	= CachedTime.nanoTime();
+	protected final LinkedHashSet<SocketServerClientHandler>			handshakingClientHandlers				= new LinkedHashSet<SocketServerClientHandler>();
+	
+	protected final ByteBuffer											clientDataBuffer						= ByteBuffer.allocateDirect(PyroSelector.BUFFER_SIZE);
 	
 	
 	/**
@@ -60,55 +67,74 @@ public class SocketServer implements Iterable<SocketClient>
 	}
 	
 	
-	public SocketServer(boolean acceptExternalConnections, int port, SocketServerListener listener) throws Throwable
+	public SocketServer(boolean acceptExternalConnections, int portTcp, SocketServerListener listener) throws Throwable
 	{
 		this.socketListener = listener;
 		PyroSelector selector = new PyroSelector();
-		server = selector.listen(acceptExternalConnections, port, NEW_CONNECTIONS_QUEUE_SIZE);
-		setupListeners();
+		this.server = selector.listen(acceptExternalConnections, portTcp, NEW_CONNECTIONS_QUEUE_SIZE, createServerListener());
+		this.serverUdp = null;
+		this.serverUdpNetworkBuffer = null;
+	}
+	
+	public SocketServer(boolean acceptExternalConnections, int portTcp, int portUdp, SocketServerListener listener) throws Throwable
+	{
+		this.socketListener = listener;
+		PyroSelector selector = new PyroSelector();
+		this.server = selector.listen(acceptExternalConnections, portTcp, NEW_CONNECTIONS_QUEUE_SIZE, createServerListener());
+		this.serverUdp = ((portUdp <= 0) ? null : new PyroServerUdp(acceptExternalConnections, portUdp, createServerUdpListener()));
+		this.serverUdpNetworkBuffer = ((serverUdp == null) ? null : ByteBuffer.allocate(PyroSelector.BUFFER_SIZE));
 	}
 	
 	
-	protected void setupListeners()
+	protected PyroServerListener createServerListener()
 	{
-		server.setListener(new PyroServerListener()
+		return new PyroServerListener()
 		{
 			@Override
 			public void acceptedClient(final PyroClient client)
 			{
-				try
-				{
-					client.setKeepAlive(true);
-				}
-				catch(Throwable e)
-				{
-					if(SocketServer.IS_DEBUGGING)
-					{
-						SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Couldn't set the socket-keep-alive of a client to true:");
-						SocketServer.DEBUGGING_PRINTSTREAM.println(LowEntry.getStackTrace(e));
-					}
-				}
-				
-				try
-				{
-					client.setLinger(false, 0);
-				}
-				catch(Throwable e)
-				{
-					if(SocketServer.IS_DEBUGGING)
-					{
-						SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Couldn't set the socket-linger of a client to false:");
-						SocketServer.DEBUGGING_PRINTSTREAM.println(LowEntry.getStackTrace(e));
-					}
-				}
-				
 				SocketServer socketServer = SocketServer.this;
 				SocketClient socketClient = new SocketClient(socketServer, client);
 				SocketServerClientHandler clientHandler = new SocketServerClientHandler(socketListener, socketServer, socketClient);
 				client.setListener(clientHandler);
 				clientHandler.connectedClient(client);
 			}
-		});
+		};
+	}
+	
+	protected PyroServerUdpListener createServerUdpListener()
+	{
+		return new PyroServerUdpListener()
+		{
+			@Override
+			public void receivedDataUdp(SocketAddress client, ByteBuffer data)
+			{
+				SocketServerClientHandler clientHandler = serverUdpClientHandlers.get(client);
+				if(clientHandler != null)
+				{
+					clientHandler.receivedDataUdp(client, data);
+				}
+			}
+		};
+	}
+	
+	
+	protected void addUdpClient(SocketServerClientHandler clientHandler)
+	{
+		SocketAddress clientUdp = clientHandler.socketClient.clientUdpAddress;
+		if(clientUdp != null)
+		{
+			serverUdpClientHandlers.put(clientUdp, clientHandler);
+		}
+	}
+	
+	protected void removeUdpClient(SocketServerClientHandler clientHandler)
+	{
+		SocketAddress clientUdp = clientHandler.socketClient.clientUdpAddress;
+		if(clientUdp != null)
+		{
+			serverUdpClientHandlers.remove(clientUdp);
+		}
 	}
 	
 	
@@ -131,7 +157,7 @@ public class SocketServer implements Iterable<SocketClient>
 	{
 		server.selector().checkThread();
 		
-		if(eventTimeout <= 20) // too small for CachedTime.nanoTime()
+		if(eventTimeout <= 10) // too small for CachedTime.nanoTime()
 		{
 			pyroListen(eventTimeout);
 			handleHandshakingTimeouts();
@@ -140,27 +166,71 @@ public class SocketServer implements Iterable<SocketClient>
 		
 		long startTime = CachedTime.nanoTime();
 		pyroListen(eventTimeout);
-		long timeSpend = (CachedTime.nanoTime() - startTime) / 1000000L;
-		while(timeSpend < eventTimeout)
+		long lastTime = CachedTime.nanoTime();
+		long timeSpend = (lastTime - startTime) / 1000000L;
+		while(timeSpend < (eventTimeout - 10))
 		{
 			pyroListen(eventTimeout - timeSpend);
-			timeSpend = (CachedTime.nanoTime() - startTime) / 1000000L;
+			long newTime = CachedTime.nanoTime();
+			if(newTime != lastTime)
+			{
+				lastTime = newTime;
+				timeSpend = (lastTime - startTime) / 1000000L;
+			}
 		}
 		
 		handleHandshakingTimeouts();
 	}
+	
 	private void pyroListen(long eventTimeout)
 	{
-		try
+		if(serverUdp != null)
 		{
-			server.selector().select(eventTimeout);
-		}
-		catch(Throwable e)
-		{
-			if(SocketServer.IS_DEBUGGING)
+			for(long i = 1; i <= eventTimeout; i++)
 			{
-				SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Server listen caused an exception:");
-				SocketServer.DEBUGGING_PRINTSTREAM.println(LowEntry.getStackTrace(e));
+				try
+				{
+					serverUdp.listen(serverUdpNetworkBuffer);
+				}
+				catch(Throwable e)
+				{
+					if(SocketServer.IS_DEBUGGING)
+					{
+						SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Server listen caused an exception:");
+						SocketServer.DEBUGGING_PRINTSTREAM.println(LowEntry.getStackTrace(e));
+					}
+				}
+				
+				try
+				{
+					server.selector().select(1);
+				}
+				catch(Throwable e)
+				{
+					if(SocketServer.IS_DEBUGGING)
+					{
+						SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Server listen caused an exception:");
+						SocketServer.DEBUGGING_PRINTSTREAM.println(LowEntry.getStackTrace(e));
+					}
+				}
+			}
+		}
+		else
+		{
+			for(long i = 1; i <= eventTimeout; i++)
+			{
+				try
+				{
+					server.selector().select(1);
+				}
+				catch(Throwable e)
+				{
+					if(SocketServer.IS_DEBUGGING)
+					{
+						SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Server listen caused an exception:");
+						SocketServer.DEBUGGING_PRINTSTREAM.println(LowEntry.getStackTrace(e));
+					}
+				}
 			}
 		}
 	}
@@ -206,9 +276,17 @@ public class SocketServer implements Iterable<SocketClient>
 		{
 			try
 			{
+				serverUdp.shutdown();
+			}
+			catch(Throwable e)
+			{
+			}
+			
+			try
+			{
 				server.close();
 			}
-			catch(IOException e)
+			catch(Throwable e)
 			{
 			}
 		}
@@ -221,9 +299,17 @@ public class SocketServer implements Iterable<SocketClient>
 				{
 					try
 					{
+						serverUdp.shutdown();
+					}
+					catch(Throwable e)
+					{
+					}
+					
+					try
+					{
 						server.close();
 					}
-					catch(IOException e)
+					catch(Throwable e)
 					{
 					}
 				}
@@ -240,9 +326,17 @@ public class SocketServer implements Iterable<SocketClient>
 		{
 			try
 			{
+				serverUdp.shutdown();
+			}
+			catch(Throwable e)
+			{
+			}
+			
+			try
+			{
 				server.close();
 			}
-			catch(IOException e)
+			catch(Throwable e)
 			{
 			}
 			
@@ -260,9 +354,17 @@ public class SocketServer implements Iterable<SocketClient>
 				{
 					try
 					{
+						serverUdp.shutdown();
+					}
+					catch(Throwable e)
+					{
+					}
+					
+					try
+					{
 						server.close();
 					}
-					catch(IOException e)
+					catch(Throwable e)
 					{
 					}
 					
@@ -284,9 +386,17 @@ public class SocketServer implements Iterable<SocketClient>
 		{
 			try
 			{
+				serverUdp.shutdown();
+			}
+			catch(Throwable e)
+			{
+			}
+			
+			try
+			{
 				server.close();
 			}
-			catch(IOException e)
+			catch(Throwable e)
 			{
 			}
 			
@@ -304,9 +414,17 @@ public class SocketServer implements Iterable<SocketClient>
 				{
 					try
 					{
+						serverUdp.shutdown();
+					}
+					catch(Throwable e)
+					{
+					}
+					
+					try
+					{
 						server.close();
 					}
-					catch(IOException e)
+					catch(Throwable e)
 					{
 					}
 					
@@ -374,6 +492,14 @@ public class SocketServer implements Iterable<SocketClient>
 		return server.selector();
 	}
 	
+	/**
+	 * Returns the PyroNet UDP object of this wrapper.
+	 */
+	public PyroServerUdp pyroUdp()
+	{
+		return serverUdp;
+	}
+	
 	
 	/**
 	 * This function will execute the given runnable on the thread this object was created in.
@@ -394,6 +520,10 @@ public class SocketServer implements Iterable<SocketClient>
 	@Override
 	public String toString()
 	{
-		return server.toString();
+		if(serverUdp == null)
+		{
+			return getClass().getSimpleName() + "[" + server + "]";
+		}
+		return getClass().getSimpleName() + "[" + server + ", " + serverUdp + "]";
 	}
 }

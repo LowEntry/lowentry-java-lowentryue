@@ -1,55 +1,49 @@
 package lowentry.ue4.classes;
 
 
+import java.nio.ByteBuffer;
 import java.util.Collection;
 import java.util.Iterator;
 
-import lowentry.ue4.classes.internal.FastByteArrayOutputStream;
 import lowentry.ue4.library.LowEntry;
 
 
 /**
  * This class is NOT thread safe!
  */
-public class ByteDataWriter
+public abstract class ByteDataWriter
 {
-	protected final FastByteArrayOutputStream	bytes	= new FastByteArrayOutputStream();
-	
+	/**
+	 * Returns the bytes that have been stored so far.
+	 */
+	public abstract byte[] getBytes();
 	
 	/**
 	 * Returns the bytes that have been stored so far.
 	 */
-	public byte[] getBytes()
+	public ByteBuffer getByteBuffer()
 	{
-		return bytes.toByteArray();
+		return ByteBuffer.wrap(getBytes());
 	}
 	
 	
 	/**
 	 * Makes it possible to reuse a ByteDataWriter's allocated buffer.
 	 */
-	public ByteDataWriter reset()
-	{
-		bytes.reset();
-		return this;
-	}
+	public abstract ByteDataWriter reset();
 	
 	
-	protected void addRawByte(byte value)
-	{
-		bytes.write(value);
-	}
+	protected abstract void addRawByte(byte value);
+	protected abstract void addRawBytes(byte[] value);
 	
-	protected void addRawBytes(byte[] value)
-	{
-		if(value == null)
-		{
-			return;
-		}
-		
-		bytes.write(value);
-	}
+	protected abstract void addingUnsafe(int count);
+	protected abstract void addRawByteUnsafe(byte value);
+	protected abstract void addRawBytesUnsafe(byte[] value);
 	
+	
+	/**
+	 * Adds a positive integer (for lengths).
+	 */
 	protected void addUinteger(int value)
 	{
 		if(value <= 0)
@@ -70,28 +64,9 @@ public class ByteDataWriter
 		}
 	}
 	
-	
-	protected void addingUnsafe(int count)
-	{
-		bytes.ensureAdditionalCapacity(count);
-	}
-	
-	
-	protected void addRawByteUnsafe(byte value)
-	{
-		bytes.writeUnsafe(value);
-	}
-	
-	protected void addRawBytesUnsafe(byte[] value)
-	{
-		if(value == null)
-		{
-			return;
-		}
-		
-		bytes.writeUnsafe(value);
-	}
-	
+	/**
+	 * Adds a positive integer (for lengths).
+	 */
 	protected void addUintegerUnsafe(int value)
 	{
 		if(value <= 0)
