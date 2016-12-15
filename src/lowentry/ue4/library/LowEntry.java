@@ -3567,11 +3567,15 @@ public class LowEntry
 				}
 				
 				StringBuilder content = new StringBuilder(contentLength + 32);
-				String inputLine;
-				while((inputLine = br.readLine()) != null)
+				String inputLine = br.readLine();
+				if(inputLine != null)
 				{
 					content.append(inputLine);
+				}
+				while((inputLine = br.readLine()) != null)
+				{
 					content.append(lineSeperator);
+					content.append(inputLine);
 				}
 				return content.toString();
 			}
