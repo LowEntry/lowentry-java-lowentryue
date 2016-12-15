@@ -3533,6 +3533,92 @@ public class LowEntry
 	
 	
 	/**
+	 * Tries to download the URLs content.<br>
+	 * <br>
+	 * Returns null on fail.
+	 */
+	public static String getHttpContent(String url)
+	{
+		return getHttpContent(url, "\r\n"); // System.lineSeparator()
+	}
+	
+	/**
+	 * Tries to download the URLs content.<br>
+	 * <br>
+	 * Returns null on fail.
+	 */
+	public static String getHttpContent(String url, String lineSeperator)
+	{
+		try
+		{
+			URLConnection connection = new URL(url).openConnection();
+			InputStream in = connection.getInputStream();
+			InputStreamReader isr = null;
+			BufferedReader br = null;
+			try
+			{
+				isr = new InputStreamReader(in);
+				br = new BufferedReader(isr);
+				
+				int contentLength = connection.getContentLength();
+				if(contentLength < 0)
+				{
+					contentLength = 0;
+				}
+				
+				StringBuilder content = new StringBuilder(contentLength + 32);
+				String inputLine;
+				while((inputLine = br.readLine()) != null)
+				{
+					content.append(inputLine);
+					content.append(lineSeperator);
+				}
+				return content.toString();
+			}
+			finally
+			{
+				try
+				{
+					if(br != null)
+					{
+						br.close();
+					}
+				}
+				catch(Exception e)
+				{
+				}
+				
+				try
+				{
+					if(isr != null)
+					{
+						isr.close();
+					}
+				}
+				catch(Exception e)
+				{
+				}
+				
+				try
+				{
+					if(in != null)
+					{
+						in.close();
+					}
+				}
+				catch(Exception e)
+				{
+				}
+			}
+		}
+		catch(Exception e)
+		{
+			return null;
+		}
+	}
+	
+	
+	/**
 	 * Converts the given date into a date string in ISO-8601.
 	 */
 	public static String getDateStringIso(Date date)
