@@ -86,6 +86,11 @@ public class PyroClientUdp
 	 */
 	public void write(ByteBuffer buffer)
 	{
+		if(buffer == null)
+		{
+			return;
+		}
+		int pos = buffer.position();
 		try
 		{
 			channel.write(buffer);
@@ -94,6 +99,7 @@ public class PyroClientUdp
 		{
 			//e.printStackTrace();
 		}
+		buffer.position(pos);
 	}
 	
 	

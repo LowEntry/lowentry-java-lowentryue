@@ -5,8 +5,6 @@ public class CachedTime
 {
 	private final static Thread		thread;
 	
-	private static final long		START_TIME_NANOS	= System.nanoTime();
-	
 	private static volatile long	currentTimeMillis	= System.currentTimeMillis();
 	private static volatile long	nanoTime			= System.nanoTime();
 	private static volatile long	millisSinceStart	= 0;
@@ -19,11 +17,22 @@ public class CachedTime
 			@Override
 			public void run()
 			{
+				long millisStartNanoTime = System.nanoTime();
+				long millisTimeAdd = 0;
 				while(true)
 				{
 					currentTimeMillis = System.currentTimeMillis();
 					nanoTime = System.nanoTime();
-					millisSinceStart = (nanoTime - START_TIME_NANOS) / 1000000L;
+					
+					long millisTimeDif = (nanoTime - millisStartNanoTime) / 1000000L;
+					if(millisTimeDif >= 86400000) // 24 * 60 * 60 * 1000 = 1 day in millis
+					{
+						millisStartNanoTime = nanoTime;
+						millisTimeAdd += millisTimeDif;
+						millisTimeDif = 0;
+					}
+					millisSinceStart = millisTimeAdd + millisTimeDif;
+					
 					try
 					{
 						Thread.sleep(10);
