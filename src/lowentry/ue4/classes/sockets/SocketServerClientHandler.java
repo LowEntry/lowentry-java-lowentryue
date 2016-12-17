@@ -772,39 +772,35 @@ public class SocketServerClientHandler implements PyroClientListener
 							return;
 						}
 						
-						if(websocket == null)
+						if((receivedInt == 0) && (socketServer.serverUdp != null))
 						{
-							if((receivedInt == 0) && (socketServer.serverUdp != null))
+							// client didn't try to connect over UDP, even though the server is listening for UDP
+							if(SocketServer.IS_DEBUGGING)
 							{
-								// client didn't try to connect over UDP, even though the server is listening for UDP
-								if(SocketServer.IS_DEBUGGING)
-								{
-									SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client didn't try to connect over UDP, even though the server is listening for UDP");
-								}
-								disconnect();
-								return;
+								SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client didn't try to connect over UDP, even though the server is listening for UDP");
 							}
-							else if((receivedInt > 0) && (socketServer.serverUdp == null))
+							disconnect();
+							return;
+						}
+						else if((receivedInt > 0) && (socketServer.serverUdp == null))
+						{
+							// client tries to connect over UDP, even though the server isn't listening for UDP
+							if(SocketServer.IS_DEBUGGING)
 							{
-								// client tries to connect over UDP, even though the server isn't listening for UDP
-								if(SocketServer.IS_DEBUGGING)
-								{
-									SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client tried to connect over UDP, even though the server isn't listening for UDP");
-								}
-								disconnect();
-								return;
+								SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client tried to connect over UDP, even though the server isn't listening for UDP");
 							}
-							else if(receivedInt != socketServer.getPortUdp())
+							disconnect();
+							return;
+						}
+						else if(receivedInt != socketServer.getPortUdp())
+						{
+							// client tries to connect over UDP, but connected to the wrong port
+							if(SocketServer.IS_DEBUGGING)
 							{
-								// client tries to connect over UDP, but connected to the wrong port
-								if(SocketServer.IS_DEBUGGING)
-								{
-									SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client tried to connect over UDP, but tried to connect to the wrong port (expected " + socketServer.getPortUdp() + ", received " + receivedInt + ")");
-								}
-								disconnect();
-								return;
+								SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client tried to connect over UDP, but tried to connect to the wrong port (expected " + socketServer.getPortUdp() + ", received " + receivedInt + ")");
 							}
-							socketClient.setRemoteUdpPort(receivedInt);
+							disconnect();
+							return;
 						}
 					}
 				}// get server UDP port <<
