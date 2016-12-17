@@ -208,8 +208,13 @@ public class SocketConnection
 				if(addressUdp != null)
 				{
 					connectionUdp = new PyroClientUdp(addressUdp, listener);
+					connection.write(ByteBuffer.wrap(LowEntry.integerToBytes(addressUdp.getPort())));
+					connection.write(ByteBuffer.wrap(LowEntry.integerToBytes(getLocalPortUdp())));
 				}
-				connection.write(ByteBuffer.wrap(LowEntry.integerToBytes(getLocalPortUdp())));
+				else
+				{
+					connection.write(ByteBuffer.wrap(new byte[8]));
+				}
 				
 				listener.callConnected();
 			}

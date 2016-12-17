@@ -37,6 +37,9 @@ public class SocketServer implements Iterable<SocketClient>
 	protected final HashMap<SocketAddress,SocketServerClientHandler>	serverUdpClientHandlers					= new HashMap<SocketAddress,SocketServerClientHandler>();
 	protected final ByteBuffer											serverUdpNetworkBuffer;
 	
+	protected final int													serverPortTcp;
+	protected final int													serverPortUdp;
+	
 	protected final SocketServerListener								socketListener;
 	
 	protected long														lastHandshakingClientHandlerValidation	= CachedTime.nanoTime();
@@ -69,6 +72,9 @@ public class SocketServer implements Iterable<SocketClient>
 	
 	public SocketServer(boolean acceptExternalConnections, int portTcp, SocketServerListener listener) throws Throwable
 	{
+		this.serverPortTcp = portTcp;
+		this.serverPortUdp = 0;
+		
 		this.socketListener = listener;
 		PyroSelector selector = new PyroSelector();
 		this.server = selector.listen(acceptExternalConnections, portTcp, NEW_CONNECTIONS_QUEUE_SIZE, createServerListener());
@@ -78,6 +84,9 @@ public class SocketServer implements Iterable<SocketClient>
 	
 	public SocketServer(boolean acceptExternalConnections, int portTcp, int portUdp, SocketServerListener listener) throws Throwable
 	{
+		this.serverPortTcp = portTcp;
+		this.serverPortUdp = ((portUdp <= 0) ? 0 : portUdp);
+		
 		this.socketListener = listener;
 		PyroSelector selector = new PyroSelector();
 		this.server = selector.listen(acceptExternalConnections, portTcp, NEW_CONNECTIONS_QUEUE_SIZE, createServerListener());
@@ -514,6 +523,25 @@ public class SocketServer implements Iterable<SocketClient>
 		{
 			server.selector().scheduleTask(runnable);
 		}
+	}
+	
+	
+	/**
+	 * Returns the TCP port this server listens to.
+	 */
+	public int getPortTcp()
+	{
+		return serverPortTcp;
+	}
+	
+	/**
+	 * Returns the UDP port this server listens to.<br>
+	 * <br>
+	 * Returns 0 if the server isn't listening for UDP.
+	 */
+	public int getPortUdp()
+	{
+		return serverPortUdp;
 	}
 	
 	

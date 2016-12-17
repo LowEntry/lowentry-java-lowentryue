@@ -67,7 +67,8 @@ public class SocketServerClientHandler implements PyroClientListener
 	
 	protected WebsocketReceivingData				websocket					= null;
 	
-	protected boolean								hasReceivedRemoteUdpPort	= false;
+	protected boolean								hasReceivedServerUdpPort	= false;
+	protected boolean								hasReceivedClientUdpPort	= false;
 	
 	protected ReceivingStage						receivingStage				= ReceivingStage.RECEIVE_TYPE;
 	protected byte									receivingType				= 0;
@@ -750,22 +751,80 @@ public class SocketServerClientHandler implements PyroClientListener
 			
 			while(d.hasRemaining())
 			{
-				{// get remote UDP port >>
-					if(!hasReceivedRemoteUdpPort)
+				{// get server UDP port >>
+					if(!hasReceivedServerUdpPort)
 					{
 						Integer receivedInt = receiveInt(d);
 						if(receivedInt == null)
 						{
 							return;
 						}
-						hasReceivedRemoteUdpPort = true;
+						hasReceivedServerUdpPort = true;
 						
 						if(receivedInt < 0)
 						{
-							// received invalid remote UDP port
+							// received invalid UDP port
 							if(SocketServer.IS_DEBUGGING)
 							{
-								SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client received an invalid remote UDP port: " + receivedInt);
+								SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client received an invalid server UDP port: " + receivedInt);
+							}
+							disconnect();
+							return;
+						}
+						
+						if(websocket == null)
+						{
+							if((receivedInt == 0) && (socketServer.serverUdp != null))
+							{
+								// client didn't try to connect over UDP, even though the server is listening for UDP
+								if(SocketServer.IS_DEBUGGING)
+								{
+									SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client didn't try to connect over UDP, even though the server is listening for UDP");
+								}
+								disconnect();
+								return;
+							}
+							else if((receivedInt > 0) && (socketServer.serverUdp == null))
+							{
+								// client tries to connect over UDP, even though the server isn't listening for UDP
+								if(SocketServer.IS_DEBUGGING)
+								{
+									SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client tried to connect over UDP, even though the server isn't listening for UDP");
+								}
+								disconnect();
+								return;
+							}
+							else if(receivedInt != socketServer.getPortUdp())
+							{
+								// client tries to connect over UDP, but connected to the wrong port
+								if(SocketServer.IS_DEBUGGING)
+								{
+									SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client tried to connect over UDP, but tried to connect to the wrong port (expected " + socketServer.getPortUdp() + ", received " + receivedInt + ")");
+								}
+								disconnect();
+								return;
+							}
+							socketClient.setRemoteUdpPort(receivedInt);
+						}
+					}
+				}// get server UDP port <<
+				
+				{// get client UDP port >>
+					if(!hasReceivedClientUdpPort)
+					{
+						Integer receivedInt = receiveInt(d);
+						if(receivedInt == null)
+						{
+							return;
+						}
+						hasReceivedClientUdpPort = true;
+						
+						if(receivedInt < 0)
+						{
+							// received invalid UDP port
+							if(SocketServer.IS_DEBUGGING)
+							{
+								SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client received an invalid client UDP port: " + receivedInt);
 							}
 							disconnect();
 							return;
@@ -802,7 +861,7 @@ public class SocketServerClientHandler implements PyroClientListener
 						
 						socketServer.addUdpClient(this);
 					}
-				}// get remote UDP port <<
+				}// get client UDP port <<
 				
 				{// get type >>
 					if(receivingStage == ReceivingStage.RECEIVE_TYPE)

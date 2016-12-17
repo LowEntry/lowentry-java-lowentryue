@@ -50,6 +50,9 @@ public class ExampleSocket7
 		}
 		
 		
+		Thread.sleep(1000); // it usually takes some time before UDP becomes ready
+		
+		
 		connection.sendUnreliableMessage(LowEntry.stringToBytesUtf8("test udp message 1"));
 		connection.sendUnreliableMessage(LowEntry.stringToBytesUtf8("test udp message 2"));
 		connection.sendUnreliableMessage(LowEntry.stringToBytesUtf8("test udp message 3"));
