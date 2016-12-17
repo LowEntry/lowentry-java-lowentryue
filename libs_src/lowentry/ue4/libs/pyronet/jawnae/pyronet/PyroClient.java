@@ -542,14 +542,13 @@ public class PyroClient
 	
 	private final String getAddressText()
 	{
-		if(!this.key.channel().isOpen())
-		{
-			return "closed";
-		}
-		
 		InetSocketAddress sockaddr = this.getRemoteAddress();
 		if(sockaddr == null)
 		{
+			if(!this.key.channel().isOpen())
+			{
+				return "closed";
+			}
 			return "connecting";
 		}
 		InetAddress inetaddr = sockaddr.getAddress();

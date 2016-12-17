@@ -161,19 +161,22 @@ public class PyroClientUdp
 	
 	private final String getAddressText()
 	{
-		if(!channel.isOpen())
-		{
-			return "closed";
-		}
-		
 		DatagramSocket sockaddr = channel.socket();
 		if(sockaddr == null)
 		{
+			if(!channel.isOpen())
+			{
+				return "closed";
+			}
 			return "connecting";
 		}
 		InetAddress inetaddr = sockaddr.getInetAddress();
 		if(inetaddr == null)
 		{
+			if(!channel.isOpen())
+			{
+				return "closed";
+			}
 			return "connecting";
 		}
 		return inetaddr.getHostAddress() + ":" + sockaddr.getPort();
