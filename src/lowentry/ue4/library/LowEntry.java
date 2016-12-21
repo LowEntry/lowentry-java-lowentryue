@@ -196,7 +196,7 @@ public class LowEntry
 	}
 	
 	/**
-	 * Prints the stack trace from the Exception as one text, instead of printing each line async.
+	 * Gets the stack trace from the Exception.
 	 */
 	public static String getStackTrace(Throwable e)
 	{
