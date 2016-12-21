@@ -10,7 +10,7 @@ public class ExampleByteData
 {
 	public static void main(final String[] args) throws Throwable
 	{
-		ByteDataWriter writer = LowEntry.writeByteData(); // PS: for better performance, you should pass it a ByteBuffer (one that has a backing array), note that you have to be careful for buffer overflows then though
+		ByteDataWriter writer = LowEntry.writeByteData();
 		
 		
 		// checked type functions
