@@ -2609,7 +2609,7 @@ public class LowEntry
 	{
 		if(bytes == null)
 		{
-			return new ByteArrayDataReader(bytes);
+			return new ByteArrayDataReader(null);
 		}
 		if(index < 0)
 		{
@@ -2646,7 +2646,7 @@ public class LowEntry
 	{
 		if(bytes == null)
 		{
-			return new ByteBufferDataReader(bytes);
+			return new ByteBufferDataReader(null);
 		}
 		index += bytes.position();
 		if(index < 0)
@@ -2697,7 +2697,7 @@ public class LowEntry
 	{
 		if(bytes == null)
 		{
-			return new BitArrayDataReader(bytes);
+			return new BitArrayDataReader(null);
 		}
 		if(index < 0)
 		{
@@ -2734,7 +2734,7 @@ public class LowEntry
 	{
 		if(bytes == null)
 		{
-			return new BitBufferDataReader(bytes);
+			return new BitBufferDataReader(null);
 		}
 		index += bytes.position();
 		if(index < 0)
@@ -3489,6 +3489,10 @@ public class LowEntry
 				br = new BufferedReader(isr);
 				return br.readLine();
 			}
+			catch(Exception e)
+			{
+				return null;
+			}
 			finally
 			{
 				try
@@ -3578,6 +3582,10 @@ public class LowEntry
 					content.append(inputLine);
 				}
 				return content.toString();
+			}
+			catch(Exception e)
+			{
+				return null;
 			}
 			finally
 			{

@@ -24,7 +24,7 @@ public abstract class BitDataReader
 	 */
 	public abstract BitDataReader getClone();
 	
-
+	
 	protected abstract int getTotalCountImplementation();
 	protected abstract byte getByteImplementation(int index);
 	
@@ -596,7 +596,7 @@ public abstract class BitDataReader
 			byte b6 = getRawByte();
 			byte b7 = getRawByte();
 			byte b8 = getRawByte();
-			return ((b1 & 0xFF) << 56) | ((b2 & 0xFF) << 48) | ((b3 & 0xFF) << 40) | ((b4 & 0xFF) << 32) | ((b5 & 0xFF) << 24) | ((b6 & 0xFF) << 16) | ((b7 & 0xFF) << 8) | (b8 & 0xFF);
+			return (((long) b1 & 0xFF) << 56) | (((long) b2 & 0xFF) << 48) | (((long) b3 & 0xFF) << 40) | (((long) b4 & 0xFF) << 32) | (((long) b5 & 0xFF) << 24) | (((long) b6 & 0xFF) << 16) | (((long) b7 & 0xFF) << 8) | ((long) b8 & 0xFF);
 		}
 		if(remaining == 7)
 		{
@@ -607,7 +607,7 @@ public abstract class BitDataReader
 			byte b5 = getRawByte();
 			byte b6 = getRawByte();
 			byte b7 = getRawByte();
-			return ((b1 & 0xFF) << 48) | ((b2 & 0xFF) << 40) | ((b3 & 0xFF) << 32) | ((b4 & 0xFF) << 24) | ((b5 & 0xFF) << 16) | ((b6 & 0xFF) << 8) | (b7 & 0xFF);
+			return (((long) b1 & 0xFF) << 48) | (((long) b2 & 0xFF) << 40) | (((long) b3 & 0xFF) << 32) | (((long) b4 & 0xFF) << 24) | (((long) b5 & 0xFF) << 16) | (((long) b6 & 0xFF) << 8) | ((long) b7 & 0xFF);
 		}
 		if(remaining == 6)
 		{
@@ -617,7 +617,7 @@ public abstract class BitDataReader
 			byte b4 = getRawByte();
 			byte b5 = getRawByte();
 			byte b6 = getRawByte();
-			return ((b1 & 0xFF) << 40) | ((b2 & 0xFF) << 32) | ((b3 & 0xFF) << 24) | ((b4 & 0xFF) << 16) | ((b5 & 0xFF) << 8) | (b6 & 0xFF);
+			return (((long) b1 & 0xFF) << 40) | (((long) b2 & 0xFF) << 32) | (((long) b3 & 0xFF) << 24) | (((long) b4 & 0xFF) << 16) | (((long) b5 & 0xFF) << 8) | ((long) b6 & 0xFF);
 		}
 		if(remaining == 5)
 		{
@@ -626,7 +626,7 @@ public abstract class BitDataReader
 			byte b3 = getRawByte();
 			byte b4 = getRawByte();
 			byte b5 = getRawByte();
-			return ((b1 & 0xFF) << 32) | ((b2 & 0xFF) << 24) | ((b3 & 0xFF) << 16) | ((b4 & 0xFF) << 8) | (b5 & 0xFF);
+			return (((long) b1 & 0xFF) << 32) | (((long) b2 & 0xFF) << 24) | (((long) b3 & 0xFF) << 16) | (((long) b4 & 0xFF) << 8) | ((long) b5 & 0xFF);
 		}
 		if(remaining == 4)
 		{
@@ -634,24 +634,24 @@ public abstract class BitDataReader
 			byte b2 = getRawByte();
 			byte b3 = getRawByte();
 			byte b4 = getRawByte();
-			return ((b1 & 0xFF) << 24) | ((b2 & 0xFF) << 16) | ((b3 & 0xFF) << 8) | (b4 & 0xFF);
+			return (((long) b1 & 0xFF) << 24) | (((long) b2 & 0xFF) << 16) | (((long) b3 & 0xFF) << 8) | ((long) b4 & 0xFF);
 		}
 		if(remaining == 3)
 		{
 			byte b1 = getRawByte();
 			byte b2 = getRawByte();
 			byte b3 = getRawByte();
-			return ((b1 & 0xFF) << 16) | ((b2 & 0xFF) << 8) | (b3 & 0xFF);
+			return (((long) b1 & 0xFF) << 16) | (((long) b2 & 0xFF) << 8) | ((long) b3 & 0xFF);
 		}
 		if(remaining == 2)
 		{
 			byte b1 = getRawByte();
 			byte b2 = getRawByte();
-			return ((b1 & 0xFF) << 8) | (b2 & 0xFF);
+			return (((long) b1 & 0xFF) << 8) | ((long) b2 & 0xFF);
 		}
 		if(remaining == 1)
 		{
-			return (getRawByte() & 0xFF);
+			return ((long) getRawByte() & 0xFF);
 		}
 		return 0;
 	}

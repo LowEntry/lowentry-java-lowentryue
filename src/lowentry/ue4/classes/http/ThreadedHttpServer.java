@@ -2,6 +2,7 @@ package lowentry.ue4.classes.http;
 
 
 import java.util.Iterator;
+import java.util.NoSuchElementException;
 import java.util.function.Consumer;
 
 import lowentry.ue4.classes.http.HttpTasks.ClientConnectedHttpServer;
@@ -41,7 +42,7 @@ public class ThreadedHttpServer implements Iterable<HttpClient>
 			@Override
 			public HttpClient next()
 			{
-				return null;
+				throw new NoSuchElementException();
 			}
 			@Override
 			public boolean hasNext()

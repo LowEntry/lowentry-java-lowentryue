@@ -28,28 +28,28 @@ import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroSelector;
 
 public class HttpServer implements Iterable<HttpClient>
 {
-	private static final int						NEW_CONNECTIONS_QUEUE_SIZE	= 500;
+	private static final int								NEW_CONNECTIONS_QUEUE_SIZE	= 500;
 	
 	
-	protected static final SimpleDateFormat			serverTimeFormat			= createServerTimeFormat();
+	protected static final ThreadLocal<SimpleDateFormat>	serverTimeFormat			= createServerTimeFormat();
 	
 	
-	protected final Thread							networkThread;
+	protected final Thread									networkThread;
 	
-	protected final boolean							secure;
-	protected final int								port;
-	protected final HttpServerListener				listener;
+	protected final boolean									secure;
+	protected final int										port;
+	protected final HttpServerListener						listener;
 	
-	protected final ServerSocket					server;
-	protected final List<HttpClient>				clients						= new LinkedList<HttpClient>();
-	protected final List<HttpClient>				removeClients				= new ArrayList<HttpClient>();
+	protected final ServerSocket							server;
+	protected final List<HttpClient>						clients						= new LinkedList<HttpClient>();
+	protected final List<HttpClient>						removeClients				= new ArrayList<HttpClient>();
 	
-	protected final ByteBuffer						networkBuffer				= ByteBuffer.allocate(PyroSelector.BUFFER_SIZE);
+	protected final ByteBuffer								networkBuffer				= ByteBuffer.allocate(PyroSelector.BUFFER_SIZE);
 	
-	protected volatile boolean						run							= true;
+	protected volatile boolean								run							= true;
 	
 	
-	protected final SimpleBlockingQueue<Runnable>	tasks						= new SimpleBlockingQueue<Runnable>();
+	protected final SimpleBlockingQueue<Runnable>			tasks						= new SimpleBlockingQueue<Runnable>();
 	
 	
 	public HttpServer(boolean secure, boolean acceptExternalConnections, int port, HttpServerListener listener) throws Throwable
@@ -62,11 +62,18 @@ public class HttpServer implements Iterable<HttpClient>
 	}
 	
 	
-	protected static SimpleDateFormat createServerTimeFormat()
+	protected static ThreadLocal<SimpleDateFormat> createServerTimeFormat()
 	{
-		SimpleDateFormat dateFormat = new SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss z", Locale.US);
-		dateFormat.setTimeZone(TimeZone.getTimeZone("GMT"));
-		return dateFormat;
+		return new ThreadLocal<SimpleDateFormat>()
+		{
+			@Override
+			protected SimpleDateFormat initialValue()
+			{
+				SimpleDateFormat dateFormat = new SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss z", Locale.US);
+				dateFormat.setTimeZone(TimeZone.getTimeZone("GMT"));
+				return dateFormat;
+			}
+		};
 	}
 	
 	
@@ -302,10 +309,7 @@ public class HttpServer implements Iterable<HttpClient>
 	
 	protected static String internal_getServerTime()
 	{
-		synchronized(serverTimeFormat)
-		{
-			return serverTimeFormat.format(Calendar.getInstance().getTime());
-		}
+		return serverTimeFormat.get().format(Calendar.getInstance().getTime());
 	}
 	
 	
