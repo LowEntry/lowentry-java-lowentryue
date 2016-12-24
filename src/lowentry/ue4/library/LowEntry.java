@@ -3649,4 +3649,27 @@ public class LowEntry
 	{
 		return dateformatIso8601.get().format(new Date(time));
 	}
+	
+	
+	/**
+	 * Returns the number of times the given substring can be found in the given string.
+	 */
+	public static int countSubstringOccurrences(String string, String substring)
+	{
+		int index = string.indexOf(substring);
+		if(index < 0)
+		{
+			return 0;
+		}
+		int length = substring.length();
+		int maxIndex = string.length() - substring.length();
+		int count = 0;
+		while((index >= 0) && (index <= maxIndex))
+		{
+			count++;
+			index += length;
+			index = string.indexOf(substring, index);
+		}
+		return count;
+	}
 }
