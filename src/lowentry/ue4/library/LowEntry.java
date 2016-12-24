@@ -3654,7 +3654,7 @@ public class LowEntry
 	/**
 	 * Returns the number of times the given substring can be found in the given string.
 	 */
-	public static int countSubstringOccurrences(String string, String substring)
+	public static int stringCountOccurrences(String string, String substring)
 	{
 		int index = string.indexOf(substring);
 		if(index < 0)

@@ -63,12 +63,58 @@ public class ThreadedSocketConnection
 	/**
 	 * Starts connecting to the server.<br>
 	 * <br>
+	 * This method will not wait till a connection attempt has been made, it will return pretty much immediately.<br>
+	 * <br>
+	 * When there is no connection, this class will keep attempting to connect once every 1000 milliseconds.
+	 */
+	public void startAsync()
+	{
+		startAsync(Thread.NORM_PRIORITY);
+	}
+	/**
+	 * Starts connecting to the server.<br>
+	 * <br>
+	 * This method will not wait till a connection attempt has been made, it will return pretty much immediately.<br>
+	 * <br>
+	 * When there is no connection, this class will keep attempting to connect once every 1000 milliseconds.
+	 */
+	public void startAsync(int threadPriority)
+	{
+		start(false, threadPriority);
+	}
+	/**
+	 * Starts connecting to the server.<br>
+	 * <br>
 	 * This method will wait till a connection attempt has been made.<br>
 	 * After this method, {@link #isConnected()} will return true or false depending on whether the first connection attempt was successful.<br>
 	 * <br>
 	 * When there is no connection, this class will keep attempting to connect once every 1000 milliseconds.
 	 */
 	public void start()
+	{
+		start(Thread.NORM_PRIORITY);
+	}
+	/**
+	 * Starts connecting to the server.<br>
+	 * <br>
+	 * This method will wait till a connection attempt has been made.<br>
+	 * After this method, {@link #isConnected()} will return true or false depending on whether the first connection attempt was successful.<br>
+	 * <br>
+	 * When there is no connection, this class will keep attempting to connect once every 1000 milliseconds.
+	 */
+	public void start(int threadPriority)
+	{
+		start(true, threadPriority);
+	}
+	/**
+	 * Starts connecting to the server.<br>
+	 * <br>
+	 * This method will wait till a connection attempt has been made if the given waitForStart is true.<br>
+	 * After this method, {@link #isConnected()} will return true or false depending on whether the first connection attempt was successful.<br>
+	 * <br>
+	 * When there is no connection, this class will keep attempting to connect once every 1000 milliseconds.
+	 */
+	protected void start(final boolean waitForStart, final int threadPriority)
 	{
 		synchronized(startSynchronizer)
 		{
@@ -142,6 +188,10 @@ public class ThreadedSocketConnection
 							catch(Throwable e)
 							{
 							}
+							if(!run)
+							{
+								break;
+							}
 							connected = connection.connect();
 						}
 						else
@@ -169,9 +219,13 @@ public class ThreadedSocketConnection
 				}
 			}, "Threaded-Socket-Connection-" + getNextId());
 			thread.setDaemon(true);
+			thread.setPriority(threadPriority);
 			thread.start();
 			
-			waitTillStarted();
+			if(waitForStart)
+			{
+				waitTillStarted();
+			}
 		}
 	}
 	protected void waitTillStarted()
@@ -196,6 +250,18 @@ public class ThreadedSocketConnection
 		return connected;
 	}
 	
+	/**
+	 * Disconnects and stops automatically reconnecting.<br>
+	 * <br>
+	 * Does not wait till the connection has been broken.
+	 */
+	public void stopAsync()
+	{
+		synchronized(startSynchronizer)
+		{
+			run = false;
+		}
+	}
 	/**
 	 * Disconnects and stops automatically reconnecting.<br>
 	 * <br>
