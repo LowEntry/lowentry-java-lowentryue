@@ -270,7 +270,10 @@ public class ThreadedSocketConnection
 			}
 		}
 	}
-	protected void waitTillStarted()
+	/**
+	 * Waits till a connection attempt has been made.
+	 */
+	public void waitTillStarted()
 	{
 		while(!started)
 		{
@@ -317,7 +320,10 @@ public class ThreadedSocketConnection
 			waitTillStopped();
 		}
 	}
-	protected void waitTillStopped()
+	/**
+	 * Waits till the connection has been broken.
+	 */
+	public void waitTillStopped()
 	{
 		while(connection != null)
 		{
