@@ -6,57 +6,99 @@ import java.nio.ByteBuffer;
 
 import lowentry.ue4.classes.sockets.SocketConnection.FunctionCallListener;
 import lowentry.ue4.classes.sockets.SocketConnection.LatentFunctionCallListener;
-import lowentry.ue4.classes.sockets.SocketTasks.ConnectedSocketConnection;
-import lowentry.ue4.classes.sockets.SocketTasks.DisconnectedSocketConnection;
+import lowentry.ue4.classes.sockets.SocketTasks.ConnectedThreadedSocketConnection;
+import lowentry.ue4.classes.sockets.SocketTasks.DisconnectedThreadedSocketConnection;
 import lowentry.ue4.classes.sockets.SocketTasks.FailedFunctionCallListener;
 import lowentry.ue4.classes.sockets.SocketTasks.FailedLatentFunctionCallListener;
-import lowentry.ue4.classes.sockets.SocketTasks.ReceivedMessageSocketConnection;
-import lowentry.ue4.classes.sockets.SocketTasks.ReceivedUnreliableMessageSocketConnection;
+import lowentry.ue4.classes.sockets.SocketTasks.ReceivedMessageThreadedSocketConnection;
+import lowentry.ue4.classes.sockets.SocketTasks.ReceivedUnreliableMessageThreadedSocketConnection;
 import lowentry.ue4.libs.pyronet.craterstudio.util.concur.SimpleBlockingQueue;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroException;
 
 
 public class ThreadedSocketConnection
 {
-	private static int								ID					= 1;
-	private static final Object						idSynchronizer		= new Object();
+	private static int									ID					= 1;
+	private static final Object							idSynchronizer		= new Object();
 	
-	protected final Object							startSynchronizer	= new Object();
+	protected final Object								startSynchronizer	= new Object();
 	
-	protected final Thread							networkThread;
+	protected final Thread								networkThread;
 	
-	protected final String							host;
-	protected final int								portTcp;
-	protected final int								portUdp;
-	protected final SocketConnectionListener		listener;
+	protected final String								host;
+	protected final int									portTcp;
+	protected final int									portUdp;
+	protected final ThreadedSocketConnectionListener	listener;
 	
-	protected volatile SocketConnection				connection;
-	protected volatile Object						attachment;
-	protected volatile boolean						connected			= false;
-	protected volatile boolean						run					= true;
+	protected volatile SocketConnection					connection;
+	protected volatile Object							attachment;
+	protected volatile boolean							connected			= false;
+	protected volatile boolean							run					= true;
 	
-	protected final SimpleBlockingQueue<Runnable>	tasks				= new SimpleBlockingQueue<Runnable>();
-	protected volatile boolean						started				= false;
+	protected final SimpleBlockingQueue<Runnable>		tasks				= new SimpleBlockingQueue<Runnable>();
+	protected volatile boolean							started				= false;
 	
 	
-	public ThreadedSocketConnection(String host, int portTcp, SocketConnectionListener listener)
+	public ThreadedSocketConnection(String host, int portTcp, ThreadedSocketConnectionListener listener)
 	{
 		this.networkThread = Thread.currentThread();
-		
 		this.host = host;
 		this.portTcp = portTcp;
 		this.portUdp = 0;
 		this.listener = listener;
 	}
-	
-	public ThreadedSocketConnection(String host, int portTcp, int portUdp, SocketConnectionListener listener)
+	public ThreadedSocketConnection(String host, int portTcp, int portUdp, ThreadedSocketConnectionListener listener)
 	{
 		this.networkThread = Thread.currentThread();
-		
 		this.host = host;
 		this.portTcp = portTcp;
 		this.portUdp = portUdp;
 		this.listener = listener;
+	}
+	
+	public ThreadedSocketConnection(String host, int portTcp, SocketConnectionListener listener)
+	{
+		this.networkThread = Thread.currentThread();
+		this.host = host;
+		this.portTcp = portTcp;
+		this.portUdp = 0;
+		this.listener = getWrappedListener(listener);
+	}
+	public ThreadedSocketConnection(String host, int portTcp, int portUdp, SocketConnectionListener listener)
+	{
+		this.networkThread = Thread.currentThread();
+		this.host = host;
+		this.portTcp = portTcp;
+		this.portUdp = portUdp;
+		this.listener = getWrappedListener(listener);
+	}
+	
+	
+	public static ThreadedSocketConnectionListener getWrappedListener(final SocketConnectionListener listener)
+	{
+		return new ThreadedSocketConnectionListener()
+		{
+			@Override
+			public void connected(ThreadedSocketConnection threadedConnection, SocketConnection connection)
+			{
+				listener.connected(connection);
+			}
+			@Override
+			public void disconnected(ThreadedSocketConnection threadedConnection, SocketConnection connection)
+			{
+				listener.disconnected(connection);
+			}
+			@Override
+			public void receivedUnreliableMessage(ThreadedSocketConnection threadedConnection, SocketConnection connection, byte[] bytes)
+			{
+				listener.receivedUnreliableMessage(connection, bytes);
+			}
+			@Override
+			public void receivedMessage(ThreadedSocketConnection threadedConnection, SocketConnection connection, byte[] bytes)
+			{
+				listener.receivedMessage(connection, bytes);
+			}
+		};
 	}
 	
 	
@@ -140,7 +182,7 @@ public class ThreadedSocketConnection
 							{
 								return;
 							}
-							tasks.put(new ConnectedSocketConnection(listener, connection));
+							tasks.put(new ConnectedThreadedSocketConnection(ThreadedSocketConnection.this, listener, connection));
 						}
 						
 						@Override
@@ -150,7 +192,7 @@ public class ThreadedSocketConnection
 							{
 								return;
 							}
-							tasks.put(new DisconnectedSocketConnection(listener, connection));
+							tasks.put(new DisconnectedThreadedSocketConnection(ThreadedSocketConnection.this, listener, connection));
 						}
 						
 						@Override
@@ -160,7 +202,7 @@ public class ThreadedSocketConnection
 							{
 								return;
 							}
-							tasks.put(new ReceivedUnreliableMessageSocketConnection(listener, connection, bytes));
+							tasks.put(new ReceivedUnreliableMessageThreadedSocketConnection(ThreadedSocketConnection.this, listener, connection, bytes));
 						}
 						
 						@Override
@@ -170,7 +212,7 @@ public class ThreadedSocketConnection
 							{
 								return;
 							}
-							tasks.put(new ReceivedMessageSocketConnection(listener, connection, bytes));
+							tasks.put(new ReceivedMessageThreadedSocketConnection(ThreadedSocketConnection.this, listener, connection, bytes));
 						}
 					};
 					connection = new SocketConnection(host, portTcp, portUdp, listenerWrapper, tasks);
@@ -212,7 +254,7 @@ public class ThreadedSocketConnection
 						connection.disconnect();
 						
 						connected = false;
-						tasks.put(new DisconnectedSocketConnection(listener, connection));
+						tasks.put(new DisconnectedThreadedSocketConnection(ThreadedSocketConnection.this, listener, connection));
 					}
 					
 					connection = null;

@@ -6,50 +6,96 @@ import java.nio.ByteBuffer;
 
 import lowentry.ue4.classes.sockets.SocketConnection.FunctionCallListener;
 import lowentry.ue4.classes.sockets.SocketConnection.LatentFunctionCallListener;
+import lowentry.ue4.classes.sockets.SocketTasks.ConnectedThreadedAsyncSocketConnection;
+import lowentry.ue4.classes.sockets.SocketTasks.DisconnectedThreadedAsyncSocketConnection;
 import lowentry.ue4.classes.sockets.SocketTasks.FailedFunctionCallListener;
 import lowentry.ue4.classes.sockets.SocketTasks.FailedLatentFunctionCallListener;
+import lowentry.ue4.classes.sockets.SocketTasks.ReceivedMessageThreadedAsyncSocketConnection;
+import lowentry.ue4.classes.sockets.SocketTasks.ReceivedUnreliableMessageThreadedAsyncSocketConnection;
 import lowentry.ue4.libs.pyronet.craterstudio.util.concur.SimpleBlockingQueue;
 
 
 /**
  * Will call the given listener from within the thread of the connection.
  */
-public class ThreadedSocketConnectionAsync
+public class ThreadedAsyncSocketConnection
 {
-	private static int								ID					= 1;
-	private static final Object						idSynchronizer		= new Object();
+	private static int										ID					= 1;
+	private static final Object								idSynchronizer		= new Object();
 	
-	protected final Object							startSynchronizer	= new Object();
+	protected final Object									startSynchronizer	= new Object();
 	
-	protected final String							host;
-	protected final int								portTcp;
-	protected final int								portUdp;
-	protected final SocketConnectionListener		listener;
+	protected final String									host;
+	protected final int										portTcp;
+	protected final int										portUdp;
+	protected final ThreadedAsyncSocketConnectionListener	listener;
 	
-	protected volatile SocketConnection				connection;
-	protected volatile Object						attachment;
-	protected volatile boolean						connected			= false;
-	protected volatile boolean						run					= true;
+	protected volatile SocketConnection						connection;
+	protected volatile Object								attachment;
+	protected volatile boolean								connected			= false;
+	protected volatile boolean								run					= true;
 	
-	protected final SimpleBlockingQueue<Runnable>	tasks				= new SimpleBlockingQueue<Runnable>();
-	protected volatile boolean						started				= false;
+	protected final SimpleBlockingQueue<Runnable>			tasks				= new SimpleBlockingQueue<Runnable>();
+	protected volatile boolean								started				= false;
 	
 	
 	
-	public ThreadedSocketConnectionAsync(String host, int portTcp, SocketConnectionListener listener)
+	public ThreadedAsyncSocketConnection(String host, int portTcp, ThreadedAsyncSocketConnectionListener listener)
 	{
 		this.host = host;
 		this.portTcp = portTcp;
 		this.portUdp = 0;
 		this.listener = listener;
 	}
-	
-	public ThreadedSocketConnectionAsync(String host, int portTcp, int portUdp, SocketConnectionListener listener)
+	public ThreadedAsyncSocketConnection(String host, int portTcp, int portUdp, ThreadedAsyncSocketConnectionListener listener)
 	{
 		this.host = host;
 		this.portTcp = portTcp;
 		this.portUdp = portUdp;
 		this.listener = listener;
+	}
+	
+	public ThreadedAsyncSocketConnection(String host, int portTcp, SocketConnectionListener listener)
+	{
+		this.host = host;
+		this.portTcp = portTcp;
+		this.portUdp = 0;
+		this.listener = getWrappedListener(listener);
+	}
+	public ThreadedAsyncSocketConnection(String host, int portTcp, int portUdp, SocketConnectionListener listener)
+	{
+		this.host = host;
+		this.portTcp = portTcp;
+		this.portUdp = portUdp;
+		this.listener = getWrappedListener(listener);
+	}
+	
+	
+	public static ThreadedAsyncSocketConnectionListener getWrappedListener(final SocketConnectionListener listener)
+	{
+		return new ThreadedAsyncSocketConnectionListener()
+		{
+			@Override
+			public void connected(ThreadedAsyncSocketConnection threadedConnection, SocketConnection connection)
+			{
+				listener.connected(connection);
+			}
+			@Override
+			public void disconnected(ThreadedAsyncSocketConnection threadedConnection, SocketConnection connection)
+			{
+				listener.disconnected(connection);
+			}
+			@Override
+			public void receivedUnreliableMessage(ThreadedAsyncSocketConnection threadedConnection, SocketConnection connection, byte[] bytes)
+			{
+				listener.receivedUnreliableMessage(connection, bytes);
+			}
+			@Override
+			public void receivedMessage(ThreadedAsyncSocketConnection threadedConnection, SocketConnection connection, byte[] bytes)
+			{
+				listener.receivedMessage(connection, bytes);
+			}
+		};
 	}
 	
 	
@@ -126,7 +172,49 @@ public class ThreadedSocketConnectionAsync
 				{
 					while(true)
 					{
-						connection = new SocketConnection(host, portTcp, portUdp, listener);
+						SocketConnectionListener listenerWrapper = new SocketConnectionListener()
+						{
+							@Override
+							public void connected(SocketConnection connection)
+							{
+								if(!run)
+								{
+									return;
+								}
+								tasks.put(new ConnectedThreadedAsyncSocketConnection(ThreadedAsyncSocketConnection.this, listener, connection));
+							}
+							
+							@Override
+							public void disconnected(SocketConnection connection)
+							{
+								if(!run)
+								{
+									return;
+								}
+								tasks.put(new DisconnectedThreadedAsyncSocketConnection(ThreadedAsyncSocketConnection.this, listener, connection));
+							}
+							
+							@Override
+							public void receivedUnreliableMessage(SocketConnection connection, byte[] bytes)
+							{
+								if(!run)
+								{
+									return;
+								}
+								tasks.put(new ReceivedUnreliableMessageThreadedAsyncSocketConnection(ThreadedAsyncSocketConnection.this, listener, connection, bytes));
+							}
+							
+							@Override
+							public void receivedMessage(SocketConnection connection, byte[] bytes)
+							{
+								if(!run)
+								{
+									return;
+								}
+								tasks.put(new ReceivedMessageThreadedAsyncSocketConnection(ThreadedAsyncSocketConnection.this, listener, connection, bytes));
+							}
+						};
+						connection = new SocketConnection(host, portTcp, portUdp, listenerWrapper);
 						connected = connection.connect();
 						started = true;
 						
@@ -166,7 +254,7 @@ public class ThreadedSocketConnectionAsync
 							connection.disconnect();
 							
 							connected = false;
-							listener.disconnected(connection);
+							listener.disconnected(ThreadedAsyncSocketConnection.this, connection);
 						}
 						
 						executePendingTasks();

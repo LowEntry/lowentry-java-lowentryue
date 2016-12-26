@@ -5,8 +5,8 @@ import lowentry.ue4.classes.sockets.LatentFunctionCall;
 import lowentry.ue4.classes.sockets.SocketConnection;
 import lowentry.ue4.classes.sockets.SocketConnection.FunctionCallListener;
 import lowentry.ue4.classes.sockets.SocketConnection.LatentFunctionCallListener;
-import lowentry.ue4.classes.sockets.SocketConnectionListener;
 import lowentry.ue4.classes.sockets.ThreadedSocketConnection;
+import lowentry.ue4.classes.sockets.ThreadedSocketConnectionListener;
 import lowentry.ue4.library.LowEntry;
 
 
@@ -14,10 +14,12 @@ public class ExampleSocket6
 {
 	public static void main(final String[] args) throws Throwable
 	{
-		SocketConnectionListener listener = new SocketConnectionListener()
+		// the listener can be a normal SocketConnectionListener or a ThreadedSocketConnectionListener,
+		// the ThreadedSocketConnectionListener will also give you a reference to the ThreadedSocketConnection in the listener methods
+		ThreadedSocketConnectionListener listener = new ThreadedSocketConnectionListener()
 		{
 			@Override
-			public void connected(final SocketConnection connection)
+			public void connected(final ThreadedSocketConnection threadedConnection, final SocketConnection connection)
 			{
 				// this function is called when the connection opens
 				System.out.println("[" + Thread.currentThread().getName() + "] Connected: " + connection);
@@ -25,21 +27,22 @@ public class ExampleSocket6
 			}
 			
 			@Override
-			public void disconnected(final SocketConnection connection)
+			public void disconnected(final ThreadedSocketConnection threadedConnection, final SocketConnection connection)
 			{
 				// this function is called after the connection closes
 				System.out.println("[" + Thread.currentThread().getName() + "] Disconnected: " + connection);
+				threadedConnection.stop(); // prevents the ThreadedSocketConnection from automatically reconnecting after a disconnect
 			}
-
+			
 			@Override
-			public void receivedUnreliableMessage(SocketConnection connection, byte[] bytes)
+			public void receivedUnreliableMessage(final ThreadedSocketConnection threadedConnection, SocketConnection connection, byte[] bytes)
 			{
 				// this function is called when you have received an unreliable (UDP message packet
 				System.out.println("[" + Thread.currentThread().getName() + "] Received Unreliable Message: \"" + LowEntry.bytesToStringUtf8(bytes) + "\"");
 			}
 			
 			@Override
-			public void receivedMessage(final SocketConnection connection, final byte[] bytes)
+			public void receivedMessage(final ThreadedSocketConnection threadedConnection, final SocketConnection connection, final byte[] bytes)
 			{
 				// this function is called when you have received a message packet
 				System.out.println("[" + Thread.currentThread().getName() + "] Received Message: \"" + LowEntry.bytesToStringUtf8(bytes) + "\"");

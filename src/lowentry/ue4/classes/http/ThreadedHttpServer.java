@@ -5,9 +5,9 @@ import java.util.Iterator;
 import java.util.NoSuchElementException;
 import java.util.function.Consumer;
 
-import lowentry.ue4.classes.http.HttpTasks.ClientConnectedHttpServer;
-import lowentry.ue4.classes.http.HttpTasks.ClientDisconnectedHttpServer;
-import lowentry.ue4.classes.http.HttpTasks.ReceivedRequestHttpServer;
+import lowentry.ue4.classes.http.HttpTasks.ClientConnectedThreadedHttpServer;
+import lowentry.ue4.classes.http.HttpTasks.ClientDisconnectedThreadedHttpServer;
+import lowentry.ue4.classes.http.HttpTasks.ReceivedRequestThreadedHttpServer;
 import lowentry.ue4.classes.sockets.SocketConnection;
 import lowentry.ue4.libs.pyronet.craterstudio.util.concur.SimpleBlockingQueue;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroException;
@@ -26,7 +26,7 @@ public class ThreadedHttpServer implements Iterable<HttpClient>
 	protected final boolean							secure;
 	protected final boolean							acceptExternalConnections;
 	protected final int								port;
-	protected final HttpServerListener				listener;
+	protected final ThreadedHttpServerListener		listener;
 	
 	protected volatile HttpServer					server;
 	
@@ -53,7 +53,7 @@ public class ThreadedHttpServer implements Iterable<HttpClient>
 	}
 	
 	
-	public ThreadedHttpServer(boolean secure, boolean acceptExternalConnections, int port, HttpServerListener listener) throws Throwable
+	public ThreadedHttpServer(boolean secure, boolean acceptExternalConnections, int port, ThreadedHttpServerListener listener) throws Throwable
 	{
 		this.networkThread = Thread.currentThread();
 		this.secure = secure;
@@ -61,6 +61,39 @@ public class ThreadedHttpServer implements Iterable<HttpClient>
 		this.acceptExternalConnections = acceptExternalConnections;
 		this.port = port;
 		start();
+	}
+	
+	public ThreadedHttpServer(boolean secure, boolean acceptExternalConnections, int port, HttpServerListener listener) throws Throwable
+	{
+		this.networkThread = Thread.currentThread();
+		this.secure = secure;
+		this.listener = getWrappedListener(listener);
+		this.acceptExternalConnections = acceptExternalConnections;
+		this.port = port;
+		start();
+	}
+	
+	
+	public static ThreadedHttpServerListener getWrappedListener(final HttpServerListener listener)
+	{
+		return new ThreadedHttpServerListener()
+		{
+			@Override
+			public void clientConnected(ThreadedHttpServer threadedServer, HttpServer server, HttpClient client)
+			{
+				listener.clientConnected(server, client);
+			}
+			@Override
+			public void clientDisconnected(ThreadedHttpServer threadedServer, HttpServer server, HttpClient client)
+			{
+				listener.clientDisconnected(server, client);
+			}
+			@Override
+			public void receivedRequest(ThreadedHttpServer threadedServer, HttpServer server, HttpClient client, HttpRequest request, HttpResponse response)
+			{
+				listener.receivedRequest(server, client, request, response);
+			}
+		};
 	}
 	
 	
@@ -96,19 +129,19 @@ public class ThreadedHttpServer implements Iterable<HttpClient>
 					@Override
 					public void clientConnected(HttpServer server, HttpClient client)
 					{
-						tasks.put(new ClientConnectedHttpServer(listener, server, client));
+						tasks.put(new ClientConnectedThreadedHttpServer(ThreadedHttpServer.this, listener, server, client));
 					}
 					
 					@Override
 					public void clientDisconnected(HttpServer server, HttpClient client)
 					{
-						tasks.put(new ClientDisconnectedHttpServer(listener, server, client));
+						tasks.put(new ClientDisconnectedThreadedHttpServer(ThreadedHttpServer.this, listener, server, client));
 					}
 					
 					@Override
 					public void receivedRequest(HttpServer server, HttpClient client, HttpRequest request, HttpResponse response)
 					{
-						tasks.put(new ReceivedRequestHttpServer(listener, server, client, request, response));
+						tasks.put(new ReceivedRequestThreadedHttpServer(ThreadedHttpServer.this, listener, server, client, request, response));
 					}
 				};
 				
