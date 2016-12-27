@@ -5,6 +5,7 @@ import java.util.Iterator;
 import java.util.NoSuchElementException;
 import java.util.function.Consumer;
 
+import lowentry.ue4.classes.ThreadSleeper;
 import lowentry.ue4.classes.http.HttpTasks.ClientConnectedThreadedHttpServer;
 import lowentry.ue4.classes.http.HttpTasks.ClientDisconnectedThreadedHttpServer;
 import lowentry.ue4.classes.http.HttpTasks.ReceivedRequestThreadedHttpServer;
@@ -20,6 +21,8 @@ public class ThreadedHttpServer implements Iterable<HttpClient>
 	
 	private static int								ID				= 1;
 	private static final Object						idSynchronizer	= new Object();
+	
+	protected final ThreadSleeper					startSleeper	= new ThreadSleeper();
 	
 	protected final Thread							networkThread;
 	
@@ -158,6 +161,7 @@ public class ThreadedHttpServer implements Iterable<HttpClient>
 				}
 				
 				started = true;
+				startSleeper.wakeup();
 				
 				if(exception != null)
 				{
@@ -185,13 +189,7 @@ public class ThreadedHttpServer implements Iterable<HttpClient>
 	{
 		while(!started)
 		{
-			try
-			{
-				Thread.sleep(50);
-			}
-			catch(Throwable e)
-			{
-			}
+			startSleeper.sleep(50);
 		}
 	}
 	

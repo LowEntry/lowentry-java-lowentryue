@@ -4,6 +4,7 @@ package lowentry.ue4.classes.sockets;
 import java.net.InetSocketAddress;
 import java.nio.ByteBuffer;
 
+import lowentry.ue4.classes.ThreadSleeper;
 import lowentry.ue4.classes.sockets.SocketConnection.FunctionCallListener;
 import lowentry.ue4.classes.sockets.SocketConnection.LatentFunctionCallListener;
 import lowentry.ue4.classes.sockets.SocketTasks.ConnectedThreadedSocketConnection;
@@ -22,6 +23,10 @@ public class ThreadedSocketConnection
 	private static final Object							idSynchronizer		= new Object();
 	
 	protected final Object								startSynchronizer	= new Object();
+	
+	protected final ThreadSleeper						reconnectSleeper	= new ThreadSleeper();
+	protected final ThreadSleeper						startSleeper		= new ThreadSleeper();
+	protected final ThreadSleeper						stopSleeper			= new ThreadSleeper();
 	
 	protected final Thread								networkThread;
 	
@@ -218,25 +223,13 @@ public class ThreadedSocketConnection
 					connection = new SocketConnection(host, portTcp, portUdp, listenerWrapper, tasks);
 					connected = connection.connect();
 					started = true;
+					startSleeper.wakeup();
 					
 					while(run)
 					{
 						if(!connected)
 						{
-							for(int sleepi = 1; sleepi <= 20; sleepi++)
-							{
-								try
-								{
-									Thread.sleep(50);
-								}
-								catch(Throwable e)
-								{
-								}
-								if(!run)
-								{
-									break;
-								}
-							}
+							reconnectSleeper.sleep(1000);
 							if(!run)
 							{
 								break;
@@ -265,6 +258,7 @@ public class ThreadedSocketConnection
 					}
 					
 					connection = null;
+					stopSleeper.wakeup();
 				}
 			}, "Threaded-Socket-Connection-" + getNextId());
 			thread.setDaemon(true);
@@ -284,13 +278,7 @@ public class ThreadedSocketConnection
 	{
 		while(!started)
 		{
-			try
-			{
-				Thread.sleep(50);
-			}
-			catch(Throwable e)
-			{
-			}
+			startSleeper.sleep(50);
 		}
 	}
 	
@@ -312,6 +300,7 @@ public class ThreadedSocketConnection
 		synchronized(startSynchronizer)
 		{
 			run = false;
+			wakeup();
 		}
 	}
 	/**
@@ -324,6 +313,7 @@ public class ThreadedSocketConnection
 		synchronized(startSynchronizer)
 		{
 			run = false;
+			wakeup();
 			waitTillStopped();
 		}
 	}
@@ -334,9 +324,24 @@ public class ThreadedSocketConnection
 	{
 		while(connection != null)
 		{
+			stopSleeper.sleep(50);
+		}
+	}
+	
+	
+	/**
+	 * Causes the threaded connection to check the run state again.
+	 */
+	protected void wakeup()
+	{
+		reconnectSleeper.wakeup();
+		
+		final SocketConnection finalConnection = connection;
+		if(finalConnection != null)
+		{
 			try
 			{
-				Thread.sleep(50);
+				finalConnection.selector().wakeup();
 			}
 			catch(Throwable e)
 			{
