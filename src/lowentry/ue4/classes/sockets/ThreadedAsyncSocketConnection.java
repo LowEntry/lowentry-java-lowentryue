@@ -222,12 +222,19 @@ public class ThreadedAsyncSocketConnection
 						{
 							if(!connected)
 							{
-								try
+								for(int sleepi = 1; sleepi <= 20; sleepi++)
 								{
-									Thread.sleep(1000);
-								}
-								catch(Throwable e)
-								{
+									try
+									{
+										Thread.sleep(50);
+									}
+									catch(Throwable e)
+									{
+									}
+									if(!run)
+									{
+										break;
+									}
 								}
 								if(!run)
 								{
