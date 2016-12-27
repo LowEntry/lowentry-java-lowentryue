@@ -16,15 +16,15 @@ public class ThreadSleeper
 	 */
 	public void sleep()
 	{
-		synchronized(object)
+		try
 		{
-			try
+			synchronized(object)
 			{
 				object.wait();
 			}
-			catch(Throwable e)
-			{
-			}
+		}
+		catch(Throwable e)
+		{
 		}
 	}
 	
@@ -33,15 +33,15 @@ public class ThreadSleeper
 	 */
 	public void sleep(long ms)
 	{
-		synchronized(object)
+		try
 		{
-			try
+			synchronized(object)
 			{
 				object.wait(ms);
 			}
-			catch(Throwable e)
-			{
-			}
+		}
+		catch(Throwable e)
+		{
 		}
 	}
 	
@@ -50,15 +50,15 @@ public class ThreadSleeper
 	 */
 	public void sleep(long ms, int nanos)
 	{
-		synchronized(object)
+		try
 		{
-			try
+			synchronized(object)
 			{
 				object.wait(ms, nanos);
 			}
-			catch(Throwable e)
-			{
-			}
+		}
+		catch(Throwable e)
+		{
 		}
 	}
 	
@@ -68,15 +68,15 @@ public class ThreadSleeper
 	 */
 	public void wakeup()
 	{
-		synchronized(object)
+		try
 		{
-			try
+			synchronized(object)
 			{
 				object.notifyAll();
 			}
-			catch(Throwable e)
-			{
-			}
+		}
+		catch(Throwable e)
+		{
 		}
 	}
 	
@@ -85,15 +85,15 @@ public class ThreadSleeper
 	 */
 	public void wakeupOnlyOne()
 	{
-		synchronized(object)
+		try
 		{
-			try
+			synchronized(object)
 			{
 				object.notify();
 			}
-			catch(Throwable e)
-			{
-			}
+		}
+		catch(Throwable e)
+		{
 		}
 	}
 }
