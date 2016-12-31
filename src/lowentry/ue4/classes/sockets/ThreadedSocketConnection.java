@@ -3,6 +3,7 @@ package lowentry.ue4.classes.sockets;
 
 import java.net.InetSocketAddress;
 import java.nio.ByteBuffer;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import lowentry.ue4.classes.ThreadSleeper;
 import lowentry.ue4.classes.sockets.SocketConnection.FunctionCallListener;
@@ -42,6 +43,65 @@ public class ThreadedSocketConnection
 	
 	protected final SimpleBlockingQueue<Runnable>		tasks				= new SimpleBlockingQueue<Runnable>();
 	protected volatile boolean							started				= false;
+	
+	
+	private static final class PrivateSocketConnectionListener implements SocketConnectionListener
+	{
+		public final ThreadedSocketConnection	self;
+		public AtomicBoolean					connectedWasCalled	= new AtomicBoolean(false);
+		
+		
+		public PrivateSocketConnectionListener(ThreadedSocketConnection self)
+		{
+			this.self = self;
+		}
+		
+		
+		@Override
+		public void connected(SocketConnection connection)
+		{
+			if(!self.run)
+			{
+				return;
+			}
+			connectedWasCalled.set(true);
+			self.tasks.put(new ConnectedThreadedSocketConnection(self, self.listener, connection));
+		}
+		
+		@Override
+		public void disconnected(SocketConnection connection)
+		{
+			if(!self.run)
+			{
+				return;
+			}
+			if(!connectedWasCalled.getAndSet(false))
+			{
+				return;
+			}
+			self.tasks.put(new DisconnectedThreadedSocketConnection(self, self.listener, connection));
+		}
+		
+		@Override
+		public void receivedUnreliableMessage(SocketConnection connection, byte[] bytes)
+		{
+			if(!self.run)
+			{
+				return;
+			}
+			self.tasks.put(new ReceivedUnreliableMessageThreadedSocketConnection(self, self.listener, connection, bytes));
+		}
+		
+		@Override
+		public void receivedMessage(SocketConnection connection, byte[] bytes)
+		{
+			if(!self.run)
+			{
+				return;
+			}
+			self.tasks.put(new ReceivedMessageThreadedSocketConnection(self, self.listener, connection, bytes));
+		}
+	};
 	
 	
 	public ThreadedSocketConnection(String host, int portTcp, ThreadedSocketConnectionListener listener)
@@ -178,48 +238,7 @@ public class ThreadedSocketConnection
 				@Override
 				public void run()
 				{
-					SocketConnectionListener listenerWrapper = new SocketConnectionListener()
-					{
-						@Override
-						public void connected(SocketConnection connection)
-						{
-							if(!run)
-							{
-								return;
-							}
-							tasks.put(new ConnectedThreadedSocketConnection(ThreadedSocketConnection.this, listener, connection));
-						}
-						
-						@Override
-						public void disconnected(SocketConnection connection)
-						{
-							if(!run)
-							{
-								return;
-							}
-							tasks.put(new DisconnectedThreadedSocketConnection(ThreadedSocketConnection.this, listener, connection));
-						}
-						
-						@Override
-						public void receivedUnreliableMessage(SocketConnection connection, byte[] bytes)
-						{
-							if(!run)
-							{
-								return;
-							}
-							tasks.put(new ReceivedUnreliableMessageThreadedSocketConnection(ThreadedSocketConnection.this, listener, connection, bytes));
-						}
-						
-						@Override
-						public void receivedMessage(SocketConnection connection, byte[] bytes)
-						{
-							if(!run)
-							{
-								return;
-							}
-							tasks.put(new ReceivedMessageThreadedSocketConnection(ThreadedSocketConnection.this, listener, connection, bytes));
-						}
-					};
+					PrivateSocketConnectionListener listenerWrapper = new PrivateSocketConnectionListener(ThreadedSocketConnection.this);
 					connection = new SocketConnection(host, portTcp, portUdp, listenerWrapper, tasks);
 					connected = connection.connect();
 					started = true;
@@ -254,7 +273,10 @@ public class ThreadedSocketConnection
 						connection.disconnect();
 						
 						connected = false;
-						tasks.put(new DisconnectedThreadedSocketConnection(ThreadedSocketConnection.this, listener, connection));
+						if(listenerWrapper.connectedWasCalled.getAndSet(false))
+						{
+							tasks.put(new DisconnectedThreadedSocketConnection(ThreadedSocketConnection.this, listener, connection));
+						}
 					}
 					
 					connection = null;

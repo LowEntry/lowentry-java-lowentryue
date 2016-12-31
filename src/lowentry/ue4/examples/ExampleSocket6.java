@@ -31,7 +31,6 @@ public class ExampleSocket6
 			{
 				// this function is called after the connection closes
 				System.out.println("[" + Thread.currentThread().getName() + "] Disconnected: " + connection);
-				threadedConnection.stop(); // prevents the ThreadedSocketConnection from automatically reconnecting after a disconnect
 			}
 			
 			@Override

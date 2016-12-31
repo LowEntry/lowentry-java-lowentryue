@@ -3,6 +3,7 @@ package lowentry.ue4.classes.sockets;
 
 import java.net.InetSocketAddress;
 import java.nio.ByteBuffer;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import lowentry.ue4.classes.ThreadSleeper;
 import lowentry.ue4.classes.sockets.SocketConnection.FunctionCallListener;
@@ -42,6 +43,66 @@ public class ThreadedAsyncSocketConnection
 	
 	protected final SimpleBlockingQueue<Runnable>			tasks				= new SimpleBlockingQueue<Runnable>();
 	protected volatile boolean								started				= false;
+	
+	
+	
+	private static final class PrivateSocketConnectionListener implements SocketConnectionListener
+	{
+		public final ThreadedAsyncSocketConnection	self;
+		public AtomicBoolean						connectedWasCalled	= new AtomicBoolean(false);
+		
+		
+		public PrivateSocketConnectionListener(ThreadedAsyncSocketConnection self)
+		{
+			this.self = self;
+		}
+		
+		
+		@Override
+		public void connected(SocketConnection connection)
+		{
+			if(!self.run)
+			{
+				return;
+			}
+			connectedWasCalled.set(true);
+			self.tasks.put(new ConnectedThreadedAsyncSocketConnection(self, self.listener, connection));
+		}
+		
+		@Override
+		public void disconnected(SocketConnection connection)
+		{
+			if(!self.run)
+			{
+				return;
+			}
+			if(!connectedWasCalled.getAndSet(false))
+			{
+				return;
+			}
+			self.tasks.put(new DisconnectedThreadedAsyncSocketConnection(self, self.listener, connection));
+		}
+		
+		@Override
+		public void receivedUnreliableMessage(SocketConnection connection, byte[] bytes)
+		{
+			if(!self.run)
+			{
+				return;
+			}
+			self.tasks.put(new ReceivedUnreliableMessageThreadedAsyncSocketConnection(self, self.listener, connection, bytes));
+		}
+		
+		@Override
+		public void receivedMessage(SocketConnection connection, byte[] bytes)
+		{
+			if(!self.run)
+			{
+				return;
+			}
+			self.tasks.put(new ReceivedMessageThreadedAsyncSocketConnection(self, self.listener, connection, bytes));
+		}
+	};
 	
 	
 	
@@ -175,93 +236,52 @@ public class ThreadedAsyncSocketConnection
 				@Override
 				public void run()
 				{
-					while(true)
+					PrivateSocketConnectionListener listenerWrapper = new PrivateSocketConnectionListener(ThreadedAsyncSocketConnection.this);
+					connection = new SocketConnection(host, portTcp, portUdp, listenerWrapper);
+					connected = connection.connect();
+					started = true;
+					startSleeper.wakeup();
+					
+					while(run)
 					{
-						SocketConnectionListener listenerWrapper = new SocketConnectionListener()
+						if(!connected)
 						{
-							@Override
-							public void connected(SocketConnection connection)
+							reconnectSleeper.sleep(1000);
+							if(!run)
 							{
-								if(!run)
-								{
-									return;
-								}
-								tasks.put(new ConnectedThreadedAsyncSocketConnection(ThreadedAsyncSocketConnection.this, listener, connection));
+								break;
 							}
-							
-							@Override
-							public void disconnected(SocketConnection connection)
-							{
-								if(!run)
-								{
-									return;
-								}
-								tasks.put(new DisconnectedThreadedAsyncSocketConnection(ThreadedAsyncSocketConnection.this, listener, connection));
-							}
-							
-							@Override
-							public void receivedUnreliableMessage(SocketConnection connection, byte[] bytes)
-							{
-								if(!run)
-								{
-									return;
-								}
-								tasks.put(new ReceivedUnreliableMessageThreadedAsyncSocketConnection(ThreadedAsyncSocketConnection.this, listener, connection, bytes));
-							}
-							
-							@Override
-							public void receivedMessage(SocketConnection connection, byte[] bytes)
-							{
-								if(!run)
-								{
-									return;
-								}
-								tasks.put(new ReceivedMessageThreadedAsyncSocketConnection(ThreadedAsyncSocketConnection.this, listener, connection, bytes));
-							}
-						};
-						connection = new SocketConnection(host, portTcp, portUdp, listenerWrapper);
-						connected = connection.connect();
-						started = true;
-						startSleeper.wakeup();
-						
-						while(run)
+							connected = connection.connect();
+						}
+						else
 						{
-							if(!connected)
+							if(connection.isConnected())
 							{
-								reconnectSleeper.sleep(1000);
-								if(!run)
-								{
-									break;
-								}
-								connected = connection.connect();
+								connection.listen();
 							}
 							else
 							{
-								if(connection.isConnected())
-								{
-									connection.listen();
-								}
-								else
-								{
-									connected = false;
-								}
+								connected = false;
 							}
-							executePendingTasks();
 						}
+						executePendingTasks();
+					}
+					
+					if(connected)
+					{
+						connection.disconnect();
 						
-						if(connected)
+						connected = false;
+						if(listenerWrapper.connectedWasCalled.getAndSet(false))
 						{
-							connection.disconnect();
-							
-							connected = false;
 							listener.disconnected(ThreadedAsyncSocketConnection.this, connection);
 						}
-						
-						executePendingTasks();
-						
-						connection = null;
-						stopSleeper.wakeup();
 					}
+					
+					executePendingTasks();
+					
+					connection = null;
+					stopSleeper.wakeup();
 				}
 			}, "Threaded-Socket-Connection-Async-" + getNextId());
 			thread.setDaemon(true);
