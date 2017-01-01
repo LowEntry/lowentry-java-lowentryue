@@ -554,7 +554,10 @@ public class ThreadedSocketConnection
 		final SocketConnection finalConnection = connection;
 		if(!connected || (finalConnection == null))
 		{
-			tasks.put(new FailedFunctionCallListener(functionCallListener, finalConnection));
+			if(functionCallListener != null)
+			{
+				tasks.put(new FailedFunctionCallListener(functionCallListener, finalConnection));
+			}
 			return;
 		}
 		finalConnection.sendFunctionCall(bytes, functionCallListener);
@@ -570,7 +573,10 @@ public class ThreadedSocketConnection
 		final SocketConnection finalConnection = connection;
 		if(!connected || (finalConnection == null))
 		{
-			tasks.put(new FailedFunctionCallListener(functionCallListener, finalConnection));
+			if(functionCallListener != null)
+			{
+				tasks.put(new FailedFunctionCallListener(functionCallListener, finalConnection));
+			}
 			return;
 		}
 		finalConnection.sendFunctionCall(timeout, bytes, functionCallListener);
@@ -585,7 +591,10 @@ public class ThreadedSocketConnection
 		final SocketConnection finalConnection = connection;
 		if(!connected || (finalConnection == null))
 		{
-			tasks.put(new FailedLatentFunctionCallListener(functionCallListener, finalConnection));
+			if(functionCallListener != null)
+			{
+				tasks.put(new FailedLatentFunctionCallListener(functionCallListener, finalConnection));
+			}
 			return new LatentFunctionCall(finalConnection, true);
 		}
 		return finalConnection.sendLatentFunctionCall(bytes, functionCallListener);
@@ -601,7 +610,10 @@ public class ThreadedSocketConnection
 		final SocketConnection finalConnection = connection;
 		if(!connected || (finalConnection == null))
 		{
-			tasks.put(new FailedLatentFunctionCallListener(functionCallListener, finalConnection));
+			if(functionCallListener != null)
+			{
+				tasks.put(new FailedLatentFunctionCallListener(functionCallListener, finalConnection));
+			}
 			return new LatentFunctionCall(finalConnection, true);
 		}
 		return finalConnection.sendLatentFunctionCall(timeout, bytes, functionCallListener);
