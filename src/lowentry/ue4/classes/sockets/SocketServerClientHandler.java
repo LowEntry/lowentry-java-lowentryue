@@ -199,7 +199,7 @@ public class SocketServerClientHandler implements PyroClientListener
 			// it got declined
 			if(SocketServer.IS_DEBUGGING)
 			{
-				SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Declined a client packet, packet type: " + SocketMessageType.UNRELIABLE_MESSAGE + ", packet size: " + data.remaining() + " bytes");
+				SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Declined a client packet, packet type: " + SocketMessageType.format(SocketMessageType.UNRELIABLE_MESSAGE) + ", packet size: " + data.remaining() + " bytes");
 			}
 			disconnect();
 		}
@@ -917,7 +917,7 @@ public class SocketServerClientHandler implements PyroClientListener
 							// received invalid type
 							if(SocketServer.IS_DEBUGGING)
 							{
-								SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client received an invalid packet type, receiving stage: RECEIVE_TYPE, packet type: " + receivingType);
+								SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client received an invalid packet type, receiving stage: RECEIVE_TYPE, packet type: " + SocketMessageType.format(receivingType));
 							}
 							disconnect();
 							return;
@@ -996,7 +996,7 @@ public class SocketServerClientHandler implements PyroClientListener
 							// received invalid type
 							if(SocketServer.IS_DEBUGGING)
 							{
-								SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client received an invalid packet type, receiving stage: RECEIVE_PACKET_SIZE, packet type: " + receivingType);
+								SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client received an invalid packet type, receiving stage: RECEIVE_PACKET_SIZE, packet type: " + SocketMessageType.format(receivingType));
 							}
 							disconnect();
 							return;
@@ -1007,7 +1007,7 @@ public class SocketServerClientHandler implements PyroClientListener
 							// it got declined
 							if(SocketServer.IS_DEBUGGING)
 							{
-								SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Declined a client packet, packet type: " + receivingType + ", packet size: " + receivingPacketSize + " bytes");
+								SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Declined a client packet, packet type: " + SocketMessageType.format(receivingType) + ", packet size: " + receivingPacketSize + " bytes");
 							}
 							disconnect();
 							return;
@@ -1064,7 +1064,7 @@ public class SocketServerClientHandler implements PyroClientListener
 								// received invalid type
 								if(SocketServer.IS_DEBUGGING)
 								{
-									SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client received an invalid packet type, receiving stage: RECEIVE_PACKET, packet type: " + receivingType);
+									SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client received an invalid packet type, receiving stage: RECEIVE_PACKET, packet type: " + SocketMessageType.format(receivingType));
 								}
 								disconnect();
 								return;
