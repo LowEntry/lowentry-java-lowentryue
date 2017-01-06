@@ -268,6 +268,11 @@ public class ThreadedSocketConnection
 						}
 					}
 					
+					while(connection.isConnected() && connection.pyro().hasDataEnqueued())
+					{
+						connection.listen(10);
+					}
+					
 					if(connected)
 					{
 						connection.disconnect();

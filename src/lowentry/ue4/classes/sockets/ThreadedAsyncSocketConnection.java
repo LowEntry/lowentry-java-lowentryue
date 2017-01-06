@@ -267,6 +267,12 @@ public class ThreadedAsyncSocketConnection
 						executePendingTasks();
 					}
 					
+					while(connection.isConnected() && connection.pyro().hasDataEnqueued())
+					{
+						connection.listen(10);
+					}
+					executePendingTasks();
+					
 					if(connected)
 					{
 						connection.disconnect();
