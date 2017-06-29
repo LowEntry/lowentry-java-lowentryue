@@ -229,7 +229,7 @@ public class SocketServerClientHandler implements PyroClientListener
 		byte b3 = receivedIntegerBuffer.get();
 		byte b4 = receivedIntegerBuffer.get();
 		receivedIntegerBuffer.clear();
-		return (((b1 & 0xFF) & ~(1 << 7)) << 24) | ((b2 & 0xFF) << 16) | ((b3 & 0xFF) << 8) | (b4 & 0xFF);
+		return ((b1 & 0xFF) << 24) | ((b2 & 0xFF) << 16) | ((b3 & 0xFF) << 8) | (b4 & 0xFF);
 	}
 	
 	/**
