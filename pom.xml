@@ -6,17 +6,17 @@
 
 
 	<groupId>com.lowentry</groupId>
-	<artifactId>ue4</artifactId>
+	<artifactId>lowentryue4</artifactId>
 	<version>1.0.0</version>
 	<packaging>jar</packaging>
 
-	<name>LowEntryUE4-Java</name>
+	<name>LowEntryUE4Java</name>
 	<description>A Java library for the Low Entry UE4 plugins.</description>
 	<url>https://public.lowentry.com/files/LowEntryUE4/java/release_notes.php</url>
 
 	<licenses>
 		<license>
-			<name>The Apache Software License, Version 2.0</name>
+			<name>The Apache Software License Version 2.0</name>
 			<url>http://www.apache.org/licenses/LICENSE-2.0.txt</url>
 		</license>
 	</licenses>
