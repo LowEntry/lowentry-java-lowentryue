@@ -11,7 +11,6 @@
         </sealing>
     </manifest>
     <selectedElements exportClassFiles="true" exportJavaFiles="true" exportOutputFolder="false">
-        <javaElement handleIdentifier="=\[Java\] Plugin - Low Entry UE4/libs_src"/>
-        <javaElement handleIdentifier="=\[Java\] Plugin - Low Entry UE4/src"/>
+        <javaElement handleIdentifier="=\[Java\] Plugin - Low Entry UE4/src\/main\/java"/>
     </selectedElements>
 </jardesc>
