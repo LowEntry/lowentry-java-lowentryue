@@ -55,7 +55,7 @@ public abstract class AnnotationIntrospector
              * reference object), but is used for resolving back references during
              * deserialization.
              * Usually this can be defined by using
-             * {@link lowentry.jackson.annotation.JsonManagedReference}
+             * {@link lowentry.ue4.libs.jackson.annotation.JsonManagedReference}
              */
             MANAGED_REFERENCE
     
@@ -63,7 +63,7 @@ public abstract class AnnotationIntrospector
              * Reference property that Jackson manages by suppressing it during serialization,
              * and reconstructing during deserialization.
              * Usually this can be defined by using
-             * {@link lowentry.jackson.annotation.JsonBackReference}
+             * {@link lowentry.ue4.libs.jackson.annotation.JsonBackReference}
              */
             ,BACK_REFERENCE
             ;

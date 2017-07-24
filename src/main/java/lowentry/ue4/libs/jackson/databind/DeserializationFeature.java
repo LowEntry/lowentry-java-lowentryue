@@ -133,7 +133,7 @@ public enum DeserializationFeature implements ConfigFeature
 
     /**
      * Feature that determines what happens when type of a polymorphic
-     * value (indicated for example by {@link lowentry.jackson.annotation.JsonTypeInfo})
+     * value (indicated for example by {@link lowentry.ue4.libs.jackson.annotation.JsonTypeInfo})
      * can not be found (missing) or resolved (invalid class name, unmappable id);
      * if enabled, an exception ir thrown; if false, null value is used instead.
      *<p>
@@ -146,7 +146,7 @@ public enum DeserializationFeature implements ConfigFeature
 
     /**
      * Feature that determines what happens when reading JSON content into tree
-     * ({@link lowentry.jackson.core.TreeNode}) and a duplicate key
+     * ({@link lowentry.ue4.libs.jackson.core.TreeNode}) and a duplicate key
      * is encountered (property name that was already seen for the JSON Object).
      * If enabled, {@link JsonMappingException} will be thrown; if disabled, no exception
      * is thrown and the new (later) value overwrites the earlier value.

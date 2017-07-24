@@ -38,11 +38,11 @@ public enum SerializationFeature implements ConfigFeature
      * Feature that allows enabling (or disabling) indentation
      * for the underlying generator, using the default pretty
      * printer (see
-     * {@link lowentry.jackson.core.JsonGenerator#useDefaultPrettyPrinter}
+     * {@link lowentry.ue4.libs.jackson.core.JsonGenerator#useDefaultPrettyPrinter}
      * for details).
      *<p>
      * Note that this only affects cases where
-     * {@link lowentry.jackson.core.JsonGenerator}
+     * {@link lowentry.ue4.libs.jackson.core.JsonGenerator}
      * is constructed implicitly by ObjectMapper: if explicit
      * generator is passed, its configuration is not changed.
      *<p>
@@ -111,7 +111,7 @@ public enum SerializationFeature implements ConfigFeature
 	/**
 	 * Feature that determines what happens when an object which
 	 * normally has type information included by Jackson is used
-	 * in conjunction with {@link lowentry.jackson.annotation.JsonUnwrapped}.
+	 * in conjunction with {@link lowentry.ue4.libs.jackson.annotation.JsonUnwrapped}.
 	 * In the default (enabled) state, an error will be thrown when
 	 * an unwrapped object has type information. When disabled, the
 	 * object will be unwrapped and the type information discarded.
@@ -174,8 +174,8 @@ public enum SerializationFeature implements ConfigFeature
      * or as something else (usually textual representation).
      * If textual representation is used, the actual format is
      * one returned by a call to
-     * {@link lowentry.jackson.databind.SerializationConfig#getDateFormat}:
-     * the default setting being {@link lowentry.jackson.databind.util.StdDateFormat},
+     * {@link lowentry.ue4.libs.jackson.databind.SerializationConfig#getDateFormat}:
+     * the default setting being {@link lowentry.ue4.libs.jackson.databind.util.StdDateFormat},
      * which corresponds to format String of "yyyy-MM-dd'T'HH:mm:ss.SSSZ"
      * (see {@link java.text.DateFormat} for details of format Strings).
      *<p>
@@ -310,15 +310,15 @@ public enum SerializationFeature implements ConfigFeature
      * values to be written using scientific notation.
      *<p>
      * NOTE: since this feature typically requires use of
-     * {@link lowentry.jackson.core.JsonGenerator#writeNumber(String)}
-     * ot may cause compatibility problems since not all {@link lowentry.jackson.core.JsonGenerator}
+     * {@link lowentry.ue4.libs.jackson.core.JsonGenerator#writeNumber(String)}
+     * ot may cause compatibility problems since not all {@link lowentry.ue4.libs.jackson.core.JsonGenerator}
      * implementations support such mode of output: usually only text-based formats
      * support it.
      *<p>
      * Feature is disabled by default.
      * 
-     * @deprecated Since 2.5: use {@link lowentry.jackson.core.JsonGenerator.Feature#WRITE_BIGDECIMAL_AS_PLAIN} directly
-     *    (using {@link ObjectWriter#with(lowentry.jackson.core.JsonGenerator.Feature)}).
+     * @deprecated Since 2.5: use {@link lowentry.ue4.libs.jackson.core.JsonGenerator.Feature#WRITE_BIGDECIMAL_AS_PLAIN} directly
+     *    (using {@link ObjectWriter#with(lowentry.ue4.libs.jackson.core.JsonGenerator.Feature)}).
      */
     @Deprecated // since 2.5
     WRITE_BIGDECIMAL_AS_PLAIN(false),

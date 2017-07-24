@@ -4,7 +4,7 @@ import java.io.IOException;
 import java.util.HashMap;
 
 import lowentry.ue4.libs.jackson.annotation.JsonTypeInfo;
-import lowentry.ue4.libs.jackson.core.*;
+import lowentry.ue4.libs.jackson.core.JsonParser;
 import lowentry.ue4.libs.jackson.databind.BeanProperty;
 import lowentry.ue4.libs.jackson.databind.DeserializationContext;
 import lowentry.ue4.libs.jackson.databind.DeserializationFeature;
@@ -170,7 +170,7 @@ public abstract class TypeDeserializerBase
                      *   we may try to narrow a SimpleType (Object.class) into MapType (Map.class), losing actual
                      *   type in process (getting SimpleType of Map.class which will not work as expected)
                      */
-                    if (_baseType != null && _baseType.getClass() == type.getClass()) {
+                    if ((_baseType != null) && (_baseType.getClass() == type.getClass())) {
                         type = _baseType.narrowBy(type.getRawClass());
                     }
                     deser = ctxt.findContextualValueDeserializer(type, _property);
@@ -248,7 +248,7 @@ public abstract class TypeDeserializerBase
      * Helper method called when given type id can not be resolved into 
      * concrete deserializer either directly (using given {@link  TypeIdResolver}),
      * or using default type.
-     * Default implementation simply throws a {@link JsonMappingException} to
+     * Default implementation simply throws a {@link lowentry.ue4.libs.jackson.databind.JsonMappingException} to
      * indicate the problem; sub-classes may choose
      *
      * @return If it is possible to resolve type id into a {@link JsonDeserializer}

@@ -2463,7 +2463,7 @@ public class LowEntry
 	/**
 	 * Generates a hash, returns 0 bytes on failure.<br>
 	 * <br>
-	 * It is advised to use {@link #md5(byte[])}, {@link #sha1(byte[])} or {@link #bcrypt(byte[])} instead, since they should always work.
+	 * It is advised to use {@link #md5(byte[])}, {@link #sha1(byte[])} or {@link #bcrypt(byte[], byte[], int)} instead, since they should always work.
 	 */
 	public static byte[] hash(String algorithm, byte[] bytes)
 	{
@@ -2479,7 +2479,7 @@ public class LowEntry
 	/**
 	 * Generates a hash, returns 0 bytes on failure.<br>
 	 * <br>
-	 * It is advised to use {@link #md5(byte[])}, {@link #sha1(byte[])} or {@link #bcrypt(byte[])} instead, since they should always work.
+	 * It is advised to use {@link #md5(byte[])}, {@link #sha1(byte[])} or {@link #bcrypt(byte[], byte[], int)} instead, since they should always work.
 	 */
 	public static byte[] hash(MessageDigest hasher, byte[] bytes)
 	{

@@ -95,7 +95,7 @@ public class ObjectWriter
     protected final GeneratorSettings _generatorSettings;
 
     /**
-     * We may pre-fetch serializer if {@link #_rootType}
+     * We may pre-fetch serializer if {@link Prefetch#rootType}
      * is known, and if so, reuse it afterwards.
      * This allows avoiding further serializer lookups and increases
      * performance a bit on cases where readers are reused.
@@ -256,8 +256,7 @@ public class ObjectWriter
     }
 
     /**
-     * Overridable factory method called by {@link #createSequenceWriter(JsonGenerator)}
-     * method (and its various overrides), and initializes it as necessary.
+     * Overridable factory method.
      * 
      * @since 2.5
      */

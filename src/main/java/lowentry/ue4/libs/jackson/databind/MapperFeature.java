@@ -231,7 +231,7 @@ public enum MapperFeature implements ConfigFeature
     /**
      * Feature that determines whether properties that have no view
      * annotations are included in JSON serialization views (see
-     * {@link lowentry.jackson.annotation.JsonView} for more
+     * {@link lowentry.ue4.libs.jackson.annotation.JsonView} for more
      * details on JSON Views).
      * If enabled, non-annotated properties will be included;
      * when disabled, they will be excluded. So this feature
@@ -240,7 +240,7 @@ public enum MapperFeature implements ConfigFeature
      *<p>
      * Default value is enabled, meaning that non-annotated
      * properties are included in all views if there is no
-     * {@link lowentry.jackson.annotation.JsonView} annotation.
+     * {@link lowentry.ue4.libs.jackson.annotation.JsonView} annotation.
      *<p>
      * Feature is enabled by default.
      */
@@ -257,13 +257,13 @@ public enum MapperFeature implements ConfigFeature
      * for POJO fields (note: does <b>not</b> apply to {@link java.util.Map}
      * serialization!):
      * if enabled, default ordering is alphabetic (similar to
-     * how {@link lowentry.jackson.annotation.JsonPropertyOrder#alphabetic()}
+     * how {@link lowentry.ue4.libs.jackson.annotation.JsonPropertyOrder#alphabetic()}
      * works); if disabled, order is unspecified (based on what JDK gives
      * us, which may be declaration order, but is not guaranteed).
      *<p>
      * Note that this is just the default behavior, and can be overridden by
      * explicit overrides in classes (for example with
-     * {@link lowentry.jackson.annotation.JsonPropertyOrder} annotation)
+     * {@link lowentry.ue4.libs.jackson.annotation.JsonPropertyOrder} annotation)
      *<p>
      * Feature is disabled by default.
      */
