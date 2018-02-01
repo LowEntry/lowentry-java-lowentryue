@@ -435,7 +435,8 @@ class RsaMutableBigInteger
 		{
 			long product = ((a[j] & LONG_MASK) * xLong) + carry;
 			long difference = q[offset] - product;
-			q[offset--] = (int) difference;
+			q[offset] = (int) difference;
+			offset--;
 			carry = sl(product, 32) + (((difference & LONG_MASK) > (((~(int) product) & LONG_MASK))) ? 1 : 0);
 		}
 		return (int) carry;
@@ -454,7 +455,8 @@ class RsaMutableBigInteger
 		for(int j = len - 1; j >= 0; j--)
 		{
 			long product = ((a[j] & LONG_MASK) * xLong) + carry;
-			long difference = q[offset--] - product;
+			long difference = q[offset] - product;
+			offset--;
 			carry = sl(product, 32) + (((difference & LONG_MASK) > (((~(int) product) & LONG_MASK))) ? 1 : 0);
 		}
 		return (int) carry;
@@ -536,7 +538,8 @@ class RsaMutableBigInteger
 			x--;
 			y--;
 			sum = (value[x + offset] & LONG_MASK) + (addend.value[y + addend.offset] & LONG_MASK) + carry;
-			result[rstart--] = (int) sum;
+			result[rstart] = (int) sum;
+			rstart--;
 			carry = sl(sum, 32);
 		}
 		
@@ -548,14 +551,16 @@ class RsaMutableBigInteger
 				return;
 			}
 			sum = (value[x + offset] & LONG_MASK) + carry;
-			result[rstart--] = (int) sum;
+			result[rstart] = (int) sum;
+			rstart--;
 			carry = sl(sum, 32);
 		}
 		while(y > 0)
 		{
 			y--;
 			sum = (addend.value[y + addend.offset] & LONG_MASK) + carry;
-			result[rstart--] = (int) sum;
+			result[rstart] = (int) sum;
+			rstart--;
 			carry = sl(sum, 32);
 		}
 		
@@ -571,7 +576,8 @@ class RsaMutableBigInteger
 			}
 			else
 			{
-				result[rstart--] = 1;
+				result[rstart] = 1;
+				rstart--;
 			}
 		}
 		
@@ -607,7 +613,8 @@ class RsaMutableBigInteger
 			y--;
 			int bval = (y + addend.offset) < addend.value.length ? addend.value[y + addend.offset] : 0;
 			sum = (value[x + offset] & LONG_MASK) + (bval & LONG_MASK) + carry;
-			result[rstart--] = (int) sum;
+			result[rstart] = (int) sum;
+			rstart--;
 			carry = sl(sum, 32);
 		}
 		
@@ -619,7 +626,8 @@ class RsaMutableBigInteger
 				return;
 			}
 			sum = (value[x + offset] & LONG_MASK) + carry;
-			result[rstart--] = (int) sum;
+			result[rstart] = (int) sum;
+			rstart--;
 			carry = sl(sum, 32);
 		}
 		while(y > 0)
@@ -627,7 +635,8 @@ class RsaMutableBigInteger
 			y--;
 			int bval = (y + addend.offset) < addend.value.length ? addend.value[y + addend.offset] : 0;
 			sum = (bval & LONG_MASK) + carry;
-			result[rstart--] = (int) sum;
+			result[rstart] = (int) sum;
+			rstart--;
 			carry = sl(sum, 32);
 		}
 		
@@ -643,7 +652,8 @@ class RsaMutableBigInteger
 			}
 			else
 			{
-				result[rstart--] = 1;
+				result[rstart] = 1;
+				rstart--;
 			}
 		}
 		
@@ -755,13 +765,15 @@ class RsaMutableBigInteger
 			y--;
 			
 			diff = (a.value[x + a.offset] & LONG_MASK) - (b.value[y + b.offset] & LONG_MASK) - ((int) -(diff >> 32));
-			result[rstart--] = (int) diff;
+			result[rstart] = (int) diff;
+			rstart--;
 		}
 		while(x > 0)
 		{
 			x--;
 			diff = (a.value[x + a.offset] & LONG_MASK) - ((int) -(diff >> 32));
-			result[rstart--] = (int) diff;
+			result[rstart] = (int) diff;
+			rstart--;
 		}
 		
 		value = result;
@@ -1011,7 +1023,8 @@ class RsaMutableBigInteger
 			remLong = rem & LONG_MASK;
 		}
 		int xlen = intLen;
-		while(--xlen > 0)
+		xlen--;
+		while(xlen > 0)
 		{
 			long dividendEstimate = (remLong << 32) | (value[(offset + intLen) - xlen] & LONG_MASK);
 			int q;
@@ -1028,6 +1041,7 @@ class RsaMutableBigInteger
 			}
 			quotient.value[intLen - xlen] = q;
 			remLong = rem & LONG_MASK;
+			xlen--;
 		}
 		
 		quotient.normalize();
@@ -1376,7 +1390,8 @@ class RsaMutableBigInteger
 		for(int i = 0; i < (srcLen - 1); i++)
 		{
 			int b = c;
-			c = src[++srcFrom];
+			srcFrom++;
+			c = src[srcFrom];
 			dst[dstFrom + i] = (b << shift) | si(c, n2);
 		}
 		dst[(dstFrom + srcLen) - 1] = c << shift;

@@ -622,10 +622,11 @@ public class RsaBigInteger
 			
 			while(!(((j == 0) && z.equals(ONE)) || z.equals(thisMinusOne)))
 			{
-				if(((j > 0) && z.equals(ONE)) || (++j == a))
+				if(((j > 0) && z.equals(ONE)) || ((j + 1) == a))
 				{
 					return false;
 				}
+				j++;
 				z = z.modPow(TWO, this);
 				if(z == null)
 				{
@@ -987,7 +988,8 @@ public class RsaBigInteger
 		for(int i = xlen - 1; i >= 0; i--)
 		{
 			long product = ((x[i] & LONG_MASK) * yl) + carry;
-			rmag[rstart--] = (int) product;
+			rmag[rstart] = (int) product;
+			rstart--;
 			carry = sl(product, 32);
 		}
 		if(carry == 0L)
@@ -1581,8 +1583,10 @@ public class RsaBigInteger
 		{
 			long piece = (x[j] & LONG_MASK);
 			long product = piece * piece;
-			z[i++] = (lastProductLowWord << 31) | (int) sl(product, 33);
-			z[i++] = (int) sl(product, 1);
+			z[i] = (lastProductLowWord << 31) | (int) sl(product, 33);
+			i++;
+			z[i] = (int) sl(product, 1);
+			i++;
 			lastProductLowWord = (int) product;
 		}
 		
@@ -2471,8 +2475,9 @@ public class RsaBigInteger
 			int carry = mulAdd(n, mod, offset, mlen, inv * nEnd);
 			c += addOne(n, offset, mlen, carry);
 			offset++;
+			len--;
 		}
-		while(--len > 0);
+		while(len > 0);
 		
 		while(c > 0)
 		{
@@ -2523,10 +2528,12 @@ public class RsaBigInteger
 		}
 		
 		long sum = 0;
-		while(--len >= 0)
+		len--;
+		while(len >= 0)
 		{
 			sum = ((a[len] & LONG_MASK) - (b[len] & LONG_MASK)) + (sum >> 32);
 			a[len] = (int) sum;
+			len--;
 		}
 		return (int) (sum >> 32);
 	}
@@ -2545,7 +2552,8 @@ public class RsaBigInteger
 		for(int j = len - 1; j >= 0; j--)
 		{
 			long product = ((in[j] & LONG_MASK) * kLong) + (out[offset] & LONG_MASK) + carry;
-			out[offset--] = (int) product;
+			out[offset] = (int) product;
+			offset--;
 			carry = sl(product, 32);
 		}
 		return (int) carry;
@@ -2566,20 +2574,23 @@ public class RsaBigInteger
 		{
 			return 0;
 		}
-		while(--mlen >= 0)
+		mlen--;
+		while(mlen >= 0)
 		{
-			if(--offset < 0)
+			offset--;
+			if(offset < 0)
 			{
 				return 1;
 			}
 			else
 			{
-				a[offset]++;
+				a[offset] = a[offset] + 1;
 				if(a[offset] != 0)
 				{
 					return 0;
 				}
 			}
+			mlen--;
 		}
 		return 1;
 	}
@@ -2754,7 +2765,8 @@ public class RsaBigInteger
 			if(highBits != 0)
 			{
 				newMag = new int[magLen + nInts + 1];
-				newMag[i++] = highBits;
+				newMag[i] = highBits;
+				i++;
 			}
 			else
 			{
@@ -2816,7 +2828,8 @@ public class RsaBigInteger
 			if(highBits != 0)
 			{
 				newMag = new int[magLen - nInts];
-				newMag[i++] = highBits;
+				newMag[i] = highBits;
+				i++;
 			}
 			else
 			{
@@ -3026,7 +3039,8 @@ public class RsaBigInteger
 		{
 			if(bytesCopied == 4)
 			{
-				nextInt = getInt(intIndex++);
+				nextInt = getInt(intIndex);
+				intIndex++;
 				bytesCopied = 1;
 			}
 			else
@@ -3108,12 +3122,14 @@ public class RsaBigInteger
 		int b = byteLength - 1;
 		for(int i = intLength - 1; i >= 0; i--)
 		{
-			result[i] = a[b--] & 0xff;
+			result[i] = a[b] & 0xff;
+			b--;
 			int bytesRemaining = (b - keep) + 1;
 			int bytesToTransfer = Math.min(3, bytesRemaining);
 			for(int j = 8; j <= (bytesToTransfer << 3); j += 8)
 			{
-				result[i] |= ((a[b--] & 0xff) << j);
+				result[i] |= ((a[b] & 0xff) << j);
+				b--;
 			}
 		}
 		return result;
@@ -3145,9 +3161,12 @@ public class RsaBigInteger
 			result[(i - keep) + extraInt] = ~a[i];
 		}
 		
-		for(int i = result.length - 1; ++result[i] == 0; i--)
+		int i = result.length - 1;
+		result[i] = result[i] + 1;
+		while(result[i] == 0)
 		{
-			;
+			i--;
+			result[i] = result[i] + 1;
 		}
 		
 		return result;
