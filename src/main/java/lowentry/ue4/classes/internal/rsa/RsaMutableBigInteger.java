@@ -142,8 +142,8 @@ class RsaMutableBigInteger
 		int[] bval = b.value;
 		for(int i = offset, j = b.offset; i < (intLen + offset); i++, j++)
 		{
-			int b1 = value[i] + 0x80000000;
-			int b2 = bval[j] + 0x80000000;
+			int b1 = addSignedInts(value[i], 0x80000000);
+			int b2 = addSignedInts(bval[j], 0x80000000);
 			if(b1 < b2)
 			{
 				return -1;
@@ -177,8 +177,8 @@ class RsaMutableBigInteger
 		int[] bval = b.value;
 		for(int i = offset, j = b.offset; i < (alen + offset); i++, j++)
 		{
-			int b1 = value[i] + 0x80000000;
-			int b2 = bval[j] + 0x80000000;
+			int b1 = addSignedInts(value[i], 0x80000000);
+			int b2 = addSignedInts(bval[j], 0x80000000);
 			if(b1 < b2)
 			{
 				return -1;
@@ -1475,14 +1475,14 @@ class RsaMutableBigInteger
 			int qrem = 0;
 			boolean skipCorrection = false;
 			int nh = rem.value[j + rem.offset];
-			int nh2 = nh + 0x80000000;
+			int nh2 = addSignedInts(nh, 0x80000000);
 			int nm = rem.value[j + 1 + rem.offset];
 			
 			if(nh == dh)
 			{
 				qhat = ~0;
 				qrem = nh + nm;
-				skipCorrection = (qrem + 0x80000000) < nh2;
+				skipCorrection = addSignedInts(qrem, 0x80000000) < nh2;
 			}
 			else
 			{
@@ -1530,7 +1530,7 @@ class RsaMutableBigInteger
 			rem.value[j + rem.offset] = 0;
 			int borrow = mulsub(rem.value, divisor, qhat, dlen, j + rem.offset);
 			
-			if((borrow + 0x80000000) > nh2)
+			if(addSignedInts(borrow, 0x80000000) > nh2)
 			{
 				divadd(divisor, rem.value, j + 1 + rem.offset);
 				qhat--;
@@ -1542,14 +1542,14 @@ class RsaMutableBigInteger
 		int qrem = 0;
 		boolean skipCorrection = false;
 		int nh = rem.value[(limit - 1) + rem.offset];
-		int nh2 = nh + 0x80000000;
+		int nh2 = addSignedInts(nh, 0x80000000);
 		int nm = rem.value[limit + rem.offset];
 		
 		if(nh == dh)
 		{
 			qhat = ~0;
 			qrem = nh + nm;
-			skipCorrection = (qrem + 0x80000000) < nh2;
+			skipCorrection = addSignedInts(qrem, 0x80000000) < nh2;
 		}
 		else
 		{
@@ -1601,7 +1601,7 @@ class RsaMutableBigInteger
 				borrow = mulsubBorrow(rem.value, divisor, qhat, dlen, (limit - 1) + rem.offset);
 			}
 			
-			if((borrow + 0x80000000) > nh2)
+			if(addSignedInts(borrow, 0x80000000) > nh2)
 			{
 				if(needRemainder)
 				{
@@ -1625,9 +1625,14 @@ class RsaMutableBigInteger
 		return needRemainder ? rem : null;
 	}
 	
-	private boolean unsignedLongCompare(long one, long two)
+	private static boolean unsignedLongCompare(long one, long two)
 	{
 		return (one + Long.MIN_VALUE) > (two + Long.MIN_VALUE);
+	}
+	
+	private static int addSignedInts(int one, int two)
+	{
+		return one + two;
 	}
 	
 	private static long divWord(long n, int d)
@@ -1774,7 +1779,7 @@ class RsaMutableBigInteger
 		
 		while(a != b)
 		{
-			if((a + 0x80000000) > (b + 0x80000000))
+			if(addSignedInts(a, 0x80000000) > addSignedInts(b, 0x80000000))
 			{
 				a -= b;
 				a = si(a, integerNumberOfTrailingZeros(a));
