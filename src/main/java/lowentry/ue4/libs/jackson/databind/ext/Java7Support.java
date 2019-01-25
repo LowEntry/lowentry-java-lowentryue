@@ -25,8 +25,8 @@ public abstract class Java7Support
             impl = (Java7Support) ClassUtil.createInstance(cls, false);
         } catch (Throwable t) {
             // 24-Nov-2015, tatu: Should we log or not?
-            java.util.logging.Logger.getLogger(Java7Support.class.getName())
-                .warning("Unable to load JDK7 types (annotations, java.nio.file.Path): no Java7 support added");
+//            java.util.logging.Logger.getLogger(Java7Support.class.getName())
+//                .warning("Unable to load JDK7 types (annotations, java.nio.file.Path): no Java7 support added");
         }
         IMPL = impl;
     }
