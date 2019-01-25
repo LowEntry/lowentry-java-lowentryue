@@ -1,10 +1,10 @@
 package lowentry.ue4.libs.jackson.databind.jsonschema;
 
+import java.lang.reflect.Type;
+
 import lowentry.ue4.libs.jackson.databind.JsonMappingException;
 import lowentry.ue4.libs.jackson.databind.JsonNode;
 import lowentry.ue4.libs.jackson.databind.SerializerProvider;
-
-import java.lang.reflect.Type;
 
 /**
  * Marker interface for schema-aware serializers.

@@ -1,12 +1,14 @@
 package lowentry.ue4.libs.jackson.core.base;
 
-import java.io.*;
+import java.io.IOException;
+import java.io.InputStream;
+import java.math.BigDecimal;
 
 import lowentry.ue4.libs.jackson.core.*;
 import lowentry.ue4.libs.jackson.core.json.DupDetector;
 import lowentry.ue4.libs.jackson.core.json.JsonWriteContext;
+import lowentry.ue4.libs.jackson.core.json.PackageVersion;
 import lowentry.ue4.libs.jackson.core.util.DefaultPrettyPrinter;
-import lowentry.ue4.libs.jackson.core.util.VersionUtil;
 
 /**
  * This base class implements part of API that a JSON generator exposes
@@ -26,11 +28,31 @@ public abstract class GeneratorBase extends JsonGenerator
      * 
      * @since 2.5
      */
-    protected final static int DERIVED_FEATURES_MASK = Feature.WRITE_NUMBERS_AS_STRINGS.getMask()
+    protected final static int DERIVED_FEATURES_MASK =
+            Feature.WRITE_NUMBERS_AS_STRINGS.getMask()
             | Feature.ESCAPE_NON_ASCII.getMask()
             | Feature.STRICT_DUPLICATE_DETECTION.getMask()
             ;
 
+    // // // Constants for validation messages (since 2.6)
+
+    protected final static String WRITE_BINARY = "write a binary value";
+    protected final static String WRITE_BOOLEAN = "write a boolean value";
+    protected final static String WRITE_NULL = "write a null";
+    protected final static String WRITE_NUMBER = "write a number";
+    protected final static String WRITE_RAW = "write a raw (unencoded) value";
+    protected final static String WRITE_STRING = "write a string";
+
+    /**
+     * This value is the limit of scale allowed for serializing {@link BigDecimal}
+     * in "plain" (non-engineering) notation; intent is to prevent asymmetric
+     * attack whereupon simple eng-notation with big scale is used to generate
+     * huge "plain" serialization. See [core#315] for details.
+     * 
+     * @since 2.7.7
+     */
+    protected final static int MAX_BIG_DECIMAL_SCALE = 9999;
+    
     /*
     /**********************************************************
     /* Configuration
@@ -52,7 +74,7 @@ public abstract class GeneratorBase extends JsonGenerator
      * {@link lowentry.ue4.libs.jackson.core.JsonGenerator.Feature#WRITE_NUMBERS_AS_STRINGS}).
      */
     protected boolean _cfgNumbersAsStrings;
-    
+
     /*
     /**********************************************************
     /* State
@@ -100,10 +122,11 @@ public abstract class GeneratorBase extends JsonGenerator
     }
 
     /**
-     * Implemented with detection that tries to find "VERSION.txt" in same
-     * package as the implementation class.
+     * Implemented with standard version number detection algorithm, typically using
+     * a simple generated class, with information extracted from Maven project file
+     * during build.
      */
-    @Override public Version version() { return VersionUtil.versionFor(getClass()); }
+    @Override public Version version() { return PackageVersion.VERSION; }
 
     @Override
     public Object getCurrentValue() {
@@ -126,12 +149,13 @@ public abstract class GeneratorBase extends JsonGenerator
     @Override public int getFeatureMask() { return _features; }
 
     //public JsonGenerator configure(Feature f, boolean state) { }
-    
+
     @Override
     public JsonGenerator enable(Feature f) {
         final int mask = f.getMask();
         _features |= mask;
         if ((mask & DERIVED_FEATURES_MASK) != 0) {
+            // why not switch? Requires addition of a generated class, alas
             if (f == Feature.WRITE_NUMBERS_AS_STRINGS) {
                 _cfgNumbersAsStrings = true;
             } else if (f == Feature.ESCAPE_NON_ASCII) {
@@ -161,39 +185,68 @@ public abstract class GeneratorBase extends JsonGenerator
         return this;
     }
 
-    @Override public JsonGenerator setFeatureMask(int newMask) {
+    @Override
+    @Deprecated
+    public JsonGenerator setFeatureMask(int newMask) {
         int changed = newMask ^ _features;
         _features = newMask;
-        if ((changed & DERIVED_FEATURES_MASK) != 0) {
-            _cfgNumbersAsStrings = Feature.WRITE_NUMBERS_AS_STRINGS.enabledIn(newMask);
-            if (Feature.ESCAPE_NON_ASCII.enabledIn(changed)) {
-                if (Feature.ESCAPE_NON_ASCII.enabledIn(newMask)) {
-                    setHighestNonEscapedChar(127);
-                } else {
-                    setHighestNonEscapedChar(0);
-                }
-            }
-            if (Feature.STRICT_DUPLICATE_DETECTION.enabledIn(changed)) {
-                if (Feature.STRICT_DUPLICATE_DETECTION.enabledIn(newMask)) { // enabling
-                    if (_writeContext.getDupDetector() == null) { // but only if disabled currently
-                        _writeContext = _writeContext.withDupDetector(DupDetector.rootDetector(this));
-                    }
-                } else { // disabling
-                    _writeContext = _writeContext.withDupDetector(null);
-                }
-            }
+        if (changed != 0) {
+            _checkStdFeatureChanges(newMask, changed);
         }
         return this;
     }
-    
+
+    @Override // since 2.7
+    public JsonGenerator overrideStdFeatures(int values, int mask) {
+        int oldState = _features;
+        int newState = (oldState & ~mask) | (values & mask);
+        int changed = oldState ^ newState;
+        if (changed != 0) {
+            _features = newState;
+            _checkStdFeatureChanges(newState, changed);
+        }
+        return this;
+    }
+
+    /**
+     * Helper method called to verify changes to standard features.
+     *
+     * @param newFeatureFlags Bitflag of standard features after they were changed
+     * @param changedFeatures Bitflag of standard features for which setting
+     *    did change
+     *
+     * @since 2.7
+     */
+    protected void _checkStdFeatureChanges(int newFeatureFlags, int changedFeatures)
+    {
+        if ((changedFeatures & DERIVED_FEATURES_MASK) == 0) {
+            return;
+        }
+        _cfgNumbersAsStrings = Feature.WRITE_NUMBERS_AS_STRINGS.enabledIn(newFeatureFlags);
+        if (Feature.ESCAPE_NON_ASCII.enabledIn(changedFeatures)) {
+            if (Feature.ESCAPE_NON_ASCII.enabledIn(newFeatureFlags)) {
+                setHighestNonEscapedChar(127);
+            } else {
+                setHighestNonEscapedChar(0);
+            }
+        }
+        if (Feature.STRICT_DUPLICATE_DETECTION.enabledIn(changedFeatures)) {
+            if (Feature.STRICT_DUPLICATE_DETECTION.enabledIn(newFeatureFlags)) { // enabling
+                if (_writeContext.getDupDetector() == null) { // but only if disabled currently
+                    _writeContext = _writeContext.withDupDetector(DupDetector.rootDetector(this));
+                }
+            } else { // disabling
+                _writeContext = _writeContext.withDupDetector(null);
+            }
+        }
+    }
+
     @Override public JsonGenerator useDefaultPrettyPrinter() {
-        /* 28-Sep-2012, tatu: As per [Issue#84], should not override a
-         *  pretty printer if one already assigned.
-         */
+        // Should not override a pretty printer if one already assigned.
         if (getPrettyPrinter() != null) {
             return this;
         }
-        return setPrettyPrinter(new DefaultPrettyPrinter());
+        return setPrettyPrinter(_constructDefaultPrettyPrinter());
     }
     
     @Override public JsonGenerator setCodec(ObjectCodec oc) {
@@ -201,7 +254,7 @@ public abstract class GeneratorBase extends JsonGenerator
         return this;
     }
 
-    @Override public final ObjectCodec getCodec() { return _objectCodec; }
+    @Override public ObjectCodec getCodec() { return _objectCodec; }
 
     /*
     /**********************************************************
@@ -210,9 +263,11 @@ public abstract class GeneratorBase extends JsonGenerator
      */
 
     /**
-     * Note: co-variant return type.
+     * Note: type was co-variant until Jackson 2.7; reverted back to
+     * base type in 2.8 to allow for overriding by subtypes that use
+     * custom context type.
      */
-    @Override public final JsonWriteContext getOutputContext() { return _writeContext; }
+    @Override public JsonStreamContext getOutputContext() { return _writeContext; }
 
     /*
     /**********************************************************
@@ -225,6 +280,16 @@ public abstract class GeneratorBase extends JsonGenerator
     //public void writeStartObject() throws IOException
     //public void writeEndObject() throws IOException
 
+    @Override // since 2.8
+    public void writeStartObject(Object forValue) throws IOException
+    {
+        writeStartObject();
+        if ((_writeContext != null) && (forValue != null)) {
+            _writeContext.setCurrentValue(forValue);
+        }
+        setCurrentValue(forValue);
+    }
+
     /*
     /**********************************************************
     /* Public API, write methods, textual
@@ -234,10 +299,12 @@ public abstract class GeneratorBase extends JsonGenerator
     @Override public void writeFieldName(SerializableString name) throws IOException {
         writeFieldName(name.getValue());
     }
-    
+
     //public abstract void writeString(String text) throws IOException;
 
     //public abstract void writeString(char[] text, int offset, int len) throws IOException;
+
+    //public abstract void writeString(Reader reader, int len) throws IOException;
 
     //public abstract void writeRaw(String text) throws IOException,;
 
@@ -276,10 +343,10 @@ public abstract class GeneratorBase extends JsonGenerator
     }
 
     /*
-   /**********************************************************
-   /* Public API, write methods, primitive
-   /**********************************************************
-    */
+    /**********************************************************
+    /* Public API, write methods, primitive
+    /**********************************************************
+     */
 
     // Not implemented at this level, added as placeholders
 
@@ -362,6 +429,36 @@ public abstract class GeneratorBase extends JsonGenerator
      *   if value output is NOT legal in current generator output state.
      */
     protected abstract void _verifyValueWrite(String typeMsg) throws IOException;
+
+    /**
+     * Overridable factory method called to instantiate an appropriate {@link PrettyPrinter}
+     * for case of "just use the default one", when {@link #useDefaultPrettyPrinter()} is called.
+     *
+     * @since 2.6
+     */
+    protected PrettyPrinter _constructDefaultPrettyPrinter() {
+        return new DefaultPrettyPrinter();
+    }
+
+    /**
+     * Helper method used to serialize a {@link java.math.BigDecimal} as a String,
+     * for serialization, taking into account configuration settings
+     *
+     * @since 2.7.7
+     */
+    protected String _asString(BigDecimal value) throws IOException {
+        if (Feature.WRITE_BIGDECIMAL_AS_PLAIN.enabledIn(_features)) {
+            // 24-Aug-2016, tatu: [core#315] prevent possible DoS vector
+            int scale = value.scale();
+            if ((scale < -MAX_BIG_DECIMAL_SCALE) || (scale > MAX_BIG_DECIMAL_SCALE)) {
+                _reportError(String.format(
+"Attempt to write plain `java.math.BigDecimal` (see JsonGenerator.Feature.WRITE_BIGDECIMAL_AS_PLAIN) with illegal scale (%d): needs to be between [-%d, %d]",
+scale, MAX_BIG_DECIMAL_SCALE, MAX_BIG_DECIMAL_SCALE));
+            }
+            return value.toPlainString();
+        }
+        return value.toString();
+    }
 
     /*
     /**********************************************************

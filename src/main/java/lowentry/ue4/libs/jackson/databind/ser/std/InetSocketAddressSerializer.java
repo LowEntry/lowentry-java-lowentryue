@@ -1,14 +1,13 @@
 package lowentry.ue4.libs.jackson.databind.ser.std;
 
-import lowentry.ue4.libs.jackson.core.JsonGenerationException;
+import java.io.IOException;
+import java.net.*;
+
 import lowentry.ue4.libs.jackson.core.JsonGenerator;
+import lowentry.ue4.libs.jackson.core.JsonToken;
+import lowentry.ue4.libs.jackson.core.type.WritableTypeId;
 import lowentry.ue4.libs.jackson.databind.SerializerProvider;
 import lowentry.ue4.libs.jackson.databind.jsontype.TypeSerializer;
-
-import java.io.IOException;
-import java.net.Inet6Address;
-import java.net.InetAddress;
-import java.net.InetSocketAddress;
 
 /**
  * Simple serializer for {@link InetSocketAddress}.
@@ -40,11 +39,13 @@ public class InetSocketAddressSerializer
     }
 
     @Override
-    public void serializeWithType(InetSocketAddress value, JsonGenerator jgen, SerializerProvider provider, TypeSerializer typeSer) throws IOException, JsonGenerationException
+    public void serializeWithType(InetSocketAddress value, JsonGenerator g,
+            SerializerProvider provider, TypeSerializer typeSer) throws IOException
     {
         // Better ensure we don't use specific sub-classes...
-        typeSer.writeTypePrefixForScalar(value, jgen, InetSocketAddress.class);
-        serialize(value, jgen, provider);
-        typeSer.writeTypeSuffixForScalar(value, jgen);
+        WritableTypeId typeIdDef = typeSer.writeTypePrefix(g,
+                typeSer.typeId(value, InetSocketAddress.class, JsonToken.VALUE_STRING));
+        serialize(value, g, provider);
+        typeSer.writeTypeSuffix(g, typeIdDef);
     }
 }

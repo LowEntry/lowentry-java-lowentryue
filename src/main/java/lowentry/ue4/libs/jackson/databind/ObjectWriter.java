@@ -1,44 +1,25 @@
 package lowentry.ue4.libs.jackson.databind;
 
-import java.io.Closeable;
-import java.io.File;
-import java.io.IOException;
-import java.io.OutputStream;
-import java.io.Writer;
-import java.text.DateFormat;
+import java.io.*;
+import java.text.*;
 import java.util.Locale;
 import java.util.Map;
 import java.util.TimeZone;
 import java.util.concurrent.atomic.AtomicReference;
 
-import lowentry.ue4.libs.jackson.core.Base64Variant;
-import lowentry.ue4.libs.jackson.core.FormatSchema;
-import lowentry.ue4.libs.jackson.core.JsonEncoding;
-import lowentry.ue4.libs.jackson.core.JsonFactory;
-import lowentry.ue4.libs.jackson.core.JsonGenerationException;
-import lowentry.ue4.libs.jackson.core.JsonGenerator;
-import lowentry.ue4.libs.jackson.core.JsonParser;
-import lowentry.ue4.libs.jackson.core.JsonProcessingException;
-import lowentry.ue4.libs.jackson.core.PrettyPrinter;
-import lowentry.ue4.libs.jackson.core.SerializableString;
-import lowentry.ue4.libs.jackson.core.Version;
-import lowentry.ue4.libs.jackson.core.Versioned;
+import lowentry.ue4.libs.jackson.core.*;
 import lowentry.ue4.libs.jackson.core.io.CharacterEscapes;
 import lowentry.ue4.libs.jackson.core.io.SegmentedStringWriter;
 import lowentry.ue4.libs.jackson.core.io.SerializedString;
 import lowentry.ue4.libs.jackson.core.type.TypeReference;
-import lowentry.ue4.libs.jackson.core.util.ByteArrayBuilder;
-import lowentry.ue4.libs.jackson.core.util.DefaultPrettyPrinter;
-import lowentry.ue4.libs.jackson.core.util.Instantiatable;
-import lowentry.ue4.libs.jackson.core.util.MinimalPrettyPrinter;
+import lowentry.ue4.libs.jackson.core.util.*;
 import lowentry.ue4.libs.jackson.databind.cfg.ContextAttributes;
 import lowentry.ue4.libs.jackson.databind.jsonFormatVisitors.JsonFormatVisitorWrapper;
 import lowentry.ue4.libs.jackson.databind.jsontype.TypeSerializer;
-import lowentry.ue4.libs.jackson.databind.ser.DefaultSerializerProvider;
-import lowentry.ue4.libs.jackson.databind.ser.FilterProvider;
-import lowentry.ue4.libs.jackson.databind.ser.SerializerFactory;
+import lowentry.ue4.libs.jackson.databind.ser.*;
 import lowentry.ue4.libs.jackson.databind.ser.impl.TypeWrappedSerializer;
 import lowentry.ue4.libs.jackson.databind.type.TypeFactory;
+import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
 
 /**
  * Builder object that can be used for per-serialization configuration of
@@ -59,7 +40,7 @@ public class ObjectWriter
      * easiest to do by a token value.
      */
     protected final static PrettyPrinter NULL_PRETTY_PRINTER = new MinimalPrettyPrinter();
-    
+
     /*
     /**********************************************************
     /* Immutable configuration from ObjectMapper
@@ -70,7 +51,7 @@ public class ObjectWriter
      * General serialization configuration settings
      */
     protected final SerializationConfig _config;
-   
+
     protected final DefaultSerializerProvider _serializerProvider;
 
     protected final SerializerFactory _serializerFactory;
@@ -95,8 +76,8 @@ public class ObjectWriter
     protected final GeneratorSettings _generatorSettings;
 
     /**
-     * We may pre-fetch serializer if {@link Prefetch#rootType}
-     * is known, and if so, reuse it afterwards.
+     * We may pre-fetch serializer if root type
+     * is known (has been explicitly declared), and if so, reuse it afterwards.
      * This allows avoiding further serializer lookups and increases
      * performance a bit on cases where readers are reused.
      *
@@ -124,11 +105,11 @@ public class ObjectWriter
                 : new GeneratorSettings(pp, null, null, null);
 
         // 29-Apr-2014, tatu: There is no "untyped serializer", so:
-        if ((rootType == null) || rootType.hasRawClass(Object.class)) {
+        if (rootType == null || rootType.hasRawClass(Object.class)) {
             _prefetch = Prefetch.empty;
         } else {
             rootType = rootType.withStaticTyping();
-            _prefetch = _prefetchRootSerializer(config, rootType);
+            _prefetch = Prefetch.empty.forRootType(this, rootType);
         }
     }
 
@@ -142,8 +123,8 @@ public class ObjectWriter
         _serializerFactory = mapper._serializerFactory;
         _generatorFactory = mapper._jsonFactory;
 
-        _prefetch = Prefetch.empty;
         _generatorSettings = GeneratorSettings.empty;
+        _prefetch = Prefetch.empty;
     }
 
     /**
@@ -158,9 +139,9 @@ public class ObjectWriter
         _serializerFactory = mapper._serializerFactory;
         _generatorFactory = mapper._jsonFactory;
 
-        _prefetch = Prefetch.empty;
         _generatorSettings = (s == null) ? GeneratorSettings.empty
                 : new GeneratorSettings(null, s, null, null);
+        _prefetch = Prefetch.empty;
     }
     
     /**
@@ -189,6 +170,7 @@ public class ObjectWriter
         _serializerProvider = base._serializerProvider;
         _serializerFactory = base._serializerFactory;
         _generatorFactory = base._generatorFactory;
+
         _generatorSettings = base._generatorSettings;
         _prefetch = base._prefetch;
     }
@@ -204,7 +186,8 @@ public class ObjectWriter
 
         _serializerProvider = base._serializerProvider;
         _serializerFactory = base._serializerFactory;
-        _generatorFactory = base._generatorFactory;
+        _generatorFactory = f;
+
         _generatorSettings = base._generatorSettings;
         _prefetch = base._prefetch;
     }
@@ -241,6 +224,9 @@ public class ObjectWriter
      * @since 2.5
      */
     protected ObjectWriter _new(ObjectWriter base, SerializationConfig config) {
+        if (config == _config) {
+            return this;
+        }
         return new ObjectWriter(base, config);
     }
 
@@ -252,11 +238,15 @@ public class ObjectWriter
      * @since 2.5
      */
     protected ObjectWriter _new(GeneratorSettings genSettings, Prefetch prefetch) {
+        if ((_generatorSettings == genSettings) && (_prefetch == prefetch)) {
+            return this;
+        }
         return new ObjectWriter(this, _config, genSettings, prefetch);
     }
 
     /**
-     * Overridable factory method.
+     * Overridable factory method called by {@link #writeValues(OutputStream)}
+     * method (and its various overrides), and initializes it as necessary.
      * 
      * @since 2.5
      */
@@ -265,8 +255,9 @@ public class ObjectWriter
             JsonGenerator gen, boolean managedInput)
         throws IOException
     {
-        return new SequenceWriter(_serializerProvider(_config),
-                _configureGenerator(gen), managedInput, _prefetch)
+        _configureGenerator(gen);
+        return new SequenceWriter(_serializerProvider(),
+                gen, managedInput, _prefetch)
             .init(wrapInArray);
     }
 
@@ -281,8 +272,7 @@ public class ObjectWriter
      * with specified feature enabled.
      */
     public ObjectWriter with(SerializationFeature feature)  {
-        SerializationConfig newConfig = _config.with(feature);
-        return (newConfig == _config) ? this : _new(this, newConfig);
+        return _new(this,  _config.with(feature));
     }
 
     /**
@@ -290,8 +280,7 @@ public class ObjectWriter
      * with specified features enabled.
      */
     public ObjectWriter with(SerializationFeature first, SerializationFeature... other) {
-        SerializationConfig newConfig = _config.with(first, other);
-        return (newConfig == _config) ? this : _new(this, newConfig);
+        return _new(this, _config.with(first, other));
     }    
 
     /**
@@ -299,8 +288,7 @@ public class ObjectWriter
      * with specified features enabled.
      */
     public ObjectWriter withFeatures(SerializationFeature... features) {
-        SerializationConfig newConfig = _config.withFeatures(features);
-        return (newConfig == _config) ? this : _new(this, newConfig);
+        return _new(this, _config.withFeatures(features));
     }    
     
     /**
@@ -308,8 +296,7 @@ public class ObjectWriter
      * with specified feature enabled.
      */
     public ObjectWriter without(SerializationFeature feature) {
-        SerializationConfig newConfig = _config.without(feature);
-        return (newConfig == _config) ? this : _new(this, newConfig);
+        return _new(this, _config.without(feature));
     }    
 
     /**
@@ -317,8 +304,7 @@ public class ObjectWriter
      * with specified features enabled.
      */
     public ObjectWriter without(SerializationFeature first, SerializationFeature... other) {
-        SerializationConfig newConfig = _config.without(first, other);
-        return (newConfig == _config) ? this : _new(this, newConfig);
+        return _new(this, _config.without(first, other));
     }    
 
     /**
@@ -326,13 +312,12 @@ public class ObjectWriter
      * with specified features enabled.
      */
     public ObjectWriter withoutFeatures(SerializationFeature... features) {
-        SerializationConfig newConfig = _config.withoutFeatures(features);
-        return (newConfig == _config) ? this : _new(this, newConfig);
+        return _new(this, _config.withoutFeatures(features));
     }
 
     /*
     /**********************************************************
-    /* Life-cycle, fluent factories for JsonGenerator.Feature
+    /* Life-cycle, fluent factories for JsonGenerator.Feature (2.5)
     /**********************************************************
      */
 
@@ -340,118 +325,69 @@ public class ObjectWriter
      * @since 2.5
      */
     public ObjectWriter with(JsonGenerator.Feature feature)  {
-        SerializationConfig newConfig = _config.with(feature);
-        return (newConfig == _config) ? this : _new(this, newConfig);
+        return _new(this, _config.with(feature));
     }
 
     /**
      * @since 2.5
      */
     public ObjectWriter withFeatures(JsonGenerator.Feature... features) {
-        SerializationConfig newConfig = _config.withFeatures(features);
-        return (newConfig == _config) ? this : _new(this, newConfig);
+        return _new(this, _config.withFeatures(features));
     }
 
     /**
      * @since 2.5
      */
     public ObjectWriter without(JsonGenerator.Feature feature) {
-        SerializationConfig newConfig = _config.without(feature);
-        return (newConfig == _config) ? this : _new(this, newConfig);
+        return _new(this, _config.without(feature));
     }
 
     /**
      * @since 2.5
      */
     public ObjectWriter withoutFeatures(JsonGenerator.Feature... features) {
-        SerializationConfig newConfig = _config.withoutFeatures(features);
-        return (newConfig == _config) ? this : _new(this, newConfig);
+        return _new(this, _config.withoutFeatures(features));
     }
 
     /*
     /**********************************************************
-    /* Life-cycle, fluent factories, other
+    /* Life-cycle, fluent factories for FormatFeature (2.7)
     /**********************************************************
      */
 
     /**
-     * Fluent factory method that will construct a new writer instance that will
-     * use specified date format for serializing dates; or if null passed, one
-     * that will serialize dates as numeric timestamps.
-     *<p>
-     * Note that the method does NOT change state of this reader, but
-     * rather construct and returns a newly configured instance.
+     * @since 2.7
      */
-    public ObjectWriter with(DateFormat df) {
-        SerializationConfig newConfig = _config.with(df);
-        return (newConfig == _config) ? this : _new(this, newConfig);
+    public ObjectWriter with(FormatFeature feature)  {
+        return _new(this, _config.with(feature));
     }
 
     /**
-     * Method that will construct a new instance that will use the default
-     * pretty printer for serialization.
+     * @since 2.7
      */
-    public ObjectWriter withDefaultPrettyPrinter() {
-        return with(new DefaultPrettyPrinter());
+    public ObjectWriter withFeatures(FormatFeature... features) {
+        return _new(this, _config.withFeatures(features));
     }
 
     /**
-     * Method that will construct a new instance that uses specified
-     * provider for resolving filter instances by id.
+     * @since 2.7
      */
-    public ObjectWriter with(FilterProvider filterProvider) {
-        return (filterProvider == _config.getFilterProvider()) ? this
-                 : _new(this, _config.withFilters(filterProvider));
+    public ObjectWriter without(FormatFeature feature) {
+        return _new(this, _config.without(feature));
     }
 
     /**
-     * Method that will construct a new instance that will use specified pretty
-     * printer (or, if null, will not do any pretty-printing)
+     * @since 2.7
      */
-    public ObjectWriter with(PrettyPrinter pp) {
-        GeneratorSettings genSet = _generatorSettings.with(pp);
-        if (genSet == _generatorSettings) {
-            return this;
-        }
-        return _new(genSet, _prefetch);
+    public ObjectWriter withoutFeatures(FormatFeature... features) {
+        return _new(this, _config.withoutFeatures(features));
     }
 
-    /**
-     * Method for constructing a new instance with configuration that
-     * specifies what root name to use for "root element wrapping".
-     * See {@link SerializationConfig#withRootName(String)} for details.
-     *<p>
-     * Note that method does NOT change state of this reader, but
-     * rather construct and returns a newly configured instance.
+    /*
+    /**********************************************************
+    /* Life-cycle, fluent factories, type-related
+    /**********************************************************
      */
-    public ObjectWriter withRootName(String rootName) {
-        SerializationConfig newConfig = _config.withRootName(rootName);
-        return (newConfig == _config) ? this :  _new(this, newConfig);
-    }
-
-    /**
-     * Method that will construct a new instance that uses specific format schema
-     * for serialization.
-     *<p>
-     * Note that method does NOT change state of this reader, but
-     * rather construct and returns a newly configured instance.
-     */
-    public ObjectWriter with(FormatSchema schema) {
-        GeneratorSettings genSet = _generatorSettings.with(schema);
-        if (genSet == _generatorSettings) {
-            return this;
-        }
-        _verifySchemaType(schema);
-        return _new(genSet, _prefetch);
-    }
-
-    /**
-     * @deprecated Since 2.5 use {@link #with(FormatSchema)} instead
-     */
-    @Deprecated
-    public ObjectWriter withSchema(FormatSchema schema) {
-        return with(schema);
-    }
 
     /**
      * Method that will construct a new instance that uses specific type
@@ -463,18 +399,9 @@ public class ObjectWriter
      * 
      * @since 2.5
      */
-    public ObjectWriter forType(JavaType rootType)
-    {
-        Prefetch pf;
-        if ((rootType == null) || rootType.hasRawClass(Object.class)) {
-            pf = Prefetch.empty;
-        } else {
-            // 15-Mar-2013, tatu: Important! Indicate that static typing is needed:
-            rootType = rootType.withStaticTyping();
-            pf = _prefetchRootSerializer(_config, rootType);
-        }
-        return (pf == _prefetch) ? this : _new(_generatorSettings, pf);
-    }    
+    public ObjectWriter forType(JavaType rootType) {
+        return _new(_generatorSettings, _prefetch.forRootType(this, rootType));
+    }
 
     /**
      * Method that will construct a new instance that uses specific type
@@ -490,6 +417,13 @@ public class ObjectWriter
         return forType(_config.constructType(rootType));
     }
 
+    /**
+     * Method that will construct a new instance that uses specific type
+     * as the root type for serialization, instead of runtime dynamic
+     * type of the root object itself.
+     * 
+     * @since 2.5
+     */
     public ObjectWriter forType(TypeReference<?> rootType) {
         return forType(_config.getTypeFactory().constructType(rootType.getType()));
     }
@@ -518,6 +452,107 @@ public class ObjectWriter
         return forType(rootType);
     }
 
+    /*
+    /**********************************************************
+    /* Life-cycle, fluent factories, other
+    /**********************************************************
+     */
+    
+    /**
+     * Fluent factory method that will construct a new writer instance that will
+     * use specified date format for serializing dates; or if null passed, one
+     * that will serialize dates as numeric timestamps.
+     *<p>
+     * Note that the method does NOT change state of this reader, but
+     * rather construct and returns a newly configured instance.
+     */
+    public ObjectWriter with(DateFormat df) {
+        return _new(this, _config.with(df));
+    }
+
+    /**
+     * Method that will construct a new instance that will use the default
+     * pretty printer for serialization.
+     */
+    public ObjectWriter withDefaultPrettyPrinter() {
+        return with(_config.getDefaultPrettyPrinter());
+    }
+
+    /**
+     * Method that will construct a new instance that uses specified
+     * provider for resolving filter instances by id.
+     */
+    public ObjectWriter with(FilterProvider filterProvider) {
+        if (filterProvider == _config.getFilterProvider()) {
+            return this;
+        }
+        return _new(this, _config.withFilters(filterProvider));
+    }
+
+    /**
+     * Method that will construct a new instance that will use specified pretty
+     * printer (or, if null, will not do any pretty-printing)
+     */
+    public ObjectWriter with(PrettyPrinter pp) {
+        return _new(_generatorSettings.with(pp), _prefetch);
+    }
+
+    /**
+     * Method for constructing a new instance with configuration that
+     * specifies what root name to use for "root element wrapping".
+     * See {@link SerializationConfig#withRootName(String)} for details.
+     *<p>
+     * Note that method does NOT change state of this reader, but
+     * rather construct and returns a newly configured instance.
+     * 
+     * @param rootName Root name to use, if non-empty; `null` for "use defaults",
+     *    and empty String ("") for "do NOT add root wrapper"
+     */
+    public ObjectWriter withRootName(String rootName) {
+        return _new(this, _config.withRootName(rootName));
+    }
+
+    /**
+     * @since 2.6
+     */
+    public ObjectWriter withRootName(PropertyName rootName) {
+        return _new(this, _config.withRootName(rootName));
+    }
+
+    /**
+     * Convenience method that is same as calling:
+     *<code>
+     *   withRootName("")
+     *</code>
+     * which will forcibly prevent use of root name wrapping when writing
+     * values with this {@link ObjectWriter}.
+     * 
+     * @since 2.6
+     */
+    public ObjectWriter withoutRootName() {
+        return _new(this, _config.withRootName(PropertyName.NO_NAME));
+    }
+    
+    /**
+     * Method that will construct a new instance that uses specific format schema
+     * for serialization.
+     *<p>
+     * Note that method does NOT change state of this reader, but
+     * rather construct and returns a newly configured instance.
+     */
+    public ObjectWriter with(FormatSchema schema) {
+        _verifySchemaType(schema);
+        return _new(_generatorSettings.with(schema), _prefetch);
+    }
+
+    /**
+     * @deprecated Since 2.5 use {@link #with(FormatSchema)} instead
+     */
+    @Deprecated
+    public ObjectWriter withSchema(FormatSchema schema) {
+        return with(schema);
+    }
+
     /**
      * Method that will construct a new instance that uses specified
      * serialization view for serialization (with null basically disables
@@ -527,18 +562,15 @@ public class ObjectWriter
      * rather construct and returns a newly configured instance.
      */
     public ObjectWriter withView(Class<?> view) {
-        SerializationConfig newConfig = _config.withView(view);
-        return (newConfig == _config) ? this :  _new(this, newConfig);
+        return _new(this, _config.withView(view));
     }    
 
     public ObjectWriter with(Locale l) {
-        SerializationConfig newConfig = _config.with(l);
-        return (newConfig == _config) ? this :  _new(this, newConfig);
+        return _new(this, _config.with(l));
     }
 
     public ObjectWriter with(TimeZone tz) {
-        SerializationConfig newConfig = _config.with(tz);
-        return (newConfig == _config) ? this :  _new(this, newConfig);
+        return _new(this, _config.with(tz));
     }
 
     /**
@@ -548,19 +580,14 @@ public class ObjectWriter
      * @since 2.1
      */
     public ObjectWriter with(Base64Variant b64variant) {
-        SerializationConfig newConfig = _config.with(b64variant);
-        return (newConfig == _config) ? this :  _new(this, newConfig);
+        return _new(this, _config.with(b64variant));
     }
 
     /**
      * @since 2.3
      */
     public ObjectWriter with(CharacterEscapes escapes) {
-        GeneratorSettings genSet = _generatorSettings.with(escapes);
-        if (genSet == _generatorSettings) {
-            return this;
-        }
-        return _new(genSet, _prefetch);
+        return _new(_generatorSettings.with(escapes), _prefetch);
     }
 
     /**
@@ -574,54 +601,45 @@ public class ObjectWriter
      * @since 2.3
      */
     public ObjectWriter with(ContextAttributes attrs) {
-        SerializationConfig newConfig = _config.with(attrs);
-        return (newConfig == _config) ? this :  _new(this, newConfig);
+        return _new(this, _config.with(attrs));
     }
 
     /**
+     * Mutant factory method that allows construction of a new writer instance
+     * that uses specified set of default attribute values.
+     *
      * @since 2.3
      */
-    public ObjectWriter withAttributes(Map<Object,Object> attrs) {
-        SerializationConfig newConfig = _config.withAttributes(attrs);
-        return (newConfig == _config) ? this :  _new(this, newConfig);
+    public ObjectWriter withAttributes(Map<?,?> attrs) {
+        return _new(this, _config.withAttributes(attrs));
     }
 
     /**
      * @since 2.3
      */
     public ObjectWriter withAttribute(Object key, Object value) {
-        SerializationConfig newConfig = _config.withAttribute(key, value);
-        return (newConfig == _config) ? this :  _new(this, newConfig);
+        return _new(this, _config.withAttribute(key, value));
     }
 
     /**
      * @since 2.3
      */
     public ObjectWriter withoutAttribute(Object key) {
-        SerializationConfig newConfig = _config.withoutAttribute(key);
-        return (newConfig == _config) ? this :  _new(this, newConfig);
+        return _new(this, _config.withoutAttribute(key));
     }
 
     /**
      * @since 2.5
      */
     public ObjectWriter withRootValueSeparator(String sep) {
-        GeneratorSettings genSet = _generatorSettings.withRootValueSeparator(sep);
-        if (genSet == _generatorSettings) {
-            return this;
-        }
-        return _new(genSet, _prefetch);
+        return _new(_generatorSettings.withRootValueSeparator(sep), _prefetch);
     }
 
     /**
      * @since 2.5
      */
     public ObjectWriter withRootValueSeparator(SerializableString sep) {
-        GeneratorSettings genSet = _generatorSettings.withRootValueSeparator(sep);
-        if (genSet == _generatorSettings) {
-            return this;
-        }
-        return _new(genSet, _prefetch);
+        return _new(_generatorSettings.withRootValueSeparator(sep), _prefetch);
     }
 
     /*
@@ -664,7 +682,8 @@ public class ObjectWriter
      * @since 2.5
      */
     public SequenceWriter writeValues(JsonGenerator gen) throws IOException {
-        return _newSequenceWriter(false, _configureGenerator(gen), false);
+        _configureGenerator(gen);
+        return _newSequenceWriter(false, gen, false);
     }
 
     /**
@@ -701,6 +720,14 @@ public class ObjectWriter
     public SequenceWriter writeValues(OutputStream out) throws IOException {
         return _newSequenceWriter(false,
                 _generatorFactory.createGenerator(out, JsonEncoding.UTF8), true);
+    }
+
+    /**
+     * @since 2.8
+     */
+    public SequenceWriter writeValues(DataOutput out) throws IOException {
+        return _newSequenceWriter(false,
+                _generatorFactory.createGenerator(out), true);
     }
 
     /**
@@ -782,6 +809,13 @@ public class ObjectWriter
                 _generatorFactory.createGenerator(out, JsonEncoding.UTF8), true);
     }
 
+    /**
+     * @since 2.8
+     */
+    public SequenceWriter writeValuesAsArray(DataOutput out) throws IOException {
+        return _newSequenceWriter(true, _generatorFactory.createGenerator(out), true);
+    }
+
     /*
     /**********************************************************
     /* Simple accessors
@@ -796,23 +830,26 @@ public class ObjectWriter
         return _config.isEnabled(f);
     }
 
+    /**
+     * @since 2.9
+     */
+    @Deprecated
     public boolean isEnabled(JsonParser.Feature f) {
         return _generatorFactory.isEnabled(f);
     }
 
     /**
+     * @since 2.9
+     */
+    public boolean isEnabled(JsonGenerator.Feature f) {
+        return _generatorFactory.isEnabled(f);
+    }
+    
+    /**
      * @since 2.2
      */
     public SerializationConfig getConfig() {
         return _config;
-    }
-
-    /**
-     * @deprecated Since 2.2, use {@link #getFactory} instead.
-     */
-    @Deprecated
-    public JsonFactory getJsonFactory() {
-        return _generatorFactory;
     }
 
     /**
@@ -855,28 +892,31 @@ public class ObjectWriter
      * Method that can be used to serialize any Java value as
      * JSON output, using provided {@link JsonGenerator}.
      */
-    public void writeValue(JsonGenerator gen, Object value)
-        throws IOException, JsonGenerationException, JsonMappingException
+    public void writeValue(JsonGenerator gen, Object value) throws IOException
     {
         _configureGenerator(gen);
         if (_config.isEnabled(SerializationFeature.CLOSE_CLOSEABLE)
                 && (value instanceof Closeable)) {
-            _writeCloseableValue(gen, value, _config);
-        } else {
-            if (_prefetch.valueSerializer != null) {
-                _serializerProvider(_config).serializeValue(gen, value, _prefetch.rootType,
-                        _prefetch.valueSerializer);
-            } else if (_prefetch.typeSerializer != null) {
-                _serializerProvider(_config).serializePolymorphic(gen, value, _prefetch.typeSerializer);
-            } else {
-                _serializerProvider(_config).serializeValue(gen, value);
+
+            Closeable toClose = (Closeable) value;
+            try {
+                _prefetch.serialize(gen, value, _serializerProvider());
+                if (_config.isEnabled(SerializationFeature.FLUSH_AFTER_WRITE_VALUE)) {
+                    gen.flush();
+                }
+            } catch (Exception e) {
+                ClassUtil.closeOnFailAndThrowAsIOE(null, toClose, e);
+                return;
             }
+            toClose.close();
+        } else {
+            _prefetch.serialize(gen, value, _serializerProvider());
             if (_config.isEnabled(SerializationFeature.FLUSH_AFTER_WRITE_VALUE)) {
                 gen.flush();
             }
         }
     }
-    
+
     /*
     /**********************************************************
     /* Serialization methods, others
@@ -927,6 +967,15 @@ public class ObjectWriter
     }
 
     /**
+     * @since 2.8
+     */
+    public void writeValue(DataOutput out, Object value)
+        throws IOException
+    {
+        _configAndWriteValue(_generatorFactory.createGenerator(out), value);
+    }
+
+    /**
      * Method that can be used to serialize any Java value as
      * a String. Functionally equivalent to calling
      * {@link #writeValue(Writer,Object)} with {@link java.io.StringWriter}
@@ -934,6 +983,7 @@ public class ObjectWriter
      *<p>
      * Note: prior to version 2.1, throws clause included {@link IOException}; 2.1 removed it.
      */
+    @SuppressWarnings("resource")
     public String writeValueAsString(Object value)
         throws JsonProcessingException
     {        
@@ -941,14 +991,14 @@ public class ObjectWriter
         SegmentedStringWriter sw = new SegmentedStringWriter(_generatorFactory._getBufferRecycler());
         try {
             _configAndWriteValue(_generatorFactory.createGenerator(sw), value);
-        } catch (JsonProcessingException e) { // to support [JACKSON-758]
+        } catch (JsonProcessingException e) {
             throw e;
         } catch (IOException e) { // shouldn't really happen, but is declared as possibility so:
             throw JsonMappingException.fromUnexpectedIOE(e);
         }
         return sw.getAndClear();
     }
-    
+
     /**
      * Method that can be used to serialize any Java value as
      * a byte array. Functionally equivalent to calling
@@ -958,6 +1008,7 @@ public class ObjectWriter
      *<p>
      * Note: prior to version 2.1, throws clause included {@link IOException}; 2.1 removed it.
      */
+    @SuppressWarnings("resource")
     public byte[] writeValueAsBytes(Object value)
         throws JsonProcessingException
     {
@@ -992,17 +1043,23 @@ public class ObjectWriter
      * 
      * @since 2.2
      */
-    public void acceptJsonFormatVisitor(JavaType type, JsonFormatVisitorWrapper visitor)
-        throws JsonMappingException
+    public void acceptJsonFormatVisitor(JavaType type, JsonFormatVisitorWrapper visitor) throws JsonMappingException
     {
         if (type == null) {
             throw new IllegalArgumentException("type must be provided");
         }
-        _serializerProvider(_config).acceptJsonFormatVisitor(type, visitor);
+        _serializerProvider().acceptJsonFormatVisitor(type, visitor);
     }
-    
+
+    /**
+     * Since 2.6
+     */
+    public void acceptJsonFormatVisitor(Class<?> rawType, JsonFormatVisitorWrapper visitor) throws JsonMappingException {
+        acceptJsonFormatVisitor(_config.constructType(rawType), visitor);
+    }
+
     public boolean canSerialize(Class<?> type) {
-        return _serializerProvider(_config).hasSerializerFor(type, null);
+        return _serializerProvider().hasSerializerFor(type, null);
     }
 
     /**
@@ -1012,7 +1069,7 @@ public class ObjectWriter
      * @since 2.3
      */
     public boolean canSerialize(Class<?> type, AtomicReference<Throwable> cause) {
-        return _serializerProvider(_config).hasSerializerFor(type, cause);
+        return _serializerProvider().hasSerializerFor(type, cause);
     }
 
     /*
@@ -1025,8 +1082,8 @@ public class ObjectWriter
      * Overridable helper method used for constructing
      * {@link SerializerProvider} to use for serialization.
      */
-    protected DefaultSerializerProvider _serializerProvider(SerializationConfig config) {
-        return _serializerProvider.createInstance(config, _serializerFactory);
+    protected DefaultSerializerProvider _serializerProvider() {
+        return _serializerProvider.createInstance(_config, _serializerFactory);
     }
 
     /*
@@ -1042,7 +1099,7 @@ public class ObjectWriter
     {
         if (schema != null) {
             if (!_generatorFactory.canUseSchema(schema)) {
-                    throw new IllegalArgumentException("Can not use FormatSchema of type "+schema.getClass().getName()
+                    throw new IllegalArgumentException("Cannot use FormatSchema of type "+schema.getClass().getName()
                             +" for format "+_generatorFactory.getFormatName());
             }
         }
@@ -1055,154 +1112,37 @@ public class ObjectWriter
     protected final void _configAndWriteValue(JsonGenerator gen, Object value) throws IOException
     {
         _configureGenerator(gen);
-        // [JACKSON-282]: consider Closeable
         if (_config.isEnabled(SerializationFeature.CLOSE_CLOSEABLE) && (value instanceof Closeable)) {
-            _writeCloseable(gen, value, _config);
+            _writeCloseable(gen, value);
             return;
         }
-        boolean closed = false;
         try {
-            if (_prefetch.valueSerializer != null) {
-                _serializerProvider(_config).serializeValue(gen, value, _prefetch.rootType,
-                        _prefetch.valueSerializer);
-            } else if (_prefetch.typeSerializer != null) {
-                _serializerProvider(_config).serializePolymorphic(gen, value, _prefetch.typeSerializer);
-            } else {
-                _serializerProvider(_config).serializeValue(gen, value);
-            }
-            closed = true;
-            gen.close();
-        } finally {
-            /* won't try to close twice; also, must catch exception (so it 
-             * will not mask exception that is pending)
-             */
-            if (!closed) {
-                /* 04-Mar-2014, tatu: But! Let's try to prevent auto-closing of
-                 *    structures, which typically causes more damage.
-                 */
-                gen.disable(JsonGenerator.Feature.AUTO_CLOSE_JSON_CONTENT);
-                try {
-                    gen.close();
-                } catch (IOException ioe) { }
-            }
+            _prefetch.serialize(gen, value, _serializerProvider());
+        } catch (Exception e) {
+            ClassUtil.closeOnFailAndThrowAsIOE(gen, e);
+            return;
         }
+        gen.close();
     }
 
     /**
      * Helper method used when value to serialize is {@link Closeable} and its <code>close()</code>
      * method is to be called right after serialization has been called
      */
-    private final void _writeCloseable(JsonGenerator gen, Object value, SerializationConfig cfg)
+    private final void _writeCloseable(JsonGenerator gen, Object value)
         throws IOException
     {
         Closeable toClose = (Closeable) value;
         try {
-            if (_prefetch.valueSerializer != null) {
-                _serializerProvider(cfg).serializeValue(gen, value, _prefetch.rootType,
-                        _prefetch.valueSerializer);
-            } else if (_prefetch.typeSerializer != null) {
-                _serializerProvider(cfg).serializePolymorphic(gen, value, _prefetch.typeSerializer);
-            } else {
-                _serializerProvider(cfg).serializeValue(gen, value);
-            }
-            JsonGenerator tmpGen = gen;
-            gen = null;
-            tmpGen.close();
+            _prefetch.serialize(gen, value, _serializerProvider());
             Closeable tmpToClose = toClose;
             toClose = null;
             tmpToClose.close();
-        } finally {
-            /* Need to close both generator and value, as long as they haven't yet
-             * been closed
-             */
-            if (gen != null) {
-                /* 04-Mar-2014, tatu: But! Let's try to prevent auto-closing of
-                 *    structures, which typically causes more damage.
-                 */
-                gen.disable(JsonGenerator.Feature.AUTO_CLOSE_JSON_CONTENT);
-                try {
-                    gen.close();
-                } catch (IOException ioe) { }
-            }
-            if (toClose != null) {
-                try {
-                    toClose.close();
-                } catch (IOException ioe) { }
-            }
+        } catch (Exception e) {
+            ClassUtil.closeOnFailAndThrowAsIOE(gen, toClose, e);
+            return;
         }
-    }
-    
-    /**
-     * Helper method used when value to serialize is {@link Closeable} and its <code>close()</code>
-     * method is to be called right after serialization has been called
-     */
-    private final void _writeCloseableValue(JsonGenerator gen, Object value, SerializationConfig cfg)
-        throws IOException
-    {
-        Closeable toClose = (Closeable) value;
-        try {
-            if (_prefetch.valueSerializer != null) {
-                _serializerProvider(cfg).serializeValue(gen, value, _prefetch.rootType,
-                        _prefetch.valueSerializer);
-            } else if (_prefetch.typeSerializer != null) {
-                _serializerProvider(cfg).serializePolymorphic(gen, value, _prefetch.typeSerializer);
-            } else {
-                _serializerProvider(cfg).serializeValue(gen, value);
-            }
-            if (_config.isEnabled(SerializationFeature.FLUSH_AFTER_WRITE_VALUE)) {
-                gen.flush();
-            }
-            Closeable tmpToClose = toClose;
-            toClose = null;
-            tmpToClose.close();
-        } finally {
-            if (toClose != null) {
-                try {
-                    toClose.close();
-                } catch (IOException ioe) { }
-            }
-        }
-    }
-
-    /**
-     * Method called to locate (root) serializer ahead of time, if permitted
-     * by configuration. Method also is NOT to throw an exception if
-     * access fails.
-     */
-    protected Prefetch _prefetchRootSerializer(SerializationConfig config, JavaType valueType)
-    {
-        if ((valueType != null) && _config.isEnabled(SerializationFeature.EAGER_SERIALIZER_FETCH)) {
-            /* 17-Dec-2014, tatu: Need to be bit careful here; TypeSerializers are NOT cached,
-             *   so although it'd seem like a good idea to look for those first, and avoid
-             *   serializer for polymorphic types, it is actually more efficient to do the
-             *   reverse here.
-             */
-            try {
-                JsonSerializer<Object> ser = _serializerProvider(config).findTypedValueSerializer(valueType, true, null);
-                // Important: for polymorphic types, "unwrap"...
-                if (ser instanceof TypeWrappedSerializer) {
-                    return Prefetch.construct(valueType, ((TypeWrappedSerializer) ser).typeSerializer());
-                }
-                return Prefetch.construct(valueType,  ser);
-            } catch (JsonProcessingException e) {
-                // need to swallow?
-                ;
-            }
-        }
-        return Prefetch.empty;
-    }
-    
-    /**
-     * Helper method called to set or override settings of passed-in
-     * {@link JsonGenerator}
-     * 
-     * @since 2.1
-     * 
-     * @deprecated Since 2.5 (to be removed from 2.6 or later)
-     */
-    @Deprecated
-    protected void _configureJsonGenerator(JsonGenerator gen) {
-        _configureGenerator(gen);
+        gen.close();
     }
 
     /**
@@ -1211,39 +1151,12 @@ public class ObjectWriter
      * 
      * @since 2.5
      */
-    protected JsonGenerator _configureGenerator(JsonGenerator gen)
+    protected final void _configureGenerator(JsonGenerator gen)
     {
-        GeneratorSettings genSet = _generatorSettings;
-        PrettyPrinter pp = genSet.prettyPrinter;
-        if (pp != null) {
-            if (pp == NULL_PRETTY_PRINTER) {
-                gen.setPrettyPrinter(null);
-            } else {
-                /* [JACKSON-851]: Better take care of stateful PrettyPrinters...
-                 *   like the DefaultPrettyPrinter.
-                 */
-                if (pp instanceof Instantiatable<?>) {
-                    pp = (PrettyPrinter) ((Instantiatable<?>) pp).createInstance();
-                }
-                gen.setPrettyPrinter(pp);
-            }
-        } else if (_config.isEnabled(SerializationFeature.INDENT_OUTPUT)) {
-            gen.useDefaultPrettyPrinter();
-        }
-        CharacterEscapes esc = genSet.characterEscapes;
-        if (esc != null) {
-            gen.setCharacterEscapes(esc);
-        }
-        FormatSchema sch = genSet.schema;
-        if (sch != null) {
-            gen.setSchema(sch);
-        }
-        SerializableString sep = genSet.rootValueSeparator;
-        if (sep != null) {
-            gen.setRootValueSeparator(sep);
-        }
+        // order is slightly significant: both may change PrettyPrinter
+        // settings.
         _config.initialize(gen); // since 2.5
-        return gen;
+        _generatorSettings.initialize(gen);
     }
 
     /*
@@ -1325,11 +1238,13 @@ public class ObjectWriter
                 if (rootValueSeparator == null) {
                     return this;
                 }
-            } else if (sep.equals(rootValueSeparator)) {
+                return new GeneratorSettings(prettyPrinter, schema, characterEscapes, null);
+            }
+            if (sep.equals(_rootValueSeparatorAsString())) {
                 return this;
             }
             return new GeneratorSettings(prettyPrinter, schema, characterEscapes,
-                    (sep == null) ? null : new SerializedString(sep));
+                    new SerializedString(sep));
         }
 
         public GeneratorSettings withRootValueSeparator(SerializableString sep) {
@@ -1337,13 +1252,43 @@ public class ObjectWriter
                 if (rootValueSeparator == null) {
                     return this;
                 }
-            } else {
-                if ((rootValueSeparator != null)
-                        && sep.getValue().equals(rootValueSeparator.getValue())) {
-                    return this;
-                }
+                return new GeneratorSettings(prettyPrinter, schema, characterEscapes, null);
+            }
+            if (sep.equals(rootValueSeparator)) {
+                return this;
             }
             return new GeneratorSettings(prettyPrinter, schema, characterEscapes, sep);
+        }
+
+        private final String _rootValueSeparatorAsString() {
+            return (rootValueSeparator == null) ? null : rootValueSeparator.getValue();
+        }
+
+        /**
+         * @since 2.6
+         */
+        public void initialize(JsonGenerator gen)
+        {
+            PrettyPrinter pp = prettyPrinter;
+            if (prettyPrinter != null) {
+                if (pp == NULL_PRETTY_PRINTER) {
+                    gen.setPrettyPrinter(null);
+                } else {
+                    if (pp instanceof Instantiatable<?>) {
+                        pp = (PrettyPrinter) ((Instantiatable<?>) pp).createInstance();
+                    }
+                    gen.setPrettyPrinter(pp);
+                }
+            }
+            if (characterEscapes != null) {
+                gen.setCharacterEscapes(characterEscapes);
+            }
+            if (schema != null) {
+                gen.setSchema(schema);
+            }
+            if (rootValueSeparator != null) {
+                gen.setRootValueSeparator(rootValueSeparator);
+            }
         }
     }
 
@@ -1364,8 +1309,9 @@ public class ObjectWriter
         /**
          * Specified root serialization type to use; can be same
          * as runtime type, but usually one of its super types
+         * (parent class or interface it implements).
          */
-        public final JavaType rootType;
+        private final JavaType rootType;
 
         /**
          * We may pre-fetch serializer if {@link #rootType}
@@ -1373,37 +1319,82 @@ public class ObjectWriter
          * This allows avoiding further serializer lookups and increases
          * performance a bit on cases where readers are reused.
          */
-        public final JsonSerializer<Object> valueSerializer;
+        private final JsonSerializer<Object> valueSerializer;
 
         /**
-         * When dealing with polymorphic types, we can not pre-fetch
-         * serializer, but we can pre-fetch {@link TypeSerializer}.
+         * When dealing with polymorphic types, we cannot pre-fetch
+         * serializer, but can pre-fetch {@link TypeSerializer}.
          */
-        public final TypeSerializer typeSerializer;
+        private final TypeSerializer typeSerializer;
         
-        private Prefetch(JavaType type, JsonSerializer<Object> ser, TypeSerializer typeSer)
+        private Prefetch(JavaType rootT,
+                JsonSerializer<Object> ser, TypeSerializer typeSer)
         {
-            rootType = type;
+            rootType = rootT;
             valueSerializer = ser;
             typeSerializer = typeSer;
         }
 
-        public static Prefetch construct(JavaType type, JsonSerializer<Object> ser) {
-            if ((type == null) && (ser == null)) {
-                return empty;
+        public Prefetch forRootType(ObjectWriter parent, JavaType newType) {
+            // First: if nominal type not defined, or trivial (java.lang.Object),
+            // not thing much to do
+            boolean noType = (newType == null) || newType.isJavaLangObject();
+
+            if (noType) {
+                if ((rootType == null) || (valueSerializer == null)) {
+                    return this;
+                }
+                return new Prefetch(null, null, typeSerializer);
             }
-            return new Prefetch(type, ser, null);
+            if (newType.equals(rootType)) {
+                return this;
+            }
+            if (parent.isEnabled(SerializationFeature.EAGER_SERIALIZER_FETCH)) {
+                DefaultSerializerProvider prov = parent._serializerProvider();
+                // 17-Dec-2014, tatu: Need to be bit careful here; TypeSerializers are NOT cached,
+                //   so although it'd seem like a good idea to look for those first, and avoid
+                //   serializer for polymorphic types, it is actually more efficient to do the
+                //   reverse here.
+                try {
+                    JsonSerializer<Object> ser = prov.findTypedValueSerializer(newType, true, null);
+                    // Important: for polymorphic types, "unwrap"...
+                    if (ser instanceof TypeWrappedSerializer) {
+                        return new Prefetch(newType, null,
+                                ((TypeWrappedSerializer) ser).typeSerializer());
+                    }
+                    return new Prefetch(newType, ser, null);
+                } catch (JsonProcessingException e) {
+                    // need to swallow?
+                    ;
+                }
+            }
+            return new Prefetch(newType, null, typeSerializer);
         }
-        
-        public static Prefetch construct(JavaType type, TypeSerializer typeSer) {
-            if ((type == null) && (typeSer == null)) {
-                return empty;
-            }
-            return new Prefetch(type, null, typeSer);
+
+        public final JsonSerializer<Object> getValueSerializer() {
+            return valueSerializer;
+        }
+
+        public final TypeSerializer getTypeSerializer() {
+            return typeSerializer;
         }
 
         public boolean hasSerializer() {
             return (valueSerializer != null) || (typeSerializer != null);
+        }
+
+        public void serialize(JsonGenerator gen, Object value, DefaultSerializerProvider prov)
+            throws IOException
+        {
+            if (typeSerializer != null) {
+                prov.serializePolymorphic(gen, value, rootType, valueSerializer, typeSerializer);
+            } else  if (valueSerializer != null) {
+                prov.serializeValue(gen, value, rootType, valueSerializer);
+            } else if (rootType != null) {
+                prov.serializeValue(gen, value, rootType);
+            } else {
+                prov.serializeValue(gen, value);
+            }
         }
     }
 }

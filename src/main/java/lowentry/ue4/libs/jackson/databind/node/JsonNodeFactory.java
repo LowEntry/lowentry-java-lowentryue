@@ -3,19 +3,21 @@ package lowentry.ue4.libs.jackson.databind.node;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 
+import lowentry.ue4.libs.jackson.databind.util.RawValue;
+
 /**
  * Base class that specifies methods for getting access to
  * Node instances (newly constructed, or shared, depending
- * on type), as well as basic implementation of the methods. 
+ * on type), as well as basic implementation of the methods.
  * Designed to be sub-classed if extended functionality (additions
  * to behavior of node types, mostly) is needed.
  */
 public class JsonNodeFactory
-    implements java.io.Serializable // since 2.1
-        ,JsonNodeCreator // since 2.3
+    implements java.io.Serializable, // since 2.1
+        JsonNodeCreator // since 2.3
 {
     // with 2.2
-    private static final long serialVersionUID = -3271940633258788634L;
+    private static final long serialVersionUID = 1L;
 
     private final boolean _cfgBigDecimalExact;
 
@@ -83,7 +85,7 @@ public class JsonNodeFactory
     {
         return bigDecimalExact ? decimalsAsIs : decimalsNormalized;
     }
-    
+
     /*
     /**********************************************************
     /* Factory methods for literal values
@@ -129,7 +131,7 @@ public class JsonNodeFactory
     public ValueNode numberNode(Byte value) {
         return (value == null) ? nullNode() : IntNode.valueOf(value.intValue());
     }
-    
+
     /**
      * Factory method for getting an instance of JSON numeric value
      * that expresses given 16-bit integer value
@@ -147,7 +149,7 @@ public class JsonNodeFactory
     public ValueNode numberNode(Short value) {
         return (value == null) ? nullNode() : ShortNode.valueOf(value);
     }
-    
+
     /**
      * Factory method for getting an instance of JSON numeric value
      * that expresses given 32-bit integer value
@@ -172,33 +174,33 @@ public class JsonNodeFactory
      */
     @Override
     public NumericNode numberNode(long v) {
-        if (_inIntRange(v)) {
-            return IntNode.valueOf((int) v);
-        }
         return LongNode.valueOf(v);
     }
-    
+
     /**
      * Alternate factory method that will handle wrapper value, which may be null.
      * Due to possibility of null, returning type is not guaranteed to be
      * {@link NumericNode}, but just {@link ValueNode}.
      */
     @Override
-    public ValueNode numberNode(Long value) {
-        if (value == null) {
+    public ValueNode numberNode(Long v) {
+        if (v == null) {
             return nullNode();
         }
-        long l = value.longValue();
-        return _inIntRange(l)
-                ? IntNode.valueOf((int) l) : LongNode.valueOf(l);
+        return LongNode.valueOf(v.longValue());
     }
-    
+
     /**
      * Factory method for getting an instance of JSON numeric value
      * that expresses given unlimited range integer value
      */
     @Override
-    public NumericNode numberNode(BigInteger v) { return BigIntegerNode.valueOf(v); }
+    public ValueNode numberNode(BigInteger v) {
+        if (v == null) {
+            return nullNode();
+        }
+        return BigIntegerNode.valueOf(v);
+    }
 
     /**
      * Factory method for getting an instance of JSON numeric value
@@ -217,7 +219,7 @@ public class JsonNodeFactory
     public ValueNode numberNode(Float value) {
         return (value == null) ? nullNode() : FloatNode.valueOf(value.floatValue());
     }
-    
+
     /**
      * Factory method for getting an instance of JSON numeric value
      * that expresses given 64-bit floating point value
@@ -235,7 +237,7 @@ public class JsonNodeFactory
     public ValueNode numberNode(Double value) {
         return (value == null) ? nullNode() : DoubleNode.valueOf(value.doubleValue());
     }
-    
+
     /**
      * Factory method for getting an instance of JSON numeric value
      * that expresses given unlimited precision floating point value
@@ -247,8 +249,12 @@ public class JsonNodeFactory
      * @see #JsonNodeFactory(boolean)
      */
     @Override
-    public NumericNode numberNode(BigDecimal v)
+    public ValueNode numberNode(BigDecimal v)
     {
+        if (v == null) {
+            return nullNode();
+        }
+
         /*
          * If the user wants the exact representation of this big decimal,
          * return the value directly
@@ -313,6 +319,14 @@ public class JsonNodeFactory
     public ArrayNode arrayNode() { return new ArrayNode(this); }
 
     /**
+     * Factory method for constructing a JSON Array node with an initial capacity
+     *
+     * @since 2.8
+     */
+    @Override
+    public ArrayNode arrayNode(int capacity) { return new ArrayNode(this, capacity); }
+
+    /**
      * Factory method for constructing an empty JSON Object ("struct") node
      */
     @Override
@@ -327,18 +341,17 @@ public class JsonNodeFactory
     @Override
     public ValueNode pojoNode(Object pojo) { return new POJONode(pojo); }
 
-    /**
-     * @deprecated Since 2.3 Use {@link #pojoNode} instead.
-     */
-    @Deprecated
-    public POJONode POJONode(Object pojo) { return new POJONode(pojo); }
+    @Override
+    public ValueNode rawValueNode(RawValue value) {
+        return new POJONode(value);
+    }
 
     /*
     /**********************************************************
     /* Helper methods
     /**********************************************************
      */
-    
+
     protected boolean _inIntRange(long l)
     {
         int i = (int) l;

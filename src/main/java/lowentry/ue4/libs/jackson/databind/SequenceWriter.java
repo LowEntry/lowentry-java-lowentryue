@@ -82,8 +82,8 @@ public class SequenceWriter
         _provider = prov;
         _generator = gen;
         _closeGenerator = closeGenerator;
-        _rootSerializer = prefetch.valueSerializer;
-        _typeSerializer = prefetch.typeSerializer;
+        _rootSerializer = prefetch.getValueSerializer();
+        _typeSerializer = prefetch.getTypeSerializer();
 
         _config = prov.getConfig();
         _cfgFlush = _config.isEnabled(SerializationFeature.FLUSH_AFTER_WRITE_VALUE);
@@ -172,7 +172,7 @@ public class SequenceWriter
         if (_cfgCloseCloseable && (value instanceof Closeable)) {
             return _writeCloseableValue(value, type);
         }
-        /* 15-Dec-2014, tatu: I wonder if this could be come problematic. It shouldn't
+        /* 15-Dec-2014, tatu: I wonder if this could become problematic. It shouldn't
          *   really, since trying to use differently paramterized types in a sequence
          *   is likely to run into other issues. But who knows; if it does become an
          *   issue, may need to implement alternative, JavaType-based map.
@@ -196,14 +196,26 @@ public class SequenceWriter
         return this;
     }
 
-    public <C extends Collection<?>> SequenceWriter writeAll(C container) throws IOException
-    {
+    // NOTE: redundant wrt variant that takes Iterable, but cannot remove or even
+    // deprecate due to backwards-compatibility needs
+    public <C extends Collection<?>> SequenceWriter writeAll(C container) throws IOException {
         for (Object value : container) {
             write(value);
         }
         return this;
     }
 
+    /**
+     * @since 2.7
+     */
+    public SequenceWriter writeAll(Iterable<?> iterable) throws IOException
+    {
+        for (Object value : iterable) {
+            write(value);
+        }
+        return this;
+    }
+    
     @Override
     public void flush() throws IOException {
         if (!_closed) {

@@ -21,6 +21,7 @@ public class PyroServer
 	private final PyroServerListener	listener;
 	
 	
+	@SuppressWarnings("resource")
 	PyroServer(PyroSelector selector, Selector nioSelector, InetSocketAddress endpoint, int backlog, PyroServerListener listener) throws IOException
 	{
 		this.listener = listener;
@@ -51,6 +52,7 @@ public class PyroServer
 	/**
 	 * Returns the local socket address (host+port)
 	 */
+	@SuppressWarnings("resource")
 	public InetSocketAddress getLocalAddress()
 	{
 		ServerSocket s = ((ServerSocketChannel) serverKey.channel()).socket();
@@ -107,6 +109,7 @@ public class PyroServer
 	{
 		this.selector.checkThread();
 		
+		@SuppressWarnings("resource")
 		final SocketChannel channel = ((ServerSocketChannel) serverKey.channel()).accept();
 		
 		final PyroSelector acceptedClientSelector;

@@ -40,7 +40,8 @@ public @interface JsonSerialize
      * anywhere where class serializer is needed); or only used for
      * serializing property access via a getter method.
      */
-    public Class<? extends JsonSerializer<?>> using() default JsonSerializer.None.class;
+    @SuppressWarnings("rawtypes") // to work around JDK8 bug wrt Class-valued annotation properties
+    public Class<? extends JsonSerializer> using() default JsonSerializer.None.class;
 
     /**
      * Serializer class to use for serializing contents (elements
@@ -48,7 +49,8 @@ public @interface JsonSerialize
      * Can only be used on properties (methods, fields, constructors),
      * and not value classes themselves (as they are typically generic)
      */
-    public Class<? extends JsonSerializer<?>> contentUsing()
+    @SuppressWarnings("rawtypes") // to work around JDK8 bug wrt Class-valued annotation properties
+    public Class<? extends JsonSerializer> contentUsing()
         default JsonSerializer.None.class;
 
     /**
@@ -57,7 +59,8 @@ public @interface JsonSerialize
      * Can only be used on properties (methods, fields, constructors),
      * and not value classes themselves.
      */
-    public Class<? extends JsonSerializer<?>> keyUsing()
+    @SuppressWarnings("rawtypes") // to work around JDK8 bug wrt Class-valued annotation properties
+    public Class<? extends JsonSerializer> keyUsing()
         default JsonSerializer.None.class;
 
     /**
@@ -69,7 +72,8 @@ public @interface JsonSerialize
      * 
      * @since 2.3
      */
-    public Class<? extends JsonSerializer<?>> nullsUsing()
+    @SuppressWarnings("rawtypes") // to work around JDK8 bug wrt Class-valued annotation properties
+    public Class<? extends JsonSerializer> nullsUsing()
         default JsonSerializer.None.class;
 
     // // // Annotations for type handling, explicit declaration
@@ -126,11 +130,12 @@ public @interface JsonSerialize
     /**
      * Which helper object is to be used to convert type into something
      * that Jackson knows how to serialize; either because base type
-     * can not be serialized easily, or just to alter serialization.
+     * cannot be serialized easily, or just to alter serialization.
      *
      * @since 2.2
      */
-    public Class<? extends Converter<?,?>> converter() default Converter.None.class;
+    @SuppressWarnings("rawtypes") // to work around JDK8 bug wrt Class-valued annotation properties
+    public Class<? extends Converter> converter() default Converter.None.class;
 
     /**
      * Similar to {@link #converter}, but used for values of structures types
@@ -142,7 +147,8 @@ public @interface JsonSerialize
      *
      * @since 2.2
      */
-    public Class<? extends Converter<?,?>> contentConverter() default Converter.None.class;
+    @SuppressWarnings("rawtypes") // to work around JDK8 bug wrt Class-valued annotation properties
+    public Class<? extends Converter> contentConverter() default Converter.None.class;
     
     // // // Annotation(s) for inclusion criteria
 
@@ -154,6 +160,9 @@ public @interface JsonSerialize
      * and "properties that have non-default value" (i.e. default value
      * being property setting for a Bean constructed with default no-arg
      * constructor, often null).
+     *<p>
+     * This property has been replaced by special-purpose {@link lowentry.ue4.libs.jackson.annotation.JsonInclude}
+     * annotation, introduced in Jackson 2.0.
      *<p>
      * Note that Jackson 2.3 changed default to <code>DEFAULT_INCLUSION</code>,
      * which is roughly same as saying "whatever". This is important because
@@ -176,6 +185,7 @@ public @interface JsonSerialize
      * to define which properties
      * of Java Beans are to be included in serialization
      */
+    @Deprecated // since 2.0, marked deprecated in 2.6
     public enum Inclusion
     {
         /**
@@ -212,10 +222,9 @@ public @interface JsonSerialize
          * <li>For Java arrays, empty arrays are ones with length of 0
          *   </li>
          * <li>For Java {@link java.lang.String}s, <code>length()</code> is called,
-         *   and return value of 0 indicates empty String (note that <code>String.isEmpty()</code>
-         *   was added in Java 1.6 and as such can not be used by Jackson
+         *   and return value of 0 indicates empty String
          *   </li>
-         * <ul>
+         * </ul>
          *  For other types, non-null values are to be included.
          */
         NON_EMPTY,

@@ -4,13 +4,10 @@ import java.text.DateFormat;
 import java.util.Locale;
 import java.util.TimeZone;
 
-import lowentry.ue4.libs.jackson.annotation.JsonAutoDetect;
-import lowentry.ue4.libs.jackson.annotation.PropertyAccessor;
 import lowentry.ue4.libs.jackson.core.Base64Variant;
 import lowentry.ue4.libs.jackson.databind.*;
 import lowentry.ue4.libs.jackson.databind.introspect.AnnotationIntrospectorPair;
 import lowentry.ue4.libs.jackson.databind.introspect.ClassIntrospector;
-import lowentry.ue4.libs.jackson.databind.introspect.VisibilityChecker;
 import lowentry.ue4.libs.jackson.databind.jsontype.TypeResolverBuilder;
 import lowentry.ue4.libs.jackson.databind.type.TypeFactory;
 import lowentry.ue4.libs.jackson.databind.util.StdDateFormat;
@@ -21,11 +18,21 @@ import lowentry.ue4.libs.jackson.databind.util.StdDateFormat;
  * be freely shared and used without synchronization.
  */
 public final class BaseSettings
-    implements java.io.Serializable // since 2.1
+    implements java.io.Serializable
 {
-    // for 2.1.0:
-    private static final long serialVersionUID = 4939673998947122190L;
+    // for 2.6
+    private static final long serialVersionUID = 1L;
 
+    /**
+     * We will use a default TimeZone as the baseline.
+     */
+    private static final TimeZone DEFAULT_TIMEZONE = 
+            //  TimeZone.getDefault()
+            /* [databind#915] 05-Nov-2015, tatu: Changed to UTC, from earlier
+             * baseline of GMT (up to 2.6)
+             */
+            TimeZone.getTimeZone("UTC");
+    
     /*
     /**********************************************************
     /* Configuration settings; introspection, related
@@ -43,17 +50,6 @@ public final class BaseSettings
      * Introspector used for accessing annotation value based configuration.
      */
     protected final AnnotationIntrospector _annotationIntrospector;
-
-    /**
-     * Object used for determining whether specific property elements
-     * (method, constructors, fields) can be auto-detected based on
-     * their visibility (access modifiers). Can be changed to allow
-     * different minimum visibility levels for auto-detection. Note
-     * that this is the global handler; individual types (classes)
-     * can further override active checker used (using
-     * {@link JsonAutoDetect} annotation)
-     */
-    protected final VisibilityChecker<?> _visibilityChecker;
 
     /**
      * Custom property naming strategy in use, if any.
@@ -109,11 +105,12 @@ public final class BaseSettings
     protected final Locale _locale;
 
     /**
-     * Default {@link java.util.TimeZone} used with serialization formats.
-     * Default value is {@link TimeZone#getDefault()}, which is typically the
-     * local time zone (unless overridden for JVM).
+     * Default {@link java.util.TimeZone} used with serialization formats,
+     * if (and only if!) explicitly set by use; otherwise `null` to indicate
+     * "use default", which means "UTC" (from Jackson 2.7); earlier versions
+     * (up to 2.6) used "GMT".
      *<p>
-     * Note that if a new value is set, time zone is also assigned to
+     * Note that if a new value is set, timezone is also assigned to
      * {@link #_dateFormat} of this object.
      */
     protected final TimeZone _timeZone;
@@ -134,13 +131,12 @@ public final class BaseSettings
      */
 
     public BaseSettings(ClassIntrospector ci, AnnotationIntrospector ai,
-            VisibilityChecker<?> vc, PropertyNamingStrategy pns, TypeFactory tf,
+            PropertyNamingStrategy pns, TypeFactory tf,
             TypeResolverBuilder<?> typer, DateFormat dateFormat, HandlerInstantiator hi,
             Locale locale, TimeZone tz, Base64Variant defaultBase64)
     {
         _classIntrospector = ci;
         _annotationIntrospector = ai;
-        _visibilityChecker = vc;
         _propertyNamingStrategy = pns;
         _typeFactory = tf;
         _typeResolverBuilder = typer;
@@ -149,6 +145,26 @@ public final class BaseSettings
         _locale = locale;
         _timeZone = tz;
         _defaultBase64 = defaultBase64;
+    }
+
+    /**
+     * Turns out we are not necessarily 100% stateless, alas, since {@link ClassIntrospector}
+     * typically has a cache. So this method is needed for deep copy() of Mapper.
+     *
+     * @since 2.9.6
+     */
+    public BaseSettings copy() {
+        return new BaseSettings(_classIntrospector.copy(),
+            _annotationIntrospector,
+            _propertyNamingStrategy,
+            _typeFactory,
+            _typeResolverBuilder,
+            _dateFormat,
+            _handlerInstantiator,
+            _locale,
+            _timeZone,
+            _defaultBase64);
+
     }
 
     /*
@@ -161,7 +177,7 @@ public final class BaseSettings
         if (_classIntrospector == ci) {
             return this;
         }
-        return new BaseSettings(ci, _annotationIntrospector, _visibilityChecker, _propertyNamingStrategy, _typeFactory,
+        return new BaseSettings(ci, _annotationIntrospector, _propertyNamingStrategy, _typeFactory,
                 _typeResolverBuilder, _dateFormat, _handlerInstantiator, _locale,
                 _timeZone, _defaultBase64);
     }
@@ -170,7 +186,7 @@ public final class BaseSettings
         if (_annotationIntrospector == ai) {
             return this;
         }
-        return new BaseSettings(_classIntrospector, ai, _visibilityChecker, _propertyNamingStrategy, _typeFactory,
+        return new BaseSettings(_classIntrospector, ai, _propertyNamingStrategy, _typeFactory,
                 _typeResolverBuilder, _dateFormat, _handlerInstantiator, _locale,
                 _timeZone, _defaultBase64);
     }
@@ -182,16 +198,8 @@ public final class BaseSettings
     public BaseSettings withAppendedAnnotationIntrospector(AnnotationIntrospector ai) {
         return withAnnotationIntrospector(AnnotationIntrospectorPair.create(_annotationIntrospector, ai));
     }
-    
-    public BaseSettings withVisibilityChecker(VisibilityChecker<?> vc) {
-        if (_visibilityChecker == vc) {
-            return this;
-        }
-        return new BaseSettings(_classIntrospector, _annotationIntrospector, vc, _propertyNamingStrategy, _typeFactory,
-                _typeResolverBuilder, _dateFormat, _handlerInstantiator, _locale,
-                _timeZone, _defaultBase64);
-    }
 
+    /*
     public BaseSettings withVisibility(PropertyAccessor forMethod, JsonAutoDetect.Visibility visibility) {
         return new BaseSettings(_classIntrospector, _annotationIntrospector,
                 _visibilityChecker.withVisibility(forMethod, visibility),
@@ -199,12 +207,13 @@ public final class BaseSettings
                 _typeResolverBuilder, _dateFormat, _handlerInstantiator, _locale,
                 _timeZone, _defaultBase64);
     }
+    */
     
     public BaseSettings withPropertyNamingStrategy(PropertyNamingStrategy pns) {
         if (_propertyNamingStrategy == pns) {
             return this;
         }
-        return new BaseSettings(_classIntrospector, _annotationIntrospector, _visibilityChecker, pns, _typeFactory,
+        return new BaseSettings(_classIntrospector, _annotationIntrospector, pns, _typeFactory,
                 _typeResolverBuilder, _dateFormat, _handlerInstantiator, _locale,
                 _timeZone, _defaultBase64);
     }
@@ -213,7 +222,7 @@ public final class BaseSettings
         if (_typeFactory == tf) {
             return this;
         }
-        return new BaseSettings(_classIntrospector, _annotationIntrospector, _visibilityChecker, _propertyNamingStrategy, tf,
+        return new BaseSettings(_classIntrospector, _annotationIntrospector, _propertyNamingStrategy, tf,
                 _typeResolverBuilder, _dateFormat, _handlerInstantiator, _locale,
                 _timeZone, _defaultBase64);
     }
@@ -222,7 +231,7 @@ public final class BaseSettings
         if (_typeResolverBuilder == typer) {
             return this;
         }
-        return new BaseSettings(_classIntrospector, _annotationIntrospector, _visibilityChecker, _propertyNamingStrategy, _typeFactory,
+        return new BaseSettings(_classIntrospector, _annotationIntrospector, _propertyNamingStrategy, _typeFactory,
                 typer, _dateFormat, _handlerInstantiator, _locale,
                 _timeZone, _defaultBase64);
     }
@@ -231,7 +240,12 @@ public final class BaseSettings
         if (_dateFormat == df) {
             return this;
         }
-        return new BaseSettings(_classIntrospector, _annotationIntrospector, _visibilityChecker, _propertyNamingStrategy, _typeFactory,
+        // 26-Sep-2015, tatu: Related to [databind#939], let's try to force TimeZone if
+        //   (but only if!) it has been set explicitly.
+        if ((df != null) && hasExplicitTimeZone()) {
+            df = _force(df, _timeZone);
+        }
+        return new BaseSettings(_classIntrospector, _annotationIntrospector, _propertyNamingStrategy, _typeFactory,
                 _typeResolverBuilder, df, _handlerInstantiator, _locale,
                 _timeZone, _defaultBase64);
     }
@@ -240,7 +254,7 @@ public final class BaseSettings
         if (_handlerInstantiator == hi) {
             return this;
         }
-        return new BaseSettings(_classIntrospector, _annotationIntrospector, _visibilityChecker, _propertyNamingStrategy, _typeFactory,
+        return new BaseSettings(_classIntrospector, _annotationIntrospector, _propertyNamingStrategy, _typeFactory,
                 _typeResolverBuilder, _dateFormat, hi, _locale,
                 _timeZone, _defaultBase64);
     }
@@ -249,7 +263,7 @@ public final class BaseSettings
         if (_locale == l) {
             return this;
         }
-        return new BaseSettings(_classIntrospector, _annotationIntrospector, _visibilityChecker, _propertyNamingStrategy, _typeFactory,
+        return new BaseSettings(_classIntrospector, _annotationIntrospector, _propertyNamingStrategy, _typeFactory,
                 _typeResolverBuilder, _dateFormat, _handlerInstantiator, l,
                 _timeZone, _defaultBase64);
     }
@@ -264,16 +278,13 @@ public final class BaseSettings
         if (tz == null) {
             throw new IllegalArgumentException();
         }
-        DateFormat df = _dateFormat;
-        if (df instanceof StdDateFormat) {
-            df = ((StdDateFormat) df).withTimeZone(tz);
-        } else {
-            // we don't know if original format might be shared; better create a clone:
-            df = (DateFormat) df.clone();
-            df.setTimeZone(tz);
+        if (tz == _timeZone) {
+            return this;
         }
+        
+        DateFormat df = _force(_dateFormat, tz);
         return new BaseSettings(_classIntrospector, _annotationIntrospector,
-                _visibilityChecker, _propertyNamingStrategy, _typeFactory,
+                _propertyNamingStrategy, _typeFactory,
                 _typeResolverBuilder, df, _handlerInstantiator, _locale,
                 tz, _defaultBase64);
     }
@@ -286,7 +297,7 @@ public final class BaseSettings
             return this;
         }
         return new BaseSettings(_classIntrospector, _annotationIntrospector,
-                _visibilityChecker, _propertyNamingStrategy, _typeFactory,
+                _propertyNamingStrategy, _typeFactory,
                 _typeResolverBuilder, _dateFormat, _handlerInstantiator, _locale,
                 _timeZone, base64);
     }
@@ -303,10 +314,6 @@ public final class BaseSettings
     
     public AnnotationIntrospector getAnnotationIntrospector() {
         return _annotationIntrospector;
-    }
-
-    public VisibilityChecker<?> getVisibilityChecker() {
-        return _visibilityChecker;
     }
 
     public PropertyNamingStrategy getPropertyNamingStrategy() {
@@ -334,10 +341,39 @@ public final class BaseSettings
     }
 
     public TimeZone getTimeZone() {
-        return _timeZone;
+        TimeZone tz = _timeZone;
+        return (tz == null) ? DEFAULT_TIMEZONE : tz;
     }
 
+    /**
+     * Accessor that may be called to determine whether this settings object
+     * has been explicitly configured with a TimeZone (true), or is still
+     * relying on the default settings (false).
+     *
+     * @since 2.7
+     */
+    public boolean hasExplicitTimeZone() {
+        return (_timeZone != null);
+    }
+    
     public Base64Variant getBase64Variant() {
         return _defaultBase64;
+    }
+
+    /*
+    /**********************************************************
+    /* Helper methods
+    /**********************************************************
+     */
+
+    private DateFormat _force(DateFormat df, TimeZone tz)
+    {
+        if (df instanceof StdDateFormat) {
+            return ((StdDateFormat) df).withTimeZone(tz);
+        }
+        // we don't know if original format might be shared; better create a clone:
+        df = (DateFormat) df.clone();
+        df.setTimeZone(tz);
+        return df;
     }
 }

@@ -1,12 +1,6 @@
 package lowentry.ue4.libs.jackson.core.util;
 
-import java.io.BufferedReader;
-import java.io.Closeable;
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.io.Reader;
-import java.io.UnsupportedEncodingException;
+import java.io.*;
 import java.util.Properties;
 import java.util.regex.Pattern;
 
@@ -25,38 +19,25 @@ import lowentry.ue4.libs.jackson.core.Versioned;
  * 2.1 and 2.2; earlier code used file named "VERSION.txt"; but this has serious
  * performance issues on some platforms (Android), so a replacement system
  * was implemented to use class generation and dynamic class loading.
+ *<p>
+ * Note that functionality for reading "VERSION.txt" was removed completely
+ * from Jackson 2.6.
  */
 public class VersionUtil
 {
     private final static Pattern V_SEP = Pattern.compile("[-_./;:]");
-
-    private final Version _v;
 
     /*
     /**********************************************************
     /* Instance life-cycle
     /**********************************************************
      */
-    
-    protected VersionUtil()
-    {
-        Version v = null;
-        try {
-            /* Class we pass only matters for resource-loading: can't use this Class
-             * (as it's just being loaded at this point), nor anything that depends on it.
-             */
-            v = VersionUtil.versionFor(getClass());
-        } catch (Exception e) { // not good to dump to stderr; but that's all we have at this low level
-            System.err.println("ERROR: Failed to load Version information from "+getClass());
-        }
-        if (v == null) {
-            v = Version.unknownVersion();
-        }
-        _v = v;
-    }
 
-    public Version version() { return _v; }
-    
+    protected VersionUtil() { }
+
+    @Deprecated // since 2.9
+    public Version version() { return Version.unknownVersion(); }
+
     /*
     /**********************************************************
     /* Static load methods
@@ -70,80 +51,37 @@ public class VersionUtil
      * First, tries to load version info from a class named
      * "PackageVersion" in the same package as the class.
      *
-     * Next, if that fails, class loader that loaded specified class is
-     * asked to load resource with name "VERSION" from same location
-     * (package) as class itself had.
-     *
      * If no version information is found, {@link Version#unknownVersion()} is returned.
      */
     public static Version versionFor(Class<?> cls)
     {
-        Version packageVersion = packageVersionFor(cls);
-        if (packageVersion != null) {
-            return packageVersion;
-        }
-        final InputStream in = cls.getResourceAsStream("VERSION.txt");
-        if (in == null) {
-            return Version.unknownVersion();
-        }
-        try {
-            InputStreamReader reader = new InputStreamReader(in, "UTF-8");
-            return doReadVersion(reader);
-        } catch (UnsupportedEncodingException e) {
-            return Version.unknownVersion();
-        } finally {
-            _close(in);
-        }
+        Version version = packageVersionFor(cls);
+        return version == null ? Version.unknownVersion() : version;
     }
 
     /**
      * Loads version information by introspecting a class named
      * "PackageVersion" in the same package as the given class.
-     *
+     *<p>
      * If the class could not be found or does not have a public
      * static Version field named "VERSION", returns null.
      */
     public static Version packageVersionFor(Class<?> cls)
     {
+        Version v = null;
         try {
             String versionInfoClassName = cls.getPackage().getName() + ".PackageVersion";
             Class<?> vClass = Class.forName(versionInfoClassName, true, cls.getClassLoader());
             // However, if class exists, it better work correctly, no swallowing exceptions
             try {
-                return ((Versioned) vClass.newInstance()).version();
+                v = ((Versioned) vClass.getDeclaredConstructor().newInstance()).version();
             } catch (Exception e) {
                 throw new IllegalArgumentException("Failed to get Versioned out of "+vClass);
             }
-        } catch (Exception e) { // ok to be missing (not good, acceptable)
-            return null;
+        } catch (Exception e) { // ok to be missing (not good but acceptable)
+            ;
         }
-    }
-
-    private static Version doReadVersion(final Reader r)
-    {
-        String version = null, group = null, artifact = null;
-
-        final BufferedReader br = new BufferedReader(r);
-        try {
-            version = br.readLine();
-            if (version != null) {
-                group = br.readLine();
-                if (group != null) {
-                    artifact = br.readLine();
-                }
-            }
-        } catch (IOException ignored) {
-        } finally {
-            _close(br);
-        }
-        // We don't trim() version: parseVersion() takes care ot that
-        if (group != null) {
-            group = group.trim();
-        }
-        if (artifact != null) {
-            artifact = artifact.trim();
-        }
-        return parseVersion(version, group, artifact);
+        return (v == null) ? Version.unknownVersion() : v;
     }
 
     /**
@@ -156,7 +94,12 @@ public class VersionUtil
      * @param groupId the groupId of the library
      * @param artifactId the artifactId of the library
      * @return The version
+     * 
+     * @deprecated Since 2.6: functionality not used by any official Jackson component, should be
+     *   moved out if anyone needs it
      */
+    @SuppressWarnings("resource")
+    @Deprecated // since 2.6
     public static Version mavenVersionFor(ClassLoader cl, String groupId, String artifactId)
     {
         InputStream pomProperties = cl.getResourceAsStream("META-INF/maven/"
@@ -178,9 +121,12 @@ public class VersionUtil
         return Version.unknownVersion();
     }
 
+    /**
+     * Method used by <code>PackageVersion</code> classes to decode version injected by Maven build.
+     */
     public static Version parseVersion(String s, String groupId, String artifactId)
     {
-        if ((s != null) && ((s = s.trim()).length() > 0)) {
+        if (s != null && (s = s.trim()).length() > 0) {
             String[] parts = V_SEP.split(s);
             return new Version(parseVersionPart(parts[0]),
                     (parts.length > 1) ? parseVersionPart(parts[1]) : 0,
@@ -188,17 +134,14 @@ public class VersionUtil
                     (parts.length > 3) ? parts[3] : null,
                     groupId, artifactId);
         }
-        return null;
+        return Version.unknownVersion();
     }
 
     protected static int parseVersionPart(String s) {
         int number = 0;
         for (int i = 0, len = s.length(); i < len; ++i) {
             char c = s.charAt(i);
-            if ((c > '9') || (c < '0'))
-			{
-				break;
-			}
+            if (c > '9' || c < '0') break;
             number = (number * 10) + (c - '0');
         }
         return number;

@@ -72,7 +72,7 @@ public final class NumberInput
         // must have 1 - 9 digits after optional sign:
         // negative?
         if (neg) {
-            if ((len == 1) || (len > 10)) {
+            if (len == 1 || len > 10) {
                 return Integer.parseInt(s);
             }
             c = s.charAt(offset++);
@@ -81,19 +81,19 @@ public final class NumberInput
                 return Integer.parseInt(s);
             }
         }
-        if ((c > '9') || (c < '0')) {
+        if (c > '9' || c < '0') {
             return Integer.parseInt(s);
         }
         int num = c - '0';
         if (offset < len) {
             c = s.charAt(offset++);
-            if ((c > '9') || (c < '0')) {
+            if (c > '9' || c < '0') {
                 return Integer.parseInt(s);
             }
             num = (num * 10) + (c - '0');
             if (offset < len) {
                 c = s.charAt(offset++);
-                if ((c > '9') || (c < '0')) {
+                if (c > '9' || c < '0') {
                     return Integer.parseInt(s);
                 }
                 num = (num * 10) + (c - '0');
@@ -101,7 +101,7 @@ public final class NumberInput
                 if (offset < len) {
                     do {
                         c = s.charAt(offset++);
-                        if ((c > '9') || (c < '0')) {
+                        if (c > '9' || c < '0') {
                             return Integer.parseInt(s);
                         }
                         num = (num * 10) + (c - '0');
@@ -117,7 +117,7 @@ public final class NumberInput
         // Note: caller must ensure length is [10, 18]
         int len1 = len-9;
         long val = parseInt(ch, off, len1) * L_BILLION;
-        return val + parseInt(ch, off+len1, 9);
+        return val + (long) parseInt(ch, off+len1, 9);
     }
 
     public static long parseLong(String s)
@@ -127,9 +127,9 @@ public final class NumberInput
          */
         int length = s.length();
         if (length <= 9) {
-            return parseInt(s);
+            return (long) parseInt(s);
         }
-        // !!! aTODO: implement efficient 2-int parsing...
+        // !!! TODO: implement efficient 2-int parsing...
         return Long.parseLong(s);
     }
     
@@ -147,14 +147,8 @@ public final class NumberInput
     {
         String cmpStr = negative ? MIN_LONG_STR_NO_SIGN : MAX_LONG_STR;
         int cmpLen = cmpStr.length();
-        if (len < cmpLen)
-		{
-			return true;
-		}
-        if (len > cmpLen)
-		{
-			return false;
-		}
+        if (len < cmpLen) return true;
+        if (len > cmpLen) return false;
 
         for (int i = 0; i < cmpLen; ++i) {
             int diff = ch[off+i] - cmpStr.charAt(i);
@@ -177,14 +171,8 @@ public final class NumberInput
         String cmp = negative ? MIN_LONG_STR_NO_SIGN : MAX_LONG_STR;
         int cmpLen = cmp.length();
         int alen = s.length();
-        if (alen < cmpLen)
-		{
-			return true;
-		}
-        if (alen > cmpLen)
-		{
-			return false;
-		}
+        if (alen < cmpLen) return true;
+        if (alen > cmpLen) return false;
 
         // could perhaps just use String.compareTo()?
         for (int i = 0; i < cmpLen; ++i) {
@@ -220,7 +208,7 @@ public final class NumberInput
         for (; i < len; ++i) {
             char c = s.charAt(i);
             // if other symbols, parse as Double, coerce
-            if ((c > '9') || (c < '0')) {
+            if (c > '9' || c < '0') {
                 try {
                     return (int) parseDouble(s);
                 } catch (NumberFormatException e) {
@@ -258,7 +246,7 @@ public final class NumberInput
         for (; i < len; ++i) {
             char c = s.charAt(i);
             // if other symbols, parse as Double, coerce
-            if ((c > '9') || (c < '0')) {
+            if (c > '9' || c < '0') {
                 try {
                     return (long) parseDouble(s);
                 } catch (NumberFormatException e) {

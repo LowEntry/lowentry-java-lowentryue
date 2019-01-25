@@ -11,6 +11,7 @@ import lowentry.ue4.libs.jackson.databind.type.CollectionLikeType;
 import lowentry.ue4.libs.jackson.databind.type.CollectionType;
 import lowentry.ue4.libs.jackson.databind.type.MapLikeType;
 import lowentry.ue4.libs.jackson.databind.type.MapType;
+import lowentry.ue4.libs.jackson.databind.type.ReferenceType;
 
 /**
  * Abstract class that defines API for objects that can be registered
@@ -24,9 +25,11 @@ import lowentry.ue4.libs.jackson.databind.type.MapType;
  * of deserializers can be changed.
  *<p>
  * Sequence in which callback methods are called for {@link BeanDeserializer} is:
+ * <ol>
  *  <li>{@link #updateProperties} is called once all property definitions are
  *    collected, and initial filtering (by ignorable type and explicit ignoral-by-bean)
  *    has been performed.
+ *   </li>
  *  <li>{@link #updateBuilder} is called once all initial pieces for building deserializer
  *    have been collected
  *   </li>
@@ -94,6 +97,22 @@ public abstract class BeanDeserializerModifier
      */
 
     /**
+     * @since 2.2
+     */
+    public JsonDeserializer<?> modifyEnumDeserializer(DeserializationConfig config,
+            JavaType type, BeanDescription beanDesc, JsonDeserializer<?> deserializer) {
+        return deserializer;
+    }
+
+    /**
+     * @since 2.7
+     */
+    public JsonDeserializer<?> modifyReferenceDeserializer(DeserializationConfig config,
+            ReferenceType type, BeanDescription beanDesc, JsonDeserializer<?> deserializer) {
+        return deserializer;
+    }
+
+    /**
      * Method called by {@link DeserializerFactory} after it has constructed the
      * standard deserializer for given
      * {@link ArrayType}
@@ -147,14 +166,6 @@ public abstract class BeanDeserializerModifier
         return deserializer;
     }
 
-    /**
-     * @since 2.2
-     */
-    public JsonDeserializer<?> modifyEnumDeserializer(DeserializationConfig config,
-            JavaType type, BeanDescription beanDesc, JsonDeserializer<?> deserializer) {
-        return deserializer;
-    }
-    
     /**
      * Method called by {@link DeserializerFactory} after it has constructed the
      * standard key deserializer for given key type.

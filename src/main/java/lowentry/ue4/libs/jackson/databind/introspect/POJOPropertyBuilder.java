@@ -3,8 +3,14 @@ package lowentry.ue4.libs.jackson.databind.introspect;
 import java.util.*;
 
 import lowentry.ue4.libs.jackson.annotation.JsonInclude;
+import lowentry.ue4.libs.jackson.annotation.JsonProperty;
+import lowentry.ue4.libs.jackson.annotation.JsonSetter;
+import lowentry.ue4.libs.jackson.annotation.Nulls;
 import lowentry.ue4.libs.jackson.databind.*;
-import lowentry.ue4.libs.jackson.databind.util.EmptyIterator;
+import lowentry.ue4.libs.jackson.databind.cfg.ConfigOverride;
+import lowentry.ue4.libs.jackson.databind.cfg.MapperConfig;
+import lowentry.ue4.libs.jackson.databind.type.TypeFactory;
+import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
 
 /**
  * Helper class used for aggregating information about a single
@@ -15,10 +21,21 @@ public class POJOPropertyBuilder
     implements Comparable<POJOPropertyBuilder>
 {
     /**
+     * Marker value used to denote that no reference-property information found for
+     * this property
+     *
+     * @since 2.9
+     */
+    private final static AnnotationIntrospector.ReferenceProperty NOT_REFEFERENCE_PROP =
+            AnnotationIntrospector.ReferenceProperty.managed("");
+
+    /**
      * Whether property is being composed for serialization
      * (true) or deserialization (false)
      */
     protected final boolean _forSerialization;
+
+    protected final MapperConfig<?> _config;
 
     protected final AnnotationIntrospector _annotationIntrospector;
 
@@ -36,42 +53,55 @@ public class POJOPropertyBuilder
     protected final PropertyName _internalName;
 
     protected Linked<AnnotatedField> _fields;
-    
+
     protected Linked<AnnotatedParameter> _ctorParameters;
-    
+
     protected Linked<AnnotatedMethod> _getters;
 
     protected Linked<AnnotatedMethod> _setters;
 
-    public POJOPropertyBuilder(PropertyName internalName, AnnotationIntrospector ai,
-            boolean forSerialization) {
-        this(internalName, internalName, ai, forSerialization);
+    protected transient PropertyMetadata _metadata;
+
+    /**
+     * Lazily accessed information about this property iff it is a forward or
+     * back reference.
+     *
+     * @since 2.9
+     */
+    protected transient AnnotationIntrospector.ReferenceProperty _referenceInfo;
+
+    public POJOPropertyBuilder(MapperConfig<?> config, AnnotationIntrospector ai,
+            boolean forSerialization, PropertyName internalName) {
+        this(config, ai, forSerialization, internalName, internalName);
     }
 
-    protected POJOPropertyBuilder(PropertyName internalName, PropertyName name,
-            AnnotationIntrospector annotationIntrospector, boolean forSerialization)
+    protected POJOPropertyBuilder(MapperConfig<?> config, AnnotationIntrospector ai,
+            boolean forSerialization, PropertyName internalName, PropertyName name)
     {
+        _config = config;
+        _annotationIntrospector = ai;
         _internalName = internalName;
         _name = name;
-        _annotationIntrospector = annotationIntrospector;
         _forSerialization = forSerialization;
     }
 
-    public POJOPropertyBuilder(POJOPropertyBuilder src, PropertyName newName)
+    // protected since 2.9 (was public before)
+    protected POJOPropertyBuilder(POJOPropertyBuilder src, PropertyName newName)
     {
+        _config = src._config;
+        _annotationIntrospector = src._annotationIntrospector;
         _internalName = src._internalName;
         _name = newName;
-        _annotationIntrospector = src._annotationIntrospector;
         _fields = src._fields;
         _ctorParameters = src._ctorParameters;
         _getters = src._getters;
         _setters = src._setters;
         _forSerialization = src._forSerialization;
     }
-    
+
     /*
     /**********************************************************
-    /* Fluent factory methods
+    /* Mutant factory methods
     /**********************************************************
      */
 
@@ -86,7 +116,7 @@ public class POJOPropertyBuilder
         PropertyName newName = _name.withSimpleName(newSimpleName);
         return (newName == _name) ? this : new POJOPropertyBuilder(this, newName);
     }
-    
+
     /*
     /**********************************************************
     /* Comparable implementation: sort alphabetically, except
@@ -127,7 +157,12 @@ public class POJOPropertyBuilder
     public PropertyName getFullName() {
         return _name;
     }
-    
+
+    @Override
+    public boolean hasName(PropertyName name) {
+        return _name.equals(name);
+    }
+
     @Override
     public String getInternalName() { return _internalName.getSimpleName(); }
 
@@ -156,7 +191,11 @@ public class POJOPropertyBuilder
         return _anyExplicits(_fields)
                 || _anyExplicits(_getters)
                 || _anyExplicits(_setters)
-                || _anyExplicits(_ctorParameters)
+                // 16-Jan-2016, tatu: Creator names are special, in that name should exist too;
+                //   reason for this is [databind#1317]. Let's hope this works well, may need
+                //   to tweak further if this lowers visibility
+//                || _anyExplicits(_ctorParameters)
+                || _anyExplicitNames(_ctorParameters)
                 ;
     }
 
@@ -168,7 +207,157 @@ public class POJOPropertyBuilder
                 || _anyExplicitNames(_ctorParameters)
                 ;
     }
-    
+
+    /*
+    /**********************************************************
+    /* Simple metadata
+    /**********************************************************
+     */
+
+    @Override
+    public PropertyMetadata getMetadata() {
+        if (_metadata == null) {
+            final Boolean b = _findRequired();
+            final String desc = _findDescription();
+            final Integer idx = _findIndex();
+            final String def = _findDefaultValue();
+            if (b == null && idx == null && def == null) {
+                _metadata = (desc == null) ? PropertyMetadata.STD_REQUIRED_OR_OPTIONAL
+                        : PropertyMetadata.STD_REQUIRED_OR_OPTIONAL.withDescription(desc);
+            } else {
+                _metadata = PropertyMetadata.construct(b, desc, idx, def);
+            }
+            if (!_forSerialization) {
+                _metadata = _getSetterInfo(_metadata);
+            }
+        }
+        return _metadata;
+    }
+
+    /**
+     * Helper method that contains logic for accessing and merging all setter
+     * information that we needed, regarding things like possible merging
+     * of property value, and handling of incoming nulls.
+     */
+    protected PropertyMetadata _getSetterInfo(PropertyMetadata metadata)
+    {
+        boolean needMerge = true;
+        Nulls valueNulls = null;
+        Nulls contentNulls = null;
+        
+        // Slightly confusing: first, annotations should be accessed via primary member
+        // (mutator); but accessor is needed for actual merge operation. So:
+        AnnotatedMember prim = getPrimaryMember();
+        AnnotatedMember acc = getAccessor();
+
+        if (prim != null) {
+            // Ok, first: does property itself have something to say?
+            if (_annotationIntrospector != null) {
+                if (acc != null) {
+                    Boolean b = _annotationIntrospector.findMergeInfo(prim);
+                    if (b != null) {
+                        needMerge = false;
+                        if (b.booleanValue()) {
+                            metadata = metadata.withMergeInfo(PropertyMetadata.MergeInfo.createForPropertyOverride(acc));
+                        }
+                    }
+                }
+                JsonSetter.Value setterInfo = _annotationIntrospector.findSetterInfo(prim);
+                if (setterInfo != null) {
+                    valueNulls = setterInfo.nonDefaultValueNulls();
+                    contentNulls = setterInfo.nonDefaultContentNulls();
+                }
+            }
+            // If not, config override?
+            // 25-Oct-2016, tatu: Either this, or type of accessor...
+            if (needMerge || (valueNulls == null) || (contentNulls == null)) {
+                Class<?> rawType = getRawPrimaryType();
+                ConfigOverride co = _config.getConfigOverride(rawType);
+                JsonSetter.Value setterInfo = co.getSetterInfo();
+                if (setterInfo != null) {
+                    if (valueNulls == null) {
+                        valueNulls = setterInfo.nonDefaultValueNulls();
+                    }
+                    if (contentNulls == null) {
+                        contentNulls = setterInfo.nonDefaultContentNulls();
+                    }
+                }
+                if (needMerge && (acc != null)) {
+                    Boolean b = co.getMergeable();
+                    if (b != null) {
+                        needMerge = false;
+                        if (b.booleanValue()) {
+                            metadata = metadata.withMergeInfo(PropertyMetadata.MergeInfo.createForTypeOverride(acc));
+                        }
+                    }
+                }
+            }
+        }
+        if (needMerge || (valueNulls == null) || (contentNulls == null)) {
+            JsonSetter.Value setterInfo = _config.getDefaultSetterInfo();
+            if (valueNulls == null) {
+                valueNulls = setterInfo.nonDefaultValueNulls();
+            }
+            if (contentNulls == null) {
+                contentNulls = setterInfo.nonDefaultContentNulls();
+            }
+            if (needMerge) {
+                Boolean b = _config.getDefaultMergeable();
+                if (Boolean.TRUE.equals(b) && (acc != null)) {
+                    metadata = metadata.withMergeInfo(PropertyMetadata.MergeInfo.createForDefaults(acc));
+                }
+            }
+        }
+        if ((valueNulls != null) || (contentNulls != null)) {
+            metadata = metadata.withNulls(valueNulls, contentNulls);
+        }
+        return metadata;
+    }
+
+    /**
+     * Type determined from the primary member for the property being built,
+     * considering precedence according to whether we are processing serialization
+     * or deserialization.
+     */
+    @Override
+    public JavaType getPrimaryType() {
+        if (_forSerialization) {
+            AnnotatedMember m = getGetter();
+            if (m == null) {
+                m = getField();
+                if (m == null) {
+                    // 09-Feb-2017, tatu: Not sure if this or `null` but...
+                    return TypeFactory.unknownType();
+                }
+                return m.getType();
+            }
+            return m.getType();
+        }
+        AnnotatedMember m = getConstructorParameter();
+        if (m == null) {
+            m = getSetter();
+            // Important: can't try direct type access for setter; what we need is
+            // type of the first parameter
+            if (m != null) {
+                return ((AnnotatedMethod) m).getParameterType(0);
+            }
+            m = getField();
+        }
+        // for setterless properties, however, can further try getter
+        if (m == null) {
+            m = getGetter();
+            if (m == null) {
+                return TypeFactory.unknownType();
+            }
+        }
+        return m.getType();
+    }
+
+    @Override
+    public Class<?> getRawPrimaryType() {
+        return getPrimaryType().getRawClass();
+    }
+
     /*
     /**********************************************************
     /* BeanPropertyDefinition implementation, accessor access
@@ -262,9 +451,7 @@ public class POJOPropertyBuilder
         }
         // But if multiple, verify that they do not conflict...
         for (; next != null; next = next.next) {
-            /* [JACKSON-255] Allow masking, i.e. do not report exception if one
-             *   is in super-class from the other
-             */
+            // Allow masking, i.e. do not fail if one is in super-class from the other
             Class<?> currClass = curr.value.getDeclaringClass();
             Class<?> nextClass = next.value.getDeclaringClass();
             if (currClass != nextClass) {
@@ -276,13 +463,16 @@ public class POJOPropertyBuilder
                     continue;
                 }
             }
+            AnnotatedMethod nextM = next.value;
+            AnnotatedMethod currM = curr.value;
+
             /* 30-May-2014, tatu: Two levels of precedence:
              * 
              * 1. Regular setters ("setX(...)")
              * 2. Implicit, possible setters ("x(...)")
              */
-            int priNext = _setterPriority(next.value);
-            int priCurr = _setterPriority(curr.value);
+            int priNext = _setterPriority(nextM);
+            int priCurr = _setterPriority(currM);
 
             if (priNext != priCurr) {
                 if (priNext < priCurr) {
@@ -290,8 +480,23 @@ public class POJOPropertyBuilder
                 }
                 continue;
             }
-            throw new IllegalArgumentException("Conflicting setter definitions for property \""+getName()+"\": "
-                    +curr.value.getFullName()+" vs "+next.value.getFullName());
+            // 11-Dec-2015, tatu: As per [databind#1033] allow pluggable conflict resolution
+            if (_annotationIntrospector != null) {
+                AnnotatedMethod pref = _annotationIntrospector.resolveSetterConflict(_config,
+                        currM, nextM);
+                
+                // note: should be one of nextM/currM; but no need to check
+                if (pref == currM) {
+                    continue;
+                }
+                if (pref == nextM) {
+                    curr = next;
+                    continue;
+                }
+            }
+            throw new IllegalArgumentException(String.format(
+ "Conflicting setter definitions for property \"%s\": %s vs %s",
+ getName(), curr.value.getFullName(), next.value.getFullName()));
         }
         // One more thing; to avoid having to do it again...
         _setters = curr.withoutNext();
@@ -353,41 +558,9 @@ public class POJOPropertyBuilder
     @Override
     public Iterator<AnnotatedParameter> getConstructorParameters() {
         if (_ctorParameters == null) {
-            return EmptyIterator.instance();
+            return ClassUtil.emptyIterator();
         }
         return new MemberIterator<AnnotatedParameter>(_ctorParameters);
-    }
-    
-    @Override
-    public AnnotatedMember getAccessor()
-    {
-        AnnotatedMember m = getGetter();
-        if (m == null) {
-            m = getField();
-        }
-        return m;
-    }
-
-    @Override
-    public AnnotatedMember getMutator()
-    {
-        AnnotatedMember m = getConstructorParameter();
-        if (m == null) {
-            m = getSetter();
-            if (m == null) {
-                m = getField();
-            }
-        }
-        return m;
-    }
-
-    @Override
-    public AnnotatedMember getNonConstructorMutator() {
-        AnnotatedMember m = getSetter();
-        if (m == null) {
-            m = getField();
-        }
-        return m;
     }
 
     @Override
@@ -395,13 +568,18 @@ public class POJOPropertyBuilder
         if (_forSerialization) {
             return getAccessor();
         }
-        return getMutator();
+        AnnotatedMember m = getMutator();
+        // for setterless properties, however...
+        if (m == null) {
+            m = getAccessor();
+        }
+        return m;
     }
 
     protected int _getterPriority(AnnotatedMethod m)
     {
         final String name = m.getName();
-        // [#238]: Also, regular getters have precedence over "is-getters"
+        // [databind#238]: Also, regular getters have precedence over "is-getters"
         if (name.startsWith("get") && name.length() > 3) {
             // should we check capitalization?
             return 1;
@@ -421,7 +599,7 @@ public class POJOPropertyBuilder
         }
         return 2;
     }
-    
+
     /*
     /**********************************************************
     /* Implementations of refinement accessors
@@ -440,12 +618,23 @@ public class POJOPropertyBuilder
 
     @Override
     public AnnotationIntrospector.ReferenceProperty findReferenceType() {
-        return fromMemberAnnotations(new WithMember<AnnotationIntrospector.ReferenceProperty>() {
+        // 30-Mar-2017, tatu: Access lazily but retain information since it needs
+        //   to be accessed multiple times during processing.
+        AnnotationIntrospector.ReferenceProperty result = _referenceInfo;
+        if (result != null) {
+            if (result == NOT_REFEFERENCE_PROP) {
+                return null;
+            }
+            return result;
+        }
+        result = fromMemberAnnotations(new WithMember<AnnotationIntrospector.ReferenceProperty>() {
             @Override
             public AnnotationIntrospector.ReferenceProperty withMember(AnnotatedMember member) {
                 return _annotationIntrospector.findReferenceType(member);
             }
         });
+        _referenceInfo = (result == null) ? NOT_REFEFERENCE_PROP : result;
+        return result;
     }
 
     @Override
@@ -459,27 +648,13 @@ public class POJOPropertyBuilder
         return (b != null) && b.booleanValue();
     }
 
-    @Override
-    public PropertyMetadata getMetadata() {
-        final Boolean b = _findRequired();
-        final String desc = _findDescription();
-        final Integer idx = _findIndex();
-        final String def = _findDefaultValue();
-        if (b == null && idx == null && def == null) {
-            return (desc == null) ? PropertyMetadata.STD_REQUIRED_OR_OPTIONAL
-                    : PropertyMetadata.STD_REQUIRED_OR_OPTIONAL.withDescription(desc);
-        }
-        return PropertyMetadata.construct(b.booleanValue(), desc, idx, def);
-    }
-
     protected Boolean _findRequired() {
-        Boolean b = fromMemberAnnotations(new WithMember<Boolean>() {
+       return fromMemberAnnotations(new WithMember<Boolean>() {
             @Override
             public Boolean withMember(AnnotatedMember member) {
                 return _annotationIntrospector.hasRequiredMarker(member);
             }
         });
-        return b;
     }
     
     protected String _findDescription() {
@@ -524,12 +699,24 @@ public class POJOPropertyBuilder
     }
 
     @Override
-    public JsonInclude.Include findInclusion() {
-        if (_annotationIntrospector == null) {
-            return null;
-        }
-        AnnotatedMember am = getAccessor();
-        return _annotationIntrospector.findSerializationInclusion(am, null);
+    public JsonInclude.Value findInclusion() {
+        AnnotatedMember a = getAccessor();
+        // 16-Apr-2106, tatu: Let's include per-type default inclusion too
+        // 17-Aug-2016, tatu: Do NOT include global, or per-type defaults, because
+        //    not all of this information (specifically, enclosing type's settings)
+        //    is available here
+        JsonInclude.Value v = (_annotationIntrospector == null) ?
+                null : _annotationIntrospector.findPropertyInclusion(a);
+        return (v == null) ? JsonInclude.Value.empty() : v;
+    }
+
+    public JsonProperty.Access findAccess() {
+        return fromMemberAnnotationsExcept(new WithMember<JsonProperty.Access>() {
+            @Override
+            public JsonProperty.Access withMember(AnnotatedMember member) {
+                return _annotationIntrospector.findPropertyAccess(member);
+            }
+        }, JsonProperty.Access.AUTO);
     }
 
     /*
@@ -577,71 +764,6 @@ public class POJOPropertyBuilder
         return chain1.append(chain2);
     }
 
-    // // Deprecated variants that do not take 'explName': to be removed in a later version
-    // // (but are used at least by 2.3 and earlier versions of Scala module at least so
-    // // need to be careful with phasing out if before 3.0)
-    
-    /**
-     * @deprecated Since 2.4 call method that takes additional 'explName' argument, to indicate
-     *   whether name of property was provided by annotation (and not derived from accessor name);
-     *   this method assumes the name is explicit if it is non-null.
-     */
-    @Deprecated
-    public void addField(AnnotatedField a, String name, boolean visible, boolean ignored) {
-        addField(a, _propName(name), name != null, visible, ignored);
-    }
-
-    @Deprecated
-    public void addField(AnnotatedField a, String name, boolean explName, boolean visible, boolean ignored) {
-        addField(a, _propName(name), explName, visible, ignored);
-    }
-    
-    /**
-     * @deprecated Since 2.4 call method that takes additional 'explName' argument, to indicate
-     *   whether name of property was provided by annotation (and not derived from accessor name);
-     *   this method assumes the name is explicit if it is non-null.
-     */
-    @Deprecated
-    public void addCtor(AnnotatedParameter a, String name, boolean visible, boolean ignored) {
-        addCtor(a, _propName(name), name != null, visible, ignored);
-    }
-    @Deprecated
-    public void addCtor(AnnotatedParameter a, String name, boolean explName, boolean visible, boolean ignored) {
-        addCtor(a, _propName(name), explName, visible, ignored);
-    }
-    
-    /**
-     * @deprecated Since 2.4 call method that takes additional 'explName' argument, to indicate
-     *   whether name of property was provided by annotation (and not derived from accessor name);
-     *   this method assumes the name is explicit if it is non-null.
-     */
-    @Deprecated
-    public void addGetter(AnnotatedMethod a, String name, boolean visible, boolean ignored) {
-        addGetter(a, _propName(name), name != null, visible, ignored);
-    }
-    @Deprecated
-    public void addGetter(AnnotatedMethod a, String name, boolean explName, boolean visible, boolean ignored) {
-        addGetter(a, _propName(name), explName, visible, ignored);
-    }
-    
-    /**
-     * @deprecated Since 2.4 call method that takes additional 'explName' argument, to indicate
-     *   whether name of property was provided by annotation (and not derived from accessor name);
-     *   this method assumes the name is explicit if it is non-null.
-     */
-    @Deprecated
-    public void addSetter(AnnotatedMethod a, String name, boolean visible, boolean ignored) {
-        addSetter(a, _propName(name), name != null, visible, ignored);
-    }
-    @Deprecated
-    public void addSetter(AnnotatedMethod a, String name, boolean explName, boolean visible, boolean ignored) {
-        addSetter(a, _propName(name), explName, visible, ignored);
-    }
-
-    private PropertyName _propName(String simple) {
-        return PropertyName.construct(simple, null);
-    }
-    
     /*
     /**********************************************************
     /* Modifications
@@ -660,25 +782,50 @@ public class POJOPropertyBuilder
         _ctorParameters = _removeIgnored(_ctorParameters);
     }
 
-    public void removeNonVisible(boolean force)
+    /**
+     * @param inferMutators Whether mutators can be "pulled in" by visible
+     *    accessors or not. 
+     */
+    public JsonProperty.Access removeNonVisible(boolean inferMutators)
     {
-        /* 21-Aug-2011, tatu: This is tricky part -- if and when allow
-         *   non-visible property elements to be "pulled in" by visible
-         *   counterparts?
-         *   For now, we will only do this to pull in setter or field used
-         *   as setter, if an explicit getter is found.
+        /* 07-Jun-2015, tatu: With 2.6, we will allow optional definition
+         *  of explicit access type for property; if not "AUTO", it will
+         *  dictate how visibility checks are applied.
          */
-        /*
-         * 28-Mar-2013, tatu: Also, as per [Issue#195], may force removal
-         *   if inferred properties are NOT supported.
-         */
-        _getters = _removeNonVisible(_getters);
-        _ctorParameters = _removeNonVisible(_ctorParameters);
-
-        if (force || (_getters == null)) {
-            _fields = _removeNonVisible(_fields);
-            _setters = _removeNonVisible(_setters);
+        JsonProperty.Access acc = findAccess();
+        if (acc == null) {
+            acc = JsonProperty.Access.AUTO;
         }
+        switch (acc) {
+        case READ_ONLY:
+            // Remove setters, creators for sure, but fields too if deserializing
+            _setters = null;
+            _ctorParameters = null;
+            if (!_forSerialization) {
+                _fields = null;
+            }
+            break;
+        case READ_WRITE:
+            // no trimming whatsoever?
+            break;
+        case WRITE_ONLY:
+            // remove getters, definitely, but also fields if serializing
+            _getters = null;
+            if (_forSerialization) {
+                _fields = null;
+            }
+            break;
+        default:
+        case AUTO: // the default case: base it on visibility
+            _getters = _removeNonVisible(_getters);
+            _ctorParameters = _removeNonVisible(_ctorParameters);
+    
+            if (!inferMutators || (_getters == null)) {
+                _fields = _removeNonVisible(_fields);
+                _setters = _removeNonVisible(_setters);
+            }
+        }
+        return acc;
     }
 
     /**
@@ -709,37 +856,72 @@ public class POJOPropertyBuilder
         if (forSerialization) {
             if (_getters != null) {
                 AnnotationMap ann = _mergeAnnotations(0, _getters, _fields, _ctorParameters, _setters);
-                _getters = _getters.withValue(_getters.value.withAnnotations(ann));
+                _getters = _applyAnnotations(_getters, ann);
             } else if (_fields != null) {
                 AnnotationMap ann = _mergeAnnotations(0, _fields, _ctorParameters, _setters);
-                _fields = _fields.withValue(_fields.value.withAnnotations(ann));
+                _fields = _applyAnnotations(_fields, ann);
             }
         } else { // for deserialization
             if (_ctorParameters != null) {
                 AnnotationMap ann = _mergeAnnotations(0, _ctorParameters, _setters, _fields, _getters);
-                _ctorParameters = _ctorParameters.withValue(_ctorParameters.value.withAnnotations(ann));
+                _ctorParameters = _applyAnnotations(_ctorParameters, ann);
             } else if (_setters != null) {
                 AnnotationMap ann = _mergeAnnotations(0, _setters, _fields, _getters);
-                _setters = _setters.withValue(_setters.value.withAnnotations(ann));
+                _setters = _applyAnnotations(_setters, ann);
             } else if (_fields != null) {
                 AnnotationMap ann = _mergeAnnotations(0, _fields, _getters);
-                _fields = _fields.withValue(_fields.value.withAnnotations(ann));
+                _fields = _applyAnnotations(_fields, ann);
             }
         }
     }
 
-    private AnnotationMap _mergeAnnotations(int index, Linked<? extends AnnotatedMember>... nodes)
+    private AnnotationMap _mergeAnnotations(int index,
+            @SuppressWarnings("unchecked") Linked<? extends AnnotatedMember>... nodes)
     {
-        AnnotationMap ann = nodes[index].value.getAllAnnotations();
-        ++index;
-        for (; index < nodes.length; ++index) {
+        AnnotationMap ann = _getAllAnnotations(nodes[index]);
+        while (++index < nodes.length) {
             if (nodes[index] != null) {
-              return AnnotationMap.merge(ann, _mergeAnnotations(index, nodes));
+                return AnnotationMap.merge(ann, _mergeAnnotations(index, nodes));
             }
         }
         return ann;
     }
-    
+
+    /**
+     * Replacement, as per [databind#868], of simple access to annotations, which
+     * does "deep merge" if an as necessary.
+     *<pre>
+     * nodes[index].value.getAllAnnotations()
+     *</pre>
+     * 
+     * @since 2.6
+     */
+    private <T extends AnnotatedMember> AnnotationMap _getAllAnnotations(Linked<T> node) {
+        AnnotationMap ann = node.value.getAllAnnotations();
+        if (node.next != null) {
+            ann = AnnotationMap.merge(ann, _getAllAnnotations(node.next));
+        }
+        return ann;
+    }
+
+    /**
+     * Helper method to handle recursive merging of annotations within accessor class,
+     * to ensure no annotations are accidentally dropped within chain when non-visible
+     * and secondary accessors are pruned later on.
+     *<p>
+     * See [databind#868] for more information.
+     *
+     * @since 2.6
+     */
+    private <T extends AnnotatedMember> Linked<T> _applyAnnotations(Linked<T> node, AnnotationMap ann) {
+        @SuppressWarnings("unchecked")
+        T value = (T) node.value.withAnnotations(ann);
+        if (node.next != null) {
+            node = node.withNext(_applyAnnotations(node.next, ann));
+        }
+        return node.withValue(value);
+    }
+
     private <T> Linked<T> _removeIgnored(Linked<T> node)
     {
         if (node == null) {
@@ -827,30 +1009,6 @@ public class POJOPropertyBuilder
     }
 
     /**
-     * @since 2.4 Use {@link #findExplicitNames} instead
-     */
-    @Deprecated
-    public String findNewName()
-    {
-        Collection<PropertyName> l = findExplicitNames();
-        if (l == null) {
-            return null;
-        }
-        
-        // 13-Apr-2014, tatu: Start with code similar to existing conflict checks
-        if (l.size() > 1) {
-            throw new IllegalStateException("Conflicting/ambiguous property name definitions (implicit name '"
-                    +_name+"'): found more than one explicit name: "
-                    +l);
-        }
-        PropertyName first = l.iterator().next();
-        if (first.equals(_name)) {
-            return null;
-        }
-        return first.getSimpleName();
-    }
-    
-    /**
      * Method called to find out set of explicit names for accessors
      * bound together due to implicit name.
      * 
@@ -896,7 +1054,7 @@ public class POJOPropertyBuilder
         for (Linked<?> node = accessors; node != null; node = node.next) {
             PropertyName name = node.name;
             if (!node.isNameExplicit || name == null) { // no explicit name -- problem!
-                // [Issue#541] ... but only as long as it's visible
+                // [databind#541] ... but only as long as it's visible
                 if (!node.isVisible) {
                     continue;
                 }
@@ -907,7 +1065,8 @@ public class POJOPropertyBuilder
             }
             POJOPropertyBuilder prop = props.get(name);
             if (prop == null) {
-                prop = new POJOPropertyBuilder(_internalName, name, _annotationIntrospector, _forSerialization);
+                prop = new POJOPropertyBuilder(_config, _annotationIntrospector, _forSerialization,
+                        _internalName, name);
                 props.put(name, prop);
             }
             // ultra-clumsy, part 2 -- lambdas would be nice here
@@ -997,7 +1156,69 @@ public class POJOPropertyBuilder
         }
         return result;
     }
-    
+
+    protected <T> T fromMemberAnnotationsExcept(WithMember<T> func, T defaultValue)
+    {
+        if (_annotationIntrospector == null) {
+            return null;
+        }
+
+        // NOTE: here we must ask ALL accessors, but the order varies between
+        // serialization, deserialization
+        if (_forSerialization) {
+            if (_getters != null) {
+                T result = func.withMember(_getters.value);
+                if ((result != null) && (result != defaultValue)) {
+                    return result;
+                }
+            }
+            if (_fields != null) {
+                T result = func.withMember(_fields.value);
+                if ((result != null) && (result != defaultValue)) {
+                    return result;
+                }
+            }
+            if (_ctorParameters != null) {
+                T result = func.withMember(_ctorParameters.value);
+                if ((result != null) && (result != defaultValue)) {
+                    return result;
+                }
+            }
+            if (_setters != null) {
+                T result = func.withMember(_setters.value);
+                if ((result != null) && (result != defaultValue)) {
+                    return result;
+                }
+            }
+            return null;
+        }
+        if (_ctorParameters != null) {
+            T result = func.withMember(_ctorParameters.value);
+            if ((result != null) && (result != defaultValue)) {
+                return result;
+            }
+        }
+        if (_setters != null) {
+            T result = func.withMember(_setters.value);
+            if ((result != null) && (result != defaultValue)) {
+                return result;
+            }
+        }
+        if (_fields != null) {
+            T result = func.withMember(_fields.value);
+            if ((result != null) && (result != defaultValue)) {
+                return result;
+            }
+        }
+        if (_getters != null) {
+            T result = func.withMember(_getters.value);
+            if ((result != null) && (result != defaultValue)) {
+                return result;
+            }
+        }
+        return null;
+    }
+
     /*
     /**********************************************************
     /* Helper classes
@@ -1044,7 +1265,7 @@ public class POJOPropertyBuilder
      * Node used for creating simple linked lists to efficiently store small sets
      * of things.
      */
-    private final static class Linked<T>
+    protected final static class Linked<T>
     {
         public final T value;
         public final Linked<T> next;
@@ -1064,7 +1285,7 @@ public class POJOPropertyBuilder
 
             if (explName) {
                 if (this.name == null) { // sanity check to catch internal problems
-                    throw new IllegalArgumentException("Can not pass true for 'explName' if name is null/empty");
+                    throw new IllegalArgumentException("Cannot pass true for 'explName' if name is null/empty");
                 }
                 // 03-Apr-2014, tatu: But how about name-space only override?
                 //   Probably should not be explicit? Or, need to merge somehow?
@@ -1152,8 +1373,8 @@ public class POJOPropertyBuilder
         
         @Override
         public String toString() {
-            String msg = value.toString()+"[visible="+isVisible+",ignore="+isMarkedIgnored
-                    +",explicitName="+isNameExplicit+"]";
+            String msg = String.format("%s[visible=%b,ignore=%b,explicitName=%b]",
+                    value.toString(), isVisible, isMarkedIgnored, isNameExplicit);
             if (next != null) {
                 msg = msg + ", "+next.toString();
             }

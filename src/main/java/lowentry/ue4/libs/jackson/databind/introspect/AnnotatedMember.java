@@ -21,27 +21,20 @@ public abstract class AnnotatedMember
     // 19-Dec-2014, tatu: Similarly, assumed NOT to be needed in cases where
     //    owning object (ObjectMapper or relatives) is being JDK-serialized
     /**
-     * Class that was resolved to produce this member instance; either class that declared
-     * the member, or one of its subtypes that inherited it.
-     * 
-     * @since 2.5
+     * Context object needed for resolving generic type associated with this
+     * member (method parameter or return value, or field type).
+     *
+     * @since 2.7
      */
-    protected final transient AnnotatedClass _context;
+    protected final transient TypeResolutionContext _typeContext;
 
     // Transient since information not needed after construction, so
     // no need to persist
     protected final transient AnnotationMap _annotations;
 
-    /*
-    @Deprecated // since 2.5
-    protected AnnotatedMember(AnnotationMap annotations) {
-        this(null, annotations);
-    }
-    */
-
-    protected AnnotatedMember(AnnotatedClass ctxt, AnnotationMap annotations) {
+    protected AnnotatedMember(TypeResolutionContext ctxt, AnnotationMap annotations) {
         super();
-        _context = ctxt;
+        _typeContext = ctxt;
         _annotations = annotations;
     }
 
@@ -51,76 +44,100 @@ public abstract class AnnotatedMember
      * @since 2.5
      */
     protected AnnotatedMember(AnnotatedMember base) {
-        _context = base._context;
+        _typeContext = base._typeContext;
         _annotations = base._annotations;
     }
-    
+
+    /**
+     * Fluent factory method that will construct a new instance that uses specified
+     * instance annotations instead of currently configured ones.
+     *
+     * @since 2.9 (promoted from `Annotated`)
+     */
+    public abstract Annotated withAnnotations(AnnotationMap fallback);
+
     /**
      * Actual physical class in which this memmber was declared.
-     * Note that this may be different from what {@link #getContextClass()} returns;
-     * "owner" may be a sub-type of "declaring class".
      */
     public abstract Class<?> getDeclaringClass();
 
     public abstract Member getMember();
 
-    /**
-     * Accessor for {@link AnnotatedClass} that was the type that was resolved
-     * and that contains this member: this is either the {@link java.lang.Class}
-     * in which member was declared, or one of its super types. If distinction
-     * between result type, and actual class in which declaration was found matters,
-     * you can compare return value to that of {@link #getDeclaringClass()}.
-     * The main use for this accessor is (usually) to access class annotations.
-     *<p>
-     * Also note that owner property is NOT (JDK-)serialized; this should usually not
-     * matter, but means that while it is accessible during construction of various
-     * (de)serializers, it may not be available on per-call basis, if (but only if)
-     * <code>ObjectMapper</code> (etc) has been serialized/deserialized.
-     * 
-     * @since 2.5
-     */
-    public AnnotatedClass getContextClass() {
-        return _context;
+    public String getFullName() {
+        return getDeclaringClass().getName() + "#" + getName();
     }
-    
+
+    /**
+     * Accessor for {@link TypeResolutionContext} that is used for resolving
+     * full generic type of this member.
+     * 
+     * @since 2.7
+     *
+     * @deprecated Since 2.9
+     */
+    @Deprecated
+    public TypeResolutionContext getTypeContext() {
+        return _typeContext;
+    }
+
     @Override
+    public final <A extends Annotation> A getAnnotation(Class<A> acls) {
+        if (_annotations == null) {
+            return null;
+        }
+        return _annotations.get(acls);
+    }
+
+    @Override
+    public final boolean hasAnnotation(Class<?> acls) {
+        if (_annotations == null) {
+            return false;
+        }
+        return _annotations.has(acls);
+    }
+
+    @Override
+    public boolean hasOneOf(Class<? extends Annotation>[] annoClasses) {
+        if (_annotations == null) {
+            return false;
+        }
+        return _annotations.hasOneOf(annoClasses);
+    }
+
+    @Override
+    @Deprecated
     public Iterable<Annotation> annotations() {
         if (_annotations == null) {
             return Collections.emptyList();
         }
         return _annotations.annotations();
     }
-    
-    @Override
-    protected AnnotationMap getAllAnnotations() {
+
+    /**
+     *<p>
+     * NOTE: promoted in 2.9 from `Annotated` up
+     */
+    public AnnotationMap getAllAnnotations() { // alas, used by at least one module, hence public
         return _annotations;
     }
 
     /**
-     * Method called to override an annotation, usually due to a mix-in
-     * annotation masking or overriding an annotation 'real' constructor
-     * has.
-     */
-    public final boolean addOrOverride(Annotation a) {
-        return _annotations.add(a);
-    }
-
-    /**
-     * Method called to augment annotations, by adding specified
-     * annotation if and only if it is not yet present in the
-     * annotation map we have.
-     */
-    public final boolean addIfNotPresent(Annotation a) {
-        return _annotations.addIfNotPresent(a);
-    }
-    
-    /**
      * Method that can be called to modify access rights, by calling
      * {@link java.lang.reflect.AccessibleObject#setAccessible} on
      * the underlying annotated element.
+     *<p>
+     * Note that caller should verify that
+     * {@link lowentry.ue4.libs.jackson.databind.MapperFeature#CAN_OVERRIDE_ACCESS_MODIFIERS}
+     * is enabled before calling this method; as well as pass
+     * <code>force</code> flag appropriately.
+     * 
+     * @since 2.7
      */
-    public final void fixAccess() {
-        ClassUtil.checkAndFixAccess(getMember());
+    public final void fixAccess(boolean force) {
+        Member m = getMember();
+        if (m != null) { // may be null for virtual members
+            ClassUtil.checkAndFixAccess(m, force);
+        }
     }
 
     /**

@@ -1,6 +1,8 @@
 package lowentry.ue4.libs.jackson.databind.ser.impl;
 
-import lowentry.ue4.libs.jackson.core.JsonGenerationException;
+import java.io.IOException;
+import java.util.Set;
+
 import lowentry.ue4.libs.jackson.core.JsonGenerator;
 import lowentry.ue4.libs.jackson.databind.*;
 import lowentry.ue4.libs.jackson.databind.jsontype.TypeSerializer;
@@ -8,10 +10,9 @@ import lowentry.ue4.libs.jackson.databind.ser.BeanPropertyWriter;
 import lowentry.ue4.libs.jackson.databind.ser.std.BeanSerializerBase;
 import lowentry.ue4.libs.jackson.databind.util.NameTransformer;
 
-import java.io.IOException;
-
 public class UnwrappingBeanSerializer
     extends BeanSerializerBase
+    implements java.io.Serializable
 {
     private static final long serialVersionUID = 1L;
 
@@ -47,12 +48,12 @@ public class UnwrappingBeanSerializer
         super(src, objectIdWriter, filterId);
         _nameTransformer = src._nameTransformer;
     }
-    
-    protected UnwrappingBeanSerializer(UnwrappingBeanSerializer src, String[] toIgnore) {
+
+    protected UnwrappingBeanSerializer(UnwrappingBeanSerializer src, Set<String> toIgnore) {
         super(src, toIgnore);
         _nameTransformer = src._nameTransformer;
     }
-    
+
     /*
     /**********************************************************
     /* Life-cycle: factory methods, fluent factories
@@ -76,17 +77,17 @@ public class UnwrappingBeanSerializer
     }
 
     @Override
-    protected BeanSerializerBase withFilterId(Object filterId) {
+    public BeanSerializerBase withFilterId(Object filterId) {
         return new UnwrappingBeanSerializer(this, _objectIdWriter, filterId);
     }
-    
+
     @Override
-    protected BeanSerializerBase withIgnorals(String[] toIgnore) {
+    protected BeanSerializerBase withIgnorals(Set<String> toIgnore) {
         return new UnwrappingBeanSerializer(this, toIgnore);
     }
 
     /**
-     * JSON Array output can not be done if unwrapping operation is
+     * JSON Array output cannot be done if unwrapping operation is
      * requested; so implementation will simply return 'this'.
      */
     @Override
@@ -106,37 +107,37 @@ public class UnwrappingBeanSerializer
      * {@link BeanPropertyWriter} instances.
      */
     @Override
-    public final void serialize(Object bean, JsonGenerator jgen, SerializerProvider provider)
-        throws IOException, JsonGenerationException
+    public final void serialize(Object bean, JsonGenerator gen, SerializerProvider provider) throws IOException
     {
+        gen.setCurrentValue(bean); // [databind#631]
         if (_objectIdWriter != null) {
-            _serializeWithObjectId(bean, jgen, provider, false);
+            _serializeWithObjectId(bean, gen, provider, false);
             return;
         }
         if (_propertyFilterId != null) {
-            serializeFieldsFiltered(bean, jgen, provider);
+            serializeFieldsFiltered(bean, gen, provider);
         } else {
-            serializeFields(bean, jgen, provider);
+            serializeFields(bean, gen, provider);
         }
     }
     
     @Override
-    public void serializeWithType(Object bean, JsonGenerator jgen, SerializerProvider provider, TypeSerializer typeSer)
-        throws IOException, JsonGenerationException
+    public void serializeWithType(Object bean, JsonGenerator gen, SerializerProvider provider,
+    		TypeSerializer typeSer) throws IOException
     {
         if (provider.isEnabled(SerializationFeature.FAIL_ON_UNWRAPPED_TYPE_IDENTIFIERS)) {
-            throw new JsonMappingException("Unwrapped property requires use of type information: can not serialize without disabling `SerializationFeature.FAIL_ON_UNWRAPPED_TYPE_IDENTIFIERS`");
+            provider.reportBadDefinition(handledType(),
+                    "Unwrapped property requires use of type information: cannot serialize without disabling `SerializationFeature.FAIL_ON_UNWRAPPED_TYPE_IDENTIFIERS`");
         }
-
+        gen.setCurrentValue(bean); // [databind#631]
         if (_objectIdWriter != null) {
-            _serializeWithObjectId(bean, jgen, provider, typeSer);
+            _serializeWithObjectId(bean, gen, provider, typeSer);
             return;
         }
-
         if (_propertyFilterId != null) {
-            serializeFieldsFiltered(bean, jgen, provider);
+            serializeFieldsFiltered(bean, gen, provider);
         } else {
-            serializeFields(bean, jgen, provider);
+            serializeFields(bean, gen, provider);
         }
     }
 

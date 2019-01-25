@@ -22,7 +22,8 @@ public class ByteBufferDeserializer extends StdScalarDeserializer<ByteBuffer>
     @Override
     public ByteBuffer deserialize(JsonParser jp, DeserializationContext ctxt, ByteBuffer intoValue) throws IOException {
         // Let's actually read in streaming manner...
-        OutputStream out = new ByteBufferBackedOutputStream(intoValue);
+        @SuppressWarnings("resource")
+		OutputStream out = new ByteBufferBackedOutputStream(intoValue);
         jp.readBinaryValue(ctxt.getBase64Variant(), out);
         out.close();
         return intoValue;

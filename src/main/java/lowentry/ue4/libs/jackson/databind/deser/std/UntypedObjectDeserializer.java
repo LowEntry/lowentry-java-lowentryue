@@ -5,6 +5,7 @@ import java.util.*;
 
 import lowentry.ue4.libs.jackson.core.*;
 import lowentry.ue4.libs.jackson.databind.BeanProperty;
+import lowentry.ue4.libs.jackson.databind.DeserializationConfig;
 import lowentry.ue4.libs.jackson.databind.DeserializationContext;
 import lowentry.ue4.libs.jackson.databind.DeserializationFeature;
 import lowentry.ue4.libs.jackson.databind.JavaType;
@@ -37,12 +38,6 @@ public class UntypedObjectDeserializer
 
     protected final static Object[] NO_OBJECTS = new Object[0];
 
-    /**
-     * @deprecated Since 2.3, construct a new instance, needs to be resolved
-     */
-    @Deprecated
-    public final static UntypedObjectDeserializer instance = new UntypedObjectDeserializer();
-
     /*
     /**********************************************************
     /* Possible custom deserializer overrides we need to use
@@ -56,9 +51,41 @@ public class UntypedObjectDeserializer
     protected JsonDeserializer<Object> _stringDeserializer;
 
     protected JsonDeserializer<Object> _numberDeserializer;
+
+    /**
+     * If {@link java.util.List} has been mapped to non-default implementation,
+     * we'll store type here
+     *
+     * @since 2.6
+     */
+    protected JavaType _listType;
+
+    /**
+     * If {@link java.util.Map} has been mapped to non-default implementation,
+     * we'll store type here
+     *
+     * @since 2.6
+     */
+    protected JavaType _mapType;
+
+    /**
+     * @since 2.9
+     */
+    protected final boolean _nonMerging;
     
+    /**
+     * @deprecated Since 2.6 use variant takes type arguments
+     */
+    @Deprecated
     public UntypedObjectDeserializer() {
+        this(null, null);
+    }
+
+    public UntypedObjectDeserializer(JavaType listType, JavaType mapType) {
         super(Object.class);
+        _listType = listType;
+        _mapType = mapType;
+        _nonMerging = false;
     }
 
     @SuppressWarnings("unchecked")
@@ -71,6 +98,25 @@ public class UntypedObjectDeserializer
         _listDeserializer = (JsonDeserializer<Object>) listDeser;
         _stringDeserializer = (JsonDeserializer<Object>) stringDeser;
         _numberDeserializer = (JsonDeserializer<Object>) numberDeser;
+        _listType = base._listType;
+        _mapType = base._mapType;
+        _nonMerging = base._nonMerging;
+    }
+
+    /**
+     * @since 2.9
+     */
+    protected UntypedObjectDeserializer(UntypedObjectDeserializer base,
+            boolean nonMerging)
+    {
+        super(Object.class);
+        _mapDeserializer = base._mapDeserializer;
+        _listDeserializer = base._listDeserializer;
+        _stringDeserializer = base._stringDeserializer;
+        _numberDeserializer = base._numberDeserializer;
+        _listType = base._listType;
+        _mapType = base._mapType;
+        _nonMerging = nonMerging;
     }
 
     /*
@@ -81,7 +127,7 @@ public class UntypedObjectDeserializer
 
     /**
      * We need to implement this method to properly find things to delegate
-     * to: it can not be done earlier since delegated deserializers almost
+     * to: it cannot be done earlier since delegated deserializers almost
      * certainly require access to this instance (at least "List" and "Map" ones)
      */
     @SuppressWarnings("unchecked")
@@ -102,10 +148,20 @@ public class UntypedObjectDeserializer
          */
 
         // So: first find possible custom instances
-        _mapDeserializer = _findCustomDeser(ctxt, tf.constructMapType(Map.class, stringType, obType));
-        _listDeserializer = _findCustomDeser(ctxt, tf.constructCollectionType(List.class, obType));
-        _stringDeserializer = _findCustomDeser(ctxt, stringType);
-        _numberDeserializer = _findCustomDeser(ctxt, tf.constructType(Number.class));
+        if (_listType == null) {
+            _listDeserializer = _clearIfStdImpl(_findCustomDeser(ctxt, tf.constructCollectionType(List.class, obType)));
+        } else {
+            // NOTE: if non-default List type, always consider to be non-standard deser
+            _listDeserializer = _findCustomDeser(ctxt, _listType);
+        }
+        if (_mapType == null) {
+            _mapDeserializer = _clearIfStdImpl(_findCustomDeser(ctxt, tf.constructMapType(Map.class, stringType, obType)));
+        } else {
+            // NOTE: if non-default Map type, always consider to be non-standard deser
+            _mapDeserializer = _findCustomDeser(ctxt, _mapType);
+        }
+        _stringDeserializer = _clearIfStdImpl(_findCustomDeser(ctxt, stringType));
+        _numberDeserializer = _clearIfStdImpl(_findCustomDeser(ctxt, tf.constructType(Number.class)));
 
         // and then do bogus contextualization, in case custom ones need to resolve dependencies of
         // their own
@@ -116,17 +172,16 @@ public class UntypedObjectDeserializer
         _numberDeserializer = (JsonDeserializer<Object>) ctxt.handleSecondaryContextualization(_numberDeserializer, null, unknown);
     }
 
-    @SuppressWarnings("unchecked")
     protected JsonDeserializer<Object> _findCustomDeser(DeserializationContext ctxt, JavaType type)
         throws JsonMappingException
     {
         // Since we are calling from `resolve`, we should NOT try to contextualize yet;
         // contextualization will only occur at a later point
-        JsonDeserializer<?> deser = ctxt.findNonContextualValueDeserializer(type);
-        if (ClassUtil.isJacksonStdImpl(deser)) {
-            return null;
-        }
-        return (JsonDeserializer<Object>) deser;
+        return ctxt.findNonContextualValueDeserializer(type);
+    }
+
+    protected JsonDeserializer<Object> _clearIfStdImpl(JsonDeserializer<Object> deser) {
+        return ClassUtil.isJacksonStdImpl(deser) ? null : deser;
     }
 
     /**
@@ -137,21 +192,20 @@ public class UntypedObjectDeserializer
     public JsonDeserializer<?> createContextual(DeserializationContext ctxt,
             BeanProperty property) throws JsonMappingException
     {
+        // 14-Jun-2017, tatu: [databind#1625]: may want to block merging, for root value
+        boolean preventMerge = (property == null)
+                && Boolean.FALSE.equals(ctxt.getConfig().getDefaultMergeable(Object.class));
         // 20-Apr-2014, tatu: If nothing custom, let's use "vanilla" instance,
         //     simpler and can avoid some of delegation
         if ((_stringDeserializer == null) && (_numberDeserializer == null)
                 && (_mapDeserializer == null) && (_listDeserializer == null)
                 &&  getClass() == UntypedObjectDeserializer.class) {
-            return Vanilla.std;
+            return Vanilla.instance(preventMerge);
+        }
+        if (preventMerge != _nonMerging) {
+            return new UntypedObjectDeserializer(this, preventMerge);
         }
         return this;
-    }
-
-    protected JsonDeserializer<?> _withResolved(JsonDeserializer<?> mapDeser,
-            JsonDeserializer<?> listDeser,
-            JsonDeserializer<?> stringDeser, JsonDeserializer<?> numberDeser) {
-        return new UntypedObjectDeserializer(this,
-                mapDeser, listDeser, stringDeser, numberDeser);
     }
 
     /*
@@ -173,130 +227,203 @@ public class UntypedObjectDeserializer
         return true;
     }
 
-    @Override
-    public Object deserialize(JsonParser jp, DeserializationContext ctxt) throws IOException
-    {
-        switch (jp.getCurrentToken()) {
-        case FIELD_NAME:
-        case START_OBJECT:
-            if (_mapDeserializer != null) {
-                return _mapDeserializer.deserialize(jp, ctxt);
-            }
-            return mapObject(jp, ctxt);
-        case START_ARRAY:
-            if (ctxt.isEnabled(DeserializationFeature.USE_JAVA_ARRAY_FOR_JSON_ARRAY)) {
-                return mapArrayToArray(jp, ctxt);
-            }
-            if (_listDeserializer != null) {
-                return _listDeserializer.deserialize(jp, ctxt);
-            }
-            return mapArray(jp, ctxt);
-        case VALUE_EMBEDDED_OBJECT:
-            return jp.getEmbeddedObject();
-        case VALUE_STRING:
-            if (_stringDeserializer != null) {
-                return _stringDeserializer.deserialize(jp, ctxt);
-            }
-            return jp.getText();
-
-        case VALUE_NUMBER_INT:
-            if (_numberDeserializer != null) {
-                return _numberDeserializer.deserialize(jp, ctxt);
-            }
-            /* [JACKSON-100]: caller may want to get all integral values
-             * returned as BigInteger, for consistency
-             */
-            if (ctxt.isEnabled(DeserializationFeature.USE_BIG_INTEGER_FOR_INTS)) {
-                return jp.getBigIntegerValue(); // should be optimal, whatever it is
-            }
-            return jp.getNumberValue(); // should be optimal, whatever it is
-
-        case VALUE_NUMBER_FLOAT:
-            if (_numberDeserializer != null) {
-                return _numberDeserializer.deserialize(jp, ctxt);
-            }
-            /* [JACKSON-72]: need to allow overriding the behavior regarding
-             *   which type to use
-             */
-            if (ctxt.isEnabled(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)) {
-                return jp.getDecimalValue();
-            }
-            return Double.valueOf(jp.getDoubleValue());
-
-        case VALUE_TRUE:
-            return Boolean.TRUE;
-        case VALUE_FALSE:
-            return Boolean.FALSE;
-
-        case VALUE_NULL: // should not get this but...
-            return null;
-
-        case END_ARRAY: // invalid
-        case END_OBJECT: // invalid
-        default:
-            throw ctxt.mappingException(Object.class);
-        }
+    @Override // since 2.9
+    public Boolean supportsUpdate(DeserializationConfig config) {
+        // 21-Apr-2017, tatu: Bit tricky... some values, yes. So let's say "dunno"
+        return null;
     }
 
     @Override
-    public Object deserializeWithType(JsonParser jp, DeserializationContext ctxt, TypeDeserializer typeDeserializer) throws IOException
+    public Object deserialize(JsonParser p, DeserializationContext ctxt) throws IOException
     {
-        JsonToken t = jp.getCurrentToken();
-        switch (t) {
-        // First: does it look like we had type id wrapping of some kind?
-        case START_ARRAY:
-        case START_OBJECT:
-        case FIELD_NAME:
-            /* Output can be as JSON Object, Array or scalar: no way to know
-             * a this point:
-             */
-            return typeDeserializer.deserializeTypedFromAny(jp, ctxt);
+        switch (p.getCurrentTokenId()) {
+        case JsonTokenId.ID_START_OBJECT:
+        case JsonTokenId.ID_FIELD_NAME:
+            // 28-Oct-2015, tatu: [databind#989] We may also be given END_OBJECT (similar to FIELD_NAME),
+            //    if caller has advanced to the first token of Object, but for empty Object
+        case JsonTokenId.ID_END_OBJECT:
+            if (_mapDeserializer != null) {
+                return _mapDeserializer.deserialize(p, ctxt);
+            }
+            return mapObject(p, ctxt);
+        case JsonTokenId.ID_START_ARRAY:
+            if (ctxt.isEnabled(DeserializationFeature.USE_JAVA_ARRAY_FOR_JSON_ARRAY)) {
+                return mapArrayToArray(p, ctxt);
+            }
+            if (_listDeserializer != null) {
+                return _listDeserializer.deserialize(p, ctxt);
+            }
+            return mapArray(p, ctxt);
+        case JsonTokenId.ID_EMBEDDED_OBJECT:
+            return p.getEmbeddedObject();
+        case JsonTokenId.ID_STRING:
+            if (_stringDeserializer != null) {
+                return _stringDeserializer.deserialize(p, ctxt);
+            }
+            return p.getText();
 
+        case JsonTokenId.ID_NUMBER_INT:
+            if (_numberDeserializer != null) {
+                return _numberDeserializer.deserialize(p, ctxt);
+            }
+            /* Caller may want to get all integral values returned as {@link java.math.BigInteger},
+             * or {@link java.lang.Long} for consistency
+             */
+            if (ctxt.hasSomeOfFeatures(F_MASK_INT_COERCIONS)) {
+                return _coerceIntegral(p, ctxt);
+            }
+            return p.getNumberValue(); // should be optimal, whatever it is
+
+        case JsonTokenId.ID_NUMBER_FLOAT:
+            if (_numberDeserializer != null) {
+                return _numberDeserializer.deserialize(p, ctxt);
+            }
+            // Need to allow overriding the behavior regarding which type to use
+            if (ctxt.isEnabled(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)) {
+                return p.getDecimalValue();
+            }
+            // as per [databind#1453] should not assume Double but:
+            return p.getNumberValue();
+
+        case JsonTokenId.ID_TRUE:
+            return Boolean.TRUE;
+        case JsonTokenId.ID_FALSE:
+            return Boolean.FALSE;
+
+        case JsonTokenId.ID_NULL: // 08-Nov-2016, tatu: yes, occurs
+            return null;
+
+//        case JsonTokenId.ID_END_ARRAY: // invalid
+        default:
+        }
+        return ctxt.handleUnexpectedToken(Object.class, p);
+    }
+
+    @Override
+    public Object deserializeWithType(JsonParser p, DeserializationContext ctxt,
+            TypeDeserializer typeDeserializer) throws IOException
+    {
+        switch (p.getCurrentTokenId()) {
+        // First: does it look like we had type id wrapping of some kind?
+        case JsonTokenId.ID_START_ARRAY:
+        case JsonTokenId.ID_START_OBJECT:
+        case JsonTokenId.ID_FIELD_NAME:
+            // Output can be as JSON Object, Array or scalar: no way to know at this point:
+            return typeDeserializer.deserializeTypedFromAny(p, ctxt);
+
+        case JsonTokenId.ID_EMBEDDED_OBJECT:
+            return p.getEmbeddedObject();
+            
         /* Otherwise we probably got a "native" type (ones that map
          * naturally and thus do not need or use type ids)
          */
-        case VALUE_STRING:
+        case JsonTokenId.ID_STRING:
             if (_stringDeserializer != null) {
-                return _stringDeserializer.deserialize(jp, ctxt);
+                return _stringDeserializer.deserialize(p, ctxt);
             }
-            return jp.getText();
+            return p.getText();
 
-        case VALUE_NUMBER_INT:
+        case JsonTokenId.ID_NUMBER_INT:
             if (_numberDeserializer != null) {
-                return _numberDeserializer.deserialize(jp, ctxt);
+                return _numberDeserializer.deserialize(p, ctxt);
             }
-            // For [JACKSON-100], see above:
-            if (ctxt.isEnabled(DeserializationFeature.USE_BIG_INTEGER_FOR_INTS)) {
-                return jp.getBigIntegerValue();
+            // May need coercion to "bigger" types:
+            if (ctxt.hasSomeOfFeatures(F_MASK_INT_COERCIONS)) {
+                return _coerceIntegral(p, ctxt);
             }
-            /* and as per [JACKSON-839], allow "upgrade" to bigger types: out-of-range
-             * entries can not be produced without type, so this should "just work",
-             * even if it is bit unclean
-             */
-            return jp.getNumberValue();
+            return p.getNumberValue(); // should be optimal, whatever it is
 
-        case VALUE_NUMBER_FLOAT:
+        case JsonTokenId.ID_NUMBER_FLOAT:
             if (_numberDeserializer != null) {
-                return _numberDeserializer.deserialize(jp, ctxt);
+                return _numberDeserializer.deserialize(p, ctxt);
             }
-            // For [JACKSON-72], see above
             if (ctxt.isEnabled(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)) {
-                return jp.getDecimalValue();
+                return p.getDecimalValue();
             }
-            return Double.valueOf(jp.getDoubleValue());
+            return p.getNumberValue();
 
-        case VALUE_TRUE:
+        case JsonTokenId.ID_TRUE:
             return Boolean.TRUE;
-        case VALUE_FALSE:
+        case JsonTokenId.ID_FALSE:
             return Boolean.FALSE;
-        case VALUE_EMBEDDED_OBJECT:
-            return jp.getEmbeddedObject();
 
-        case VALUE_NULL: // should not get this far really but...
+        case JsonTokenId.ID_NULL: // should not get this far really but...
             return null;
         default:
-            throw ctxt.mappingException(Object.class);
         }
+        return ctxt.handleUnexpectedToken(Object.class, p);
+    }
+
+    @SuppressWarnings("unchecked")
+    @Override // since 2.9 (to support deep merge)
+    public Object deserialize(JsonParser p, DeserializationContext ctxt, Object intoValue)
+        throws IOException
+    {
+        if (_nonMerging) {
+            return deserialize(p, ctxt);
+        }
+
+        switch (p.getCurrentTokenId()) {
+        case JsonTokenId.ID_START_OBJECT:
+        case JsonTokenId.ID_FIELD_NAME:
+            // 28-Oct-2015, tatu: [databind#989] We may also be given END_OBJECT (similar to FIELD_NAME),
+            //    if caller has advanced to the first token of Object, but for empty Object
+        case JsonTokenId.ID_END_OBJECT:
+            if (_mapDeserializer != null) {
+                return _mapDeserializer.deserialize(p, ctxt, intoValue);
+            }
+            if (intoValue instanceof Map<?,?>) {
+                return mapObject(p, ctxt, (Map<Object,Object>) intoValue);
+            }
+            return mapObject(p, ctxt);
+        case JsonTokenId.ID_START_ARRAY:
+            if (_listDeserializer != null) {
+                return _listDeserializer.deserialize(p, ctxt, intoValue);
+            }
+            if (intoValue instanceof Collection<?>) {
+                return mapArray(p, ctxt, (Collection<Object>) intoValue);
+            }
+            if (ctxt.isEnabled(DeserializationFeature.USE_JAVA_ARRAY_FOR_JSON_ARRAY)) {
+                return mapArrayToArray(p, ctxt);
+            }
+            return mapArray(p, ctxt);
+        case JsonTokenId.ID_EMBEDDED_OBJECT:
+            return p.getEmbeddedObject();
+        case JsonTokenId.ID_STRING:
+            if (_stringDeserializer != null) {
+                return _stringDeserializer.deserialize(p, ctxt, intoValue);
+            }
+            return p.getText();
+
+        case JsonTokenId.ID_NUMBER_INT:
+            if (_numberDeserializer != null) {
+                return _numberDeserializer.deserialize(p, ctxt, intoValue);
+            }
+            if (ctxt.hasSomeOfFeatures(F_MASK_INT_COERCIONS)) {
+                return _coerceIntegral(p, ctxt);
+            }
+            return p.getNumberValue();
+
+        case JsonTokenId.ID_NUMBER_FLOAT:
+            if (_numberDeserializer != null) {
+                return _numberDeserializer.deserialize(p, ctxt, intoValue);
+            }
+            if (ctxt.isEnabled(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)) {
+                return p.getDecimalValue();
+            }
+            return p.getNumberValue();
+        case JsonTokenId.ID_TRUE:
+            return Boolean.TRUE;
+        case JsonTokenId.ID_FALSE:
+            return Boolean.FALSE;
+
+        case JsonTokenId.ID_NULL:
+            // 21-Apr-2017, tatu: May need to consider "skip nulls" at some point but...
+            return null;
+        default:
+        }
+        // easiest to just delegate to "dumb" version for the rest?
+        return deserialize(p, ctxt);
     }
 
     /*
@@ -304,24 +431,24 @@ public class UntypedObjectDeserializer
     /* Internal methods
     /**********************************************************
      */
-    
+
     /**
      * Method called to map a JSON Array into a Java value.
      */
-    protected Object mapArray(JsonParser jp, DeserializationContext ctxt) throws IOException
+    protected Object mapArray(JsonParser p, DeserializationContext ctxt) throws IOException
     {
         // Minor optimization to handle small lists (default size for ArrayList is 10)
-        if (jp.nextToken()  == JsonToken.END_ARRAY) {
+        if (p.nextToken()  == JsonToken.END_ARRAY) {
             return new ArrayList<Object>(2);
         }
-        Object value = deserialize(jp, ctxt);
-        if (jp.nextToken()  == JsonToken.END_ARRAY) {
+        Object value = deserialize(p, ctxt);
+        if (p.nextToken()  == JsonToken.END_ARRAY) {
             ArrayList<Object> l = new ArrayList<Object>(2);
             l.add(value);
             return l;
         }
-        Object value2 = deserialize(jp, ctxt);
-        if (jp.nextToken()  == JsonToken.END_ARRAY) {
+        Object value2 = deserialize(p, ctxt);
+        if (p.nextToken()  == JsonToken.END_ARRAY) {
             ArrayList<Object> l = new ArrayList<Object>(2);
             l.add(value);
             l.add(value2);
@@ -334,84 +461,141 @@ public class UntypedObjectDeserializer
         values[ptr++] = value2;
         int totalSize = ptr;
         do {
-            value = deserialize(jp, ctxt);
+            value = deserialize(p, ctxt);
             ++totalSize;
             if (ptr >= values.length) {
                 values = buffer.appendCompletedChunk(values);
                 ptr = 0;
             }
             values[ptr++] = value;
-        } while (jp.nextToken() != JsonToken.END_ARRAY);
+        } while (p.nextToken() != JsonToken.END_ARRAY);
         // let's create full array then
         ArrayList<Object> result = new ArrayList<Object>(totalSize);
         buffer.completeAndClearBuffer(values, ptr, result);
         return result;
     }
 
+    protected Object mapArray(JsonParser p, DeserializationContext ctxt,
+            Collection<Object> result) throws IOException
+    {
+        // we start by pointing to START_ARRAY. Also, no real merging; array/Collection
+        // just appends always
+        while (p.nextToken() != JsonToken.END_ARRAY) {
+            result.add(deserialize(p, ctxt));
+        }
+        return result;
+    }
+
     /**
      * Method called to map a JSON Object into a Java value.
      */
-    protected Object mapObject(JsonParser jp, DeserializationContext ctxt) throws IOException
+    protected Object mapObject(JsonParser p, DeserializationContext ctxt) throws IOException
     {
-        JsonToken t = jp.getCurrentToken();
+        String key1;
+
+        JsonToken t = p.getCurrentToken();
+        
         if (t == JsonToken.START_OBJECT) {
-            t = jp.nextToken();
+            key1 = p.nextFieldName();
+        } else if (t == JsonToken.FIELD_NAME) {
+            key1 = p.getCurrentName();
+        } else {
+            if (t != JsonToken.END_OBJECT) {
+                return ctxt.handleUnexpectedToken(handledType(), p);
+            }
+            key1 = null;
         }
-        // minor optimization; let's handle 1 and 2 entry cases separately
-        if (t == JsonToken.END_OBJECT) { // and empty one too
+        if (key1 == null) {
             // empty map might work; but caller may want to modify... so better just give small modifiable
             return new LinkedHashMap<String,Object>(2);
         }
-        String field1 = jp.getCurrentName();
-        jp.nextToken();
-        Object value1 = deserialize(jp, ctxt);
-        if (jp.nextToken() == JsonToken.END_OBJECT) { // single entry; but we want modifiable
+        // minor optimization; let's handle 1 and 2 entry cases separately
+        // 24-Mar-2015, tatu: Ideally, could use one of 'nextXxx()' methods, but for
+        //   that we'd need new method(s) in JsonDeserializer. So not quite yet.
+        p.nextToken();
+        Object value1 = deserialize(p, ctxt);
+
+        String key2 = p.nextFieldName();
+        if (key2 == null) { // has to be END_OBJECT, then
+            // single entry; but we want modifiable
             LinkedHashMap<String, Object> result = new LinkedHashMap<String, Object>(2);
-            result.put(field1, value1);
+            result.put(key1, value1);
             return result;
         }
-        String field2 = jp.getCurrentName();
-        jp.nextToken();
-        Object value2 = deserialize(jp, ctxt);
-        if (jp.nextToken() == JsonToken.END_OBJECT) {
+        p.nextToken();
+        Object value2 = deserialize(p, ctxt);
+
+        String key = p.nextFieldName();
+
+        if (key == null) {
             LinkedHashMap<String, Object> result = new LinkedHashMap<String, Object>(4);
-            result.put(field1, value1);
-            result.put(field2, value2);
+            result.put(key1, value1);
+            result.put(key2, value2);
             return result;
         }
         // And then the general case; default map size is 16
         LinkedHashMap<String, Object> result = new LinkedHashMap<String, Object>();
-        result.put(field1, value1);
-        result.put(field2, value2);
+        result.put(key1, value1);
+        result.put(key2, value2);
+
         do {
-            String fieldName = jp.getCurrentName();
-            jp.nextToken();
-            result.put(fieldName, deserialize(jp, ctxt));
-        } while (jp.nextToken() != JsonToken.END_OBJECT);
+            p.nextToken();
+            result.put(key, deserialize(p, ctxt));
+        } while ((key = p.nextFieldName()) != null);
         return result;
     }
 
     /**
      * Method called to map a JSON Array into a Java Object array (Object[]).
      */
-    protected Object[] mapArrayToArray(JsonParser jp, DeserializationContext ctxt) throws IOException
+    protected Object[] mapArrayToArray(JsonParser p, DeserializationContext ctxt) throws IOException
     {
         // Minor optimization to handle small lists (default size for ArrayList is 10)
-        if (jp.nextToken()  == JsonToken.END_ARRAY) {
+        if (p.nextToken()  == JsonToken.END_ARRAY) {
             return NO_OBJECTS;
         }
         ObjectBuffer buffer = ctxt.leaseObjectBuffer();
         Object[] values = buffer.resetAndStart();
         int ptr = 0;
         do {
-            Object value = deserialize(jp, ctxt);
+            Object value = deserialize(p, ctxt);
             if (ptr >= values.length) {
                 values = buffer.appendCompletedChunk(values);
                 ptr = 0;
             }
             values[ptr++] = value;
-        } while (jp.nextToken() != JsonToken.END_ARRAY);
+        } while (p.nextToken() != JsonToken.END_ARRAY);
         return buffer.completeAndClearBuffer(values, ptr);
+    }
+
+    protected Object mapObject(JsonParser p, DeserializationContext ctxt,
+            Map<Object,Object> m) throws IOException
+    {
+        JsonToken t = p.getCurrentToken();
+        if (t == JsonToken.START_OBJECT) {
+            t = p.nextToken();
+        }
+        if (t == JsonToken.END_OBJECT) {
+            return m;
+        }
+        // NOTE: we are guaranteed to point to FIELD_NAME
+        String key = p.getCurrentName();
+        do {
+            p.nextToken();
+            // and possibly recursive merge here
+            Object old = m.get(key);
+            Object newV;
+
+            if (old != null) {
+                newV = deserialize(p, ctxt, old);
+            } else {
+                newV = deserialize(p, ctxt);
+            }
+            if (newV != old) {
+                m.put(key, newV);
+            }
+        } while ((key = p.nextFieldName()) != null);
+        return m;
     }
 
     /*
@@ -429,24 +613,48 @@ public class UntypedObjectDeserializer
 
         public final static Vanilla std = new Vanilla();
 
-        public Vanilla() { super(Object.class); }
+        /**
+         * @since 2.9
+         */
+        protected final boolean _nonMerging;
         
+        public Vanilla() { this(false); }
+
+        protected Vanilla(boolean nonMerging) {
+            super(Object.class);
+            _nonMerging = nonMerging;
+        }
+
+        public static Vanilla instance(boolean nonMerging) {
+            if (nonMerging) {
+                return new Vanilla(true);
+            }
+            return std;
+        }
+        
+        @Override // since 2.9
+        public Boolean supportsUpdate(DeserializationConfig config) {
+            // 21-Apr-2017, tatu: Bit tricky... some values, yes. So let's say "dunno"
+            // 14-Jun-2017, tatu: Well, if merging blocked, can say no, as well.
+            return _nonMerging ? Boolean.FALSE : null;
+        }
+
         @Override
-        public Object deserialize(JsonParser jp, DeserializationContext ctxt) throws IOException
+        public Object deserialize(JsonParser p, DeserializationContext ctxt) throws IOException
         {
-            switch (jp.getCurrentTokenId()) {
+            switch (p.getCurrentTokenId()) {
             case JsonTokenId.ID_START_OBJECT:
                 {
-                    JsonToken t = jp.nextToken();
-                    if (t  == JsonToken.END_OBJECT) {
+                    JsonToken t = p.nextToken();
+                    if (t == JsonToken.END_OBJECT) {
                         return new LinkedHashMap<String,Object>(2);
                     }
                 }
             case JsonTokenId.ID_FIELD_NAME:
-                return mapObject(jp, ctxt);
+                return mapObject(p, ctxt);
             case JsonTokenId.ID_START_ARRAY:
                 {
-                    JsonToken t = jp.nextToken();
+                    JsonToken t = p.nextToken();
                     if (t == JsonToken.END_ARRAY) { // and empty one too
                         if (ctxt.isEnabled(DeserializationFeature.USE_JAVA_ARRAY_FOR_JSON_ARRAY)) {
                             return NO_OBJECTS;
@@ -455,89 +663,159 @@ public class UntypedObjectDeserializer
                     }
                 }
                 if (ctxt.isEnabled(DeserializationFeature.USE_JAVA_ARRAY_FOR_JSON_ARRAY)) {
-                    return mapArrayToArray(jp, ctxt);
+                    return mapArrayToArray(p, ctxt);
                 }
-                return mapArray(jp, ctxt);
+                return mapArray(p, ctxt);
             case JsonTokenId.ID_EMBEDDED_OBJECT:
-                return jp.getEmbeddedObject();
+                return p.getEmbeddedObject();
             case JsonTokenId.ID_STRING:
-                return jp.getText();
+                return p.getText();
 
             case JsonTokenId.ID_NUMBER_INT:
-                if (ctxt.isEnabled(DeserializationFeature.USE_BIG_INTEGER_FOR_INTS)) {
-                    return jp.getBigIntegerValue(); // should be optimal, whatever it is
+                if (ctxt.hasSomeOfFeatures(F_MASK_INT_COERCIONS)) {
+                    return _coerceIntegral(p, ctxt);
                 }
-                return jp.getNumberValue(); // should be optimal, whatever it is
+                return p.getNumberValue(); // should be optimal, whatever it is
 
             case JsonTokenId.ID_NUMBER_FLOAT:
                 if (ctxt.isEnabled(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)) {
-                    return jp.getDecimalValue();
+                    return p.getDecimalValue();
                 }
-                return Double.valueOf(jp.getDoubleValue());
+                return p.getNumberValue();
 
             case JsonTokenId.ID_TRUE:
                 return Boolean.TRUE;
             case JsonTokenId.ID_FALSE:
                 return Boolean.FALSE;
 
-            case JsonTokenId.ID_NULL: // should not get this but...
+            case JsonTokenId.ID_END_OBJECT:
+                // 28-Oct-2015, tatu: [databind#989] We may also be given END_OBJECT (similar to FIELD_NAME),
+                //    if caller has advanced to the first token of Object, but for empty Object
+                return new LinkedHashMap<String,Object>(2);
+
+            case JsonTokenId.ID_NULL: // 08-Nov-2016, tatu: yes, occurs
                 return null;
 
             //case JsonTokenId.ID_END_ARRAY: // invalid
-            //case JsonTokenId.ID_END_OBJECT: // invalid
             default:
-                throw ctxt.mappingException(Object.class);
             }
+            return ctxt.handleUnexpectedToken(Object.class, p);
         }
 
         @Override
-        public Object deserializeWithType(JsonParser jp, DeserializationContext ctxt, TypeDeserializer typeDeserializer) throws IOException
+        public Object deserializeWithType(JsonParser p, DeserializationContext ctxt, TypeDeserializer typeDeserializer) throws IOException
         {
-            switch (jp.getCurrentTokenId()) {
+            switch (p.getCurrentTokenId()) {
             case JsonTokenId.ID_START_ARRAY:
             case JsonTokenId.ID_START_OBJECT:
             case JsonTokenId.ID_FIELD_NAME:
-                return typeDeserializer.deserializeTypedFromAny(jp, ctxt);
+                return typeDeserializer.deserializeTypedFromAny(p, ctxt);
 
             case JsonTokenId.ID_STRING:
-                return jp.getText();
+                return p.getText();
 
             case JsonTokenId.ID_NUMBER_INT:
                 if (ctxt.isEnabled(DeserializationFeature.USE_BIG_INTEGER_FOR_INTS)) {
-                    return jp.getBigIntegerValue();
+                    return p.getBigIntegerValue();
                 }
-                return jp.getNumberValue();
+                return p.getNumberValue();
 
             case JsonTokenId.ID_NUMBER_FLOAT:
                 if (ctxt.isEnabled(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)) {
-                    return jp.getDecimalValue();
+                    return p.getDecimalValue();
                 }
-                return Double.valueOf(jp.getDoubleValue());
+                return p.getNumberValue();
 
             case JsonTokenId.ID_TRUE:
                 return Boolean.TRUE;
             case JsonTokenId.ID_FALSE:
                 return Boolean.FALSE;
             case JsonTokenId.ID_EMBEDDED_OBJECT:
-                return jp.getEmbeddedObject();
+                return p.getEmbeddedObject();
 
             case JsonTokenId.ID_NULL: // should not get this far really but...
                 return null;
             default:
-                throw ctxt.mappingException(Object.class);
             }
+            return ctxt.handleUnexpectedToken(Object.class, p);
         }
 
-        protected Object mapArray(JsonParser jp, DeserializationContext ctxt) throws IOException
+        @SuppressWarnings("unchecked")
+        @Override // since 2.9 (to support deep merge)
+        public Object deserialize(JsonParser p, DeserializationContext ctxt, Object intoValue)
+            throws IOException
         {
-            Object value = deserialize(jp, ctxt);
-            if (jp.nextToken()  == JsonToken.END_ARRAY) {
+            if (_nonMerging) {
+                return deserialize(p, ctxt);
+            }
+
+            switch (p.getCurrentTokenId()) {
+            case JsonTokenId.ID_END_OBJECT:
+            case JsonTokenId.ID_END_ARRAY:
+                return intoValue;
+            case JsonTokenId.ID_START_OBJECT:
+                {
+                    JsonToken t = p.nextToken(); // to get to FIELD_NAME or END_OBJECT
+                    if (t == JsonToken.END_OBJECT) {
+                        return intoValue;
+                    }
+                }
+            case JsonTokenId.ID_FIELD_NAME:
+                if (intoValue instanceof Map<?,?>) {
+                    Map<Object,Object> m = (Map<Object,Object>) intoValue;
+                    // NOTE: we are guaranteed to point to FIELD_NAME
+                    String key = p.getCurrentName();
+                    do {
+                        p.nextToken();
+                        // and possibly recursive merge here
+                        Object old = m.get(key);
+                        Object newV;
+                        if (old != null) {
+                            newV = deserialize(p, ctxt, old);
+                        } else {
+                            newV = deserialize(p, ctxt);
+                        }
+                        if (newV != old) {
+                            m.put(key, newV);
+                        }
+                    } while ((key = p.nextFieldName()) != null);
+                    return intoValue;
+                }
+                break;
+            case JsonTokenId.ID_START_ARRAY:
+                {
+                    JsonToken t = p.nextToken(); // to get to FIELD_NAME or END_OBJECT
+                    if (t == JsonToken.END_ARRAY) {
+                        return intoValue;
+                    }
+                }
+
+                if (intoValue instanceof Collection<?>) {
+                    Collection<Object> c = (Collection<Object>) intoValue;
+                    // NOTE: merge for arrays/Collections means append, can't merge contents
+                    do {
+                        c.add(deserialize(p, ctxt));
+                    } while (p.nextToken() != JsonToken.END_ARRAY);
+                    return intoValue;
+                }
+                // 21-Apr-2017, tatu: Should we try to support merging of Object[] values too?
+                //    ... maybe future improvement
+                break;
+            }
+            // Easiest handling for the rest, delegate. Only (?) question: how about nulls?
+            return deserialize(p, ctxt);
+        }
+
+        protected Object mapArray(JsonParser p, DeserializationContext ctxt) throws IOException
+        {
+            Object value = deserialize(p, ctxt);
+            if (p.nextToken()  == JsonToken.END_ARRAY) {
                 ArrayList<Object> l = new ArrayList<Object>(2);
                 l.add(value);
                 return l;
             }
-            Object value2 = deserialize(jp, ctxt);
-            if (jp.nextToken()  == JsonToken.END_ARRAY) {
+            Object value2 = deserialize(p, ctxt);
+            if (p.nextToken()  == JsonToken.END_ARRAY) {
                 ArrayList<Object> l = new ArrayList<Object>(2);
                 l.add(value);
                 l.add(value2);
@@ -550,14 +828,14 @@ public class UntypedObjectDeserializer
             values[ptr++] = value2;
             int totalSize = ptr;
             do {
-                value = deserialize(jp, ctxt);
+                value = deserialize(p, ctxt);
                 ++totalSize;
                 if (ptr >= values.length) {
                     values = buffer.appendCompletedChunk(values);
                     ptr = 0;
                 }
                 values[ptr++] = value;
-            } while (jp.nextToken() != JsonToken.END_ARRAY);
+            } while (p.nextToken() != JsonToken.END_ARRAY);
             // let's create full array then
             ArrayList<Object> result = new ArrayList<Object>(totalSize);
             buffer.completeAndClearBuffer(values, ptr, result);
@@ -565,56 +843,58 @@ public class UntypedObjectDeserializer
         }
 
         /**
-         * Method called to map a JSON Object into a Java value.
-         */
-        protected Object mapObject(JsonParser jp, DeserializationContext ctxt) throws IOException
-        {
-            // will point to FIELD_NAME at this point, guaranteed
-            String field1 = jp.getText();
-            jp.nextToken();
-            Object value1 = deserialize(jp, ctxt);
-            if (jp.nextToken() == JsonToken.END_OBJECT) { // single entry; but we want modifiable
-                LinkedHashMap<String, Object> result = new LinkedHashMap<String, Object>(2);
-                result.put(field1, value1);
-                return result;
-            }
-            String field2 = jp.getText();
-            jp.nextToken();
-            Object value2 = deserialize(jp, ctxt);
-            if (jp.nextToken() == JsonToken.END_OBJECT) {
-                LinkedHashMap<String, Object> result = new LinkedHashMap<String, Object>(4);
-                result.put(field1, value1);
-                result.put(field2, value2);
-                return result;
-            }
-            // And then the general case; default map size is 16
-            LinkedHashMap<String, Object> result = new LinkedHashMap<String, Object>();
-            result.put(field1, value1);
-            result.put(field2, value2);
-            do {
-                String fieldName = jp.getText();
-                jp.nextToken();
-                result.put(fieldName, deserialize(jp, ctxt));
-            } while (jp.nextToken() != JsonToken.END_OBJECT);
-            return result;
-        }
-
-        /**
          * Method called to map a JSON Array into a Java Object array (Object[]).
          */
-        protected Object[] mapArrayToArray(JsonParser jp, DeserializationContext ctxt) throws IOException {
+        protected Object[] mapArrayToArray(JsonParser p, DeserializationContext ctxt) throws IOException {
             ObjectBuffer buffer = ctxt.leaseObjectBuffer();
             Object[] values = buffer.resetAndStart();
             int ptr = 0;
             do {
-                Object value = deserialize(jp, ctxt);
+                Object value = deserialize(p, ctxt);
                 if (ptr >= values.length) {
                     values = buffer.appendCompletedChunk(values);
                     ptr = 0;
                 }
                 values[ptr++] = value;
-            } while (jp.nextToken() != JsonToken.END_ARRAY);
+            } while (p.nextToken() != JsonToken.END_ARRAY);
             return buffer.completeAndClearBuffer(values, ptr);
+        }
+
+        /**
+         * Method called to map a JSON Object into a Java value.
+         */
+        protected Object mapObject(JsonParser p, DeserializationContext ctxt) throws IOException
+        {
+            // will point to FIELD_NAME at this point, guaranteed
+            String key1 = p.getText();
+            p.nextToken();
+            Object value1 = deserialize(p, ctxt);
+
+            String key2 = p.nextFieldName();
+            if (key2 == null) { // single entry; but we want modifiable
+                LinkedHashMap<String, Object> result = new LinkedHashMap<String, Object>(2);
+                result.put(key1, value1);
+                return result;
+            }
+            p.nextToken();
+            Object value2 = deserialize(p, ctxt);
+
+            String key = p.nextFieldName();
+            if (key == null) {
+                LinkedHashMap<String, Object> result = new LinkedHashMap<String, Object>(4);
+                result.put(key1, value1);
+                result.put(key2, value2);
+                return result;
+            }
+            // And then the general case; default map size is 16
+            LinkedHashMap<String, Object> result = new LinkedHashMap<String, Object>();
+            result.put(key1, value1);
+            result.put(key2, value2);
+            do {
+                p.nextToken();
+                result.put(key, deserialize(p, ctxt));
+            } while ((key = p.nextFieldName()) != null);
+            return result;
         }
     }
 }

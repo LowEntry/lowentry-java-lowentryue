@@ -12,19 +12,19 @@ import lowentry.ue4.libs.jackson.databind.jsontype.NamedType;
 public class TypeNameIdResolver extends TypeIdResolverBase
 {
     protected final MapperConfig<?> _config;
-    
+
     /**
      * Mappings from class name to type id, used for serialization
      */
-    protected final HashMap<String, String> _typeToId;
+    protected final Map<String, String> _typeToId;
 
     /**
      * Mappings from type id to JavaType, used for deserialization
      */
-    protected final HashMap<String, JavaType> _idToType;
-    
+    protected final Map<String, JavaType> _idToType;
+
     protected TypeNameIdResolver(MapperConfig<?> config, JavaType baseType,
-            HashMap<String, String> typeToId, HashMap<String, JavaType> idToType)
+            Map<String, String> typeToId, Map<String, JavaType> idToType)
     {
         super(baseType, config.getTypeFactory());
         _config = config;
@@ -37,14 +37,17 @@ public class TypeNameIdResolver extends TypeIdResolverBase
     {
         // sanity check
         if (forSer == forDeser) throw new IllegalArgumentException();
-        HashMap<String, String> typeToId = null;
-        HashMap<String, JavaType> idToType = null;
+        Map<String, String> typeToId = null;
+        Map<String, JavaType> idToType = null;
 
         if (forSer) {
             typeToId = new HashMap<String, String>();
         }
         if (forDeser) {
             idToType = new HashMap<String, JavaType>();
+            // 14-Apr-2016, tatu: Apparently needed for special case of `defaultImpl`;
+            //    see [databind#1198] for details.
+            typeToId = new TreeMap<String, String>();
         }
         if (subtypes != null) {
             for (NamedType t : subtypes) {
@@ -57,10 +60,8 @@ public class TypeNameIdResolver extends TypeIdResolverBase
                     typeToId.put(cls.getName(), id);
                 }
                 if (forDeser) {
-                    /* 24-Feb-2011, tatu: [JACKSON-498] One more problem; sometimes
-                     *   we have same name for multiple types; if so, use most specific
-                     *   one.
-                     */
+                    // One more problem; sometimes we have same name for multiple types;
+                    // if so, use most specific
                     JavaType prev = idToType.get(id);
                     if (prev != null) { // Can only override if more specific
                         if (cls.isAssignableFrom(prev.getRawClass())) { // nope, more generic (or same)
@@ -78,11 +79,19 @@ public class TypeNameIdResolver extends TypeIdResolverBase
     public JsonTypeInfo.Id getMechanism() { return JsonTypeInfo.Id.NAME; }
 
     @Override
-    public String idFromValue(Object value)
+    public String idFromValue(Object value) {
+        return idFromClass(value.getClass());
+    }
+
+    protected String idFromClass(Class<?> clazz)
     {
-        Class<?> cls = _typeFactory.constructType(value.getClass()).getRawClass();
+        if (clazz == null) {
+            return null;
+        }
+        Class<?> cls = _typeFactory.constructType(clazz).getRawClass();
         final String key = cls.getName();
         String name;
+
         synchronized (_typeToId) {
             name = _typeToId.get(key);
             if (name == null) {
@@ -108,16 +117,10 @@ public class TypeNameIdResolver extends TypeIdResolverBase
          *   it seems; nothing much we can figure out that way.
          */
         if (value == null) {
-            return null;
+            return idFromClass(type);
         }
         return idFromValue(value);
     }
-
-    @Deprecated
-    @Override
-    public JavaType typeFromId(String id) {
-        return _typeFromId(id);
-    }    
 
     @Override
     public JavaType typeFromId(DatabindContext context, String id) {
@@ -140,13 +143,9 @@ public class TypeNameIdResolver extends TypeIdResolverBase
 
     @Override
     public String toString() {
-        StringBuilder sb = new StringBuilder();
-        sb.append('[').append(getClass().getName());
-        sb.append("; id-to-type=").append(_idToType);
-        sb.append(']');
-        return sb.toString();
+        return String.format("[%s; id-to-type=%s]", getClass().getName(), _idToType);
     }
-    
+
     /*
     /*********************************************************
     /* Helper methods

@@ -42,7 +42,7 @@ public abstract class PropertySerializerMap
 
     /**
      * Main lookup method. Takes a "raw" type since usage is always from
-     * place where parameterization is fixed such that there can not be
+     * place where parameterization is fixed such that there cannot be
      * type-parametric variations.
      */
     public abstract JsonSerializer<Object> serializerFor(Class<?> type);
@@ -129,6 +129,22 @@ public abstract class PropertySerializerMap
         return new SerializerAndMapResult(serializer, newWith(type.getRawClass(), serializer));
     }
 
+    /**
+     * Method called if initial lookup fails, when looking for a key
+     * serializer (possible attached indirectly to a property)
+     * Will both find serializer
+     * and construct new map instance if warranted, and return both.
+     * 
+     * @since 2.7
+     */
+    public final SerializerAndMapResult findAndAddKeySerializer(Class<?> type,
+            SerializerProvider provider, BeanProperty property)
+        throws JsonMappingException
+    {
+        JsonSerializer<Object> serializer = provider.findKeySerializer(type, property);
+        return new SerializerAndMapResult(serializer, newWith(type, serializer));
+    }
+    
     /**
      * Method that can be used to 'register' a serializer that caller has resolved
      * without help of this map.

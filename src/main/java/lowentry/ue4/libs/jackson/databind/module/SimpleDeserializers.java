@@ -20,7 +20,7 @@ import lowentry.ue4.libs.jackson.databind.type.*;
 public class SimpleDeserializers
    implements Deserializers, java.io.Serializable
 {
-    private static final long serialVersionUID = -3006673354353448880L;
+    private static final long serialVersionUID = 1L;
 
     protected HashMap<ClassKey,JsonDeserializer<?>> _classMappings = null;
 
@@ -85,7 +85,7 @@ public class SimpleDeserializers
             TypeDeserializer elementTypeDeserializer, JsonDeserializer<?> elementDeserializer)
         throws JsonMappingException
     {
-        return (_classMappings == null) ? null : _classMappings.get(new ClassKey(type.getRawClass()));
+        return _find(type);
     }
 
     @Override
@@ -93,7 +93,7 @@ public class SimpleDeserializers
             DeserializationConfig config, BeanDescription beanDesc)
         throws JsonMappingException
     {
-        return (_classMappings == null) ? null : _classMappings.get(new ClassKey(type.getRawClass()));
+        return _find(type);
     }
 
     @Override
@@ -103,7 +103,7 @@ public class SimpleDeserializers
             JsonDeserializer<?> elementDeserializer)
         throws JsonMappingException
     {
-        return (_classMappings == null) ? null : _classMappings.get(new ClassKey(type.getRawClass()));
+        return _find(type);
     }
 
     @Override
@@ -113,7 +113,7 @@ public class SimpleDeserializers
             JsonDeserializer<?> elementDeserializer)
         throws JsonMappingException
     {
-        return (_classMappings == null) ? null : _classMappings.get(new ClassKey(type.getRawClass()));
+        return _find(type);
     }
     
     @Override
@@ -134,6 +134,27 @@ public class SimpleDeserializers
     }
 
     @Override
+    public JsonDeserializer<?> findTreeNodeDeserializer(Class<? extends JsonNode> nodeType,
+            DeserializationConfig config, BeanDescription beanDesc)
+        throws JsonMappingException
+    {
+        if (_classMappings == null) {
+            return null;
+        }
+        return _classMappings.get(new ClassKey(nodeType));
+    }
+
+    @Override
+    public JsonDeserializer<?> findReferenceDeserializer(ReferenceType refType,
+            DeserializationConfig config, BeanDescription beanDesc,
+            TypeDeserializer contentTypeDeserializer, JsonDeserializer<?> contentDeserializer)
+        throws JsonMappingException {
+        // 21-Oct-2015, tatu: Unlikely this will really get used (reference types need more
+        //    work, simple registration probably not sufficient). But whatever.
+        return _find(refType);
+    }
+
+    @Override
     public JsonDeserializer<?> findMapDeserializer(MapType type,
             DeserializationConfig config, BeanDescription beanDesc,
             KeyDeserializer keyDeserializer,
@@ -141,7 +162,7 @@ public class SimpleDeserializers
             JsonDeserializer<?> elementDeserializer)
         throws JsonMappingException
     {
-        return (_classMappings == null) ? null : _classMappings.get(new ClassKey(type.getRawClass()));
+        return _find(type);
     }
 
     @Override
@@ -152,14 +173,13 @@ public class SimpleDeserializers
             JsonDeserializer<?> elementDeserializer)
         throws JsonMappingException
     {
-        return (_classMappings == null) ? null : _classMappings.get(new ClassKey(type.getRawClass()));
+        return _find(type);
     }
-    
-    @Override
-    public JsonDeserializer<?> findTreeNodeDeserializer(Class<? extends JsonNode> nodeType,
-            DeserializationConfig config, BeanDescription beanDesc)
-        throws JsonMappingException
-    {
-        return (_classMappings == null) ? null : _classMappings.get(new ClassKey(nodeType));
+
+    private final JsonDeserializer<?> _find(JavaType type) {
+        if (_classMappings == null) {
+            return null;
+        }
+        return _classMappings.get(new ClassKey(type.getRawClass()));
     }
 }

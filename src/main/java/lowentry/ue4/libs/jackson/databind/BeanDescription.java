@@ -21,15 +21,9 @@ import lowentry.ue4.libs.jackson.databind.util.Converter;
  */
 public abstract class BeanDescription
 {
-    /*
-    /**********************************************************
-    /* Configuration
-    /**********************************************************
-     */
-
     /**
      * Bean type information, including raw class and possible
-     * * generics information
+     * generics information
      */
     protected final JavaType _type;
 
@@ -58,6 +52,13 @@ public abstract class BeanDescription
     public Class<?> getBeanClass() { return _type.getRawClass(); }
 
     /**
+     * @since 2.9
+     */
+    public boolean isNonStaticInnerClass() {
+        return getClassInfo().isNonStaticInnerClass();
+    }
+
+    /**
      * Method for accessing low-level information about Class this
      * item describes.
      */
@@ -79,21 +80,28 @@ public abstract class BeanDescription
      * Accessor for type bindings that may be needed to fully resolve
      * types of member object, such as return and argument types of
      * methods and constructors, and types of fields.
+     *
+     * @deprecated Since 2.7, should not need to access bindings directly
      */
+    @Deprecated
     public abstract TypeBindings bindingsForBeanType();
 
     /**
      * Method for resolving given JDK type, using this bean as the
      * generic type resolution context.
+     *
+     * @deprecated Since 2.8, should simply call <code>getType</code> of
+     *    property accessor directly.
      */
+    @Deprecated
     public abstract JavaType resolveType(java.lang.reflect.Type jdkType);
-    
+
     /**
      * Method for accessing collection of annotations the bean
      * class has.
      */
     public abstract Annotations getClassAnnotations();
-   
+
     /*
     /**********************************************************
     /* Basic API for finding properties
@@ -106,12 +114,22 @@ public abstract class BeanDescription
      */
     public abstract List<BeanPropertyDefinition> findProperties();
 
+    public abstract Set<String> getIgnoredPropertyNames();
+
     /**
      * Method for locating all back-reference properties (setters, fields) bean has
+     *
+     * @since 2.9
      */
-    public abstract Map<String,AnnotatedMember> findBackReferenceProperties();
+    public abstract List<BeanPropertyDefinition> findBackReferences();
 
-    public abstract Set<String> getIgnoredPropertyNames();
+    /**
+     * Method for locating all back-reference properties (setters, fields) bean has
+     *
+     * @deprecated Since 2.9 use {@link #findBackReferences()} instead
+     */
+    @Deprecated
+    public abstract Map<String,AnnotatedMember> findBackReferenceProperties();
 
     /*
     /**********************************************************
@@ -154,43 +172,80 @@ public abstract class BeanDescription
     /* Basic API for finding property accessors
     /**********************************************************
      */
-    
-    public abstract AnnotatedMember findAnyGetter();
 
     /**
-     * Method used to locate the method of introspected class that
-     * implements {@link lowentry.ue4.libs.jackson.annotation.JsonAnySetter}. If no such method exists
-     * null is returned. If more than one are found, an exception
-     * is thrown.
-     * Additional checks are also made to see that method signature
-     * is acceptable: needs to take 2 arguments, first one String or
-     * Object; second any can be any type.
-     */
-    public abstract AnnotatedMethod findAnySetter();
-
-    /**
-     * Method for locating the getter method that is annotated with
+     * Method for locating accessor (readable field, or "getter" method)
+     * that has
      * {@link lowentry.ue4.libs.jackson.annotation.JsonValue} annotation,
      * if any. If multiple ones are found,
      * an error is reported by throwing {@link IllegalArgumentException}
+     *
+     * @since 2.9
      */
-    public abstract AnnotatedMethod findJsonValueMethod();
+    public abstract AnnotatedMember findJsonValueAccessor();
+
+    public abstract AnnotatedMember findAnyGetter();
+
+    /**
+     * Method used to locate a mutator (settable field, or 2-argument set method)
+     * of introspected class that
+     * implements {@link lowentry.ue4.libs.jackson.annotation.JsonAnySetter}.
+     * If no such mutator exists null is returned. If more than one are found,
+     * an exception is thrown.
+     * Additional checks are also made to see that method signature
+     * is acceptable: needs to take 2 arguments, first one String or
+     * Object; second any can be any type.
+     *
+     * @since 2.9
+     */
+    public abstract AnnotatedMember findAnySetterAccessor();
 
     public abstract AnnotatedMethod findMethod(String name, Class<?>[] paramTypes);
+
+    @Deprecated // since 2.9
+    public abstract AnnotatedMethod findJsonValueMethod();
     
+    /**
+     * @deprecated Since 2.9: use {@link #findAnySetterAccessor} instead
+     */
+    @Deprecated
+    public AnnotatedMethod findAnySetter() {
+        AnnotatedMember m = findAnySetterAccessor();
+        if (m instanceof AnnotatedMethod) {
+            return (AnnotatedMethod) m;
+        }
+        return null;
+    }
+
+    /**
+     * @deprecated Since 2.9: use {@link #findAnySetterAccessor} instead
+     */
+    @Deprecated
+    public AnnotatedMember findAnySetterField() {
+        AnnotatedMember m = findAnySetterAccessor();
+        if (m instanceof AnnotatedField) {
+            return m;
+        }
+        return null;
+    }
+
     /*
     /**********************************************************
     /* Basic API, class configuration
     /**********************************************************
      */
 
-    public abstract JsonInclude.Include findSerializationInclusion(JsonInclude.Include defValue);
-
     /**
-     * @since 2.5
+     * Method for finding annotation-indicated inclusion definition (if any);
+     * possibly overriding given default value.
+     *<p>
+     * NOTE: does NOT use global inclusion default settings as the base, unless
+     * passed as `defValue`.
+     *
+     * @since 2.7
      */
-    public abstract JsonInclude.Include findSerializationInclusionForContent(JsonInclude.Include defValue);
-    
+    public abstract JsonInclude.Value findPropertyInclusion(JsonInclude.Value defValue);
+
     /**
      * Method for checking what is the expected format for POJO, as
      * defined by defaults and possible annotations.
@@ -216,6 +271,14 @@ public abstract class BeanDescription
      */
     public abstract Converter<Object,Object> findDeserializationConverter();
 
+    /**
+     * Accessor for possible description for the bean type, used for constructing
+     * documentation.
+     *
+     * @since 2.7
+     */
+    public String findClassDescription() { return null; }
+
     /*
     /**********************************************************
     /* Basic API, other
@@ -223,7 +286,7 @@ public abstract class BeanDescription
      */
 
     public abstract Map<Object, AnnotatedMember> findInjectables();
-    
+
     /**
      * Method for checking if the POJO type has annotations to
      * indicate that a builder is to be used for instantiating
@@ -236,7 +299,7 @@ public abstract class BeanDescription
      * Method for finding configuration for POJO Builder class.
      */
     public abstract JsonPOJOBuilder.Value findPOJOBuilderConfig();
-    
+
     /**
      * Method called to create a "default instance" of the bean, currently
      * only needed for obtaining default field values which may be used for
@@ -250,4 +313,13 @@ public abstract class BeanDescription
      *   suitable default constructor was found; null otherwise.
      */
     public abstract Object instantiateBean(boolean fixAccess);
+
+    /**
+     * Method for finding out if the POJO specifies default view(s) to
+     * use for properties, considering both per-type annotations and
+     * global default settings.
+     *
+     * @since 2.9
+     */
+    public abstract Class<?>[] findDefaultViews();
 }

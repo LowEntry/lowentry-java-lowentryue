@@ -23,25 +23,28 @@ import lowentry.ue4.libs.jackson.databind.util.NameTransformer;
  */
 public class UnwrappingBeanPropertyWriter
     extends BeanPropertyWriter
+    implements java.io.Serializable
 {
+    private static final long serialVersionUID = 1L;
+
     /**
      * Transformer used to add prefix and/or suffix for properties
      * of unwrapped POJO.
      */
     protected final NameTransformer _nameTransformer;
-    
+
     /*
     /**********************************************************
     /* Life-cycle
     /**********************************************************
      */
-    
+
     public UnwrappingBeanPropertyWriter(BeanPropertyWriter base, NameTransformer unwrapper) {
         super(base);
         _nameTransformer = unwrapper;
     }
 
-    private UnwrappingBeanPropertyWriter(UnwrappingBeanPropertyWriter base, NameTransformer transformer,
+    protected UnwrappingBeanPropertyWriter(UnwrappingBeanPropertyWriter base, NameTransformer transformer,
             SerializedString name) {
         super(base, name);
         _nameTransformer = transformer;
@@ -56,7 +59,17 @@ public class UnwrappingBeanPropertyWriter
         // important: combine transformers:
         transformer = NameTransformer.chainedTransformer(transformer, _nameTransformer);
     
-        return new UnwrappingBeanPropertyWriter(this, transformer, new SerializedString(newName));
+        return _new(transformer, new SerializedString(newName));
+    }
+
+    /**
+     * Overridable factory method used by sub-classes
+     *
+     * @since 2.6.0
+     */
+    protected UnwrappingBeanPropertyWriter _new(NameTransformer transformer, SerializedString newName)
+    {
+        return new UnwrappingBeanPropertyWriter(this, transformer, newName);
     }
 
     /*
@@ -69,9 +82,9 @@ public class UnwrappingBeanPropertyWriter
     public boolean isUnwrapping() {
         return true;
     }
-    
+
     @Override
-    public void serializeAsField(Object bean, JsonGenerator jgen, SerializerProvider prov)
+    public void serializeAsField(Object bean, JsonGenerator gen, SerializerProvider prov)
             throws Exception
     {
         final Object value = get(bean);
@@ -100,20 +113,20 @@ public class UnwrappingBeanPropertyWriter
         }
         // For non-nulls, first: simple check for direct cycles
         if (value == bean) {
-            if (_handleSelfReference(bean, jgen, prov, ser)) {
+            if (_handleSelfReference(bean, gen, prov, ser)) {
                 return;
             }
         }
 
         // note: must verify we are using unwrapping serializer; if not, will write field name
         if (!ser.isUnwrappingSerializer()) {
-            jgen.writeFieldName(_name);
+            gen.writeFieldName(_name);
         }
 
         if (_typeSerializer == null) {
-            ser.serialize(value, jgen, prov);
+            ser.serialize(value, gen, prov);
         } else {
-            ser.serializeWithType(value, jgen, prov, _typeSerializer);
+            ser.serializeWithType(value, gen, prov, _typeSerializer);
         }
     }
 
@@ -121,14 +134,17 @@ public class UnwrappingBeanPropertyWriter
     @Override
     public void assignSerializer(JsonSerializer<Object> ser)
     {
-        super.assignSerializer(ser);
-        if (_serializer != null) {
+        if (ser != null) {
             NameTransformer t = _nameTransformer;
-            if (_serializer.isUnwrappingSerializer()) {
-                t = NameTransformer.chainedTransformer(t, ((UnwrappingBeanSerializer) _serializer)._nameTransformer);
+            if (ser.isUnwrappingSerializer()
+                    // as per [databind#2060], need to also check this, in case someone writes
+                    // custom implementation that does not extend standard implementation:
+                    && (ser instanceof UnwrappingBeanSerializer)) {
+                t = NameTransformer.chainedTransformer(t, ((UnwrappingBeanSerializer) ser)._nameTransformer);
             }
-            _serializer = _serializer.unwrappingSerializer(t);
+            ser = ser.unwrappingSerializer(t);
         }
+        super.assignSerializer(ser);
     }
 
     /*
@@ -138,9 +154,9 @@ public class UnwrappingBeanPropertyWriter
      */
 
     @Override
-    public void depositSchemaProperty(final JsonObjectFormatVisitor visitor)
-            throws JsonMappingException {
-        SerializerProvider provider = visitor.getProvider();
+    public void depositSchemaProperty(final JsonObjectFormatVisitor visitor,
+            SerializerProvider provider) throws JsonMappingException
+    {
         JsonSerializer<Object> ser = provider
                 .findValueSerializer(this.getType(), this)
                 .unwrappingSerializer(_nameTransformer);
@@ -156,7 +172,7 @@ public class UnwrappingBeanPropertyWriter
                 }
             }, this.getType());
         } else {
-            super.depositSchemaProperty(visitor);
+            super.depositSchemaProperty(visitor, provider);
         }
     }
 
@@ -197,8 +213,11 @@ public class UnwrappingBeanPropertyWriter
             serializer = provider.findValueSerializer(type, this);
         }
         NameTransformer t = _nameTransformer;
-        if (serializer.isUnwrappingSerializer()) {
-            t = NameTransformer.chainedTransformer(t, ((UnwrappingBeanSerializer) serializer)._nameTransformer);
+        if (serializer.isUnwrappingSerializer()
+            // as per [databind#2060], need to also check this, in case someone writes
+            // custom implementation that does not extend standard implementation:
+            && (serializer instanceof UnwrappingBeanSerializer)) {
+                t = NameTransformer.chainedTransformer(t, ((UnwrappingBeanSerializer) serializer)._nameTransformer);
         }
         serializer = serializer.unwrappingSerializer(t);
         

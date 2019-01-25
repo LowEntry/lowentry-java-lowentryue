@@ -4,13 +4,12 @@ import java.io.IOException;
 import java.util.*;
 
 import lowentry.ue4.libs.jackson.core.*;
+import lowentry.ue4.libs.jackson.core.type.WritableTypeId;
 import lowentry.ue4.libs.jackson.databind.*;
 import lowentry.ue4.libs.jackson.databind.annotation.JacksonStdImpl;
-import lowentry.ue4.libs.jackson.databind.introspect.AnnotatedMember;
 import lowentry.ue4.libs.jackson.databind.jsonFormatVisitors.JsonArrayFormatVisitor;
 import lowentry.ue4.libs.jackson.databind.jsonFormatVisitors.JsonFormatTypes;
 import lowentry.ue4.libs.jackson.databind.jsontype.TypeSerializer;
-import lowentry.ue4.libs.jackson.databind.ser.ContextualSerializer;
 import lowentry.ue4.libs.jackson.databind.ser.std.StaticListSerializerBase;
 
 /**
@@ -23,13 +22,10 @@ import lowentry.ue4.libs.jackson.databind.ser.std.StaticListSerializerBase;
 @JacksonStdImpl
 public final class IndexedStringListSerializer
     extends StaticListSerializerBase<List<String>>
-    implements ContextualSerializer
 {
     private static final long serialVersionUID = 1L;
 
     public final static IndexedStringListSerializer instance = new IndexedStringListSerializer();
-    
-    protected final JsonSerializer<String> _serializer;
 
     /*
     /**********************************************************
@@ -37,14 +33,20 @@ public final class IndexedStringListSerializer
     /**********************************************************
      */
     
-    protected IndexedStringListSerializer() { this(null); }
-
-    @SuppressWarnings("unchecked")
-    public IndexedStringListSerializer(JsonSerializer<?> ser) {
+    protected IndexedStringListSerializer() {
         super(List.class);
-        _serializer = (JsonSerializer<String>) ser;
     }
 
+    public IndexedStringListSerializer(IndexedStringListSerializer src,
+            Boolean unwrapSingle) {
+        super(src, unwrapSingle);
+    }
+
+    @Override
+    public JsonSerializer<?> _withResolved(BeanProperty prop, Boolean unwrapSingle) {
+        return new IndexedStringListSerializer(this, unwrapSingle);
+    }
+    
     @Override protected JsonNode contentSchema() { return createSchemaNode("string", true); }
 
     @Override
@@ -54,127 +56,51 @@ public final class IndexedStringListSerializer
 
     /*
     /**********************************************************
-    /* Post-processing
-    /**********************************************************
-     */
-
-    @Override
-    public JsonSerializer<?> createContextual(SerializerProvider provider, BeanProperty property) throws JsonMappingException
-    {
-        /* 29-Sep-2012, tatu: Actually, we need to do much more contextual
-         *    checking here since we finally know for sure the property,
-         *    and it may have overrides
-         */
-        JsonSerializer<?> ser = null;
-        // First: if we have a property, may have property-annotation overrides
-        if (property != null) {
-            AnnotatedMember m = property.getMember();
-            if (m != null) {
-                Object serDef = provider.getAnnotationIntrospector().findContentSerializer(m);
-                if (serDef != null) {
-                    ser = provider.serializerInstance(m, serDef);
-                }
-            }
-        }
-        if (ser == null) {
-            ser = _serializer;
-        }
-        // #124: May have a content converter
-        ser = findConvertingContentSerializer(provider, property, ser);
-        if (ser == null) {
-            ser = provider.findValueSerializer(String.class, property);
-        } else {
-            ser = provider.handleSecondaryContextualization(ser, property);
-        }
-        // Optimization: default serializer just writes String, so we can avoid a call:
-        if (isDefaultSerializer(ser)) {
-            ser = null;
-        }
-        // note: will never have TypeSerializer, because Strings are "natural" type
-        if (ser == _serializer) {
-            return this;
-        }
-        return new IndexedStringListSerializer(ser);
-    }
-
-    /*
-    /**********************************************************
     /* Actual serialization
     /**********************************************************
      */
 
     @Override
-    public void serialize(List<String> value, JsonGenerator jgen, SerializerProvider provider) throws IOException
+    public void serialize(List<String> value, JsonGenerator g,
+            SerializerProvider provider) throws IOException
     {
         final int len = value.size();
-        // [JACKSON-805]
-        if ((len == 1) && provider.isEnabled(SerializationFeature.WRITE_SINGLE_ELEM_ARRAYS_UNWRAPPED)) {
-            _serializeUnwrapped(value, jgen, provider);
-            return;
+        if (len == 1) {
+            if (((_unwrapSingle == null) &&
+                    provider.isEnabled(SerializationFeature.WRITE_SINGLE_ELEM_ARRAYS_UNWRAPPED))
+                    || (_unwrapSingle == Boolean.TRUE)) {
+                serializeContents(value, g, provider, 1);
+                return;
+            }
         }
-        
-        jgen.writeStartArray(len);
-        if (_serializer == null) {
-            serializeContents(value, jgen, provider, len);
-        } else {
-            serializeUsingCustom(value, jgen, provider, len);
-        }
-        jgen.writeEndArray();
+        g.writeStartArray(len);
+        serializeContents(value, g, provider, len);
+        g.writeEndArray();
     }
 
-    private final void _serializeUnwrapped(List<String> value, JsonGenerator jgen, SerializerProvider provider) throws IOException
-    {
-        if (_serializer == null) {
-            serializeContents(value, jgen, provider, 1);
-        } else {
-            serializeUsingCustom(value, jgen, provider, 1);
-        }
-    }
-    
     @Override
-    public void serializeWithType(List<String> value, JsonGenerator jgen, SerializerProvider provider,
-            TypeSerializer typeSer) throws IOException
+    public void serializeWithType(List<String> value, JsonGenerator g, SerializerProvider provider,
+            TypeSerializer typeSer)
+        throws IOException
     {
-        final int len = value.size();
-        typeSer.writeTypePrefixForArray(value, jgen);
-        if (_serializer == null) {
-            serializeContents(value, jgen, provider, len);
-        } else {
-            serializeUsingCustom(value, jgen, provider, len);
-        }
-        typeSer.writeTypeSuffixForArray(value, jgen);
+        WritableTypeId typeIdDef = typeSer.writeTypePrefix(g,
+                typeSer.typeId(value, JsonToken.START_ARRAY));
+        serializeContents(value, g, provider, value.size());
+        typeSer.writeTypeSuffix(g, typeIdDef);
     }
-    
-    private final void serializeContents(List<String> value, JsonGenerator jgen, SerializerProvider provider,
-            int len) throws IOException
+
+    private final void serializeContents(List<String> value, JsonGenerator g,
+            SerializerProvider provider, int len) throws IOException
     {
+        g.setCurrentValue(value);
         int i = 0;
         try {
             for (; i < len; ++i) {
                 String str = value.get(i);
                 if (str == null) {
-                    provider.defaultSerializeNull(jgen);
+                    provider.defaultSerializeNull(g);
                 } else {
-                    jgen.writeString(str);
-                }
-            }
-        } catch (Exception e) {
-            wrapAndThrow(provider, e, value, i);
-        }
-    }
-
-    private final void serializeUsingCustom(List<String> value, JsonGenerator jgen, SerializerProvider provider,
-            int len) throws IOException
-    {
-        int i = 0;
-        try {
-            final JsonSerializer<String> ser = _serializer;
-            for (i = 0; i < len; ++i) {
-                String str = value.get(i);
-                if (str == null) {
-                    provider.defaultSerializeNull(jgen);
-                } else {
-                    ser.serialize(str, jgen, provider);
+                    g.writeString(str);
                 }
             }
         } catch (Exception e) {

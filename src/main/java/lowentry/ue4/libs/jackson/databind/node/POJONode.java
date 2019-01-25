@@ -3,8 +3,9 @@ package lowentry.ue4.libs.jackson.databind.node;
 import java.io.IOException;
 
 import lowentry.ue4.libs.jackson.core.*;
+import lowentry.ue4.libs.jackson.databind.JsonSerializable;
 import lowentry.ue4.libs.jackson.databind.SerializerProvider;
-
+import lowentry.ue4.libs.jackson.databind.util.RawValue;
 
 /**
  * Value node that contains a wrapped POJO, to be serialized as
@@ -25,8 +26,7 @@ public class POJONode
      */
 
     @Override
-    public JsonNodeType getNodeType()
-    {
+    public JsonNodeType getNodeType() {
         return JsonNodeType.POJO;
     }
 
@@ -102,13 +102,16 @@ public class POJONode
      */
 
     @Override
-    public final void serialize(JsonGenerator jg, SerializerProvider provider)
-        throws IOException, JsonProcessingException
+    public final void serialize(JsonGenerator gen, SerializerProvider ctxt) throws IOException
     {
         if (_value == null) {
-            provider.defaultSerializeNull(jg);
+            ctxt.defaultSerializeNull(gen);
+        } else if (_value instanceof JsonSerializable) {
+            ((JsonSerializable) _value).serialize(gen, ctxt);
         } else {
-            jg.writeObject(_value);
+            // 25-May-2018, tatu: [databind#1991] do not call via generator but through context;
+            //    this to preserve contextual information
+            ctxt.defaultSerializeValue(_value, gen);
         }
     }
 
@@ -157,6 +160,13 @@ public class POJONode
     @Override
     public String toString()
     {
+        // [databind#743]: Let's try indicating content type, for debugging purposes
+        if (_value instanceof byte[]) {
+            return String.format("(binary value of %d bytes)", ((byte[]) _value).length);
+        }
+        if (_value instanceof RawValue) {
+            return String.format("(raw value '%s')", ((RawValue) _value).toString());
+        }
         return String.valueOf(_value);
     }
 }

@@ -6,6 +6,8 @@ import java.util.UUID;
 
 import lowentry.ue4.libs.jackson.core.Base64Variants;
 import lowentry.ue4.libs.jackson.databind.DeserializationContext;
+import lowentry.ue4.libs.jackson.databind.JsonMappingException;
+import lowentry.ue4.libs.jackson.databind.exc.InvalidFormatException;
 
 public class UUIDDeserializer extends FromStringDeserializer<UUID>
 {
@@ -36,24 +38,24 @@ public class UUIDDeserializer extends FromStringDeserializer<UUID>
                 byte[] stuff = Base64Variants.getDefaultVariant().decode(id);
                 return _fromBytes(stuff, ctxt);
             }
-            _badFormat(id);
+            return _badFormat(id, ctxt);
         }
 
         // verify hyphens first:
         if ((id.charAt(8) != '-') || (id.charAt(13) != '-')
                 || (id.charAt(18) != '-') || (id.charAt(23) != '-')) {
-            _badFormat(id);
+            _badFormat(id, ctxt);
         }
-        long l1 = intFromChars(id, 0);
+        long l1 = intFromChars(id, 0, ctxt);
         l1 <<= 32;
-        long l2 = ((long) shortFromChars(id, 9)) << 16;
-        l2 |= shortFromChars(id, 14);
+        long l2 = ((long) shortFromChars(id, 9, ctxt)) << 16;
+        l2 |= shortFromChars(id, 14, ctxt);
         long hi = l1 + l2;
 
-        int i1 = (shortFromChars(id, 19) << 16) | shortFromChars(id, 24);
+        int i1 = (shortFromChars(id, 19, ctxt) << 16) | shortFromChars(id, 24, ctxt);
         l1 = i1;
         l1 <<= 32;
-        l2 = intFromChars(id, 28);
+        l2 = intFromChars(id, 28, ctxt);
         l2 = (l2 << 32) >>> 32; // sign removal, Java-style. Ugh.
         long lo = l1 | l2;
 
@@ -70,19 +72,25 @@ public class UUIDDeserializer extends FromStringDeserializer<UUID>
         return null; // never gets here
     }
 
-    private void _badFormat(String uuidStr) {
-        throw new NumberFormatException("UUID has to be represented by the standard 36-char representation");
+    private UUID _badFormat(String uuidStr, DeserializationContext ctxt)
+        throws IOException
+    {
+        return (UUID) ctxt.handleWeirdStringValue(handledType(), uuidStr,
+                "UUID has to be represented by standard 36-char representation");
+    }
+
+    int intFromChars(String str, int index, DeserializationContext ctxt) throws JsonMappingException {
+        return (byteFromChars(str, index, ctxt) << 24)
+                + (byteFromChars(str, index+2, ctxt) << 16)
+                + (byteFromChars(str, index+4, ctxt) << 8)
+                + byteFromChars(str, index+6, ctxt);
     }
     
-    static int intFromChars(String str, int index) {
-        return (byteFromChars(str, index) << 24) + (byteFromChars(str, index+2) << 16) + (byteFromChars(str, index+4) << 8) + byteFromChars(str, index+6);
+    int shortFromChars(String str, int index, DeserializationContext ctxt) throws JsonMappingException {
+        return (byteFromChars(str, index, ctxt) << 8) + byteFromChars(str, index+2, ctxt);
     }
     
-    static int shortFromChars(String str, int index) {
-        return (byteFromChars(str, index) << 8) + byteFromChars(str, index+2);
-    }
-    
-    static int byteFromChars(String str, int index)
+    int byteFromChars(String str, int index, DeserializationContext ctxt) throws JsonMappingException
     {
         final char c1 = str.charAt(index);
         final char c2 = str.charAt(index+1);
@@ -94,19 +102,25 @@ public class UUIDDeserializer extends FromStringDeserializer<UUID>
             }
         }
         if (c1 > 127 || HEX_DIGITS[c1] < 0) {
-            return _badChar(str, index, c1);
+            return _badChar(str, index, ctxt, c1);
         }
-        return _badChar(str, index+1, c2);
+        return _badChar(str, index+1, ctxt, c2);
     }
 
-    static int _badChar(String uuidStr, int index, char c) {
-        throw new NumberFormatException("Non-hex character '"+c+"', not valid character for a UUID String"
-                +"' (value 0x"+Integer.toHexString(c)+") for UUID String \""+uuidStr+"\"");
+    int _badChar(String uuidStr, int index, DeserializationContext ctxt, char c) throws JsonMappingException {
+        // 15-May-2016, tatu: Ideally should not throw, but call `handleWeirdStringValue`...
+        //   however, control flow is gnarly here, so for now just throw
+        throw ctxt.weirdStringException(uuidStr, handledType(),
+                String.format(
+                "Non-hex character '%c' (value 0x%s), not valid for UUID String",
+                c, Integer.toHexString(c)));
     }
 
-    private UUID _fromBytes(byte[] bytes, DeserializationContext ctxt) throws IOException {
+    private UUID _fromBytes(byte[] bytes, DeserializationContext ctxt) throws JsonMappingException {
         if (bytes.length != 16) {
-            ctxt.mappingException("Can only construct UUIDs from byte[16]; got "+bytes.length+" bytes");
+            throw InvalidFormatException.from(ctxt.getParser(),
+                    "Can only construct UUIDs from byte[16]; got "+bytes.length+" bytes",
+                    bytes, handledType());
         }
         return new UUID(_long(bytes, 0), _long(bytes, 8));
     }

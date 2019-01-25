@@ -29,7 +29,7 @@ public abstract class JsonGeneratorImpl extends GeneratorBase
      * (first 128 character codes), used for single-byte UTF-8 characters.
      */
     protected final static int[] sOutputEscapes = CharTypes.get7BitOutputEscapes();
-    
+
     /*
     /**********************************************************
     /* Configuration, basic I/O
@@ -84,6 +84,14 @@ public abstract class JsonGeneratorImpl extends GeneratorBase
     protected SerializableString _rootValueSeparator
         = DefaultPrettyPrinter.DEFAULT_ROOT_VALUE_SEPARATOR;
 
+    /**
+     * Flag that is set if quoting is not to be added around
+     * JSON Object property names.
+     *
+     * @since 2.7
+     */
+    protected boolean _cfgUnqNames;
+
     /*
     /**********************************************************
     /* Life-cycle
@@ -94,9 +102,22 @@ public abstract class JsonGeneratorImpl extends GeneratorBase
     {
         super(features, codec);
         _ioContext = ctxt;
-        if (isEnabled(Feature.ESCAPE_NON_ASCII)) {
-            setHighestNonEscapedChar(127);
+        if (Feature.ESCAPE_NON_ASCII.enabledIn(features)) {
+            // inlined `setHighestNonEscapedChar()`
+            _maximumNonEscapedChar = 127;
         }
+        _cfgUnqNames = !Feature.QUOTE_FIELD_NAMES.enabledIn(features);
+    }
+
+    /*
+    /**********************************************************
+    /* Versioned
+    /**********************************************************
+     */
+
+    @Override
+    public Version version() {
+        return VersionUtil.versionFor(getClass());
     }
 
     /*
@@ -104,6 +125,30 @@ public abstract class JsonGeneratorImpl extends GeneratorBase
     /* Overridden configuration methods
     /**********************************************************
      */
+
+    @Override
+    public JsonGenerator enable(Feature f) {
+        super.enable(f);
+        if (f == Feature.QUOTE_FIELD_NAMES) {
+            _cfgUnqNames = false;
+        }
+        return this;
+    }
+
+    @Override
+    public JsonGenerator disable(Feature f) {
+        super.disable(f);
+        if (f == Feature.QUOTE_FIELD_NAMES) {
+            _cfgUnqNames = true;
+        }
+        return this;
+    }
+
+    @Override
+    protected void _checkStdFeatureChanges(int newFeatureFlags, int changedFeatures) {
+        super._checkStdFeatureChanges(newFeatureFlags, changedFeatures);
+        _cfgUnqNames = !Feature.QUOTE_FIELD_NAMES.enabledIn(newFeatureFlags);
+    }
 
     @Override
     public JsonGenerator setHighestNonEscapedChar(int charCode) {
@@ -142,17 +187,6 @@ public abstract class JsonGeneratorImpl extends GeneratorBase
         _rootValueSeparator = sep;
         return this;
     }
-    
-    /*
-    /**********************************************************
-    /* Versioned
-    /**********************************************************
-     */
-
-    @Override
-    public Version version() {
-        return VersionUtil.versionFor(getClass());
-    }
 
     /*
     /**********************************************************
@@ -163,10 +197,51 @@ public abstract class JsonGeneratorImpl extends GeneratorBase
     // // Overrides just to make things final, to possibly help with inlining
     
     @Override
-    public final void writeStringField(String fieldName, String value)
-        throws IOException, JsonGenerationException
+    public final void writeStringField(String fieldName, String value) throws IOException
     {
         writeFieldName(fieldName);
         writeString(value);
+    }
+
+    /*
+    /**********************************************************
+    /* Shared helper methods
+    /**********************************************************
+     */
+
+    protected void _verifyPrettyValueWrite(String typeMsg, int status) throws IOException
+    {
+        // If we have a pretty printer, it knows what to do:
+        switch (status) {
+        case JsonWriteContext.STATUS_OK_AFTER_COMMA: // array
+            _cfgPrettyPrinter.writeArrayValueSeparator(this);
+            break;
+        case JsonWriteContext.STATUS_OK_AFTER_COLON:
+            _cfgPrettyPrinter.writeObjectFieldValueSeparator(this);
+            break;
+        case JsonWriteContext.STATUS_OK_AFTER_SPACE:
+            _cfgPrettyPrinter.writeRootValueSeparator(this);
+            break;
+        case JsonWriteContext.STATUS_OK_AS_IS:
+            // First entry, but of which context?
+            if (_writeContext.inArray()) {
+                _cfgPrettyPrinter.beforeArrayValues(this);
+            } else if (_writeContext.inObject()) {
+                _cfgPrettyPrinter.beforeObjectEntries(this);
+            }
+            break;
+        case JsonWriteContext.STATUS_EXPECT_NAME:
+            _reportCantWriteValueExpectName(typeMsg);
+            break;
+        default:
+            _throwInternal();
+            break;
+        }
+    }
+
+    protected void _reportCantWriteValueExpectName(String typeMsg) throws IOException
+    {
+        _reportError(String.format("Can not %s, expecting field name (context: %s)",
+                typeMsg, _writeContext.typeDesc()));
     }
 }

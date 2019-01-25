@@ -1,51 +1,154 @@
 package lowentry.ue4.libs.jackson.databind.deser.std;
 
 import java.io.IOException;
-import java.lang.reflect.Method;
 
+import lowentry.ue4.libs.jackson.annotation.JsonFormat;
 import lowentry.ue4.libs.jackson.core.*;
 import lowentry.ue4.libs.jackson.databind.*;
+import lowentry.ue4.libs.jackson.databind.annotation.JacksonStdImpl;
 import lowentry.ue4.libs.jackson.databind.deser.ContextualDeserializer;
+import lowentry.ue4.libs.jackson.databind.deser.SettableBeanProperty;
+import lowentry.ue4.libs.jackson.databind.deser.ValueInstantiator;
 import lowentry.ue4.libs.jackson.databind.introspect.AnnotatedMethod;
-import lowentry.ue4.libs.jackson.databind.jsontype.TypeDeserializer;
 import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
+import lowentry.ue4.libs.jackson.databind.util.CompactStringObjectMap;
 import lowentry.ue4.libs.jackson.databind.util.EnumResolver;
 
 /**
  * Deserializer class that can deserialize instances of
  * specified Enum class from Strings and Integers.
  */
+@JacksonStdImpl // was missing until 2.6
 public class EnumDeserializer
-    extends StdScalarDeserializer<Enum<?>>
+    extends StdScalarDeserializer<Object>
+    implements ContextualDeserializer
 {
     private static final long serialVersionUID = 1L;
 
-    protected final EnumResolver<?> _resolver;
+    protected Object[] _enumsByIndex;
     
-    public EnumDeserializer(EnumResolver<?> res)
+    /**
+     * @since 2.8
+     */
+    private final Enum<?> _enumDefaultValue;
+
+    /**
+     * @since 2.7.3
+     */
+    protected final CompactStringObjectMap _lookupByName;
+
+    /**
+     * Alternatively, we may need a different lookup object if "use toString"
+     * is defined.
+     *
+     * @since 2.7.3
+     */
+    protected CompactStringObjectMap _lookupByToString;
+
+    protected final Boolean _caseInsensitive;
+
+    /**
+     * @since 2.9
+     */
+    public EnumDeserializer(EnumResolver byNameResolver, Boolean caseInsensitive)
     {
-        super(Enum.class);
-        _resolver = res;
+        super(byNameResolver.getEnumClass());
+        _lookupByName = byNameResolver.constructLookup();
+        _enumsByIndex = byNameResolver.getRawEnums();
+        _enumDefaultValue = byNameResolver.getDefaultValue();
+        _caseInsensitive = caseInsensitive;
+    }
+
+    /**
+     * @since 2.9
+     */
+    protected EnumDeserializer(EnumDeserializer base, Boolean caseInsensitive)
+    {
+        super(base);
+        _lookupByName = base._lookupByName;
+        _enumsByIndex = base._enumsByIndex;
+        _enumDefaultValue = base._enumDefaultValue;
+        _caseInsensitive = caseInsensitive;
+    }
+
+    /**
+     * @deprecated Since 2.9
+     */
+    @Deprecated
+    public EnumDeserializer(EnumResolver byNameResolver) {
+        this(byNameResolver, null);
+    }
+    
+    /**
+     * @deprecated Since 2.8
+     */
+    @Deprecated
+    public static JsonDeserializer<?> deserializerForCreator(DeserializationConfig config,
+            Class<?> enumClass, AnnotatedMethod factory) {
+        return deserializerForCreator(config, enumClass, factory, null, null);
     }
 
     /**
      * Factory method used when Enum instances are to be deserialized
      * using a creator (static factory method)
      * 
-     * @return Deserializer based on given factory method, if type was suitable;
-     *  null if type can not be used
+     * @return Deserializer based on given factory method
+     *
+     * @since 2.8
      */
     public static JsonDeserializer<?> deserializerForCreator(DeserializationConfig config,
+            Class<?> enumClass, AnnotatedMethod factory,
+            ValueInstantiator valueInstantiator, SettableBeanProperty[] creatorProps)
+    {
+        if (config.canOverrideAccessModifiers()) {
+            ClassUtil.checkAndFixAccess(factory.getMember(),
+                    config.isEnabled(MapperFeature.OVERRIDE_PUBLIC_ACCESS_MODIFIERS));
+        }
+        return new FactoryBasedEnumDeserializer(enumClass, factory,
+                factory.getParameterType(0),
+                valueInstantiator, creatorProps);
+    }
+
+    /**
+     * Factory method used when Enum instances are to be deserialized
+     * using a zero-/no-args factory method
+     * 
+     * @return Deserializer based on given no-args factory method
+     *
+     * @since 2.8
+     */
+    public static JsonDeserializer<?> deserializerForNoArgsCreator(DeserializationConfig config,
             Class<?> enumClass, AnnotatedMethod factory)
     {
-        // note: caller has verified there's just one arg; but we must verify its type
-        Class<?> paramClass = factory.getRawParameterType(0);
         if (config.canOverrideAccessModifiers()) {
-            ClassUtil.checkAndFixAccess(factory.getMember());
+            ClassUtil.checkAndFixAccess(factory.getMember(),
+                    config.isEnabled(MapperFeature.OVERRIDE_PUBLIC_ACCESS_MODIFIERS));
         }
-        return new FactoryBasedDeserializer(enumClass, factory, paramClass);
+        return new FactoryBasedEnumDeserializer(enumClass, factory);
+    }
+
+    /**
+     * @since 2.9
+     */
+    public EnumDeserializer withResolved(Boolean caseInsensitive) {
+        if (_caseInsensitive == caseInsensitive) {
+            return this;
+        }
+        return new EnumDeserializer(this, caseInsensitive);
     }
     
+    @Override // since 2.9
+    public JsonDeserializer<?> createContextual(DeserializationContext ctxt,
+            BeanProperty property) throws JsonMappingException
+    {
+        Boolean caseInsensitive = findFormatFeature(ctxt, property, handledType(),
+                JsonFormat.Feature.ACCEPT_CASE_INSENSITIVE_PROPERTIES);
+        if (caseInsensitive == null) {
+            caseInsensitive = _caseInsensitive;
+        }
+        return withResolved(caseInsensitive);
+    }
+
     /*
     /**********************************************************
     /* Default JsonDeserializer implementation
@@ -58,173 +161,127 @@ public class EnumDeserializer
      */
     @Override
     public boolean isCachable() { return true; }
-    
+
     @Override
-    public Enum<?> deserialize(JsonParser jp, DeserializationContext ctxt) throws IOException
+    public Object deserialize(JsonParser p, DeserializationContext ctxt) throws IOException
     {
-        JsonToken curr = jp.getCurrentToken();
+        JsonToken curr = p.getCurrentToken();
         
         // Usually should just get string value:
         if (curr == JsonToken.VALUE_STRING || curr == JsonToken.FIELD_NAME) {
-            String name = jp.getText();
-            Enum<?> result = _resolver.findEnum(name);
+            CompactStringObjectMap lookup = ctxt.isEnabled(DeserializationFeature.READ_ENUMS_USING_TO_STRING)
+                    ? _getToStringLookup(ctxt) : _lookupByName;
+            final String name = p.getText();
+            Object result = lookup.find(name);
             if (result == null) {
-                return _deserializeAltString(jp, ctxt, name);
+                return _deserializeAltString(p, ctxt, lookup, name);
             }
             return result;
         }
         // But let's consider int acceptable as well (if within ordinal range)
         if (curr == JsonToken.VALUE_NUMBER_INT) {
-            // ... unless told not to do that. :-) (as per [JACKSON-412]
-            _checkFailOnNumber(ctxt);
-            
-            int index = jp.getIntValue();
-            Enum<?> result = _resolver.getEnum(index);
-            if (result == null && !ctxt.isEnabled(DeserializationFeature.READ_UNKNOWN_ENUM_VALUES_AS_NULL)) {
-                throw ctxt.weirdNumberException(Integer.valueOf(index), _resolver.getEnumClass(),
-                        "index value outside legal index range [0.."+_resolver.lastValidIndex()+"]");
+            // ... unless told not to do that
+            int index = p.getIntValue();
+            if (ctxt.isEnabled(DeserializationFeature.FAIL_ON_NUMBERS_FOR_ENUMS)) {
+                return ctxt.handleWeirdNumberValue(_enumClass(), index,
+                        "not allowed to deserialize Enum value out of number: disable DeserializationConfig.DeserializationFeature.FAIL_ON_NUMBERS_FOR_ENUMS to allow"
+                        );
             }
-            return result;
-        }
-        return _deserializeOther(jp, ctxt);
-    }
-
-    private final Enum<?> _deserializeAltString(JsonParser jp, DeserializationContext ctxt,
-            String name) throws IOException
-    {
-        name = name.trim();
-        if (name.length() == 0) {
-            if (ctxt.isEnabled(DeserializationFeature.ACCEPT_EMPTY_STRING_AS_NULL_OBJECT)) {
-                return null;
+            if (index >= 0 && index < _enumsByIndex.length) {
+                return _enumsByIndex[index];
             }
-        } else {
-            // [#149]: Allow use of 'String' indexes as well
-            char c = name.charAt(0);
-            if (c >= '0' && c <= '9') {
-                try {
-                    int ix = Integer.parseInt(name);
-                    _checkFailOnNumber(ctxt);
-                    Enum<?> result = _resolver.getEnum(ix);
-                    if (result != null) {
-                        return result;
-                    }
-                } catch (NumberFormatException e) {
-                    // fine, ignore, was not an integer
-                }
+            if ((_enumDefaultValue != null)
+                    && ctxt.isEnabled(DeserializationFeature.READ_UNKNOWN_ENUM_VALUES_USING_DEFAULT_VALUE)) {
+                return _enumDefaultValue;
             }
-        }
-        if (!ctxt.isEnabled(DeserializationFeature.READ_UNKNOWN_ENUM_VALUES_AS_NULL)) {
-            throw ctxt.weirdStringException(name, _resolver.getEnumClass(),
-                    "value not one of declared Enum instance names: "+_resolver.getEnums());
-        }
-        return null;
-    }
-
-    protected Enum<?> _deserializeOther(JsonParser jp, DeserializationContext ctxt) throws IOException
-    {
-        JsonToken curr = jp.getCurrentToken();
-        // Issue#381
-        if (curr == JsonToken.START_ARRAY && ctxt.isEnabled(DeserializationFeature.UNWRAP_SINGLE_VALUE_ARRAYS)) {
-            jp.nextToken();
-            final Enum<?> parsed = deserialize(jp, ctxt);
-            curr = jp.nextToken();
-            if (curr != JsonToken.END_ARRAY) {
-                throw ctxt.wrongTokenException(jp, JsonToken.END_ARRAY,
-                        "Attempted to unwrap single value array for single '" + _resolver.getEnumClass().getName() + "' value but there was more than a single value in the array");
+            if (!ctxt.isEnabled(DeserializationFeature.READ_UNKNOWN_ENUM_VALUES_AS_NULL)) {
+                return ctxt.handleWeirdNumberValue(_enumClass(), index,
+                        "index value outside legal index range [0..%s]",
+                        _enumsByIndex.length-1);
             }
-            return parsed;
+            return null;
         }
-        throw ctxt.mappingException(_resolver.getEnumClass());
-    }
-
-    protected void _checkFailOnNumber(DeserializationContext ctxt) throws IOException
-    {
-        if (ctxt.isEnabled(DeserializationFeature.FAIL_ON_NUMBERS_FOR_ENUMS)) {
-            throw ctxt.mappingException("Not allowed to deserialize Enum value out of JSON number (disable DeserializationConfig.DeserializationFeature.FAIL_ON_NUMBERS_FOR_ENUMS to allow)");
-        }
+        return _deserializeOther(p, ctxt);
     }
 
     /*
     /**********************************************************
-    /* Additional helper classes
+    /* Internal helper methods
     /**********************************************************
      */
-
-    /**
-     * Deserializer that uses a single-String static factory method
-     * for locating Enum values by String id.
-     */
-    protected static class FactoryBasedDeserializer
-        extends StdDeserializer<Object>
-        implements ContextualDeserializer
+    
+    private final Object _deserializeAltString(JsonParser p, DeserializationContext ctxt,
+            CompactStringObjectMap lookup, String name) throws IOException
     {
-        private static final long serialVersionUID = 1;
-
-        // Marker type; null if String expected; otherwise numeric wrapper
-        protected final Class<?> _inputType;
-        protected final Method _factory;
-        protected final JsonDeserializer<?> _deser;
-        
-        public FactoryBasedDeserializer(Class<?> cls, AnnotatedMethod f,
-                Class<?> inputType)
-        {
-            super(cls);
-            _factory = f.getAnnotated();
-            _inputType = inputType;
-            _deser = null;
-        }
-
-        protected FactoryBasedDeserializer(FactoryBasedDeserializer base,
-                JsonDeserializer<?> deser) {
-            super(base._valueClass);
-            _inputType = base._inputType;
-            _factory = base._factory;
-            _deser = deser;
-        }
-        
-        @Override
-        public JsonDeserializer<?> createContextual(DeserializationContext ctxt,
-                BeanProperty property)
-            throws JsonMappingException
-        {
-            if ((_deser == null) && (_inputType != String.class)) {
-                return new FactoryBasedDeserializer(this,
-                        ctxt.findContextualValueDeserializer(ctxt.constructType(_inputType), property));
+        name = name.trim();
+        if (name.length() == 0) {
+            if (ctxt.isEnabled(DeserializationFeature.ACCEPT_EMPTY_STRING_AS_NULL_OBJECT)) {
+                return getEmptyValue(ctxt);
             }
-            return this;
-        }
-        
-        @Override
-        public Object deserialize(JsonParser jp, DeserializationContext ctxt) throws IOException
-        {
-            Object value;
-            if (_deser != null) {
-                value = _deser.deserialize(jp, ctxt);
-            } else {
-                JsonToken curr = jp.getCurrentToken();
-                if (curr == JsonToken.VALUE_STRING || curr == JsonToken.FIELD_NAME) {
-                    value = jp.getText();
-                } else {
-                    value = jp.getValueAsString();
+        } else {
+            // [databind#1313]: Case insensitive enum deserialization
+            if (Boolean.TRUE.equals(_caseInsensitive)) {
+                Object match = lookup.findCaseInsensitive(name);
+                if (match != null) {
+                    return match;
+                }
+            } else if (!ctxt.isEnabled(DeserializationFeature.FAIL_ON_NUMBERS_FOR_ENUMS)) {
+                // [databind#149]: Allow use of 'String' indexes as well -- unless prohibited (as per above)
+                char c = name.charAt(0);
+                if (c >= '0' && c <= '9') {
+                    try {
+                        int index = Integer.parseInt(name);
+                        if (!ctxt.isEnabled(MapperFeature.ALLOW_COERCION_OF_SCALARS)) {
+                            return ctxt.handleWeirdStringValue(_enumClass(), name,
+"value looks like quoted Enum index, but `MapperFeature.ALLOW_COERCION_OF_SCALARS` prevents use"
+                                    );
+                        }
+                        if (index >= 0 && index < _enumsByIndex.length) {
+                            return _enumsByIndex[index];
+                        }
+                    } catch (NumberFormatException e) {
+                        // fine, ignore, was not an integer
+                    }
                 }
             }
-            try {
-                return _factory.invoke(_valueClass, value);
-            } catch (Exception e) {
-                Throwable t = ClassUtil.getRootCause(e);
-                if (t instanceof IOException) {
-                    throw (IOException) t;
-                }
-                throw ctxt.instantiationException(_valueClass, t);
-            }
         }
+        if ((_enumDefaultValue != null)
+                && ctxt.isEnabled(DeserializationFeature.READ_UNKNOWN_ENUM_VALUES_USING_DEFAULT_VALUE)) {
+            return _enumDefaultValue;
+        }
+        if (!ctxt.isEnabled(DeserializationFeature.READ_UNKNOWN_ENUM_VALUES_AS_NULL)) {
+            return ctxt.handleWeirdStringValue(_enumClass(), name,
+                    "value not one of declared Enum instance names: %s", lookup.keys());
+        }
+        return null;
+    }
 
-        @Override
-        public Object deserializeWithType(JsonParser jp, DeserializationContext ctxt, TypeDeserializer typeDeserializer) throws IOException {
-            if (_deser == null) { // String never has type info
-                return deserialize(jp, ctxt);
-            }
-            return typeDeserializer.deserializeTypedFromAny(jp, ctxt);
+    protected Object _deserializeOther(JsonParser p, DeserializationContext ctxt) throws IOException
+    {
+        // [databind#381]
+        if (p.hasToken(JsonToken.START_ARRAY)) {
+            return _deserializeFromArray(p, ctxt);
         }
+        return ctxt.handleUnexpectedToken(_enumClass(), p);
+    }
+
+    protected Class<?> _enumClass() {
+        return handledType();
+    }
+
+    protected CompactStringObjectMap _getToStringLookup(DeserializationContext ctxt)
+    {
+        CompactStringObjectMap lookup = _lookupByToString;
+        // note: exact locking not needed; all we care for here is to try to
+        // reduce contention for the initial resolution
+        if (lookup == null) {
+            synchronized (this) {
+                lookup = EnumResolver.constructUnsafeUsingToString(_enumClass(),
+                        ctxt.getAnnotationIntrospector())
+                    .constructLookup();
+            }
+            _lookupByToString = lookup;
+        }
+        return lookup;
     }
 }

@@ -1,11 +1,9 @@
 package lowentry.ue4.libs.jackson.databind.deser.impl;
 
 import java.io.IOException;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.*;
 
-import lowentry.ue4.libs.jackson.core.JsonParser;
-import lowentry.ue4.libs.jackson.core.JsonProcessingException;
+import lowentry.ue4.libs.jackson.core.*;
 import lowentry.ue4.libs.jackson.databind.DeserializationContext;
 import lowentry.ue4.libs.jackson.databind.JsonDeserializer;
 import lowentry.ue4.libs.jackson.databind.deser.SettableBeanProperty;
@@ -52,15 +50,16 @@ public class UnwrappedPropertyHandler
         return new UnwrappedPropertyHandler(newProps);
     }
     
-    public Object processUnwrapped(JsonParser originalParser, DeserializationContext ctxt, Object bean,
-            TokenBuffer buffered)
-        throws IOException, JsonProcessingException
+    public Object processUnwrapped(JsonParser originalParser, DeserializationContext ctxt,
+            Object bean, TokenBuffer buffered)
+        throws IOException
     {
         for (int i = 0, len = _properties.size(); i < len; ++i) {
             SettableBeanProperty prop = _properties.get(i);
-            JsonParser jp = buffered.asParser();
-            jp.nextToken();
-            prop.deserializeAndSet(jp, ctxt, bean);
+            @SuppressWarnings("resource")
+			JsonParser p = buffered.asParser();
+            p.nextToken();
+            prop.deserializeAndSet(p, ctxt, bean);
         }
         return bean;
     }

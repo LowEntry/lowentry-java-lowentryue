@@ -1,14 +1,15 @@
 package lowentry.ue4.libs.jackson.databind.ser;
 
-import java.lang.reflect.Method;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.ByteBuffer;
 import java.util.*;
+import java.util.concurrent.atomic.AtomicReference;
 
 import lowentry.ue4.libs.jackson.annotation.JsonFormat;
+import lowentry.ue4.libs.jackson.annotation.JsonIgnoreProperties;
 import lowentry.ue4.libs.jackson.annotation.JsonInclude;
 import lowentry.ue4.libs.jackson.databind.*;
 import lowentry.ue4.libs.jackson.databind.annotation.JsonSerialize;
@@ -48,66 +49,64 @@ public abstract class BasicSerializerFactory
      * about ClassLoader used to load them. Rather, we can just
      * use the class name, and keep things simple and efficient.
      */
-    protected final static HashMap<String, JsonSerializer<?>> _concrete =
-        new HashMap<String, JsonSerializer<?>>();
+    protected final static HashMap<String, JsonSerializer<?>> _concrete;
     
     /**
      * Actually it may not make much sense to eagerly instantiate all
      * kinds of serializers: so this Map actually contains class references,
      * not instances
      */
-    protected final static HashMap<String, Class<? extends JsonSerializer<?>>> _concreteLazy =
-        new HashMap<String, Class<? extends JsonSerializer<?>>>();
-    
+    protected final static HashMap<String, Class<? extends JsonSerializer<?>>> _concreteLazy;
+
     static {
+        HashMap<String, Class<? extends JsonSerializer<?>>> concLazy
+            = new HashMap<String, Class<? extends JsonSerializer<?>>>();
+        HashMap<String, JsonSerializer<?>> concrete
+            = new HashMap<String, JsonSerializer<?>>();
+
+        
         /* String and string-like types (note: date types explicitly
          * not included -- can use either textual or numeric serialization)
          */
-        _concrete.put(String.class.getName(), new StringSerializer());
+        concrete.put(String.class.getName(), new StringSerializer());
         final ToStringSerializer sls = ToStringSerializer.instance;
-        _concrete.put(StringBuffer.class.getName(), sls);
-        _concrete.put(StringBuilder.class.getName(), sls);
-        _concrete.put(Character.class.getName(), sls);
-        _concrete.put(Character.TYPE.getName(), sls);
+        concrete.put(StringBuffer.class.getName(), sls);
+        concrete.put(StringBuilder.class.getName(), sls);
+        concrete.put(Character.class.getName(), sls);
+        concrete.put(Character.TYPE.getName(), sls);
 
         // Primitives/wrappers for primitives (primitives needed for Beans)
-        NumberSerializers.addAll(_concrete);
-        _concrete.put(Boolean.TYPE.getName(), new BooleanSerializer(true));
-        _concrete.put(Boolean.class.getName(), new BooleanSerializer(false));
+        NumberSerializers.addAll(concrete);
+        concrete.put(Boolean.TYPE.getName(), new BooleanSerializer(true));
+        concrete.put(Boolean.class.getName(), new BooleanSerializer(false));
 
         // Other numbers, more complicated
-        _concrete.put(BigInteger.class.getName(), new NumberSerializer(BigInteger.class));
-        _concrete.put(BigDecimal.class.getName(),new NumberSerializer(BigDecimal.class));
+        concrete.put(BigInteger.class.getName(), new NumberSerializer(BigInteger.class));
+        concrete.put(BigDecimal.class.getName(),new NumberSerializer(BigDecimal.class));
 
         // Other discrete non-container types:
         // First, Date/Time zoo:
-        _concrete.put(Calendar.class.getName(), CalendarSerializer.instance);
-        DateSerializer dateSer = DateSerializer.instance;
-        _concrete.put(java.util.Date.class.getName(), dateSer);
-        // note: timestamps are very similar to java.util.Date, thus serialized as such
-        _concrete.put(java.sql.Timestamp.class.getName(), dateSer);
-        
-        // leave some of less commonly used ones as lazy, no point in proactive construction
-        _concreteLazy.put(java.sql.Date.class.getName(), SqlDateSerializer.class);
-        _concreteLazy.put(java.sql.Time.class.getName(), SqlTimeSerializer.class);
+        concrete.put(Calendar.class.getName(), CalendarSerializer.instance);
+        concrete.put(java.util.Date.class.getName(), DateSerializer.instance);
 
         // And then other standard non-structured JDK types
         for (Map.Entry<Class<?>,Object> en : StdJdkSerializers.all()) {
             Object value = en.getValue();
             if (value instanceof JsonSerializer<?>) {
-                _concrete.put(en.getKey().getName(), (JsonSerializer<?>) value);
-            } else if (value instanceof Class<?>) {
+                concrete.put(en.getKey().getName(), (JsonSerializer<?>) value);
+            } else {
                 @SuppressWarnings("unchecked")
                 Class<? extends JsonSerializer<?>> cls = (Class<? extends JsonSerializer<?>>) value;
-                _concreteLazy.put(en.getKey().getName(), cls);
-            } else { // should never happen, but:
-                throw new IllegalStateException("Internal error: unrecognized value of type "+en.getClass().getName());
+                concLazy.put(en.getKey().getName(), cls);
             }
         }
 
         // Jackson-specific type(s)
         // (Q: can this ever be sub-classed?)
-        _concreteLazy.put(TokenBuffer.class.getName(), TokenBufferSerializer.class);
+        concLazy.put(TokenBuffer.class.getName(), TokenBufferSerializer.class);
+
+        _concrete = concrete;
+        _concreteLazy = concLazy;
     }
 
     /*
@@ -225,24 +224,24 @@ public abstract class BasicSerializerFactory
                 // As per [databind#47], also need to support @JsonValue
                 if (ser == null) {
                     beanDesc = config.introspect(keyType);
-                    AnnotatedMethod am = beanDesc.findJsonValueMethod();
+                    AnnotatedMember am = beanDesc.findJsonValueAccessor();
                     if (am != null) {
-                        final Class<?> rawType = am.getRawReturnType();
+                        final Class<?> rawType = am.getRawType();
                         JsonSerializer<?> delegate = StdKeySerializers.getStdKeySerializer(config,
                                 rawType, true);
-                        Method m = am.getAnnotated();
                         if (config.canOverrideAccessModifiers()) {
-                            ClassUtil.checkAndFixAccess(m);
+                            ClassUtil.checkAndFixAccess(am.getMember(),
+                                    config.isEnabled(MapperFeature.OVERRIDE_PUBLIC_ACCESS_MODIFIERS));
                         }
-                        ser = new JsonValueSerializer(m, delegate);
+                        ser = new JsonValueSerializer(am, delegate);
                     } else {
-                        ser = StdKeySerializers.getDefault();
+                        ser = StdKeySerializers.getFallbackKeySerializer(config, keyType.getRawClass());
                     }
                 }
             }
         }
         
-        // [Issue#120]: Allow post-processing
+        // [databind#120]: Allow post-processing
         if (_factoryConfig.hasSerializerModifiers()) {
             for (BeanSerializerModifier mod : _factoryConfig.serializerModifiers()) {
                 ser = mod.modifyKeySerializer(config, keyType, beanDesc, ser);
@@ -271,11 +270,13 @@ public abstract class BasicSerializerFactory
         if (b == null) {
             b = config.getDefaultTyper(baseType);
         } else {
-            subtypes = config.getSubtypeResolver().collectAndResolveSubtypes(ac, config, ai);
+            subtypes = config.getSubtypeResolver().collectAndResolveSubtypesByClass(config, ac);
         }
         if (b == null) {
             return null;
         }
+        // 10-Jun-2015, tatu: Since not created for Bean Property, no need for post-processing
+        //    wrt EXTERNAL_PROPERTY
         return b.buildTypeSerializer(config, baseType, subtypes);
     }
 
@@ -292,7 +293,7 @@ public abstract class BasicSerializerFactory
     /* Overridable secondary serializer accessor methods
     /**********************************************************
      */
-    
+
     /**
      * Method that will use fast lookup (and identity comparison) methods to
      * see if we know serializer to use for given type.
@@ -307,12 +308,10 @@ public abstract class BasicSerializerFactory
         if (ser == null) {
             Class<? extends JsonSerializer<?>> serClass = _concreteLazy.get(clsName);
             if (serClass != null) {
-                try {
-                    return serClass.newInstance();
-                } catch (Exception e) {
-                    throw new IllegalStateException("Failed to instantiate standard serializer (of type "+serClass.getName()+"): "
-                            +e.getMessage(), e);
-                }
+                // 07-Jan-2017, tatu: Should never fail (since we control constructors),
+                //   but if it does will throw `IllegalArgumentException` with description,
+                //   which we could catch, re-title.
+                return ClassUtil.createInstance(serClass, false);
             }
         }
         return ser;
@@ -344,14 +343,14 @@ public abstract class BasicSerializerFactory
             return SerializableSerializer.instance;
         }
         // Second: @JsonValue for any type
-        AnnotatedMethod valueMethod = beanDesc.findJsonValueMethod();
-        if (valueMethod != null) {
-            Method m = valueMethod.getAnnotated();
+        AnnotatedMember valueAccessor = beanDesc.findJsonValueAccessor();
+        if (valueAccessor != null) {
             if (prov.canOverrideAccessModifiers()) {
-                ClassUtil.checkAndFixAccess(m);
+                ClassUtil.checkAndFixAccess(valueAccessor.getMember(),
+                        prov.isEnabled(MapperFeature.OVERRIDE_PUBLIC_ACCESS_MODIFIERS));
             }
-            JsonSerializer<Object> ser = findSerializerFromAnnotation(prov, valueMethod);
-            return new JsonValueSerializer(m, ser);
+            JsonSerializer<Object> ser = findSerializerFromAnnotation(prov, valueAccessor);
+            return new JsonValueSerializer(valueAccessor, ser);
         }
         // No well-known annotations...
         return null;
@@ -371,7 +370,7 @@ public abstract class BasicSerializerFactory
     {
         Class<?> raw = type.getRawClass();
         
-        // Then check for optional/external serializers [JACKSON-386]
+        // Then check for optional/external serializers 
         JsonSerializer<?> ser = findOptionalStdSerializer(prov, type, beanDesc, staticTyping);
         if (ser != null) {
             return ser;
@@ -384,15 +383,13 @@ public abstract class BasicSerializerFactory
             return DateSerializer.instance;
         }
         if (Map.Entry.class.isAssignableFrom(raw)) {
-            JavaType kt, vt;
-            JavaType[] params = prov.getTypeFactory().findTypeParameters(type, Map.Entry.class);
-            if (params == null || params.length != 2) { // assume that if we don't get 2, they are wrong...
-                kt = vt = TypeFactory.unknownType();
-            } else {
-                kt = params[0];
-                vt = params[1];
-            }
-            return buildMapEntrySerializer(prov.getConfig(), type, beanDesc, staticTyping, kt, vt);
+            // 18-Oct-2015, tatu: With 2.7, need to dig type info:
+            JavaType mapEntryType = type.findSuperType(Map.Entry.class);
+
+            // 28-Apr-2015, tatu: TypeFactory does it all for us already so
+            JavaType kt = mapEntryType.containedTypeOrUnknown(0);
+            JavaType vt = mapEntryType.containedTypeOrUnknown(1);
+            return buildMapEntrySerializer(prov, type, beanDesc, staticTyping, kt, vt);
         }
         if (ByteBuffer.class.isAssignableFrom(raw)) {
             return new ByteBufferSerializer();
@@ -453,21 +450,21 @@ public abstract class BasicSerializerFactory
     protected final JsonSerializer<?> findSerializerByAddonType(SerializationConfig config,
             JavaType javaType, BeanDescription beanDesc, boolean staticTyping) throws JsonMappingException
     {
-        Class<?> type = javaType.getRawClass();
+        Class<?> rawType = javaType.getRawClass();
 
-        if (Iterator.class.isAssignableFrom(type)) {
+        if (Iterator.class.isAssignableFrom(rawType)) {
             JavaType[] params = config.getTypeFactory().findTypeParameters(javaType, Iterator.class);
             JavaType vt = (params == null || params.length != 1) ?
                     TypeFactory.unknownType() : params[0];
             return buildIteratorSerializer(config, javaType, beanDesc, staticTyping, vt);
         }
-        if (Iterable.class.isAssignableFrom(type)) {
+        if (Iterable.class.isAssignableFrom(rawType)) {
             JavaType[] params = config.getTypeFactory().findTypeParameters(javaType, Iterable.class);
             JavaType vt = (params == null || params.length != 1) ?
                     TypeFactory.unknownType() : params[0];
             return buildIterableSerializer(config, javaType, beanDesc,  staticTyping, vt);
         }
-        if (CharSequence.class.isAssignableFrom(type)) {
+        if (CharSequence.class.isAssignableFrom(rawType)) {
             return ToStringSerializer.instance;
         }
         return null;
@@ -476,7 +473,7 @@ public abstract class BasicSerializerFactory
     /**
      * Helper method called to check if a class or method
      * has an annotation
-     * (@link lowentry.ue4.libs.jackson.databind.annotation.JsonSerialize#using)
+     * (@link com.fasterxml.jackson.databind.annotation.JsonSerialize#using)
      * that tells the class to use for serialization.
      * Returns null if no such annotation found.
      */
@@ -538,12 +535,12 @@ public abstract class BasicSerializerFactory
     {
         final SerializationConfig config = prov.getConfig();
 
-        /* [Issue#23], 15-Mar-2013, tatu: must force static handling of root value type,
+        /* [databind#23], 15-Mar-2013, tatu: must force static handling of root value type,
          *   with just one important exception: if value type is "untyped", let's
          *   leave it as is; no clean way to make it work.
          */
         if (!staticTyping && type.useStaticType()) {
-            if (!type.isContainerType() || type.getContentType().getRawClass() != Object.class) {
+            if (!type.isContainerType() || !type.getContentType().isJavaLangObject()) {
                 staticTyping = true;
             }
         }
@@ -553,68 +550,76 @@ public abstract class BasicSerializerFactory
         TypeSerializer elementTypeSerializer = createTypeSerializer(config,
                 elementType);
 
-        // if elements have type serializer, can not force static typing:
+        // if elements have type serializer, cannot force static typing:
         if (elementTypeSerializer != null) {
             staticTyping = false;
         }
         JsonSerializer<Object> elementValueSerializer = _findContentSerializer(prov,
                 beanDesc.getClassInfo());
-        
         if (type.isMapLikeType()) { // implements java.util.Map
             MapLikeType mlt = (MapLikeType) type;
             /* 29-Sep-2012, tatu: This is actually too early to (try to) find
              *  key serializer from property annotations, and can lead to caching
-             *  issues (see [Issue#75]). Instead, must be done from 'createContextual()' call.
+             *  issues (see [databind#75]). Instead, must be done from 'createContextual()' call.
              *  But we do need to check class annotations.
              */
             JsonSerializer<Object> keySerializer = _findKeySerializer(prov, beanDesc.getClassInfo());
             if (mlt.isTrueMapType()) {
-                return buildMapSerializer(config, (MapType) mlt, beanDesc, staticTyping,
+                return buildMapSerializer(prov, (MapType) mlt, beanDesc, staticTyping,
                         keySerializer, elementTypeSerializer, elementValueSerializer);
             }
-            // Only custom serializers may be available:
-            for (Serializers serializers : customSerializers()) {
-                MapLikeType mlType = (MapLikeType) type;
-                JsonSerializer<?> ser = serializers.findMapLikeSerializer(config,
+            // With Map-like, just 2 options: (1) Custom, (2) Annotations
+            JsonSerializer<?> ser = null;
+            MapLikeType mlType = (MapLikeType) type;
+            for (Serializers serializers : customSerializers()) { // (1) Custom
+                ser = serializers.findMapLikeSerializer(config,
                         mlType, beanDesc, keySerializer, elementTypeSerializer, elementValueSerializer);
                 if (ser != null) {
-                    // [Issue#120]: Allow post-processing
-                    if (_factoryConfig.hasSerializerModifiers()) {
-                        for (BeanSerializerModifier mod : _factoryConfig.serializerModifiers()) {
-                            ser = mod.modifyMapLikeSerializer(config, mlType, beanDesc, ser);
-                        }
-                    }
-                    return ser;
+                    break;
                 }
             }
-            return null;
+            if (ser == null) { // (2) Annotations-based ones:
+                ser = findSerializerByAnnotations(prov, type, beanDesc);
+            }
+            if (ser != null) {
+                if (_factoryConfig.hasSerializerModifiers()) {
+                    for (BeanSerializerModifier mod : _factoryConfig.serializerModifiers()) {
+                        ser = mod.modifyMapLikeSerializer(config, mlType, beanDesc, ser);
+                    }
+                }
+            }
+            return ser;
         }
         if (type.isCollectionLikeType()) {
             CollectionLikeType clt = (CollectionLikeType) type;
             if (clt.isTrueCollectionType()) {
-                return buildCollectionSerializer(config,  (CollectionType) clt, beanDesc, staticTyping,
+                return buildCollectionSerializer(prov,  (CollectionType) clt, beanDesc, staticTyping,
                         elementTypeSerializer, elementValueSerializer);
             }
+            // With Map-like, just 2 options: (1) Custom, (2) Annotations
+            JsonSerializer<?> ser = null;
             CollectionLikeType clType = (CollectionLikeType) type;
-            // Only custom variants for this:
-            for (Serializers serializers : customSerializers()) {
-                JsonSerializer<?> ser = serializers.findCollectionLikeSerializer(config,
+            for (Serializers serializers : customSerializers()) { // (1) Custom
+                ser = serializers.findCollectionLikeSerializer(config,
                         clType, beanDesc, elementTypeSerializer, elementValueSerializer);
                 if (ser != null) {
-                    // [Issue#120]: Allow post-processing
-                    if (_factoryConfig.hasSerializerModifiers()) {
-                        for (BeanSerializerModifier mod : _factoryConfig.serializerModifiers()) {
-                            ser = mod.modifyCollectionLikeSerializer(config, clType, beanDesc, ser);
-                        }
-                    }
-                    return ser;
+                    break;
                 }
             }
-            // fall through either way (whether shape dictates serialization as POJO or not)
-            return null;
+            if (ser == null) { // (2) Annotations-based ones:
+                ser = findSerializerByAnnotations(prov, type, beanDesc);
+            }
+            if (ser != null) {
+                if (_factoryConfig.hasSerializerModifiers()) {
+                    for (BeanSerializerModifier mod : _factoryConfig.serializerModifiers()) {
+                        ser = mod.modifyCollectionLikeSerializer(config, clType, beanDesc, ser);
+                    }
+                }
+            }
+            return ser;
         }
         if (type.isArrayType()) {
-            return buildArraySerializer(config, (ArrayType) type, beanDesc, staticTyping,
+            return buildArraySerializer(prov, (ArrayType) type, beanDesc, staticTyping,
                     elementTypeSerializer, elementValueSerializer);
         }
         return null;
@@ -626,14 +631,18 @@ public abstract class BasicSerializerFactory
      * 
      * @since 2.1
      */
-    protected JsonSerializer<?> buildCollectionSerializer(SerializationConfig config,
+    protected JsonSerializer<?> buildCollectionSerializer(SerializerProvider prov,
             CollectionType type, BeanDescription beanDesc, boolean staticTyping,
             TypeSerializer elementTypeSerializer, JsonSerializer<Object> elementValueSerializer) 
         throws JsonMappingException
     {
+        SerializationConfig config = prov.getConfig();
         JsonSerializer<?> ser = null;
-        // Module-provided custom collection serializers?
-        for (Serializers serializers : customSerializers()) {
+        // Order of lookups:
+        // 1. Custom serializers
+        // 2. Annotations (@JsonValue, @JsonDeserialize)
+        // 3. Defaults
+        for (Serializers serializers : customSerializers()) { // (1) Custom
             ser = serializers.findCollectionSerializer(config,
                     type, beanDesc, elementTypeSerializer, elementValueSerializer);
             if (ser != null) {
@@ -642,46 +651,49 @@ public abstract class BasicSerializerFactory
         }
 
         if (ser == null) {
-            // We may also want to use serialize Collections "as beans", if (and only if)
-            // this is specified with `@JsonFormat(shape=Object)`
-            JsonFormat.Value format = beanDesc.findExpectedFormat(null);
-            if (format != null && format.getShape() == JsonFormat.Shape.OBJECT) {
-                return null;
-            }
-            Class<?> raw = type.getRawClass();
-            if (EnumSet.class.isAssignableFrom(raw)) {
-                // this may or may not be available (Class doesn't; type of field/method does)
-                JavaType enumType = type.getContentType();
-                // and even if nominally there is something, only use if it really is enum
-                if (!enumType.isEnumType()) {
-                    enumType = null;
+            ser = findSerializerByAnnotations(prov, type, beanDesc); // (2) Annotations
+            if (ser == null) {
+                // We may also want to use serialize Collections "as beans", if (and only if)
+                // this is specified with `@JsonFormat(shape=Object)`
+                JsonFormat.Value format = beanDesc.findExpectedFormat(null);
+                if ((format != null) && format.getShape() == JsonFormat.Shape.OBJECT) {
+                    return null;
                 }
-                ser = buildEnumSetSerializer(enumType);
-            } else {
-                Class<?> elementRaw = type.getContentType().getRawClass();
-                if (isIndexedList(raw)) {
-                    if (elementRaw == String.class) {
-                        // [JACKSON-829] Must NOT use if we have custom serializer
-                        if (elementValueSerializer == null || ClassUtil.isJacksonStdImpl(elementValueSerializer)) {
-                            ser = IndexedStringListSerializer.instance;
+                Class<?> raw = type.getRawClass();
+                if (EnumSet.class.isAssignableFrom(raw)) {
+                    // this may or may not be available (Class doesn't; type of field/method does)
+                    JavaType enumType = type.getContentType();
+                    // and even if nominally there is something, only use if it really is enum
+                    if (!enumType.isEnumType()) {
+                        enumType = null;
+                    }
+                    ser = buildEnumSetSerializer(enumType);
+                } else {
+                    Class<?> elementRaw = type.getContentType().getRawClass();
+                    if (isIndexedList(raw)) {
+                        if (elementRaw == String.class) {
+                            // [JACKSON-829] Must NOT use if we have custom serializer
+                            if (ClassUtil.isJacksonStdImpl(elementValueSerializer)) {
+                                ser = IndexedStringListSerializer.instance;
+                            }
+                        } else {
+                            ser = buildIndexedListSerializer(type.getContentType(), staticTyping,
+                                elementTypeSerializer, elementValueSerializer);
                         }
-                    } else {
-                        ser = buildIndexedListSerializer(type.getContentType(), staticTyping,
-                            elementTypeSerializer, elementValueSerializer);
+                    } else if (elementRaw == String.class) {
+                        // [JACKSON-829] Must NOT use if we have custom serializer
+                        if (ClassUtil.isJacksonStdImpl(elementValueSerializer)) {
+                            ser = StringCollectionSerializer.instance;
+                        }
                     }
-                } else if (elementRaw == String.class) {
-                    // [JACKSON-829] Must NOT use if we have custom serializer
-                    if (elementValueSerializer == null || ClassUtil.isJacksonStdImpl(elementValueSerializer)) {
-                        ser = StringCollectionSerializer.instance;
+                    if (ser == null) {
+                        ser = buildCollectionSerializer(type.getContentType(), staticTyping,
+                                elementTypeSerializer, elementValueSerializer);
                     }
-                }
-                if (ser == null) {
-                    ser = buildCollectionSerializer(type.getContentType(), staticTyping,
-                            elementTypeSerializer, elementValueSerializer);
                 }
             }
         }
-        // [Issue#120]: Allow post-processing
+        // [databind#120]: Allow post-processing
         if (_factoryConfig.hasSerializerModifiers()) {
             for (BeanSerializerModifier mod : _factoryConfig.serializerModifiers()) {
                 ser = mod.modifyCollectionSerializer(config, type, beanDesc, ser);
@@ -703,15 +715,16 @@ public abstract class BasicSerializerFactory
 
     public  ContainerSerializer<?> buildIndexedListSerializer(JavaType elemType,
             boolean staticTyping, TypeSerializer vts, JsonSerializer<Object> valueSerializer) {
-        return new IndexedListSerializer(elemType, staticTyping, vts, null, valueSerializer);
+        return new IndexedListSerializer(elemType, staticTyping, vts, valueSerializer);
     }
+
     public ContainerSerializer<?> buildCollectionSerializer(JavaType elemType,
             boolean staticTyping, TypeSerializer vts, JsonSerializer<Object> valueSerializer) {
-        return new CollectionSerializer(elemType, staticTyping, vts, null, valueSerializer);
+        return new CollectionSerializer(elemType, staticTyping, vts, valueSerializer);
     }
 
     public JsonSerializer<?> buildEnumSetSerializer(JavaType enumType) {
-        return new EnumSetSerializer(enumType, null);
+        return new EnumSetSerializer(enumType);
     }
 
     /*
@@ -719,52 +732,56 @@ public abstract class BasicSerializerFactory
     /* Factory methods, for Maps
     /**********************************************************
      */
-    
+
     /**
      * Helper method that handles configuration details when constructing serializers for
      * {@link java.util.Map} types.
      */
-    protected JsonSerializer<?> buildMapSerializer(SerializationConfig config,
+    protected JsonSerializer<?> buildMapSerializer(SerializerProvider prov,
             MapType type, BeanDescription beanDesc,
             boolean staticTyping, JsonSerializer<Object> keySerializer,
             TypeSerializer elementTypeSerializer, JsonSerializer<Object> elementValueSerializer)
         throws JsonMappingException
     {
+        // [databind#467]: This is where we could allow serialization "as POJO": But! It's
+        // nasty to undo, and does not apply on per-property basis. So, hardly optimal
+        JsonFormat.Value format = beanDesc.findExpectedFormat(null);
+        if ((format != null) && format.getShape() == JsonFormat.Shape.OBJECT) {
+            return null;
+        }
+
         JsonSerializer<?> ser = null;
-        for (Serializers serializers : customSerializers()) {
+
+        // Order of lookups:
+        // 1. Custom serializers
+        // 2. Annotations (@JsonValue, @JsonDeserialize)
+        // 3. Defaults
+        
+        final SerializationConfig config = prov.getConfig();
+        for (Serializers serializers : customSerializers()) { // (1) Custom
             ser = serializers.findMapSerializer(config, type, beanDesc,
                     keySerializer, elementTypeSerializer, elementValueSerializer);
             if (ser != null) { break; }
         }
         if (ser == null) {
-            // 08-Nov-2014, tatu: As per [databind#601], better just use default Map serializer
-            /*
-            if (EnumMap.class.isAssignableFrom(type.getRawClass())
-                    && ((keySerializer == null) || ClassUtil.isJacksonStdImpl(keySerializer))) {
-                JavaType keyType = type.getKeyType();
-                // Need to find key enum values...
-                EnumValues enums = null;
-                if (keyType.isEnumType()) { // non-enum if we got it as type erased class (from instance)
-                    @SuppressWarnings("unchecked")
-                    Class<Enum<?>> enumClass = (Class<Enum<?>>) keyType.getRawClass();
-                    enums = EnumValues.construct(config, enumClass);
-                }
-                ser = new EnumMapSerializer(type.getContentType(), staticTyping, enums,
-                    elementTypeSerializer, elementValueSerializer);
-            } else {
-            */
-            Object filterId = findFilterId(config, beanDesc);
-            MapSerializer mapSer = MapSerializer.construct(config.getAnnotationIntrospector().findPropertiesToIgnore(beanDesc.getClassInfo()),
-                    type, staticTyping, elementTypeSerializer,
-                    keySerializer, elementValueSerializer, filterId);
-            Object suppressableValue = findSuppressableContentValue(config,
-                    type.getContentType(), beanDesc);
-            if (suppressableValue != null) {
-                mapSer = mapSer.withContentInclusion(suppressableValue);
+            ser = findSerializerByAnnotations(prov, type, beanDesc); // (2) Annotations
+            if (ser == null) {
+                Object filterId = findFilterId(config, beanDesc);
+                // 01-May-2016, tatu: Which base type to use here gets tricky, since
+                //   most often it ought to be `Map` or `EnumMap`, but due to abstract
+                //   mapping it will more likely be concrete type like `HashMap`.
+                //   So, for time being, just pass `Map.class`
+                JsonIgnoreProperties.Value ignorals = config.getDefaultPropertyIgnorals(Map.class,
+                        beanDesc.getClassInfo());
+                Set<String> ignored = (ignorals == null) ? null
+                        : ignorals.findIgnoredForSerialization();
+                MapSerializer mapSer = MapSerializer.construct(ignored,
+                        type, staticTyping, elementTypeSerializer,
+                        keySerializer, elementValueSerializer, filterId);
+                ser = _checkMapContentInclusion(prov, beanDesc, mapSer);
             }
-            ser = mapSer;
         }
-        // [Issue#120]: Allow post-processing
+        // [databind#120]: Allow post-processing
         if (_factoryConfig.hasSerializerModifiers()) {
             for (BeanSerializerModifier mod : _factoryConfig.serializerModifiers()) {
                 ser = mod.modifyMapSerializer(config, type, beanDesc, ser);
@@ -774,27 +791,174 @@ public abstract class BasicSerializerFactory
     }
 
     /**
-     * @since 2.5
+     * Helper method that does figures out content inclusion value to use, if any,
+     * and construct re-configured {@link MapSerializer} appropriately.
+     *
+     * @since 2.9
      */
-    protected Object findSuppressableContentValue(SerializationConfig config,
-            JavaType contentType, BeanDescription beanDesc)
+    @SuppressWarnings("deprecation")
+    protected MapSerializer _checkMapContentInclusion(SerializerProvider prov,
+            BeanDescription beanDesc, MapSerializer mapSer)
         throws JsonMappingException
     {
-        JsonInclude.Include incl = beanDesc.findSerializationInclusionForContent(null);
+        final JavaType contentType = mapSer.getContentType();
+        JsonInclude.Value inclV = _findInclusionWithContent(prov, beanDesc,
+                contentType, Map.class);
 
-        if (incl != null) {
-            switch (incl) {
-            case NON_DEFAULT:
-                // 19-Oct-2014, tatu: Not sure what this'd mean; so take it to mean "NON_EMPTY"...
-                incl = JsonInclude.Include.NON_EMPTY;
+        // Need to support global legacy setting, for now:
+        JsonInclude.Include incl = (inclV == null) ? JsonInclude.Include.USE_DEFAULTS : inclV.getContentInclusion();
+        if (incl == JsonInclude.Include.USE_DEFAULTS
+                || incl == JsonInclude.Include.ALWAYS) {
+            if (!prov.isEnabled(SerializationFeature.WRITE_NULL_MAP_VALUES)) {
+                return mapSer.withContentInclusion(null, true);
+            }
+            return mapSer;
+        }
+
+        // NOTE: mostly copied from `PropertyBuilder`; would be nice to refactor
+        // but code is not identical nor are these types related
+        Object valueToSuppress;
+        boolean suppressNulls = true; // almost always, but possibly not with CUSTOM
+
+        switch (incl) {
+        case NON_DEFAULT:
+            valueToSuppress = BeanUtil.getDefaultValue(contentType);
+            if (valueToSuppress != null) {
+                if (valueToSuppress.getClass().isArray()) {
+                    valueToSuppress = ArrayBuilders.getArrayComparator(valueToSuppress);
+                }
+            }
+            break;
+        case NON_ABSENT: // new with 2.6, to support Guava/JDK8 Optionals
+            // and for referential types, also "empty", which in their case means "absent"
+            valueToSuppress = contentType.isReferenceType()
+                    ? MapSerializer.MARKER_FOR_EMPTY : null;
+            break;
+        case NON_EMPTY:
+            valueToSuppress = MapSerializer.MARKER_FOR_EMPTY;
+            break;
+        case CUSTOM: // new with 2.9
+            valueToSuppress = prov.includeFilterInstance(null, inclV.getContentFilter());
+            if (valueToSuppress == null) { // is this legal?
+                suppressNulls = true;
+            } else {
+                suppressNulls = prov.includeFilterSuppressNulls(valueToSuppress);
+            }
+            break;
+        case NON_NULL:
+        default: // should not matter but...
+            valueToSuppress = null;
+            break;
+        }
+        return mapSer.withContentInclusion(valueToSuppress, suppressNulls);
+    }
+
+    /**
+     * @since 2.9
+     */
+    protected JsonSerializer<?> buildMapEntrySerializer(SerializerProvider prov,
+            JavaType type, BeanDescription beanDesc, boolean staticTyping,
+            JavaType keyType, JavaType valueType)
+        throws JsonMappingException
+    {
+        // [databind#865]: Allow serialization "as POJO" -- note: to undo, declare
+        //   serialization as `Shape.NATURAL` instead; that's JSON Object too.
+        JsonFormat.Value formatOverride = prov.getDefaultPropertyFormat(Map.Entry.class);
+        JsonFormat.Value formatFromAnnotation = beanDesc.findExpectedFormat(null);
+        JsonFormat.Value format = JsonFormat.Value.merge(formatFromAnnotation, formatOverride);
+        if (format.getShape() == JsonFormat.Shape.OBJECT) {
+            return null;
+        }
+        MapEntrySerializer ser = new MapEntrySerializer(valueType, keyType, valueType,
+                staticTyping, createTypeSerializer(prov.getConfig(), valueType), null);
+
+        final JavaType contentType = ser.getContentType();
+        JsonInclude.Value inclV = _findInclusionWithContent(prov, beanDesc,
+                contentType, Map.Entry.class);
+
+        // Need to support global legacy setting, for now:
+        JsonInclude.Include incl = (inclV == null) ? JsonInclude.Include.USE_DEFAULTS : inclV.getContentInclusion();
+        if (incl == JsonInclude.Include.USE_DEFAULTS
+                || incl == JsonInclude.Include.ALWAYS) {
+            return ser;
+        }
+
+        // NOTE: mostly copied from `PropertyBuilder`; would be nice to refactor
+        // but code is not identical nor are these types related
+        Object valueToSuppress;
+        boolean suppressNulls = true; // almost always, but possibly not with CUSTOM
+
+        switch (incl) {
+        case NON_DEFAULT:
+            valueToSuppress = BeanUtil.getDefaultValue(contentType);
+            if (valueToSuppress != null) {
+                if (valueToSuppress.getClass().isArray()) {
+                    valueToSuppress = ArrayBuilders.getArrayComparator(valueToSuppress);
+                }
+            }
+            break;
+        case NON_ABSENT:
+            valueToSuppress = contentType.isReferenceType()
+                    ? MapSerializer.MARKER_FOR_EMPTY : null;
+            break;
+        case NON_EMPTY:
+            valueToSuppress = MapSerializer.MARKER_FOR_EMPTY;
+            break;
+        case CUSTOM:
+            valueToSuppress = prov.includeFilterInstance(null, inclV.getContentFilter());
+            if (valueToSuppress == null) { // is this legal?
+                suppressNulls = true;
+            } else {
+                suppressNulls = prov.includeFilterSuppressNulls(valueToSuppress);
+            }
+            break;
+        case NON_NULL:
+        default: // should not matter but...
+            valueToSuppress = null;
+            break;
+        }
+        return ser.withContentInclusion(valueToSuppress, suppressNulls);
+    }
+
+    /**
+     * Helper method used for finding inclusion definitions for structured
+     * container types like <code>Map</code>s and referential types
+     * (like <code>AtomicReference</code>).
+     *
+     * @param contentType Declared full content type of container
+     * @param configType Raw base type under which `configOverride`, if any, needs to be defined
+     */
+    protected JsonInclude.Value _findInclusionWithContent(SerializerProvider prov,
+            BeanDescription beanDesc,
+            JavaType contentType, Class<?> configType)
+        throws JsonMappingException
+    {
+        final SerializationConfig config = prov.getConfig();
+
+        // Defaulting gets complicated because we might have two distinct
+        //   axis to consider: Container type itself , and then value (content) type.
+        //  Start with Container-defaults, then use more-specific value override, if any.
+
+        // Start by getting global setting, overridden by Map-type-override
+        JsonInclude.Value inclV = beanDesc.findPropertyInclusion(config.getDefaultPropertyInclusion());
+        inclV = config.getDefaultPropertyInclusion(configType, inclV);
+
+        // and then merge content-type overrides, if any. But note that there's
+        // content-to-value inclusion shift we have to do
+        JsonInclude.Value valueIncl = config.getDefaultPropertyInclusion(contentType.getRawClass(), null);
+
+        if (valueIncl != null) {
+            switch (valueIncl.getValueInclusion()) {
+            case USE_DEFAULTS:
+                break;
+            case CUSTOM:
+                inclV = inclV.withContentFilter(valueIncl.getContentFilter());
                 break;
             default:
-                // all other modes actually good as is, unless we'll find better ways
-                break;
+                inclV = inclV.withContentInclusion(valueIncl.getValueInclusion());
             }
-            return incl;
         }
-        return null;
+        return inclV;
     }
     
     /*
@@ -807,22 +971,28 @@ public abstract class BasicSerializerFactory
      * Helper method that handles configuration details when constructing serializers for
      * <code>Object[]</code> (and subtypes, except for String).
      */
-    protected JsonSerializer<?> buildArraySerializer(SerializationConfig config,
+    protected JsonSerializer<?> buildArraySerializer(SerializerProvider prov,
             ArrayType type, BeanDescription beanDesc,
             boolean staticTyping,
             TypeSerializer elementTypeSerializer, JsonSerializer<Object> elementValueSerializer)
         throws JsonMappingException
     {
-        JsonSerializer<?> ser = null;        
-         // Module-provided custom collection serializers?
-         for (Serializers serializers : customSerializers()) {
+        // 25-Jun-2015, tatu: Note that unlike with Collection(Like) and Map(Like) types, array
+        //   types cannot be annotated (in theory I guess we could have mix-ins but... ?)
+        //   so we need not do primary annotation lookup here.
+        //   So all we need is (1) Custom, (2) Default array serializers
+        SerializationConfig config = prov.getConfig();
+        JsonSerializer<?> ser = null;
+
+        for (Serializers serializers : customSerializers()) { // (1) Custom
              ser = serializers.findArraySerializer(config,
                      type, beanDesc, elementTypeSerializer, elementValueSerializer);
              if (ser != null) {
                  break;
              }
-         }
-         if (ser == null) {
+        }
+        
+        if (ser == null) {
              Class<?> raw = type.getRawClass();
              // Important: do NOT use standard serializers if non-standard element value serializer specified
              if (elementValueSerializer == null || ClassUtil.isJacksonStdImpl(elementValueSerializer)) {
@@ -838,13 +1008,103 @@ public abstract class BasicSerializerFactory
                          elementValueSerializer);
              }
          }
-         // [Issue#120]: Allow post-processing
+         // [databind#120]: Allow post-processing
          if (_factoryConfig.hasSerializerModifiers()) {
              for (BeanSerializerModifier mod : _factoryConfig.serializerModifiers()) {
                  ser = mod.modifyArraySerializer(config, type, beanDesc, ser);
              }
          }
          return ser;
+    }
+
+    /*
+    /**********************************************************
+    /* Factory methods for Reference types
+    /* (demoted from BeanSF down here in 2.9)
+    /**********************************************************
+     */
+
+    /**
+     * @since 2.7
+     */
+    public JsonSerializer<?> findReferenceSerializer(SerializerProvider prov, ReferenceType refType,
+            BeanDescription beanDesc, boolean staticTyping)
+        throws JsonMappingException
+    {
+        JavaType contentType = refType.getContentType(); 
+        TypeSerializer contentTypeSerializer = contentType.getTypeHandler();
+        final SerializationConfig config = prov.getConfig();
+        if (contentTypeSerializer == null) {
+            contentTypeSerializer = createTypeSerializer(config, contentType);
+        }
+        JsonSerializer<Object> contentSerializer = contentType.getValueHandler();
+        for (Serializers serializers : customSerializers()) {
+            JsonSerializer<?> ser = serializers.findReferenceSerializer(config, refType, beanDesc,
+                    contentTypeSerializer, contentSerializer);
+            if (ser != null) {
+                return ser;
+            }
+        }
+        if (refType.isTypeOrSubTypeOf(AtomicReference.class)) {
+            return buildAtomicReferenceSerializer(prov, refType, beanDesc, staticTyping,
+                    contentTypeSerializer, contentSerializer);
+        }
+        return null;
+    }
+
+    protected JsonSerializer<?> buildAtomicReferenceSerializer(SerializerProvider prov,
+            ReferenceType refType, BeanDescription beanDesc, boolean staticTyping,
+            TypeSerializer contentTypeSerializer, JsonSerializer<Object> contentSerializer)
+        throws JsonMappingException
+    {
+        final JavaType contentType = refType.getReferencedType();
+        JsonInclude.Value inclV = _findInclusionWithContent(prov, beanDesc,
+                contentType, AtomicReference.class);
+        
+        // Need to support global legacy setting, for now:
+        JsonInclude.Include incl = (inclV == null) ? JsonInclude.Include.USE_DEFAULTS : inclV.getContentInclusion();
+        Object valueToSuppress;
+        boolean suppressNulls;
+
+        if (incl == JsonInclude.Include.USE_DEFAULTS
+                || incl == JsonInclude.Include.ALWAYS) {
+            valueToSuppress = null;
+            suppressNulls = false;
+        } else {
+            suppressNulls = true;
+            switch (incl) {
+            case NON_DEFAULT:
+                valueToSuppress = BeanUtil.getDefaultValue(contentType);
+                if (valueToSuppress != null) {
+                    if (valueToSuppress.getClass().isArray()) {
+                        valueToSuppress = ArrayBuilders.getArrayComparator(valueToSuppress);
+                    }
+                }
+                break;
+            case NON_ABSENT:
+                valueToSuppress = contentType.isReferenceType()
+                        ? MapSerializer.MARKER_FOR_EMPTY : null;
+                break;
+            case NON_EMPTY:
+                valueToSuppress = MapSerializer.MARKER_FOR_EMPTY;
+                break;
+            case CUSTOM:
+                valueToSuppress = prov.includeFilterInstance(null, inclV.getContentFilter());
+                if (valueToSuppress == null) { // is this legal?
+                    suppressNulls = true;
+                } else {
+                    suppressNulls = prov.includeFilterSuppressNulls(valueToSuppress);
+                }
+                break;
+            case NON_NULL:
+            default: // should not matter but...
+                valueToSuppress = null;
+                break;
+            }
+        }
+        AtomicReferenceSerializer ser = new AtomicReferenceSerializer(refType, staticTyping,
+                contentTypeSerializer, contentSerializer);
+        return ser.withContentInclusion(valueToSuppress, suppressNulls);
     }
 
     /*
@@ -861,17 +1121,7 @@ public abstract class BasicSerializerFactory
             JavaType valueType)
         throws JsonMappingException
     {
-        return new IteratorSerializer(valueType, staticTyping, createTypeSerializer(config, valueType), null);
-    }
-
-    @Deprecated // since 2.5
-    protected JsonSerializer<?> buildIteratorSerializer(SerializationConfig config,
-            JavaType type, BeanDescription beanDesc, boolean staticTyping) throws JsonMappingException
-    {
-        JavaType[] params = config.getTypeFactory().findTypeParameters(type, Iterator.class);
-        JavaType vt = (params == null || params.length != 1) ?
-                TypeFactory.unknownType() : params[0];
-        return buildIteratorSerializer(config, type, beanDesc, staticTyping, vt); 
+        return new IteratorSerializer(valueType, staticTyping, createTypeSerializer(config, valueType));
     }
 
     /**
@@ -882,31 +1132,7 @@ public abstract class BasicSerializerFactory
             JavaType valueType)
         throws JsonMappingException
     {
-        return new IterableSerializer(valueType, staticTyping, createTypeSerializer(config, valueType), null);
-    }
-
-    @Deprecated // since 2.5
-    protected JsonSerializer<?> buildIterableSerializer(SerializationConfig config,
-            JavaType type, BeanDescription beanDesc,
-            boolean staticTyping)
-        throws JsonMappingException
-    {
-        JavaType[] params = config.getTypeFactory().findTypeParameters(type, Iterable.class);
-        JavaType vt = (params == null || params.length != 1) ?
-                TypeFactory.unknownType() : params[0];
-        return buildIterableSerializer(config, type, beanDesc, staticTyping, vt); 
-    }
-    
-    /**
-     * @since 2.5
-     */
-    protected JsonSerializer<?> buildMapEntrySerializer(SerializationConfig config,
-            JavaType type, BeanDescription beanDesc, boolean staticTyping,
-            JavaType keyType, JavaType valueType)
-        throws JsonMappingException
-    {
-        return new MapEntrySerializer(valueType, keyType, valueType,
-                staticTyping, createTypeSerializer(config, valueType), null);
+        return new IterableSerializer(valueType, staticTyping, createTypeSerializer(config, valueType));
     }
 
     protected JsonSerializer<?> buildEnumSerializer(SerializationConfig config,
@@ -928,7 +1154,7 @@ public abstract class BasicSerializerFactory
         @SuppressWarnings("unchecked")
         Class<Enum<?>> enumClass = (Class<Enum<?>>) type.getRawClass();
         JsonSerializer<?> ser = EnumSerializer.construct(enumClass, config, beanDesc, format);
-        // [Issue#120]: Allow post-processing
+        // [databind#120]: Allow post-processing
         if (_factoryConfig.hasSerializerModifiers()) {
             for (BeanSerializerModifier mod : _factoryConfig.serializerModifiers()) {
                 ser = mod.modifyEnumSerializer(config, type, beanDesc, ser);
@@ -942,58 +1168,6 @@ public abstract class BasicSerializerFactory
     /* Other helper methods
     /**********************************************************
      */
-    
-    /**
-     * Helper method used to encapsulate details of annotation-based type coercion
-     */
-    @SuppressWarnings("unchecked")
-    protected <T extends JavaType> T modifyTypeByAnnotation(SerializationConfig config,
-            Annotated a, T type)
-    {
-        // first: let's check class for the instance itself:
-        Class<?> superclass = config.getAnnotationIntrospector().findSerializationType(a);
-        if (superclass != null) {
-            try {
-                type = (T) type.widenBy(superclass);
-            } catch (IllegalArgumentException iae) {
-                throw new IllegalArgumentException("Failed to widen type "+type+" with concrete-type annotation (value "+superclass.getName()+"), method '"+a.getName()+"': "+iae.getMessage());
-            }
-        }
-        return modifySecondaryTypesByAnnotation(config, a, type);
-    }
-
-    @SuppressWarnings("unchecked")
-    protected static <T extends JavaType> T modifySecondaryTypesByAnnotation(SerializationConfig config,
-            Annotated a, T type)
-    {
-        AnnotationIntrospector intr = config.getAnnotationIntrospector();
-        // then key class
-        if (type.isContainerType()) {
-            Class<?> keyClass = intr.findSerializationKeyType(a, type.getKeyType());
-            if (keyClass != null) {
-                // illegal to use on non-Maps
-                if (!(type instanceof MapType)) {
-                    throw new IllegalArgumentException("Illegal key-type annotation: type "+type+" is not a Map type");
-                }
-                try {
-                    type = (T) ((MapType) type).widenKey(keyClass);
-                } catch (IllegalArgumentException iae) {
-                    throw new IllegalArgumentException("Failed to narrow key type "+type+" with key-type annotation ("+keyClass.getName()+"): "+iae.getMessage());
-                }
-            }
-            
-            // and finally content class; only applicable to structured types
-            Class<?> cc = intr.findSerializationContentType(a, type.getContentType());
-            if (cc != null) {
-                try {
-                    type = (T) type.widenContentsBy(cc);
-                } catch (IllegalArgumentException iae) {
-                    throw new IllegalArgumentException("Failed to narrow content type "+type+" with content-type annotation ("+cc.getName()+"): "+iae.getMessage());
-                }
-            }
-        }
-        return type;
-    }
 
     /**
      * Helper method called to try to find whether there is an annotation in the
@@ -1015,7 +1189,7 @@ public abstract class BasicSerializerFactory
     /**
      * Helper method called to try to find whether there is an annotation in the
      * class that indicates content ("value") serializer to use.
-     * If so, will try to instantiate key serializer and return it; otherwise returns null.
+     * If so, will try to instantiate value serializer and return it; otherwise returns null.
      */
     protected JsonSerializer<Object> _findContentSerializer(SerializerProvider prov,
             Annotated a)
@@ -1048,7 +1222,7 @@ public abstract class BasicSerializerFactory
     protected boolean usesStaticTyping(SerializationConfig config,
             BeanDescription beanDesc, TypeSerializer typeSer)
     {
-        /* 16-Aug-2010, tatu: If there is a (value) type serializer, we can not force
+        /* 16-Aug-2010, tatu: If there is a (value) type serializer, we cannot force
          *    static typing; that would make it impossible to handle expected subtypes
          */
         if (typeSer != null) {
@@ -1062,6 +1236,8 @@ public abstract class BasicSerializerFactory
         return config.isEnabled(MapperFeature.USE_STATIC_TYPING);
     }
 
+    // Commented out in 2.9
+    /*
     protected Class<?> _verifyAsClass(Object src, String methodName, Class<?> noneClass)
     {
         if (src == null) {
@@ -1076,4 +1252,5 @@ public abstract class BasicSerializerFactory
         }
         return cls;
     }
+    */
 }

@@ -1,13 +1,17 @@
 package lowentry.ue4.libs.jackson.core.base;
 
+import static lowentry.ue4.libs.jackson.core.JsonTokenId.*;
+
 import java.io.IOException;
+import java.math.BigDecimal;
+import java.math.BigInteger;
 
 import lowentry.ue4.libs.jackson.core.*;
 import lowentry.ue4.libs.jackson.core.JsonParser.Feature;
+import lowentry.ue4.libs.jackson.core.io.JsonEOFException;
 import lowentry.ue4.libs.jackson.core.io.NumberInput;
 import lowentry.ue4.libs.jackson.core.util.ByteArrayBuilder;
 import lowentry.ue4.libs.jackson.core.util.VersionUtil;
-import static lowentry.ue4.libs.jackson.core.JsonTokenId.*;
 
 /**
  * Intermediate base class used by all Jackson {@link JsonParser}
@@ -32,23 +36,107 @@ public abstract class ParserMinimalBase extends JsonParser
     protected final static int INT_LCURLY = '{';
     protected final static int INT_RCURLY = '}';
     protected final static int INT_QUOTE = '"';
+    protected final static int INT_APOS = '\'';
     protected final static int INT_BACKSLASH = '\\';
     protected final static int INT_SLASH = '/';
+    protected final static int INT_ASTERISK = '*';
     protected final static int INT_COLON = ':';
     protected final static int INT_COMMA = ',';
     protected final static int INT_HASH = '#';
 
-    // fp numbers
+    // Number chars
+    protected final static int INT_0 = '0';
+    protected final static int INT_9 = '9';
+    protected final static int INT_MINUS = '-';
+    protected final static int INT_PLUS = '+';
+
     protected final static int INT_PERIOD = '.';
     protected final static int INT_e = 'e';
     protected final static int INT_E = 'E';
 
+    protected final static char CHAR_NULL = '\0';
+
+    /**
+     * @since 2.9
+     */
+    protected final static byte[] NO_BYTES = new byte[0];
+
+    /**
+     * @since 2.9
+     */
+    protected final static int[] NO_INTS = new int[0];
+    
+    /*
+    /**********************************************************
+    /* Constants and fields of former 'JsonNumericParserBase'
+    /**********************************************************
+     */
+
+    protected final static int NR_UNKNOWN = 0;
+
+    // First, integer types
+
+    protected final static int NR_INT = 0x0001;
+    protected final static int NR_LONG = 0x0002;
+    protected final static int NR_BIGINT = 0x0004;
+
+    // And then floating point types
+
+    protected final static int NR_DOUBLE = 0x008;
+    protected final static int NR_BIGDECIMAL = 0x0010;
+
+    /**
+     * NOTE! Not used by JSON implementation but used by many of binary codecs
+     *
+     * @since 2.9
+     */
+    protected final static int NR_FLOAT = 0x020;
+
+    // Also, we need some numeric constants
+
+    protected final static BigInteger BI_MIN_INT = BigInteger.valueOf(Integer.MIN_VALUE);
+    protected final static BigInteger BI_MAX_INT = BigInteger.valueOf(Integer.MAX_VALUE);
+
+    protected final static BigInteger BI_MIN_LONG = BigInteger.valueOf(Long.MIN_VALUE);
+    protected final static BigInteger BI_MAX_LONG = BigInteger.valueOf(Long.MAX_VALUE);
+
+    protected final static BigDecimal BD_MIN_LONG = new BigDecimal(BI_MIN_LONG);
+    protected final static BigDecimal BD_MAX_LONG = new BigDecimal(BI_MAX_LONG);
+
+    protected final static BigDecimal BD_MIN_INT = new BigDecimal(BI_MIN_INT);
+    protected final static BigDecimal BD_MAX_INT = new BigDecimal(BI_MAX_INT);
+
+    protected final static long MIN_INT_L = (long) Integer.MIN_VALUE;
+    protected final static long MAX_INT_L = (long) Integer.MAX_VALUE;
+
+    // These are not very accurate, but have to do... (for bounds checks)
+
+    protected final static double MIN_LONG_D = (double) Long.MIN_VALUE;
+    protected final static double MAX_LONG_D = (double) Long.MAX_VALUE;
+
+    protected final static double MIN_INT_D = (double) Integer.MIN_VALUE;
+    protected final static double MAX_INT_D = (double) Integer.MAX_VALUE;
+
+    /*
+    /**********************************************************
+    /* Misc other constants
+    /**********************************************************
+     */
+
+    /**
+     * Maximum number of characters to include in token reported
+     * as part of error messages.
+     *
+     * @since 2.9
+     */
+    protected final static int MAX_ERROR_TOKEN_LENGTH = 256;
+    
     /*
     /**********************************************************
     /* Minimal generally useful state
     /**********************************************************
      */
-    
+
     /**
      * Last token retrieved via {@link #nextToken}, if any.
      * Null before the first call to <code>nextToken()</code>,
@@ -61,7 +149,7 @@ public abstract class ParserMinimalBase extends JsonParser
      * effect when {@link #clearCurrentToken} was called.
      */
     protected JsonToken _lastClearedToken;
-    
+
     /*
     /**********************************************************
     /* Life-cycle
@@ -73,7 +161,7 @@ public abstract class ParserMinimalBase extends JsonParser
 
     // NOTE: had base impl in 2.3 and before; but shouldn't
     // public abstract Version version();
-    
+
     /*
     /**********************************************************
     /* Configuration overrides if any
@@ -94,9 +182,15 @@ public abstract class ParserMinimalBase extends JsonParser
      */
 
     @Override public abstract JsonToken nextToken() throws IOException;
-    @Override public JsonToken getCurrentToken() { return _currToken; }
 
-    @Override public final int getCurrentTokenId() {
+    @Override public JsonToken currentToken() { return _currToken; }
+    @Override public int currentTokenId() {
+        final JsonToken t = _currToken;
+        return (t == null) ? JsonTokenId.ID_NO_TOKEN : t.id();
+    }
+    
+    @Override public JsonToken getCurrentToken() { return _currToken; }
+    @Override public int getCurrentTokenId() {
         final JsonToken t = _currToken;
         return (t == null) ? JsonTokenId.ID_NO_TOKEN : t.id();
     }
@@ -110,15 +204,17 @@ public abstract class ParserMinimalBase extends JsonParser
         return t.id() == id;
     }
 
+    @Override public boolean hasToken(JsonToken t) {
+        return (_currToken == t);
+    }
+    
     @Override public boolean isExpectedStartArrayToken() { return _currToken == JsonToken.START_ARRAY; }
     @Override public boolean isExpectedStartObjectToken() { return _currToken == JsonToken.START_OBJECT; }
     
     @Override
     public JsonToken nextValue() throws IOException {
-        /* Implementation should be as trivial as follows; only
-         * needs to change if we are to skip other tokens (for
-         * example, if comments were exposed as tokens)
-         */
+        // Implementation should be as trivial as follows; only needs to change if
+        // we are to skip other tokens (for example, if comments were exposed as tokens)
         JsonToken t = nextToken();
         if (t == JsonToken.FIELD_NAME) {
             t = nextToken();
@@ -135,9 +231,8 @@ public abstract class ParserMinimalBase extends JsonParser
         }
         int open = 1;
 
-        /* Since proper matching of start/end markers is handled
-         * by nextToken(), we'll just count nesting levels here
-         */
+        // Since proper matching of start/end markers is handled
+        // by nextToken(), we'll just count nesting levels here
         while (true) {
             JsonToken t = nextToken();
             if (t == null) {
@@ -154,6 +249,12 @@ public abstract class ParserMinimalBase extends JsonParser
                 if (--open == 0) {
                     return this;
                 }
+                // 23-May-2018, tatu: [core#463] Need to consider non-blocking case...
+            } else if (t == JsonToken.NOT_AVAILABLE) {
+                // Nothing much we can do except to either return `null` (which seems wrong),
+                // or, what we actually do, signal error
+                _reportError("Not enough content available for `skipChildren()`: non-blocking parser? (%s)",
+                            getClass().getName());
             }
         }
     }
@@ -245,7 +346,7 @@ public abstract class ParserMinimalBase extends JsonParser
             case ID_NULL:
                 return false;
             case ID_EMBEDDED_OBJECT:
-                Object value = this.getEmbeddedObject();
+                Object value = getEmbeddedObject();
                 if (value instanceof Boolean) {
                     return (Boolean) value;
                 }
@@ -257,9 +358,22 @@ public abstract class ParserMinimalBase extends JsonParser
     }
 
     @Override
+    public int getValueAsInt() throws IOException
+    {
+        JsonToken t = _currToken;
+        if ((t == JsonToken.VALUE_NUMBER_INT) || (t == JsonToken.VALUE_NUMBER_FLOAT)) {
+            return getIntValue();
+        }
+        return getValueAsInt(0);
+    }
+
+    @Override
     public int getValueAsInt(int defaultValue) throws IOException
     {
         JsonToken t = _currToken;
+        if ((t == JsonToken.VALUE_NUMBER_INT) || (t == JsonToken.VALUE_NUMBER_FLOAT)) {
+            return getIntValue();
+        }
         if (t != null) {
             switch (t.id()) {
             case ID_STRING:
@@ -268,9 +382,6 @@ public abstract class ParserMinimalBase extends JsonParser
                     return 0;
                 }
                 return NumberInput.parseAsInt(str, defaultValue);
-            case ID_NUMBER_INT:
-            case ID_NUMBER_FLOAT:
-                return getIntValue();
             case ID_TRUE:
                 return 1;
             case ID_FALSE:
@@ -278,7 +389,7 @@ public abstract class ParserMinimalBase extends JsonParser
             case ID_NULL:
                 return 0;
             case ID_EMBEDDED_OBJECT:
-                Object value = this.getEmbeddedObject();
+                Object value = getEmbeddedObject();
                 if (value instanceof Number) {
                     return ((Number) value).intValue();
                 }
@@ -286,11 +397,24 @@ public abstract class ParserMinimalBase extends JsonParser
         }
         return defaultValue;
     }
+
+    @Override
+    public long getValueAsLong() throws IOException
+    {
+        JsonToken t = _currToken;
+        if ((t == JsonToken.VALUE_NUMBER_INT) || (t == JsonToken.VALUE_NUMBER_FLOAT)) {
+            return getLongValue();
+        }
+        return getValueAsLong(0L);
+    }
     
     @Override
     public long getValueAsLong(long defaultValue) throws IOException
     {
         JsonToken t = _currToken;
+        if ((t == JsonToken.VALUE_NUMBER_INT) || (t == JsonToken.VALUE_NUMBER_FLOAT)) {
+            return getLongValue();
+        }
         if (t != null) {
             switch (t.id()) {
             case ID_STRING:
@@ -299,16 +423,13 @@ public abstract class ParserMinimalBase extends JsonParser
                     return 0L;
                 }
                 return NumberInput.parseAsLong(str, defaultValue);
-            case ID_NUMBER_INT:
-            case ID_NUMBER_FLOAT:
-                return getLongValue();
             case ID_TRUE:
                 return 1L;
             case ID_FALSE:
             case ID_NULL:
                 return 0L;
             case ID_EMBEDDED_OBJECT:
-                Object value = this.getEmbeddedObject();
+                Object value = getEmbeddedObject();
                 if (value instanceof Number) {
                     return ((Number) value).longValue();
                 }
@@ -348,11 +469,26 @@ public abstract class ParserMinimalBase extends JsonParser
     }
 
     @Override
+    public String getValueAsString() throws IOException {
+        if (_currToken == JsonToken.VALUE_STRING) {
+            return getText();
+        }
+        if (_currToken == JsonToken.FIELD_NAME) {
+            return getCurrentName();
+        }
+        return getValueAsString(null);
+    }
+    
+    @Override
     public String getValueAsString(String defaultValue) throws IOException {
-        if (_currToken != JsonToken.VALUE_STRING) {
-            if (_currToken == null || _currToken == JsonToken.VALUE_NULL || !_currToken.isScalarValue()) {
-                return defaultValue;
-            }
+        if (_currToken == JsonToken.VALUE_STRING) {
+            return getText();
+        }
+        if (_currToken == JsonToken.FIELD_NAME) {
+            return getCurrentName();
+        }
+        if (_currToken == null || _currToken == JsonToken.VALUE_NULL || !_currToken.isScalarValue()) {
+            return defaultValue;
         }
         return getText();
     }
@@ -369,7 +505,6 @@ public abstract class ParserMinimalBase extends JsonParser
      */
     protected void _decodeBase64(String str, ByteArrayBuilder builder, Base64Variant b64variant) throws IOException
     {
-        // just call helper method introduced in 2.2.3
         try {
             b64variant.decode(str, builder);
         } catch (IllegalArgumentException e) {
@@ -377,48 +512,12 @@ public abstract class ParserMinimalBase extends JsonParser
         }
     }
 
-    /**
-     * @param bindex Relative index within base64 character unit; between 0
-     *   and 3 (as unit has exactly 4 characters)
-     *   
-     * @deprecated in 2.2.3; should migrate away
-     */
-    @Deprecated
-    protected void _reportInvalidBase64(Base64Variant b64variant, char ch, int bindex, String msg)
-        throws JsonParseException
-    {
-        String base;
-        if (ch <= INT_SPACE) {
-            base = "Illegal white space character (code 0x"+Integer.toHexString(ch)+") as character #"+(bindex+1)+" of 4-char base64 unit: can only used between units";
-        } else if (b64variant.usesPaddingChar(ch)) {
-            base = "Unexpected padding character ('"+b64variant.getPaddingChar()+"') as character #"+(bindex+1)+" of 4-char base64 unit: padding only legal as 3rd or 4th character";
-        } else if (!Character.isDefined(ch) || Character.isISOControl(ch)) {
-            // Not sure if we can really get here... ? (most illegal xml chars are caught at lower level)
-            base = "Illegal character (code 0x"+Integer.toHexString(ch)+") in base64 content";
-        } else {
-            base = "Illegal character '"+ch+"' (code 0x"+Integer.toHexString(ch)+") in base64 content";
-        }
-        if (msg != null) {
-            base = base + ": " + msg;
-        }
-        throw _constructError(base);
-    }
-
-    /**
-     *   
-     * @deprecated in 2.2.3; should migrate away
-     */
-    @Deprecated
-    protected void _reportBase64EOF() throws JsonParseException {
-        throw _constructError("Unexpected end-of-String in base64 content");
-    }
-
     /*
     /**********************************************************
     /* Coercion helper methods (overridable)
     /**********************************************************
      */
-    
+
     /**
      * Helper method used to determine whether we are currently pointing to
      * a String value of "null" (NOT a null token); and, if so, that parser
@@ -427,19 +526,65 @@ public abstract class ParserMinimalBase extends JsonParser
      * @since 2.3
      */
     protected boolean _hasTextualNull(String value) { return "null".equals(value); }
-    
+
     /*
     /**********************************************************
     /* Error reporting
     /**********************************************************
      */
-    
+
+    protected void reportUnexpectedNumberChar(int ch, String comment) throws JsonParseException {
+        String msg = String.format("Unexpected character (%s) in numeric value", _getCharDesc(ch));
+        if (comment != null) {
+            msg += ": "+comment;
+        }
+        _reportError(msg);
+    }
+
+    protected void reportInvalidNumber(String msg) throws JsonParseException {
+        _reportError("Invalid numeric value: "+msg);
+    }
+
+    protected void reportOverflowInt() throws IOException {
+        _reportError(String.format("Numeric value (%s) out of range of int (%d - %s)",
+                _longIntegerDesc(getText()), Integer.MIN_VALUE, Integer.MAX_VALUE));
+    }
+
+    protected void reportOverflowLong() throws IOException {
+        _reportError(String.format("Numeric value (%s) out of range of long (%d - %s)",
+                _longIntegerDesc(getText()), Long.MIN_VALUE, Long.MAX_VALUE));
+    }
+
+    // @since 2.9.8
+    protected String _longIntegerDesc(String rawNum) {
+        int rawLen = rawNum.length();
+        if (rawLen < 1000) {
+            return rawNum;
+        }
+        if (rawNum.startsWith("-")) {
+            rawLen -= 1;
+        }
+        return String.format("[Integer with %d digits]", rawLen);
+    }
+
+    // @since 2.9.8
+    protected String _longNumberDesc(String rawNum) {
+        int rawLen = rawNum.length();
+        if (rawLen < 1000) {
+            return rawNum;
+        }
+        if (rawNum.startsWith("-")) {
+            rawLen -= 1;
+        }
+        return String.format("[number with %d characters]", rawLen);
+    }
+
     protected void _reportUnexpectedChar(int ch, String comment) throws JsonParseException
     {
         if (ch < 0) { // sanity check
             _reportInvalidEOF();
         }
-        String msg = "Unexpected character ("+_getCharDesc(ch)+")";
+        String msg = String.format("Unexpected character (%s)", _getCharDesc(ch));
         if (comment != null) {
             msg += ": "+comment;
         }
@@ -447,17 +592,48 @@ public abstract class ParserMinimalBase extends JsonParser
     }
 
     protected void _reportInvalidEOF() throws JsonParseException {
-        _reportInvalidEOF(" in "+_currToken);
+        _reportInvalidEOF(" in "+_currToken, _currToken);
     }
 
-    protected void _reportInvalidEOF(String msg) throws JsonParseException {
-        _reportError("Unexpected end-of-input"+msg);
+    /**
+     * @since 2.8
+     */
+    protected void _reportInvalidEOFInValue(JsonToken type) throws JsonParseException {
+        String msg;
+        if (type == JsonToken.VALUE_STRING) {
+            msg = " in a String value";
+        } else if ((type == JsonToken.VALUE_NUMBER_INT)
+                || (type == JsonToken.VALUE_NUMBER_FLOAT)) {
+            msg = " in a Number value";
+        } else {
+            msg = " in a value";
+        }
+        _reportInvalidEOF(msg, type);
     }
 
+    /**
+     * @since 2.8
+     */
+    protected void _reportInvalidEOF(String msg, JsonToken currToken) throws JsonParseException {
+        throw new JsonEOFException(this, currToken, "Unexpected end-of-input"+msg);
+    }
+
+    /**
+     * @deprecated Since 2.8 use {@link #_reportInvalidEOF(String, JsonToken)} instead
+     */
+    @Deprecated // since 2.8
     protected void _reportInvalidEOFInValue() throws JsonParseException {
         _reportInvalidEOF(" in a value");
     }
-
+    
+    /**
+     * @deprecated Since 2.8 use {@link #_reportInvalidEOF(String, JsonToken)} instead
+     */
+    @Deprecated // since 2.8
+    protected void _reportInvalidEOF(String msg) throws JsonParseException {
+        throw new JsonEOFException(this, null, "Unexpected end-of-input"+msg);
+    }
+    
     protected void _reportMissingRootWS(int ch) throws JsonParseException {
         _reportUnexpectedChar(ch, "Expected space separating root-level values");
     }
@@ -494,7 +670,7 @@ public abstract class ParserMinimalBase extends JsonParser
         _reportError("Unrecognized character escape "+_getCharDesc(ch));
         return ch;
     }
-    
+
     /*
     /**********************************************************
     /* Error reporting, generic
@@ -517,6 +693,16 @@ public abstract class ParserMinimalBase extends JsonParser
         throw _constructError(msg);
     }
 
+    // @since 2.9
+    protected final void _reportError(String msg, Object arg) throws JsonParseException {
+        throw _constructError(String.format(msg, arg));
+    }
+
+    // @since 2.9
+    protected final void _reportError(String msg, Object arg1, Object arg2) throws JsonParseException {
+        throw _constructError(String.format(msg, arg1, arg2));
+    }
+
     protected final void _wrapError(String msg, Throwable t) throws JsonParseException {
         throw _constructError(msg, t);
     }
@@ -526,7 +712,7 @@ public abstract class ParserMinimalBase extends JsonParser
     }
 
     protected final JsonParseException _constructError(String msg, Throwable t) {
-        return new JsonParseException(msg, getCurrentLocation(), t);
+        return new JsonParseException(this, msg, t);
     }
 
     protected static byte[] _asciiBytes(String str) {
@@ -536,7 +722,7 @@ public abstract class ParserMinimalBase extends JsonParser
         }
         return b;
     }
-    
+
     protected static String _ascii(byte[] b) {
         try {
             return new String(b, "US-ASCII");

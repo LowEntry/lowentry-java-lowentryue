@@ -1,5 +1,7 @@
 package lowentry.ue4.libs.jackson.databind.jsontype;
 
+import java.io.IOException;
+
 import lowentry.ue4.libs.jackson.annotation.JsonTypeInfo;
 import lowentry.ue4.libs.jackson.databind.DatabindContext;
 import lowentry.ue4.libs.jackson.databind.JavaType;
@@ -42,7 +44,7 @@ public interface TypeIdResolver
     /* Conversions between types and type ids
     /**********************************************************
      */
-    
+
     /**
      * Method called to serialize type of the type of given value
      * as a String to include in serialized JSON content.
@@ -66,17 +68,18 @@ public interface TypeIdResolver
     public String idFromBaseType();
 
     /**
-     * @deprecated since 2.5; call {@link #typeFromId(DatabindContext, String)} instead
-     */
-    @Deprecated // since 2.4
-    public JavaType typeFromId(String id);
-
-    /**
      * Method called to resolve type from given type identifier.
      * 
-     * @since 2.5 -- but since 2.3 has existed in {@link lowentry.ue4.libs.jackson.databind.jsontype.impl.TypeIdResolverBase}
+     * @since 2.5 (throws clause added in 2.8)
      */
-    public JavaType typeFromId(DatabindContext context, String id);
+    public JavaType typeFromId(DatabindContext context, String id) throws IOException;
+
+    /**
+     * Method called for error-reporting and diagnostics purposes.
+     * 
+     * @since 2.7 -- but since 2.5 has existed in {@link lowentry.ue4.libs.jackson.databind.jsontype.impl.TypeIdResolverBase}
+     */
+    public String getDescForKnownTypeIds();
 
     /*
     /**********************************************************

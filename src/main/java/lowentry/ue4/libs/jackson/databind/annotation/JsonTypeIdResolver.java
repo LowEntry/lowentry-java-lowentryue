@@ -5,10 +5,6 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
-
-
-
-
 import lowentry.ue4.libs.jackson.annotation.JacksonAnnotation;
 import lowentry.ue4.libs.jackson.databind.jsontype.TypeIdResolver;
 

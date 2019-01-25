@@ -1,17 +1,14 @@
 package lowentry.ue4.libs.jackson.databind.introspect;
 
-import java.lang.annotation.Annotation;
-import java.lang.reflect.AnnotatedElement;
-import java.lang.reflect.Member;
-import java.lang.reflect.Type;
+import java.lang.reflect.*;
 
 import lowentry.ue4.libs.jackson.databind.JavaType;
-import lowentry.ue4.libs.jackson.databind.type.TypeFactory;
+import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
 
 /**
  * Object that represents method parameters, mostly so that associated
  * annotations can be processed conveniently. Note that many of accessors
- * can not return meaningful values since parameters do not have stand-alone
+ * cannot return meaningful values since parameters do not have stand-alone
  * JDK objects associated; so access should mostly be limited to checking
  * annotation values which are properly aggregated and included.
  */
@@ -28,23 +25,24 @@ public final class AnnotatedParameter
     /**
      * JDK type of the parameter, possibly contains generic type information
      */
-    protected final Type _type;
+    protected final JavaType _type;
     
     /**
      * Index of the parameter within argument list
      */
     protected final int _index;
-    
+
     /*
     /**********************************************************
     /* Life-cycle
     /**********************************************************
      */
 
-    public AnnotatedParameter(AnnotatedWithParams owner, Type type,  AnnotationMap annotations,
-            int index)
+    public AnnotatedParameter(AnnotatedWithParams owner, JavaType type,
+            TypeResolutionContext typeContext,
+            AnnotationMap annotations, int index)
     {
-        super((owner == null) ? null : owner.getContextClass(), annotations);
+        super(typeContext, annotations);
         _owner = owner;
         _type = type;
         _index = index;
@@ -85,30 +83,20 @@ public final class AnnotatedParameter
     @Override
     public String getName() { return ""; }
 
-    /**
-     * Accessor for annotations; all annotations associated with parameters
-     * are properly passed and accessible.
-     */
     @Override
-    public <A extends Annotation> A getAnnotation(Class<A> acls)
-    {
-        return (_annotations == null) ? null : _annotations.get(acls);
+    public Class<?> getRawType() {
+        return _type.getRawClass();
     }
 
     @Override
-    public Type getGenericType() {
+    public JavaType getType() {
         return _type;
     }
 
+    @Deprecated
     @Override
-    public Class<?> getRawType()
-    {
-        if (_type instanceof Class<?>) {
-            return (Class<?>) _type;
-        }
-        // 14-Mar-2011, tatu: Not optimal, but has to do for now...
-        JavaType t = TypeFactory.defaultInstance().constructType(_type);
-        return t.getRawClass();
+    public Type getGenericType() {
+        return _owner.getGenericParameterType(_index);
     }
 
     /*
@@ -181,7 +169,9 @@ public final class AnnotatedParameter
     @Override
     public boolean equals(Object o) {
         if (o == this) return true;
-        if (o == null || o.getClass() != getClass()) return false;
+        if (!ClassUtil.hasClass(o, getClass())) {
+            return false;
+        }
         AnnotatedParameter other = (AnnotatedParameter) o;
         return other._owner.equals(_owner) && (other._index == _index);
     }

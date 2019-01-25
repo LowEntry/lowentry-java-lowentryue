@@ -1,5 +1,8 @@
 package lowentry.ue4.libs.jackson.databind.ser.std;
 
+import java.io.IOException;
+import java.lang.reflect.Type;
+
 import lowentry.ue4.libs.jackson.core.JsonGenerator;
 import lowentry.ue4.libs.jackson.databind.*;
 import lowentry.ue4.libs.jackson.databind.jsonFormatVisitors.JsonFormatVisitable;
@@ -8,10 +11,8 @@ import lowentry.ue4.libs.jackson.databind.jsonschema.SchemaAware;
 import lowentry.ue4.libs.jackson.databind.jsontype.TypeSerializer;
 import lowentry.ue4.libs.jackson.databind.ser.ContextualSerializer;
 import lowentry.ue4.libs.jackson.databind.ser.ResolvableSerializer;
+import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
 import lowentry.ue4.libs.jackson.databind.util.Converter;
-
-import java.io.IOException;
-import java.lang.reflect.Type;
 
 /**
  * Serializer implementation where given Java type is first converted
@@ -37,7 +38,7 @@ public class StdDelegatingSerializer
     protected final JavaType _delegateType;
     
     /**
-     * Underlying serializer for type <code>T<.code>.
+     * Underlying serializer for type <code>T</code>.
      */
     protected final JsonSerializer<Object> _delegateSerializer;
     
@@ -82,9 +83,7 @@ public class StdDelegatingSerializer
     protected StdDelegatingSerializer withDelegate(Converter<Object,?> converter,
             JavaType delegateType, JsonSerializer<?> delegateSerializer)
     {
-        if (getClass() != StdDelegatingSerializer.class) {
-            throw new IllegalStateException("Sub-class "+getClass().getName()+" must override 'withDelegate'");
-        }
+        ClassUtil.verifyMustOverride(StdDelegatingSerializer.class, this, "withDelegate");
         return new StdDelegatingSerializer(converter, delegateType, delegateSerializer);
     }
     
@@ -115,9 +114,8 @@ public class StdDelegatingSerializer
             if (delegateType == null) {
                 delegateType = _converter.getOutputType(provider.getTypeFactory());
             }
-            /* 02-Apr-2015, tatu: For "dynamic case", where type is only specified as
-             *    java.lang.Object (or missing generic), [databind#731]
-             */
+            // 02-Apr-2015, tatu: For "dynamic case", where type is only specified as
+            //    java.lang.Object (or missing generic), [databind#731]
             if (!delegateType.isJavaLangObject()) {
                 delSer = provider.findValueSerializer(delegateType);
             }
@@ -185,20 +183,12 @@ public class StdDelegatingSerializer
     }
 
     @Override
-    @Deprecated // since 2.5
-    public boolean isEmpty(Object value)
-    {
-        Object delegateValue = convertValue(value);
-        if (_delegateSerializer == null) { // best we can do for now, too costly to look up
-            return (value == null);
-        }
-        return _delegateSerializer.isEmpty(delegateValue);
-    }
-
-    @Override
     public boolean isEmpty(SerializerProvider prov, Object value)
     {
         Object delegateValue = convertValue(value);
+        if (delegateValue == null) {
+            return true;
+        }
         if (_delegateSerializer == null) { // best we can do for now, too costly to look up
             return (value == null);
         }

@@ -1,28 +1,15 @@
 package lowentry.ue4.libs.jackson.databind;
 
-import java.text.DateFormat;
 import java.util.*;
 
-import lowentry.ue4.libs.jackson.annotation.*;
-import lowentry.ue4.libs.jackson.annotation.JsonAutoDetect.Visibility;
 import lowentry.ue4.libs.jackson.core.*;
-import lowentry.ue4.libs.jackson.databind.cfg.BaseSettings;
-import lowentry.ue4.libs.jackson.databind.cfg.ContextAttributes;
-import lowentry.ue4.libs.jackson.databind.cfg.HandlerInstantiator;
-import lowentry.ue4.libs.jackson.databind.cfg.MapperConfigBase;
+import lowentry.ue4.libs.jackson.databind.cfg.*;
 import lowentry.ue4.libs.jackson.databind.deser.DeserializationProblemHandler;
-import lowentry.ue4.libs.jackson.databind.introspect.AnnotatedClass;
-import lowentry.ue4.libs.jackson.databind.introspect.ClassIntrospector;
-import lowentry.ue4.libs.jackson.databind.introspect.NopAnnotationIntrospector;
-import lowentry.ue4.libs.jackson.databind.introspect.VisibilityChecker;
-import lowentry.ue4.libs.jackson.databind.jsontype.NamedType;
-import lowentry.ue4.libs.jackson.databind.jsontype.SubtypeResolver;
-import lowentry.ue4.libs.jackson.databind.jsontype.TypeDeserializer;
-import lowentry.ue4.libs.jackson.databind.jsontype.TypeResolverBuilder;
+import lowentry.ue4.libs.jackson.databind.introspect.*;
+import lowentry.ue4.libs.jackson.databind.jsontype.*;
 import lowentry.ue4.libs.jackson.databind.node.JsonNodeFactory;
-import lowentry.ue4.libs.jackson.databind.type.ClassKey;
-import lowentry.ue4.libs.jackson.databind.type.TypeFactory;
 import lowentry.ue4.libs.jackson.databind.util.LinkedNode;
+import lowentry.ue4.libs.jackson.databind.util.RootNameLookup;
 
 /**
  * Object that contains baseline configuration for deserialization
@@ -32,21 +19,19 @@ import lowentry.ue4.libs.jackson.databind.util.LinkedNode;
  * Note that instances are considered immutable and as such no copies
  * should need to be created for sharing; all copying is done with
  * "fluent factory" methods.
- * Note also that unlike with Jackson 1, these instances can not be
- * assigned to {@link ObjectMapper}; in fact, application code should
- * rarely interact directly with these instances.
  */
 public final class DeserializationConfig
     extends MapperConfigBase<DeserializationFeature, DeserializationConfig>
     implements java.io.Serializable // since 2.1
 {
-    // since 2.5
-    private static final long serialVersionUID = 1;
+    // since 2.9
+    private static final long serialVersionUID = 2;
 
-    /**
-     * Set of {@link DeserializationFeature}s enabled.
+    /*
+    /**********************************************************
+    /* Configured helper objects
+    /**********************************************************
      */
-    protected final int _deserFeatures;
 
     /**
      * Linked list that contains all registered problem handlers.
@@ -54,11 +39,28 @@ public final class DeserializationConfig
      * of the list (tail) without copying the list.
      */
     protected final LinkedNode<DeserializationProblemHandler> _problemHandlers;
-    
+
     /**
      * Factory used for constructing {@link lowentry.ue4.libs.jackson.databind.JsonNode} instances.
      */
     protected final JsonNodeFactory _nodeFactory;
+
+    /*
+    /**********************************************************
+    /* Deserialization features 
+    /**********************************************************
+     */
+
+    /**
+     * Set of {@link DeserializationFeature}s enabled.
+     */
+    protected final int _deserFeatures;
+
+    /*
+    /**********************************************************
+    /* Parser features: generic, format-specific
+    /**********************************************************
+     */
 
     /**
      * States of {@link lowentry.ue4.libs.jackson.core.JsonParser.Feature}s to enable/disable.
@@ -70,9 +72,23 @@ public final class DeserializationConfig
      */
     protected final int _parserFeaturesToChange;
 
+    /**
+     * States of {@link lowentry.ue4.libs.jackson.core.FormatFeature}s to enable/disable.
+     *
+     * @since 2.7
+     */
+    protected final int _formatReadFeatures;
+
+    /**
+     * Bitflag of {@link lowentry.ue4.libs.jackson.core.FormatFeature}s to enable/disable
+     *
+     * @since 2.7
+     */
+    protected final int _formatReadFeaturesToChange;
+
     /*
     /**********************************************************
-    /* Life-cycle, constructors
+    /* Life-cycle, primary constructors for new instances
     /**********************************************************
      */
 
@@ -80,19 +96,49 @@ public final class DeserializationConfig
      * Constructor used by ObjectMapper to create default configuration object instance.
      */
     public DeserializationConfig(BaseSettings base,
-            SubtypeResolver str, Map<ClassKey,Class<?>> mixins)
+            SubtypeResolver str, SimpleMixInResolver mixins, RootNameLookup rootNames,
+            ConfigOverrides configOverrides)
     {
-        super(base, str, mixins);
+        super(base, str, mixins, rootNames, configOverrides);
         _deserFeatures = collectFeatureDefaults(DeserializationFeature.class);
         _nodeFactory = JsonNodeFactory.instance;
         _problemHandlers = null;
         _parserFeatures = 0;
         _parserFeaturesToChange = 0;
+        _formatReadFeatures = 0;
+        _formatReadFeaturesToChange = 0;
     }
+
+    /**
+     * Copy-constructor used for making a copy used by new {@link ObjectMapper}.
+     *
+     * @since 2.9
+     */
+    protected DeserializationConfig(DeserializationConfig src,
+            SimpleMixInResolver mixins, RootNameLookup rootNames,
+            ConfigOverrides configOverrides)
+    {
+        super(src, mixins, rootNames, configOverrides);
+        _deserFeatures = src._deserFeatures;
+        _problemHandlers = src._problemHandlers;
+        _nodeFactory = src._nodeFactory;
+        _parserFeatures = src._parserFeatures;
+        _parserFeaturesToChange = src._parserFeaturesToChange;
+        _formatReadFeatures = src._formatReadFeatures;
+        _formatReadFeaturesToChange = src._formatReadFeaturesToChange;
+    }
+
+    /*
+    /**********************************************************
+    /* Life-cycle, secondary constructors to support
+    /* "mutant factories", with single property changes
+    /**********************************************************
+     */
 
     private DeserializationConfig(DeserializationConfig src,
             int mapperFeatures, int deserFeatures,
-            int parserFeatures, int parserFeatureMask)
+            int parserFeatures, int parserFeatureMask,
+            int formatFeatures, int formatFeatureMask)
     {
         super(src, mapperFeatures);
         _deserFeatures = deserFeatures;
@@ -100,6 +146,8 @@ public final class DeserializationConfig
         _problemHandlers = src._problemHandlers;
         _parserFeatures = parserFeatures;
         _parserFeaturesToChange = parserFeatureMask;
+        _formatReadFeatures = formatFeatures;
+        _formatReadFeaturesToChange = formatFeatureMask;
     }
     
     /**
@@ -114,8 +162,10 @@ public final class DeserializationConfig
         _problemHandlers = src._problemHandlers;
         _parserFeatures = src._parserFeatures;
         _parserFeaturesToChange = src._parserFeaturesToChange;
+        _formatReadFeatures = src._formatReadFeatures;
+        _formatReadFeaturesToChange = src._formatReadFeaturesToChange;
     }
-    
+
     private DeserializationConfig(DeserializationConfig src, BaseSettings base)
     {
         super(src, base);
@@ -124,6 +174,8 @@ public final class DeserializationConfig
         _problemHandlers = src._problemHandlers;
         _parserFeatures = src._parserFeatures;
         _parserFeaturesToChange = src._parserFeaturesToChange;
+        _formatReadFeatures = src._formatReadFeatures;
+        _formatReadFeaturesToChange = src._formatReadFeaturesToChange;
     }
     
     private DeserializationConfig(DeserializationConfig src, JsonNodeFactory f)
@@ -134,6 +186,8 @@ public final class DeserializationConfig
         _nodeFactory = f;
         _parserFeatures = src._parserFeatures;
         _parserFeaturesToChange = src._parserFeaturesToChange;
+        _formatReadFeatures = src._formatReadFeatures;
+        _formatReadFeaturesToChange = src._formatReadFeaturesToChange;
     }
 
     private DeserializationConfig(DeserializationConfig src,
@@ -145,9 +199,11 @@ public final class DeserializationConfig
         _nodeFactory = src._nodeFactory;
         _parserFeatures = src._parserFeatures;
         _parserFeaturesToChange = src._parserFeaturesToChange;
+        _formatReadFeatures = src._formatReadFeatures;
+        _formatReadFeaturesToChange = src._formatReadFeaturesToChange;
     }
 
-    private DeserializationConfig(DeserializationConfig src, String rootName)
+    private DeserializationConfig(DeserializationConfig src, PropertyName rootName)
     {
         super(src, rootName);
         _deserFeatures = src._deserFeatures;
@@ -155,6 +211,8 @@ public final class DeserializationConfig
         _nodeFactory = src._nodeFactory;
         _parserFeatures = src._parserFeatures;
         _parserFeaturesToChange = src._parserFeaturesToChange;
+        _formatReadFeatures = src._formatReadFeatures;
+        _formatReadFeaturesToChange = src._formatReadFeaturesToChange;
     }
 
     private DeserializationConfig(DeserializationConfig src, Class<?> view)
@@ -165,24 +223,10 @@ public final class DeserializationConfig
         _nodeFactory = src._nodeFactory;
         _parserFeatures = src._parserFeatures;
         _parserFeaturesToChange = src._parserFeaturesToChange;
+        _formatReadFeatures = src._formatReadFeatures;
+        _formatReadFeaturesToChange = src._formatReadFeaturesToChange;
     }
 
-    /**
-     * @since 2.1
-     */
-    protected DeserializationConfig(DeserializationConfig src, Map<ClassKey,Class<?>> mixins)
-    {
-        super(src, mixins);
-        _deserFeatures = src._deserFeatures;
-        _problemHandlers = src._problemHandlers;
-        _nodeFactory = src._nodeFactory;
-        _parserFeatures = src._parserFeatures;
-        _parserFeaturesToChange = src._parserFeaturesToChange;
-    }
-
-    /**
-     * @since 2.3
-     */
     protected DeserializationConfig(DeserializationConfig src, ContextAttributes attrs)
     {
         super(src, attrs);
@@ -191,93 +235,56 @@ public final class DeserializationConfig
         _nodeFactory = src._nodeFactory;
         _parserFeatures = src._parserFeatures;
         _parserFeaturesToChange = src._parserFeaturesToChange;
+        _formatReadFeatures = src._formatReadFeatures;
+        _formatReadFeaturesToChange = src._formatReadFeaturesToChange;
     }
-    
+
+    protected DeserializationConfig(DeserializationConfig src, SimpleMixInResolver mixins)
+    {
+        super(src, mixins);
+        _deserFeatures = src._deserFeatures;
+        _problemHandlers = src._problemHandlers;
+        _nodeFactory = src._nodeFactory;
+        _parserFeatures = src._parserFeatures;
+        _parserFeaturesToChange = src._parserFeaturesToChange;
+        _formatReadFeatures = src._formatReadFeatures;
+        _formatReadFeaturesToChange = src._formatReadFeaturesToChange;
+    }
+
     // for unit tests only:
     protected BaseSettings getBaseSettings() { return _base; }
-    
+
     /*
     /**********************************************************
-    /* Life-cycle, factory methods from MapperConfig
+    /* Life-cycle, general factory methods from MapperConfig(Base)
     /**********************************************************
      */
-    
-    @Override
-    public DeserializationConfig with(MapperFeature... features)
-    {
-        int newMapperFlags = _mapperFeatures;
-        for (MapperFeature f : features) {
-            newMapperFlags |= f.getMask();
-        }
-        return (newMapperFlags == _mapperFeatures) ? this :
-            new DeserializationConfig(this, newMapperFlags, _deserFeatures,
-                    _parserFeatures, _parserFeaturesToChange);
-                    
+
+    @Override // since 2.9
+    protected final DeserializationConfig _withBase(BaseSettings newBase) {
+        return (_base == newBase) ? this : new DeserializationConfig(this, newBase);
     }
 
-    @Override
-    public DeserializationConfig without(MapperFeature... features)
-    {
-        int newMapperFlags = _mapperFeatures;
-        for (MapperFeature f : features) {
-             newMapperFlags &= ~f.getMask();
-        }
-        return (newMapperFlags == _mapperFeatures) ? this :
-            new DeserializationConfig(this, newMapperFlags, _deserFeatures,
-                    _parserFeatures, _parserFeaturesToChange);
+    @Override // since 2.9
+    protected final DeserializationConfig _withMapperFeatures(int mapperFeatures) {
+        return new DeserializationConfig(this, mapperFeatures, _deserFeatures,
+                        _parserFeatures, _parserFeaturesToChange,
+                        _formatReadFeatures, _formatReadFeaturesToChange);
     }
 
-    @Override
-    public DeserializationConfig with(MapperFeature feature, boolean state)
-    {
-        int newMapperFlags;
-        if (state) {
-            newMapperFlags = _mapperFeatures | feature.getMask();
-        } else {
-            newMapperFlags = _mapperFeatures & ~feature.getMask();
-        }
-        return (newMapperFlags == _mapperFeatures) ? this :
-            new DeserializationConfig(this, newMapperFlags, _deserFeatures,
-                    _parserFeatures, _parserFeaturesToChange);
-    }
-
-    @Override
-    public DeserializationConfig with(ClassIntrospector ci) {
-        return _withBase(_base.withClassIntrospector(ci));
-    }
-
-    @Override
-    public DeserializationConfig with(AnnotationIntrospector ai) {
-        return _withBase(_base.withAnnotationIntrospector(ai));
-    }
-
-    @Override
-    public DeserializationConfig with(VisibilityChecker<?> vc) {
-        return _withBase(_base.withVisibilityChecker(vc));
-    }
-
-    @Override
-    public DeserializationConfig withVisibility(PropertyAccessor forMethod, JsonAutoDetect.Visibility visibility) {
-        return _withBase( _base.withVisibility(forMethod, visibility));
-    }
-    
-    @Override
-    public DeserializationConfig with(TypeResolverBuilder<?> trb) {
-        return _withBase(_base.withTypeResolverBuilder(trb));
-    }
+    /*
+    /**********************************************************
+    /* Life-cycle, specific factory methods from MapperConfig
+    /**********************************************************
+     */
 
     @Override
     public DeserializationConfig with(SubtypeResolver str) {
         return (_subtypeResolver == str) ? this : new DeserializationConfig(this, str);
     }
-    
-    @Override
-    public DeserializationConfig with(PropertyNamingStrategy pns) {
-        return _withBase(_base.withPropertyNamingStrategy(pns));
-    }
 
     @Override
-    public DeserializationConfig withRootName(String rootName) {
+    public DeserializationConfig withRootName(PropertyName rootName) {
         if (rootName == null) {
             if (_rootName == null) {
                 return this;
@@ -287,31 +294,6 @@ public final class DeserializationConfig
         }
         return new DeserializationConfig(this, rootName);
     }
-    
-    @Override
-    public DeserializationConfig with(TypeFactory tf) {
-        return _withBase( _base.withTypeFactory(tf));
-    }
-
-    @Override
-    public DeserializationConfig with(DateFormat df) {
-        return _withBase(_base.withDateFormat(df));
-    }
-    
-    @Override
-    public DeserializationConfig with(HandlerInstantiator hi) {
-        return _withBase(_base.withHandlerInstantiator(hi));
-    }
-
-    @Override
-    public DeserializationConfig withInsertedAnnotationIntrospector(AnnotationIntrospector ai) {
-        return _withBase(_base.withInsertedAnnotationIntrospector(ai));
-    }
-
-    @Override
-    public DeserializationConfig withAppendedAnnotationIntrospector(AnnotationIntrospector ai) {
-        return _withBase(_base.withAppendedAnnotationIntrospector(ai));
-    }
 
     @Override
     public DeserializationConfig withView(Class<?> view) {
@@ -319,27 +301,8 @@ public final class DeserializationConfig
     }
 
     @Override
-    public DeserializationConfig with(Locale l) {
-        return _withBase(_base.with(l));
-    }
-
-    @Override
-    public DeserializationConfig with(TimeZone tz) {
-        return _withBase(_base.with(tz));
-    }
-
-    @Override
-    public DeserializationConfig with(Base64Variant base64) {
-        return _withBase(_base.with(base64));
-    }
-
-    @Override
     public DeserializationConfig with(ContextAttributes attrs) {
         return (attrs == _attributes) ? this : new DeserializationConfig(this, attrs);
-    }
-    
-    private final DeserializationConfig _withBase(BaseSettings newBase) {
-        return (_base == newBase) ? this : new DeserializationConfig(this, newBase);
     }
 
     /*
@@ -357,7 +320,8 @@ public final class DeserializationConfig
         int newDeserFeatures = (_deserFeatures | feature.getMask());
         return (newDeserFeatures == _deserFeatures) ? this :
             new DeserializationConfig(this, _mapperFeatures, newDeserFeatures,
-                    _parserFeatures, _parserFeaturesToChange);
+                    _parserFeatures, _parserFeaturesToChange,
+                    _formatReadFeatures, _formatReadFeaturesToChange);
     }
 
     /**
@@ -373,7 +337,8 @@ public final class DeserializationConfig
         }
         return (newDeserFeatures == _deserFeatures) ? this :
             new DeserializationConfig(this, _mapperFeatures, newDeserFeatures,
-                    _parserFeatures, _parserFeaturesToChange);
+                    _parserFeatures, _parserFeaturesToChange,
+                    _formatReadFeatures, _formatReadFeaturesToChange);
     }
 
     /**
@@ -388,7 +353,8 @@ public final class DeserializationConfig
         }
         return (newDeserFeatures == _deserFeatures) ? this :
             new DeserializationConfig(this, _mapperFeatures, newDeserFeatures,
-                    _parserFeatures, _parserFeaturesToChange);
+                    _parserFeatures, _parserFeaturesToChange,
+                    _formatReadFeatures, _formatReadFeaturesToChange);
     }
     
     /**
@@ -400,7 +366,8 @@ public final class DeserializationConfig
         int newDeserFeatures = _deserFeatures & ~feature.getMask();
         return (newDeserFeatures == _deserFeatures) ? this :
             new DeserializationConfig(this, _mapperFeatures, newDeserFeatures,
-                    _parserFeatures, _parserFeaturesToChange);
+                    _parserFeatures, _parserFeaturesToChange,
+                    _formatReadFeatures, _formatReadFeaturesToChange);
     }
 
     /**
@@ -416,7 +383,8 @@ public final class DeserializationConfig
         }
         return (newDeserFeatures == _deserFeatures) ? this :
             new DeserializationConfig(this, _mapperFeatures, newDeserFeatures,
-                    _parserFeatures, _parserFeaturesToChange);
+                    _parserFeatures, _parserFeaturesToChange,
+                    _formatReadFeatures, _formatReadFeaturesToChange);
     }
 
     /**
@@ -431,7 +399,8 @@ public final class DeserializationConfig
         }
         return (newDeserFeatures == _deserFeatures) ? this :
             new DeserializationConfig(this, _mapperFeatures, newDeserFeatures,
-                    _parserFeatures, _parserFeaturesToChange);
+                    _parserFeatures, _parserFeaturesToChange,
+                    _formatReadFeatures, _formatReadFeaturesToChange);
     }
 
     /*
@@ -452,7 +421,8 @@ public final class DeserializationConfig
         int newMask = _parserFeaturesToChange | feature.getMask();
         return ((_parserFeatures == newSet) && (_parserFeaturesToChange == newMask)) ? this :
             new DeserializationConfig(this,  _mapperFeatures, _deserFeatures,
-                    newSet, newMask);
+                    newSet, newMask,
+                    _formatReadFeatures, _formatReadFeaturesToChange);
     }
 
     /**
@@ -472,7 +442,8 @@ public final class DeserializationConfig
         }
         return ((_parserFeatures == newSet) && (_parserFeaturesToChange == newMask)) ? this :
             new DeserializationConfig(this,  _mapperFeatures, _deserFeatures,
-                    newSet, newMask);
+                    newSet, newMask,
+                    _formatReadFeatures, _formatReadFeaturesToChange);
     }
     
     /**
@@ -487,7 +458,8 @@ public final class DeserializationConfig
         int newMask = _parserFeaturesToChange | feature.getMask();
         return ((_parserFeatures == newSet) && (_parserFeaturesToChange == newMask)) ? this :
             new DeserializationConfig(this,  _mapperFeatures, _deserFeatures,
-                    newSet, newMask);
+                    newSet, newMask,
+                    _formatReadFeatures, _formatReadFeaturesToChange);
     }
 
     /**
@@ -507,6 +479,87 @@ public final class DeserializationConfig
         }
         return ((_parserFeatures == newSet) && (_parserFeaturesToChange == newMask)) ? this :
             new DeserializationConfig(this,  _mapperFeatures, _deserFeatures,
+                    newSet, newMask,
+                    _formatReadFeatures, _formatReadFeaturesToChange);
+    }
+
+    /*
+    /**********************************************************
+    /* Life-cycle, JsonParser.FormatFeature-based factory methods
+    /**********************************************************
+     */
+
+    /**
+     * Fluent factory method that will construct and return a new configuration
+     * object instance with specified features enabled.
+     *
+     * @since 2.7
+     */
+    public DeserializationConfig with(FormatFeature feature)
+    {
+        int newSet = _formatReadFeatures | feature.getMask();
+        int newMask = _formatReadFeaturesToChange | feature.getMask();
+        return ((_formatReadFeatures == newSet) && (_formatReadFeaturesToChange == newMask)) ? this :
+            new DeserializationConfig(this,  _mapperFeatures, _deserFeatures,
+                    _parserFeatures, _parserFeaturesToChange,
+                    newSet, newMask);
+    }
+
+    /**
+     * Fluent factory method that will construct and return a new configuration
+     * object instance with specified features enabled.
+     *
+     * @since 2.7
+     */
+    public DeserializationConfig withFeatures(FormatFeature... features)
+    {
+        int newSet = _formatReadFeatures;
+        int newMask = _formatReadFeaturesToChange;
+        for (FormatFeature f : features) {
+            int mask = f.getMask();
+            newSet |= mask;
+            newMask |= mask;
+        }
+        return ((_formatReadFeatures == newSet) && (_formatReadFeaturesToChange == newMask)) ? this :
+            new DeserializationConfig(this,  _mapperFeatures, _deserFeatures,
+                    _parserFeatures, _parserFeaturesToChange,
+                    newSet, newMask);
+    }
+    
+    /**
+     * Fluent factory method that will construct and return a new configuration
+     * object instance with specified feature disabled.
+     *
+     * @since 2.7
+     */
+    public DeserializationConfig without(FormatFeature feature)
+    {
+        int newSet = _formatReadFeatures & ~feature.getMask();
+        int newMask = _formatReadFeaturesToChange | feature.getMask();
+        return ((_formatReadFeatures == newSet) && (_formatReadFeaturesToChange == newMask)) ? this :
+            new DeserializationConfig(this,  _mapperFeatures, _deserFeatures,
+                    _parserFeatures, _parserFeaturesToChange,
+                    newSet, newMask);
+    }
+
+    /**
+     * Fluent factory method that will construct and return a new configuration
+     * object instance with specified features disabled.
+     *
+     * @since 2.7
+     */
+    public DeserializationConfig withoutFeatures(FormatFeature... features)
+    {
+        int newSet = _formatReadFeatures;
+        int newMask = _formatReadFeaturesToChange;
+        for (FormatFeature f : features) {
+            int mask = f.getMask();
+            newSet &= ~mask;
+            newMask |= mask;
+        }
+        return ((_formatReadFeatures == newSet) && (_formatReadFeaturesToChange == newMask)) ? this :
+            new DeserializationConfig(this,  _mapperFeatures, _deserFeatures,
+                    _parserFeatures, _parserFeaturesToChange,
                     newSet, newMask);
     }    
 
@@ -568,78 +621,26 @@ public final class DeserializationConfig
      */
     public void initialize(JsonParser p) {
         if (_parserFeaturesToChange != 0) {
-            int orig = p.getFeatureMask();
-            int newFlags = (orig & ~_parserFeaturesToChange) | _parserFeatures;
-            if (orig != newFlags) {
-                p.setFeatureMask(newFlags);
-            }
+            p.overrideStdFeatures(_parserFeatures, _parserFeaturesToChange);
+        }
+        if (_formatReadFeaturesToChange != 0) {
+            p.overrideFormatFeatures(_formatReadFeatures, _formatReadFeaturesToChange);
         }
     }
-    
+
     /*
     /**********************************************************
-    /* MapperConfig implementation
+    /* MapperConfig implementation/overrides: other
     /**********************************************************
      */
-    
-    /**
-     * Method for getting {@link AnnotationIntrospector} configured
-     * to introspect annotation values used for configuration.
-     */
-    @Override
-    public AnnotationIntrospector getAnnotationIntrospector()
-    {
-        /* 29-Jul-2009, tatu: it's now possible to disable use of
-         *   annotations; can be done using "no-op" introspector
-         */
-        if (isEnabled(MapperFeature.USE_ANNOTATIONS)) {
-            return super.getAnnotationIntrospector();
-        }
-        return NopAnnotationIntrospector.instance;
-    }
 
     @Override
     public boolean useRootWrapping()
     {
         if (_rootName != null) { // empty String disables wrapping; non-empty enables
-            return (_rootName.length() > 0);
+            return !_rootName.isEmpty();
         }
         return isEnabled(DeserializationFeature.UNWRAP_ROOT_VALUE);
-    }
-    
-    /**
-     * Accessor for getting bean description that only contains class
-     * annotations: useful if no getter/setter/creator information is needed.
-     */
-    @Override
-    public BeanDescription introspectClassAnnotations(JavaType type) {
-        return getClassIntrospector().forClassAnnotations(this, type, this);
-    }
-
-    /**
-     * Accessor for getting bean description that only contains immediate class
-     * annotations: ones from the class, and its direct mix-in, if any, but
-     * not from super types.
-     */
-    @Override
-    public BeanDescription introspectDirectClassAnnotations(JavaType type) {
-        return getClassIntrospector().forDirectClassAnnotations(this, type, this);
-    }
-
-    @Override
-    public VisibilityChecker<?> getDefaultVisibilityChecker()
-    {
-        VisibilityChecker<?> vchecker = super.getDefaultVisibilityChecker();
-        if (!isEnabled(MapperFeature.AUTO_DETECT_SETTERS)) {
-            vchecker = vchecker.withSetterVisibility(Visibility.NONE);
-        }
-        if (!isEnabled(MapperFeature.AUTO_DETECT_CREATORS)) {
-            vchecker = vchecker.withCreatorVisibility(Visibility.NONE);
-        }
-        if (!isEnabled(MapperFeature.AUTO_DETECT_FIELDS)) {
-            vchecker = vchecker.withFieldVisibility(Visibility.NONE);
-        }
-        return vchecker;
     }
 
     public final boolean isEnabled(DeserializationFeature f) {
@@ -655,7 +656,7 @@ public final class DeserializationConfig
     }
 
     /**
-     * "Bulk" access method for checking that all features specified by
+     * Bulk access method for checking that all features specified by
      * mask are enabled.
      * 
      * @since 2.3
@@ -664,8 +665,34 @@ public final class DeserializationConfig
         return (_deserFeatures & featureMask) == featureMask;
     }
 
+    /**
+     * Bulk access method for checking that at least one of features specified by
+     * mask is enabled.
+     * 
+     * @since 2.6
+     */
+    public final boolean hasSomeOfFeatures(int featureMask) {
+        return (_deserFeatures & featureMask) != 0;
+    }
+
+    /**
+     * Bulk access method for getting the bit mask of all {@link DeserializationFeature}s
+     * that are enabled.
+     */
     public final int getDeserializationFeatures() {
         return _deserFeatures;
+    }
+
+    /**
+     * Convenience method equivalant to:
+     *<code>
+     *   isEnabled(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+     *</code>
+     *
+     * @since 2.9
+     */
+    public final boolean requiresFullValue() {
+        return DeserializationFeature.FAIL_ON_TRAILING_TOKENS.enabledIn(_deserFeatures);
     }
 
     /*
@@ -750,21 +777,8 @@ public final class DeserializationConfig
                 return null;
             }
         } else {
-            subtypes = getSubtypeResolver().collectAndResolveSubtypes(ac, this, getAnnotationIntrospector());
+            subtypes = getSubtypeResolver().collectAndResolveSubtypesByTypeId(this, ac);
         }
-        /* 04-May-2014, tatu: When called from DeserializerFactory, additional code like
-         *   this is invoked. But here we do not actually have access to mappings, so not
-         *   quite sure what to do, if anything. May need to revisit if the underlying
-         *   problem re-surfaces...
-         */
-        /*
-        if ((b.getDefaultImpl() == null) && baseType.isAbstract()) {
-            JavaType defaultType = mapAbstractType(config, baseType);
-            if (defaultType != null && defaultType.getRawClass() != baseType.getRawClass()) {
-                b = b.defaultImpl(defaultType.getRawClass());
-            }
-        }
-        */
         return b.buildTypeDeserializer(this, baseType, subtypes);
     }
 }

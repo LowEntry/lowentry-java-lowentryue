@@ -1,5 +1,7 @@
 package lowentry.ue4.libs.jackson.databind.jsontype.impl;
 
+import java.io.IOException;
+
 import lowentry.ue4.libs.jackson.databind.DatabindContext;
 import lowentry.ue4.libs.jackson.databind.JavaType;
 import lowentry.ue4.libs.jackson.databind.jsontype.TypeIdResolver;
@@ -9,6 +11,9 @@ import lowentry.ue4.libs.jackson.databind.type.TypeFactory;
  * Partial base implementation of {@link TypeIdResolver}: all custom implementations
  * are <b>strongly</b> recommended to extend this class, instead of directly
  * implementing {@link TypeIdResolver}.
+ * Note that ALL sub-class need to re-implement
+ * {@link #typeFromId(DatabindContext, String)} method; otherwise implementation
+ * will not work.
  *<p>
  * Note that instances created to be constructed from annotations
  * ({@link lowentry.ue4.libs.jackson.databind.annotation.JsonTypeIdResolver})
@@ -48,36 +53,19 @@ public abstract class TypeIdResolverBase
         return idFromValueAndType(null, _baseType.getRawClass());
     }
 
-    /**
-     * @deprecated Since 2.3, override {@link #typeFromId(DatabindContext, String)} instead
-     *    to get access to contextual information
-     */
-    @Deprecated
     @Override
-    public JavaType typeFromId(String id) {
-        return typeFromId(null, id);
-    }
-
-    /**
-     * New method, replacement for {@link #typeFromId(String)}, which is given
-     * context for accessing information, including configuration and
-     * {@link TypeFactory}.
-     * 
-     * @return Type for given id
-     * 
-     * @since 2.3
-     */
-    @Override
-    public JavaType typeFromId(DatabindContext context, String id) {
-        return typeFromId(id);
+    public JavaType typeFromId(DatabindContext context, String id)  throws IOException {
+        // 22-Dec-2015, tatu: Must be overridden by sub-classes, so let's throw
+        //    an exception if not
+        throw new IllegalStateException("Sub-class "+getClass().getName()+" MUST implement "
+                +"`typeFromId(DatabindContext,String)");
     }
 
     /**
      * Helper method used to get a simple description of all known type ids,
      * for use in error messages.
-     *<p>
-     * aTODO: demote down to be part of {@link TypeIdResolver} in 2.6 or 2.7
      */
+    @Override
     public String getDescForKnownTypeIds() {
         return null;
     }

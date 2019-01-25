@@ -1,30 +1,14 @@
 package lowentry.ue4.libs.jackson.databind;
 
-import java.io.File;
-import java.io.FileInputStream;
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.Reader;
+import java.io.*;
 import java.net.URL;
-import java.util.Iterator;
-import java.util.Locale;
-import java.util.Map;
-import java.util.TimeZone;
+import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
-import lowentry.ue4.libs.jackson.core.Base64Variant;
-import lowentry.ue4.libs.jackson.core.FormatSchema;
-import lowentry.ue4.libs.jackson.core.JsonFactory;
-import lowentry.ue4.libs.jackson.core.JsonGenerator;
-import lowentry.ue4.libs.jackson.core.JsonLocation;
-import lowentry.ue4.libs.jackson.core.JsonParseException;
-import lowentry.ue4.libs.jackson.core.JsonParser;
-import lowentry.ue4.libs.jackson.core.JsonProcessingException;
-import lowentry.ue4.libs.jackson.core.JsonToken;
-import lowentry.ue4.libs.jackson.core.ObjectCodec;
-import lowentry.ue4.libs.jackson.core.TreeNode;
-import lowentry.ue4.libs.jackson.core.Version;
-import lowentry.ue4.libs.jackson.core.Versioned;
+import lowentry.ue4.libs.jackson.core.*;
+import lowentry.ue4.libs.jackson.core.filter.FilteringParserDelegate;
+import lowentry.ue4.libs.jackson.core.filter.JsonPointerBasedFilter;
+import lowentry.ue4.libs.jackson.core.filter.TokenFilter;
 import lowentry.ue4.libs.jackson.core.type.ResolvedType;
 import lowentry.ue4.libs.jackson.core.type.TypeReference;
 import lowentry.ue4.libs.jackson.databind.cfg.ContextAttributes;
@@ -32,29 +16,34 @@ import lowentry.ue4.libs.jackson.databind.deser.DataFormatReaders;
 import lowentry.ue4.libs.jackson.databind.deser.DefaultDeserializationContext;
 import lowentry.ue4.libs.jackson.databind.deser.DeserializationProblemHandler;
 import lowentry.ue4.libs.jackson.databind.node.JsonNodeFactory;
-import lowentry.ue4.libs.jackson.databind.node.NullNode;
 import lowentry.ue4.libs.jackson.databind.node.TreeTraversingParser;
 import lowentry.ue4.libs.jackson.databind.type.SimpleType;
 import lowentry.ue4.libs.jackson.databind.type.TypeFactory;
-import lowentry.ue4.libs.jackson.databind.util.RootNameLookup;
+import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
 
 /**
  * Builder object that can be used for per-serialization configuration of
  * deserialization parameters, such as root type to use or object
  * to update (instead of constructing new instance).
  *<p>
- * Uses "fluent" (or, kind of, builder) pattern so that instances are immutable
+ * Uses "mutant factory" pattern so that instances are immutable
  * (and thus fully thread-safe with no external synchronization);
  * new instances are constructed for different configurations.
  * Instances are initially constructed by {@link ObjectMapper} and can be
  * reused, shared, cached; both because of thread-safety and because
  * instances are relatively light-weight.
+ *<p>
+ * NOTE: this class is NOT meant as sub-classable (with Jackson 2.8 and
+ * above) by users. It is left as non-final mostly to allow frameworks
+ * that require bytecode generation for proxying and similar use cases,
+ * but there is no expecation that functionality should be extended
+ * by sub-classing.
  */
 public class ObjectReader
     extends ObjectCodec
     implements Versioned, java.io.Serializable // since 2.1
 {
-    private static final long serialVersionUID = 1L; // since 2.5
+    private static final long serialVersionUID = 2L; // since 2.9
 
     private final static JavaType JSON_NODE_TYPE = SimpleType.constructUnsafe(JsonNode.class);
 
@@ -86,6 +75,12 @@ public class ObjectReader
      */
     protected final boolean _unwrapRoot;
 
+    /**
+     * Filter to be consider for JsonParser.  
+     * Default value to be null as filter not considered.
+     */
+    private final TokenFilter _filter;
+    
     /*
     /**********************************************************
     /* Configuration that can be changed during building
@@ -118,7 +113,7 @@ public class ObjectReader
      * this value object will be updated instead.
      * Note that value can be of almost any type, except not
      * {@link lowentry.ue4.libs.jackson.databind.type.ArrayType}; array
-     * types can not be modified because array size is immutable.
+     * types cannot be modified because array size is immutable.
      */
     protected final Object _valueToUpdate;
 
@@ -140,7 +135,7 @@ public class ObjectReader
      * NOTE: If defined non-null, <code>readValue()</code> methods that take
      * {@link Reader} or {@link String} input <b>will fail with exception</b>,
      * because format-detection only works on byte-sources. Also, if format
-     * can not be detect reliably (as per detector settings),
+     * cannot be detect reliably (as per detector settings),
      * a {@link JsonParseException} will be thrown).
      * 
      * @since 2.1
@@ -159,12 +154,6 @@ public class ObjectReader
      */
     final protected ConcurrentHashMap<JavaType, JsonDeserializer<Object>> _rootDeserializers;
 
-    /**
-     * Cache for root names used when root-wrapping is enabled.
-     * Passed by {@link ObjectMapper}, shared with it.
-     */
-    protected final RootNameLookup _rootNames;
-    
     /*
     /**********************************************************
     /* Life-cycle, construction
@@ -190,18 +179,15 @@ public class ObjectReader
         _context = mapper._deserializationContext;
         _rootDeserializers = mapper._rootDeserializers;
         _parserFactory = mapper._jsonFactory;
-        _rootNames = mapper._rootNames;
         _valueType = valueType;
         _valueToUpdate = valueToUpdate;
-        if ((valueToUpdate != null) && valueType.isArrayType()) {
-            throw new IllegalArgumentException("Can not update an array value");
-        }
         _schema = schema;
         _injectableValues = injectableValues;
         _unwrapRoot = config.useRootWrapping();
 
-        _rootDeserializer = _prefetchRootDeserializer(config, valueType);
+        _rootDeserializer = _prefetchRootDeserializer(valueType);
         _dataFormatReaders = null;        
+        _filter = null;
     }
     
     /**
@@ -217,18 +203,15 @@ public class ObjectReader
 
         _rootDeserializers = base._rootDeserializers;
         _parserFactory = base._parserFactory;
-        _rootNames = base._rootNames;
 
         _valueType = valueType;
         _rootDeserializer = rootDeser;
         _valueToUpdate = valueToUpdate;
-        if ((valueToUpdate != null) && valueType.isArrayType()) {
-            throw new IllegalArgumentException("Can not update an array value");
-        }
         _schema = schema;
         _injectableValues = injectableValues;
         _unwrapRoot = config.useRootWrapping();
         _dataFormatReaders = dataFormatReaders;
+        _filter = base._filter;
     }
 
     /**
@@ -241,7 +224,6 @@ public class ObjectReader
 
         _rootDeserializers = base._rootDeserializers;
         _parserFactory = base._parserFactory;
-        _rootNames = base._rootNames;
 
         _valueType = base._valueType;
         _rootDeserializer = base._rootDeserializer;
@@ -250,6 +232,7 @@ public class ObjectReader
         _injectableValues = base._injectableValues;
         _unwrapRoot = config.useRootWrapping();
         _dataFormatReaders = base._dataFormatReaders;
+        _filter = base._filter;
     }
     
     protected ObjectReader(ObjectReader base, JsonFactory f)
@@ -261,7 +244,6 @@ public class ObjectReader
 
         _rootDeserializers = base._rootDeserializers;
         _parserFactory = f;
-        _rootNames = base._rootNames;
 
         _valueType = base._valueType;
         _rootDeserializer = base._rootDeserializer;
@@ -270,6 +252,22 @@ public class ObjectReader
         _injectableValues = base._injectableValues;
         _unwrapRoot = base._unwrapRoot;
         _dataFormatReaders = base._dataFormatReaders;
+        _filter = base._filter;
+    }
+    
+    protected ObjectReader(ObjectReader base, TokenFilter filter) {
+        _config = base._config;
+        _context = base._context;
+        _rootDeserializers = base._rootDeserializers;
+        _parserFactory = base._parserFactory;
+        _valueType = base._valueType;
+        _rootDeserializer = base._rootDeserializer;
+        _valueToUpdate = base._valueToUpdate;
+        _schema = base._schema;
+        _injectableValues = base._injectableValues;
+        _unwrapRoot = base._unwrapRoot;
+        _dataFormatReaders = base._dataFormatReaders;
+        _filter = filter;
     }
     
     /**
@@ -283,9 +281,9 @@ public class ObjectReader
 
     /*
     /**********************************************************
-    /* Methods sub-classes MUST override, used for constructing
-    /* reader instances, (re)configuring parser instances
-    /* Added in 2.5
+    /* Helper methods used internally for invoking constructors
+    /* Need to be overridden if sub-classing (not recommended)
+    /* is used.
     /**********************************************************
      */
 
@@ -326,26 +324,21 @@ public class ObjectReader
      * 
      * @since 2.5
      */
-    protected <T> MappingIterator<T> _newIterator(JavaType valueType,
-            JsonParser parser, DeserializationContext ctxt,
-            JsonDeserializer<?> deser, boolean parserManaged, Object valueToUpdate)
+    protected <T> MappingIterator<T> _newIterator(JsonParser p, DeserializationContext ctxt,
+            JsonDeserializer<?> deser, boolean parserManaged)
     {
-            return new MappingIterator<T>(valueType, parser, ctxt,
-                    deser, parserManaged, valueToUpdate);
+        return new MappingIterator<T>(_valueType, p, ctxt,
+                deser, parserManaged, _valueToUpdate);
     }
 
     /*
     /**********************************************************
-    /* Methods sub-classes may choose to override, if customized
-    /* initialization is needed.
+    /* Methods for initializing parser instance to use
     /**********************************************************
      */
 
-    /**
-     * NOTE: changed from static to non-static in 2.5; unfortunate but
-     * necessary change to support overridability
-     */
-    protected JsonToken _initForReading(JsonParser p) throws IOException
+    protected JsonToken _initForReading(DeserializationContext ctxt, JsonParser p)
+        throws IOException
     {
         if (_schema != null) {
             p.setSchema(_schema);
@@ -361,26 +354,29 @@ public class ObjectReader
             t = p.nextToken();
             if (t == null) {
                 // Throw mapping exception, since it's failure to map, not an actual parsing problem
-                throw JsonMappingException.from(p, "No content to map due to end-of-input");
+                ctxt.reportInputMismatch(_valueType,
+                        "No content to map due to end-of-input");
             }
         }
         return t;
     }
 
     /**
-     * Alternative to {@link #_initForReading(JsonParser)} used in cases where reading
+     * Alternative to {@link #_initForReading} used in cases where reading
      * of multiple values means that we may or may not want to advance the stream,
      * but need to do other initialization.
      *<p>
      * Base implementation only sets configured {@link FormatSchema}, if any, on parser.
      * 
-     * @since 2.5
+     * @since 2.8
      */
-    protected void _initForMultiRead(JsonParser p) throws IOException {
+    protected void _initForMultiRead(DeserializationContext ctxt, JsonParser p)
+        throws IOException
+    {
         if (_schema != null) {
             p.setSchema(_schema);
         }
-        _config.initialize(p); // since 2.5
+        _config.initialize(p);
     }
 
     /*
@@ -480,10 +476,81 @@ public class ObjectReader
 
     /*
     /**********************************************************
+    /* Life-cycle, fluent factory methods for FormatFeature (2.7)
+    /**********************************************************
+     */
+
+    /**
+     * Method for constructing a new reader instance that is configured
+     * with specified feature enabled.
+     *
+     * @since 2.7
+     */
+    public ObjectReader with(FormatFeature feature) {
+        return _with(_config.with(feature));
+    }
+
+    /**
+     * Method for constructing a new reader instance that is configured
+     * with specified features enabled.
+     *
+     * @since 2.7
+     */
+    public ObjectReader withFeatures(FormatFeature... features) {
+        return _with(_config.withFeatures(features));
+    }    
+
+    /**
+     * Method for constructing a new reader instance that is configured
+     * with specified feature disabled.
+     *
+     * @since 2.7
+     */
+    public ObjectReader without(FormatFeature feature) {
+        return _with(_config.without(feature)); 
+    }
+
+    /**
+     * Method for constructing a new reader instance that is configured
+     * with specified features disabled.
+     *
+     * @since 2.7
+     */
+    public ObjectReader withoutFeatures(FormatFeature... features) {
+        return _with(_config.withoutFeatures(features));
+    }
+    
+    /*
+    /**********************************************************
     /* Life-cycle, fluent factory methods, other
     /**********************************************************
      */
 
+    /**
+     * Convenience method to bind from {@link JsonPointer}.  
+     * {@link JsonPointerBasedFilter} is registered and will be used for parsing later. 
+     * @since 2.6
+     */
+    public ObjectReader at(final String value) {
+        return new ObjectReader(this, new JsonPointerBasedFilter(value));
+    }
+
+    /**
+     * Convenience method to bind from {@link JsonPointer}
+      * {@link JsonPointerBasedFilter} is registered and will be used for parsing later.
+     * @since 2.6
+     */
+    public ObjectReader at(final JsonPointer pointer) {
+        return new ObjectReader(this, new JsonPointerBasedFilter(pointer));
+    }
+
+    /**
+     * Mutant factory method that will construct a new instance that has
+     * specified underlying {@link DeserializationConfig}.
+     *<p>
+     * NOTE: use of this method is not recommended, as there are many other
+     * re-configuration methods available.
+     */
     public ObjectReader with(DeserializationConfig config) {
         return _with(config);
     }    
@@ -554,6 +621,27 @@ public class ObjectReader
     }
 
     /**
+     * @since 2.6
+     */
+    public ObjectReader withRootName(PropertyName rootName) {
+        return _with(_config.withRootName(rootName));
+    }
+    
+    /**
+     * Convenience method that is same as calling:
+     *<code>
+     *   withRootName("")
+     *</code>
+     * which will forcibly prevent use of root name wrapping when writing
+     * values with this {@link ObjectReader}.
+     * 
+     * @since 2.6
+     */
+    public ObjectReader withoutRootName() {
+        return _with(_config.withRootName(PropertyName.NO_NAME));
+    }
+    
+    /**
      * Method for constructing a new instance with configuration that
      * passes specified {@link FormatSchema} to {@link JsonParser} that
      * is constructed for parsing content.
@@ -582,10 +670,10 @@ public class ObjectReader
      */
     public ObjectReader forType(JavaType valueType)
     {
-        if ((valueType != null) && valueType.equals(_valueType)) {
+        if (valueType != null && valueType.equals(_valueType)) {
             return this;
         }
-        JsonDeserializer<Object> rootDeser = _prefetchRootDeserializer(_config, valueType);
+        JsonDeserializer<Object> rootDeser = _prefetchRootDeserializer(valueType);
         // type is stored here, no need to make a copy of config
         DataFormatReaders det = _dataFormatReaders;
         if (det != null) {
@@ -663,12 +751,12 @@ public class ObjectReader
      */
     public ObjectReader withValueToUpdate(Object value)
     {
-        if (value == _valueToUpdate)
-		{
-			return this;
-		}
+        if (value == _valueToUpdate) return this;
         if (value == null) {
-            throw new IllegalArgumentException("cat not update null value");
+            // 18-Oct-2016, tatu: Actually, should be allowed, to remove value
+            //   to update, if any
+            return _new(this, _config, _valueType, _rootDeserializer, null,
+                    _schema, _injectableValues, _dataFormatReaders);
         }
         JavaType t;
         
@@ -720,7 +808,7 @@ public class ObjectReader
      * to construct appropriate {@link JsonParser} for actual parsing.
      *<p>
      * Note: since format detection only works with byte sources, it is possible to
-     * get a failure from some 'readValue()' methods. Also, if input can not be reliably
+     * get a failure from some 'readValue()' methods. Also, if input cannot be reliably
      * (enough) detected as one of specified types, an exception will be thrown.
      *<p>
      * Note: not all {@link JsonFactory} types can be passed: specifically, ones that
@@ -744,7 +832,7 @@ public class ObjectReader
      * {@link DataFormatReaders}.
      *<p>
      * NOTE: since format detection only works with byte sources, it is possible to
-     * get a failure from some 'readValue()' methods. Also, if input can not be reliably
+     * get a failure from some 'readValue()' methods. Also, if input cannot be reliably
      * (enough) detected as one of specified types, an exception will be thrown.
      * 
      * @param readers DataFormatReaders to use for detecting underlying format.
@@ -768,7 +856,7 @@ public class ObjectReader
     /**
      * @since 2.3
      */
-    public ObjectReader withAttributes(Map<Object,Object> attrs) {
+    public ObjectReader withAttributes(Map<?,?> attrs) {
         return _with(_config.withAttributes(attrs));
     }
 
@@ -835,15 +923,6 @@ public class ObjectReader
     public JsonFactory getFactory() {
         return _parserFactory;
     }
-    
-    /**
-     * @deprecated Since 2.1: Use {@link #getFactory} instead
-     */
-    @Deprecated
-    @Override
-    public JsonFactory getJsonFactory() {
-        return _parserFactory;
-    }
 
     public TypeFactory getTypeFactory() {
         return _config.getTypeFactory();
@@ -855,7 +934,14 @@ public class ObjectReader
     public ContextAttributes getAttributes() {
         return _config.getAttributes();
     }
-    
+
+    /**
+     * @since 2.6
+     */
+    public InjectableValues getInjectableValues() {
+        return _injectableValues;
+    }
+
     /*
     /**********************************************************
     /* Deserialization methods; basic ones to support ObjectCodec first
@@ -873,10 +959,9 @@ public class ObjectReader
      * (data-format specific) parser is given.
      */
     @SuppressWarnings("unchecked")
-    public <T> T readValue(JsonParser jp)
-        throws IOException, JsonProcessingException
+    public <T> T readValue(JsonParser p) throws IOException
     {
-        return (T) _bind(jp, _valueToUpdate);
+        return (T) _bind(p, _valueToUpdate);
     }
 
     /**
@@ -891,10 +976,9 @@ public class ObjectReader
      */
     @SuppressWarnings("unchecked")
     @Override
-    public <T> T readValue(JsonParser jp, Class<T> valueType)
-        throws IOException, JsonProcessingException
+    public <T> T readValue(JsonParser p, Class<T> valueType) throws IOException
     {
-        return (T) withType(valueType).readValue(jp);
+        return (T) forType(valueType).readValue(p);
     }
 
     /**
@@ -909,10 +993,9 @@ public class ObjectReader
      */
     @SuppressWarnings("unchecked")
     @Override
-    public <T> T readValue(JsonParser jp, TypeReference<?> valueTypeRef)
-        throws IOException, JsonProcessingException
+    public <T> T readValue(JsonParser p, TypeReference<?> valueTypeRef) throws IOException
     {
-        return (T) withType(valueTypeRef).readValue(jp);
+        return (T) forType(valueTypeRef).readValue(p);
     }
 
     /**
@@ -927,8 +1010,8 @@ public class ObjectReader
      */
     @Override
     @SuppressWarnings("unchecked")
-    public <T> T readValue(JsonParser jp, ResolvedType valueType) throws IOException, JsonProcessingException {
-        return (T) withType((JavaType)valueType).readValue(jp);
+    public <T> T readValue(JsonParser p, ResolvedType valueType) throws IOException {
+        return (T) forType((JavaType)valueType).readValue(p);
     }
 
     /**
@@ -938,67 +1021,103 @@ public class ObjectReader
      * (data-format specific) parser is given.
      */
     @SuppressWarnings("unchecked")
-    public <T> T readValue(JsonParser jp, JavaType valueType) throws IOException, JsonProcessingException {
-        return (T) withType(valueType).readValue(jp);
+    public <T> T readValue(JsonParser p, JavaType valueType) throws IOException {
+        return (T) forType(valueType).readValue(p);
     }
 
     /**
      * Convenience method that is equivalent to:
      *<pre>
-     *   withType(valueType).readValues(jp);
+     *   withType(valueType).readValues(p);
      *</pre>
+     *<p>
+     * Method reads a sequence of Objects from parser stream.
+     * Sequence can be either root-level "unwrapped" sequence (without surrounding
+     * JSON array), or a sequence contained in a JSON Array.
+     * In either case {@link JsonParser} <b>MUST</b> point to the first token of
+     * the first element, OR not point to any token (in which case it is advanced
+     * to the next token). This means, specifically, that for wrapped sequences,
+     * parser MUST NOT point to the surrounding <code>START_ARRAY</code> (one that
+     * contains values to read) but rather to the token following it which is the first
+     * token of the first value to read.
      *<p>
      * NOTE: this method never tries to auto-detect format, since actual
      * (data-format specific) parser is given.
      */
     @Override
-    public <T> Iterator<T> readValues(JsonParser jp, Class<T> valueType)
-        throws IOException, JsonProcessingException {
-        return withType(valueType).readValues(jp);
+    public <T> Iterator<T> readValues(JsonParser p, Class<T> valueType) throws IOException {
+        return forType(valueType).readValues(p);
     }
 
     /**
      * Convenience method that is equivalent to:
      *<pre>
-     *   withType(valueTypeRef).readValues(jp);
+     *   withType(valueTypeRef).readValues(p);
      *</pre>
+     *<p>
+     * Method reads a sequence of Objects from parser stream.
+     * Sequence can be either root-level "unwrapped" sequence (without surrounding
+     * JSON array), or a sequence contained in a JSON Array.
+     * In either case {@link JsonParser} <b>MUST</b> point to the first token of
+     * the first element, OR not point to any token (in which case it is advanced
+     * to the next token). This means, specifically, that for wrapped sequences,
+     * parser MUST NOT point to the surrounding <code>START_ARRAY</code> (one that
+     * contains values to read) but rather to the token following it which is the first
+     * token of the first value to read.
      *<p>
      * NOTE: this method never tries to auto-detect format, since actual
      * (data-format specific) parser is given.
      */
     @Override
-    public <T> Iterator<T> readValues(JsonParser jp, TypeReference<?> valueTypeRef)
-        throws IOException, JsonProcessingException {
-        return withType(valueTypeRef).readValues(jp);
+    public <T> Iterator<T> readValues(JsonParser p, TypeReference<?> valueTypeRef) throws IOException {
+        return forType(valueTypeRef).readValues(p);
     }
     
     /**
      * Convenience method that is equivalent to:
      *<pre>
-     *   withType(valueType).readValues(jp);
+     *   withType(valueType).readValues(p);
      *</pre>
+     *<p>
+     * Method reads a sequence of Objects from parser stream.
+     * Sequence can be either root-level "unwrapped" sequence (without surrounding
+     * JSON array), or a sequence contained in a JSON Array.
+     * In either case {@link JsonParser} <b>MUST</b> point to the first token of
+     * the first element, OR not point to any token (in which case it is advanced
+     * to the next token). This means, specifically, that for wrapped sequences,
+     * parser MUST NOT point to the surrounding <code>START_ARRAY</code> (one that
+     * contains values to read) but rather to the token following it which is the first
+     * token of the first value to read.
      *<p>
      * NOTE: this method never tries to auto-detect format, since actual
      * (data-format specific) parser is given.
      */
     @Override
-    public <T> Iterator<T> readValues(JsonParser jp, ResolvedType valueType)
-        throws IOException, JsonProcessingException {
-        return readValues(jp, (JavaType) valueType);
+    public <T> Iterator<T> readValues(JsonParser p, ResolvedType valueType) throws IOException {
+        return readValues(p, (JavaType) valueType);
     }
 
     /**
      * Convenience method that is equivalent to:
      *<pre>
-     *   withType(valueType).readValues(jp);
+     *   withType(valueType).readValues(p);
      *</pre>
+     *<p>
+     * Method reads a sequence of Objects from parser stream.
+     * Sequence can be either root-level "unwrapped" sequence (without surrounding
+     * JSON array), or a sequence contained in a JSON Array.
+     * In either case {@link JsonParser} <b>MUST</b> point to the first token of
+     * the first element, OR not point to any token (in which case it is advanced
+     * to the next token). This means, specifically, that for wrapped sequences,
+     * parser MUST NOT point to the surrounding <code>START_ARRAY</code> (one that
+     * contains values to read) but rather to the token following it which is the first
+     * token of the first value to read.
      *<p>
      * NOTE: this method never tries to auto-detect format, since actual
      * (data-format specific) parser is given.
      */
-    public <T> Iterator<T> readValues(JsonParser jp, JavaType valueType)
-        throws IOException, JsonProcessingException {
-        return withType(valueType).readValues(jp);
+    public <T> Iterator<T> readValues(JsonParser p, JavaType valueType) throws IOException {
+        return forType(valueType).readValues(p);
     }
 
     /*
@@ -1019,7 +1138,10 @@ public class ObjectReader
 
     @Override
     public JsonParser treeAsTokens(TreeNode n) {
-        return new TreeTraversingParser((JsonNode) n, this);
+        // 05-Dec-2017, tatu: Important! Must clear "valueToUpdate" since we do not
+        //    want update to be applied here, as a side effect
+        ObjectReader codec = withValueToUpdate(null);
+        return new TreeTraversingParser((JsonNode) n, codec);
     }
 
     /**
@@ -1035,14 +1157,12 @@ public class ObjectReader
      */
     @SuppressWarnings("unchecked")
     @Override
-    public <T extends TreeNode> T readTree(JsonParser jp)
-            throws IOException, JsonProcessingException
-    {
-        return (T) _bindAsTree(jp);
+    public <T extends TreeNode> T readTree(JsonParser p) throws IOException {
+        return (T) _bindAsTree(p);
     }
      
     @Override
-    public void writeTree(JsonGenerator jgen, TreeNode rootNode) {
+    public void writeTree(JsonGenerator g, TreeNode rootNode) {
         throw new UnsupportedOperationException();
     }
     
@@ -1059,13 +1179,12 @@ public class ObjectReader
      * was specified with {@link #withValueToUpdate(Object)}.
      */
     @SuppressWarnings("unchecked")
-    public <T> T readValue(InputStream src)
-        throws IOException, JsonProcessingException
+    public <T> T readValue(InputStream src) throws IOException
     {
         if (_dataFormatReaders != null) {
             return (T) _detectBindAndClose(_dataFormatReaders.findFormat(src), false);
         }
-        return (T) _bindAndClose(_parserFactory.createParser(src), _valueToUpdate);
+        return (T) _bindAndClose(_considerFilter(_parserFactory.createParser(src), false));
     }
 
     /**
@@ -1075,15 +1194,14 @@ public class ObjectReader
      * was specified with {@link #withValueToUpdate(Object)}.
      */
     @SuppressWarnings("unchecked")
-    public <T> T readValue(Reader src)
-        throws IOException, JsonProcessingException
+    public <T> T readValue(Reader src) throws IOException
     {
         if (_dataFormatReaders != null) {
             _reportUndetectableSource(src);
         }
-        return (T) _bindAndClose(_parserFactory.createParser(src), _valueToUpdate);
+        return (T) _bindAndClose(_considerFilter(_parserFactory.createParser(src), false));
     }
-    
+
     /**
      * Method that binds content read from given JSON string,
      * using configuration of this reader.
@@ -1091,13 +1209,13 @@ public class ObjectReader
      * was specified with {@link #withValueToUpdate(Object)}.
      */
     @SuppressWarnings("unchecked")
-    public <T> T readValue(String src)
-        throws IOException, JsonProcessingException
+    public <T> T readValue(String src) throws IOException
     {
         if (_dataFormatReaders != null) {
             _reportUndetectableSource(src);
         }
-        return (T) _bindAndClose(_parserFactory.createParser(src), _valueToUpdate);
+        
+        return (T) _bindAndClose(_considerFilter(_parserFactory.createParser(src), false));
     }
 
     /**
@@ -1107,13 +1225,12 @@ public class ObjectReader
      * was specified with {@link #withValueToUpdate(Object)}.
      */
     @SuppressWarnings("unchecked")
-    public <T> T readValue(byte[] src)
-        throws IOException, JsonProcessingException
+    public <T> T readValue(byte[] src) throws IOException
     {
         if (_dataFormatReaders != null) {
             return (T) _detectBindAndClose(src, 0, src.length);
         }
-        return (T) _bindAndClose(_parserFactory.createParser(src), _valueToUpdate);
+        return (T) _bindAndClose(_considerFilter(_parserFactory.createParser(src), false));
     }
 
     /**
@@ -1124,22 +1241,24 @@ public class ObjectReader
      */
     @SuppressWarnings("unchecked")
     public <T> T readValue(byte[] src, int offset, int length)
-        throws IOException, JsonProcessingException
+        throws IOException
     {
         if (_dataFormatReaders != null) {
             return (T) _detectBindAndClose(src, offset, length);
         }
-        return (T) _bindAndClose(_parserFactory.createParser(src, offset, length), _valueToUpdate);
+        return (T) _bindAndClose(_considerFilter(_parserFactory.createParser(src, offset, length),
+                false));
     }
     
     @SuppressWarnings("unchecked")
     public <T> T readValue(File src)
-        throws IOException, JsonProcessingException
+        throws IOException
     {
         if (_dataFormatReaders != null) {
             return (T) _detectBindAndClose(_dataFormatReaders.findFormat(_inputStream(src)), true);
         }
-        return (T) _bindAndClose(_parserFactory.createParser(src), _valueToUpdate);
+
+        return (T) _bindAndClose(_considerFilter(_parserFactory.createParser(src), false));
     }
 
     /**
@@ -1150,12 +1269,12 @@ public class ObjectReader
      */
     @SuppressWarnings("unchecked")
     public <T> T readValue(URL src)
-        throws IOException, JsonProcessingException
+        throws IOException
     {
         if (_dataFormatReaders != null) {
             return (T) _detectBindAndClose(_dataFormatReaders.findFormat(_inputStream(src)), true);
         }
-        return (T) _bindAndClose(_parserFactory.createParser(src), _valueToUpdate);
+        return (T) _bindAndClose(_considerFilter(_parserFactory.createParser(src), false));
     }
 
     /**
@@ -1165,16 +1284,28 @@ public class ObjectReader
      *   objectReader.readValue(src.traverse())
      *</pre>
      */
-    @SuppressWarnings("unchecked")
+    @SuppressWarnings({ "unchecked"})
     public <T> T readValue(JsonNode src)
-        throws IOException, JsonProcessingException
+        throws IOException
     {
         if (_dataFormatReaders != null) {
             _reportUndetectableSource(src);
         }
-        return (T) _bindAndClose(treeAsTokens(src), _valueToUpdate);
+        return (T) _bindAndClose(_considerFilter(treeAsTokens(src), false));
     }
-    
+
+    /**
+     * @since 2.8
+     */
+    @SuppressWarnings("unchecked")
+    public <T> T readValue(DataInput src) throws IOException
+    {
+        if (_dataFormatReaders != null) {
+            _reportUndetectableSource(src);
+        }
+        return (T) _bindAndClose(_considerFilter(_parserFactory.createParser(src), false));
+    }
+
     /**
      * Method that reads content from given input source,
      * using configuration of this reader, and binds it as JSON Tree.
@@ -1184,13 +1315,12 @@ public class ObjectReader
      * it will just be ignored; result is always a newly constructed
      * {@link JsonNode} instance.
      */
-    public JsonNode readTree(InputStream in)
-        throws IOException, JsonProcessingException
+    public JsonNode readTree(InputStream in) throws IOException
     {
         if (_dataFormatReaders != null) {
             return _detectBindAndCloseAsTree(in);
         }
-        return _bindAndCloseAsTree(_parserFactory.createParser(in));
+        return _bindAndCloseAsTree(_considerFilter(_parserFactory.createParser(in), false));
     }
     
     /**
@@ -1202,13 +1332,12 @@ public class ObjectReader
      * it will just be ignored; result is always a newly constructed
      * {@link JsonNode} instance.
      */
-    public JsonNode readTree(Reader r)
-        throws IOException, JsonProcessingException
+    public JsonNode readTree(Reader r) throws IOException
     {
         if (_dataFormatReaders != null) {
             _reportUndetectableSource(r);
         }
-        return _bindAndCloseAsTree(_parserFactory.createParser(r));
+        return _bindAndCloseAsTree(_considerFilter(_parserFactory.createParser(r), false));
     }
 
     /**
@@ -1220,13 +1349,20 @@ public class ObjectReader
      * it will just be ignored; result is always a newly constructed
      * {@link JsonNode} instance.
      */
-    public JsonNode readTree(String json)
-        throws IOException, JsonProcessingException
+    public JsonNode readTree(String json) throws IOException
     {
         if (_dataFormatReaders != null) {
             _reportUndetectableSource(json);
         }
-        return _bindAndCloseAsTree(_parserFactory.createParser(json));
+        return _bindAndCloseAsTree(_considerFilter(_parserFactory.createParser(json), false));
+    }
+
+    public JsonNode readTree(DataInput src) throws IOException
+    {
+        if (_dataFormatReaders != null) {
+            _reportUndetectableSource(src);
+        }
+        return _bindAndCloseAsTree(_considerFilter(_parserFactory.createParser(src), false));
     }
 
     /*
@@ -1246,14 +1382,12 @@ public class ObjectReader
      * parser MUST NOT point to the surrounding <code>START_ARRAY</code> but rather
      * to the token following it.
      */
-    public <T> MappingIterator<T> readValues(JsonParser jp)
-        throws IOException, JsonProcessingException
+    public <T> MappingIterator<T> readValues(JsonParser p)
+        throws IOException
     {
-        DeserializationContext ctxt = createDeserializationContext(jp, _config);
+        DeserializationContext ctxt = createDeserializationContext(p);
         // false -> do not close as caller gave parser instance
-        return _newIterator(_valueType, jp, ctxt,
-                _findRootDeserializer(ctxt, _valueType),
-                false, _valueToUpdate);
+        return _newIterator(p, ctxt, _findRootDeserializer(ctxt), false);
     }
     
     /**
@@ -1277,29 +1411,30 @@ public class ObjectReader
      * <code>START_ARRAY</code> which is part of the first element).
      */
     public <T> MappingIterator<T> readValues(InputStream src)
-        throws IOException, JsonProcessingException
+        throws IOException
     {
         if (_dataFormatReaders != null) {
             return _detectBindAndReadValues(_dataFormatReaders.findFormat(src), false);
         }
-        return _bindAndReadValues(_parserFactory.createParser(src), _valueToUpdate);
+        
+        return _bindAndReadValues(_considerFilter(_parserFactory.createParser(src), true));
     }
     
     /**
      * Overloaded version of {@link #readValue(InputStream)}.
      */
+    @SuppressWarnings("resource")
     public <T> MappingIterator<T> readValues(Reader src)
-        throws IOException, JsonProcessingException
+        throws IOException
     {
         if (_dataFormatReaders != null) {
             _reportUndetectableSource(src);
         }
-        JsonParser p = _parserFactory.createParser(src);
-        _initForMultiRead(p);
+        JsonParser p = _considerFilter(_parserFactory.createParser(src), true);
+        DeserializationContext ctxt = createDeserializationContext(p);
+        _initForMultiRead(ctxt, p);
         p.nextToken();
-        DeserializationContext ctxt = createDeserializationContext(p, _config);
-        return _newIterator(_valueType, p, ctxt,
-                _findRootDeserializer(ctxt, _valueType), true, _valueToUpdate);
+        return _newIterator(p, ctxt, _findRootDeserializer(ctxt), true);
     }
     
     /**
@@ -1307,37 +1442,38 @@ public class ObjectReader
      * 
      * @param json String that contains JSON content to parse
      */
+    @SuppressWarnings("resource")
     public <T> MappingIterator<T> readValues(String json)
-        throws IOException, JsonProcessingException
+        throws IOException
     {
         if (_dataFormatReaders != null) {
             _reportUndetectableSource(json);
         }
-        JsonParser p = _parserFactory.createParser(json);
-        _initForMultiRead(p);
+        JsonParser p = _considerFilter(_parserFactory.createParser(json), true);
+        DeserializationContext ctxt = createDeserializationContext(p);
+        _initForMultiRead(ctxt, p);
         p.nextToken();
-        DeserializationContext ctxt = createDeserializationContext(p, _config);
-        return _newIterator(_valueType, p, ctxt,
-                _findRootDeserializer(ctxt, _valueType), true, _valueToUpdate);
+        return _newIterator(p, ctxt, _findRootDeserializer(ctxt), true);
     }
 
     /**
      * Overloaded version of {@link #readValue(InputStream)}.
      */
     public <T> MappingIterator<T> readValues(byte[] src, int offset, int length)
-        throws IOException, JsonProcessingException
+        throws IOException
     {
         if (_dataFormatReaders != null) {
             return _detectBindAndReadValues(_dataFormatReaders.findFormat(src, offset, length), false);
         }
-        return _bindAndReadValues(_parserFactory.createParser(src), _valueToUpdate);
+        return _bindAndReadValues(_considerFilter(_parserFactory.createParser(src, offset, length),
+                true));
     }
 
     /**
      * Overloaded version of {@link #readValue(InputStream)}.
      */
     public final <T> MappingIterator<T> readValues(byte[] src)
-            throws IOException, JsonProcessingException {
+            throws IOException {
         return readValues(src, 0, src.length);
     }
     
@@ -1345,13 +1481,13 @@ public class ObjectReader
      * Overloaded version of {@link #readValue(InputStream)}.
      */
     public <T> MappingIterator<T> readValues(File src)
-        throws IOException, JsonProcessingException
+        throws IOException
     {
         if (_dataFormatReaders != null) {
             return _detectBindAndReadValues(
                     _dataFormatReaders.findFormat(_inputStream(src)), false);
         }
-        return _bindAndReadValues(_parserFactory.createParser(src), _valueToUpdate);
+        return _bindAndReadValues(_considerFilter(_parserFactory.createParser(src), true));
     }
 
     /**
@@ -1360,13 +1496,24 @@ public class ObjectReader
      * @param src URL to read to access JSON content to parse.
      */
     public <T> MappingIterator<T> readValues(URL src)
-        throws IOException, JsonProcessingException
+        throws IOException
     {
         if (_dataFormatReaders != null) {
             return _detectBindAndReadValues(
                     _dataFormatReaders.findFormat(_inputStream(src)), true);
         }
-        return _bindAndReadValues(_parserFactory.createParser(src), _valueToUpdate);
+        return _bindAndReadValues(_considerFilter(_parserFactory.createParser(src), true));
+    }
+
+    /**
+     * @since 2.8
+     */
+    public <T> MappingIterator<T> readValues(DataInput src) throws IOException
+    {
+        if (_dataFormatReaders != null) {
+            _reportUndetectableSource(src);
+        }
+        return _bindAndReadValues(_considerFilter(_parserFactory.createParser(src), true));
     }
 
     /*
@@ -1383,12 +1530,12 @@ public class ObjectReader
         } catch (JsonProcessingException e) {
             throw e;
         } catch (IOException e) { // should not occur, no real i/o...
-            throw new IllegalArgumentException(e.getMessage(), e);
+            throw JsonMappingException.fromUnexpectedIOE(e);
         }
     }    
-    
+
     @Override
-    public void writeValue(JsonGenerator jgen, Object value) throws IOException, JsonProcessingException {
+    public void writeValue(JsonGenerator gen, Object value) throws IOException {
         throw new UnsupportedOperationException("Not implemented for ObjectReader");
     }
 
@@ -1397,260 +1544,225 @@ public class ObjectReader
     /* Helper methods, data-binding
     /**********************************************************
      */
-    
+
     /**
      * Actual implementation of value reading+binding operation.
      */
-    protected Object _bind(JsonParser jp, Object valueToUpdate) throws IOException
+    protected Object _bind(JsonParser p, Object valueToUpdate) throws IOException
     {
         /* First: may need to read the next token, to initialize state (either
          * before first read from parser, or after previous token has been cleared)
          */
         Object result;
-        JsonToken t = _initForReading(jp);
+        final DeserializationContext ctxt = createDeserializationContext(p);
+        JsonToken t = _initForReading(ctxt, p);
         if (t == JsonToken.VALUE_NULL) {
             if (valueToUpdate == null) {
-                DeserializationContext ctxt = createDeserializationContext(jp, _config);
-                result = _findRootDeserializer(ctxt, _valueType).getNullValue();
+                result = _findRootDeserializer(ctxt).getNullValue(ctxt);
             } else {
                 result = valueToUpdate;
             }
-        } else if ((t == JsonToken.END_ARRAY) || (t == JsonToken.END_OBJECT)) {
+        } else if (t == JsonToken.END_ARRAY || t == JsonToken.END_OBJECT) {
             result = valueToUpdate;
         } else { // pointing to event other than null
-            DeserializationContext ctxt = createDeserializationContext(jp, _config);
-            JsonDeserializer<Object> deser = _findRootDeserializer(ctxt, _valueType);
+            JsonDeserializer<Object> deser = _findRootDeserializer(ctxt);
             if (_unwrapRoot) {
-                result = _unwrapAndDeserialize(jp, ctxt, _valueType, deser);
+                result = _unwrapAndDeserialize(p, ctxt, _valueType, deser);
             } else {
                 if (valueToUpdate == null) {
-                    result = deser.deserialize(jp, ctxt);
+                    result = deser.deserialize(p, ctxt);
                 } else {
-                    deser.deserialize(jp, ctxt, valueToUpdate);
-                    result = valueToUpdate;
+                    // 20-Mar-2017, tatu: Important! May be different from `valueToUpdate`
+                    //   for immutable Objects like Java arrays; logical result
+                    result = deser.deserialize(p, ctxt, valueToUpdate);
                 }
             }
         }
         // Need to consume the token too
-        jp.clearCurrentToken();
+        p.clearCurrentToken();
+        if (_config.isEnabled(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)) {
+            _verifyNoTrailingTokens(p, ctxt, _valueType);
+        }
         return result;
     }
-    
-    protected Object _bindAndClose(JsonParser jp, Object valueToUpdate) throws IOException
+
+    protected Object _bindAndClose(JsonParser p0) throws IOException
     {
-        try {
+        try (JsonParser p = p0) {
             Object result;
-            JsonToken t = _initForReading(jp);
+
+            DeserializationContext ctxt = createDeserializationContext(p);
+            JsonToken t = _initForReading(ctxt, p);
             if (t == JsonToken.VALUE_NULL) {
-                if (valueToUpdate == null) {
-                    DeserializationContext ctxt = createDeserializationContext(jp, _config);
-                    result = _findRootDeserializer(ctxt, _valueType).getNullValue();
+                if (_valueToUpdate == null) {
+                    result = _findRootDeserializer(ctxt).getNullValue(ctxt);
                 } else {
-                    result = valueToUpdate;
+                    result = _valueToUpdate;
                 }
-            } else if ((t == JsonToken.END_ARRAY) || (t == JsonToken.END_OBJECT)) {
-                result = valueToUpdate;
+            } else if (t == JsonToken.END_ARRAY || t == JsonToken.END_OBJECT) {
+                result = _valueToUpdate;
             } else {
-                DeserializationContext ctxt = createDeserializationContext(jp, _config);
-                JsonDeserializer<Object> deser = _findRootDeserializer(ctxt, _valueType);
+                JsonDeserializer<Object> deser = _findRootDeserializer(ctxt);
                 if (_unwrapRoot) {
-                    result = _unwrapAndDeserialize(jp, ctxt, _valueType, deser);
+                    result = _unwrapAndDeserialize(p, ctxt, _valueType, deser);
                 } else {
-                    if (valueToUpdate == null) {
-                        result = deser.deserialize(jp, ctxt);
+                    if (_valueToUpdate == null) {
+                        result = deser.deserialize(p, ctxt);
                     } else {
-                        deser.deserialize(jp, ctxt, valueToUpdate);
-                        result = valueToUpdate;                    
+                        deser.deserialize(p, ctxt, _valueToUpdate);
+                        result = _valueToUpdate;                    
                     }
                 }
             }
+            if (_config.isEnabled(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)) {
+                _verifyNoTrailingTokens(p, ctxt, _valueType);
+            }
             return result;
-        } finally {
-            try {
-                jp.close();
-            } catch (IOException ioe) { }
         }
     }
 
-    protected JsonNode _bindAndCloseAsTree(JsonParser jp) throws IOException {
-        try {
-            return _bindAsTree(jp);
-        } finally {
-            try {
-                jp.close();
-            } catch (IOException ioe) { }
+    protected final JsonNode _bindAndCloseAsTree(JsonParser p0) throws IOException {
+        try (JsonParser p = p0) {
+            return _bindAsTree(p);
         }
     }
-    
-    protected JsonNode _bindAsTree(JsonParser jp) throws IOException
+
+    protected final JsonNode _bindAsTree(JsonParser p) throws IOException
     {
-        JsonNode result;
-        JsonToken t = _initForReading(jp);
-        if ((t == JsonToken.VALUE_NULL) || (t == JsonToken.END_ARRAY) || (t == JsonToken.END_OBJECT)) {
-            result = NullNode.instance;
-        } else {
-            DeserializationContext ctxt = createDeserializationContext(jp, _config);
-            JsonDeserializer<Object> deser = _findTreeDeserializer(ctxt);
-            if (_unwrapRoot) {
-                result = (JsonNode) _unwrapAndDeserialize(jp, ctxt, JSON_NODE_TYPE, deser);
-            } else {
-                result = (JsonNode) deser.deserialize(jp, ctxt);
+        // 27-Oct-2016, tatu: Need to inline `_initForReading()` due to
+        //   special requirements by tree reading (no fail on eof)
+        
+        _config.initialize(p);
+        if (_schema != null) {
+            p.setSchema(_schema);
+        }
+
+        JsonToken t = p.getCurrentToken();
+        if (t == null) {
+            t = p.nextToken();
+            if (t == null) { // [databind#1406]: expose end-of-input as `null`
+                return null;
             }
         }
-        // Need to consume the token too
-        jp.clearCurrentToken();
-        return result;
+        DeserializationContext ctxt = createDeserializationContext(p);
+        if (t == JsonToken.VALUE_NULL) {
+            return ctxt.getNodeFactory().nullNode();
+        }
+        JsonDeserializer<Object> deser = _findTreeDeserializer(ctxt);
+        Object result;
+        if (_unwrapRoot) {
+            result = _unwrapAndDeserialize(p, ctxt, JSON_NODE_TYPE, deser);
+        } else {
+            result = deser.deserialize(p, ctxt);
+            if (_config.isEnabled(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)) {
+                _verifyNoTrailingTokens(p, ctxt, JSON_NODE_TYPE);
+            }
+        }
+        return (JsonNode) result;
     }
-    
+
     /**
      * @since 2.1
      */
-    protected <T> MappingIterator<T> _bindAndReadValues(JsonParser p, Object valueToUpdate) throws IOException
+    protected <T> MappingIterator<T> _bindAndReadValues(JsonParser p) throws IOException
     {
-        _initForMultiRead(p);
+        DeserializationContext ctxt = createDeserializationContext(p);
+        _initForMultiRead(ctxt, p);
         p.nextToken();
-        DeserializationContext ctxt = createDeserializationContext(p, _config);
-        return _newIterator(_valueType, p, ctxt, 
-                _findRootDeserializer(ctxt, _valueType), true, _valueToUpdate);
+        return _newIterator(p, ctxt, _findRootDeserializer(ctxt), true);
     }
 
-    protected Object _unwrapAndDeserialize(JsonParser jp, DeserializationContext ctxt,
+    protected Object _unwrapAndDeserialize(JsonParser p, DeserializationContext ctxt,
             JavaType rootType, JsonDeserializer<Object> deser) throws IOException
     {
-        String expName = _config.getRootName();
-        if (expName == null) {
-            PropertyName pname = _rootNames.findRootName(rootType, _config);
-            expName = pname.getSimpleName();
+        PropertyName expRootName = _config.findRootName(rootType);
+        // 12-Jun-2015, tatu: Should try to support namespaces etc but...
+        String expSimpleName = expRootName.getSimpleName();
+
+        if (p.getCurrentToken() != JsonToken.START_OBJECT) {
+            ctxt.reportWrongTokenException(rootType, JsonToken.START_OBJECT,
+                    "Current token not START_OBJECT (needed to unwrap root name '%s'), but %s",
+                    expSimpleName, p.getCurrentToken());
         }
-        if (jp.getCurrentToken() != JsonToken.START_OBJECT) {
-            throw JsonMappingException.from(jp, "Current token not START_OBJECT (needed to unwrap root name '"
-                    +expName+"'), but "+jp.getCurrentToken());
+        if (p.nextToken() != JsonToken.FIELD_NAME) {
+            ctxt.reportWrongTokenException(rootType, JsonToken.FIELD_NAME,
+                    "Current token not FIELD_NAME (to contain expected root name '%s'), but %s", 
+                    expSimpleName, p.getCurrentToken());
         }
-        if (jp.nextToken() != JsonToken.FIELD_NAME) {
-            throw JsonMappingException.from(jp, "Current token not FIELD_NAME (to contain expected root name '"
-                    +expName+"'), but "+jp.getCurrentToken());
-        }
-        String actualName = jp.getCurrentName();
-        if (!expName.equals(actualName)) {
-            throw JsonMappingException.from(jp, "Root name '"+actualName+"' does not match expected ('"
-                    +expName+"') for type "+rootType);
+        String actualName = p.getCurrentName();
+        if (!expSimpleName.equals(actualName)) {
+            ctxt.reportInputMismatch(rootType,
+                    "Root name '%s' does not match expected ('%s') for type %s",
+                    actualName, expSimpleName, rootType);
         }
         // ok, then move to value itself....
-        jp.nextToken();
+        p.nextToken();
         Object result;
         if (_valueToUpdate == null) {
-            result = deser.deserialize(jp, ctxt);
+            result = deser.deserialize(p, ctxt);
         } else {
-            deser.deserialize(jp, ctxt, _valueToUpdate);
+            deser.deserialize(p, ctxt, _valueToUpdate);
             result = _valueToUpdate;                    
         }
         // and last, verify that we now get matching END_OBJECT
-        if (jp.nextToken() != JsonToken.END_OBJECT) {
-            throw JsonMappingException.from(jp, "Current token not END_OBJECT (to match wrapper object with root name '"
-                    +expName+"'), but "+jp.getCurrentToken());
+        if (p.nextToken() != JsonToken.END_OBJECT) {
+            ctxt.reportWrongTokenException(rootType, JsonToken.END_OBJECT,
+                    "Current token not END_OBJECT (to match wrapper object with root name '%s'), but %s",
+                    expSimpleName, p.getCurrentToken());
+        }
+        if (_config.isEnabled(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)) {
+            _verifyNoTrailingTokens(p, ctxt, _valueType);
         }
         return result;
     }
 
-    /*
-    /**********************************************************
-    /* Helper methods, locating deserializers etc
-    /**********************************************************
-     */
-    
     /**
-     * Method called to locate deserializer for the passed root-level value.
+     * Consider filter when creating JsonParser.  
      */
-    protected JsonDeserializer<Object> _findRootDeserializer(DeserializationContext ctxt,
-            JavaType valueType)
-        throws JsonMappingException
-    {
-        if (_rootDeserializer != null) {
-            return _rootDeserializer;
-        }
-
-        // Sanity check: must have actual type...
-        if (valueType == null) {
-            throw new JsonMappingException("No value type configured for ObjectReader");
-        }
-        
-        // First: have we already seen it?
-        JsonDeserializer<Object> deser = _rootDeserializers.get(valueType);
-        if (deser != null) {
-            return deser;
-        }
-        // Nope: need to ask provider to resolve it
-        deser = ctxt.findRootValueDeserializer(valueType);
-        if (deser == null) { // can this happen?
-            throw new JsonMappingException("Can not find a deserializer for type "+valueType);
-        }
-        _rootDeserializers.put(valueType, deser);
-        return deser;
+    protected JsonParser _considerFilter(final JsonParser p, boolean multiValue) {
+        // 26-Mar-2016, tatu: Need to allow multiple-matches at least if we have
+        //    have a multiple-value read (that is, "readValues()").
+        return ((_filter == null) || FilteringParserDelegate.class.isInstance(p))
+                ? p : new FilteringParserDelegate(p, _filter, false, multiValue);
     }
 
     /**
-     * @since 2.6
+     * @since 2.9
      */
-    protected JsonDeserializer<Object> _findTreeDeserializer(DeserializationContext ctxt)
-        throws JsonMappingException
+    protected final void _verifyNoTrailingTokens(JsonParser p, DeserializationContext ctxt,
+            JavaType bindType)
+        throws IOException
     {
-        JsonDeserializer<Object> deser = _rootDeserializers.get(JSON_NODE_TYPE);
-        if (deser == null) {
-            // Nope: need to ask provider to resolve it
-            deser = ctxt.findRootValueDeserializer(JSON_NODE_TYPE);
-            if (deser == null) { // can this happen?
-                throw new JsonMappingException("Can not find a deserializer for type "+JSON_NODE_TYPE);
-            }
-            _rootDeserializers.put(JSON_NODE_TYPE, deser);
-        }
-        return deser;
-    }
-
-    /**
-     * Method called to locate deserializer ahead of time, if permitted
-     * by configuration. Method also is NOT to throw an exception if
-     * access fails.
-     */
-    protected JsonDeserializer<Object> _prefetchRootDeserializer(DeserializationConfig config, JavaType valueType)
-    {
-        if ((valueType == null) || !_config.isEnabled(DeserializationFeature.EAGER_DESERIALIZER_FETCH)) {
-            return null;
-        }
-        // already cached?
-        JsonDeserializer<Object> deser = _rootDeserializers.get(valueType);
-        if (deser == null) {
-            try {
-                // If not, need to resolve; for which we need a temporary context as well:
-                DeserializationContext ctxt = createDeserializationContext(null, _config);
-                deser = ctxt.findRootValueDeserializer(valueType);
-                if (deser != null) {
-                    _rootDeserializers.put(valueType, deser);
+        JsonToken t = p.nextToken();
+        if (t != null) {
+            Class<?> bt = ClassUtil.rawClass(bindType);
+            if (bt == null) {
+                if (_valueToUpdate != null) {
+                    bt = _valueToUpdate.getClass();
                 }
-                return deser;
-                
-            } catch (JsonProcessingException e) {
-                // need to swallow?
             }
+            ctxt.reportTrailingTokens(bt, p, t);
         }
-        return deser;
     }
 
     /*
     /**********************************************************
-    /* Internal methods, format auto-detection (since 2.1)
+    /* Internal methods, format auto-detection
     /**********************************************************
      */
     
+    @SuppressWarnings("resource")
     protected Object _detectBindAndClose(byte[] src, int offset, int length) throws IOException
     {
         DataFormatReaders.Match match = _dataFormatReaders.findFormat(src, offset, length);
         if (!match.hasMatch()) {
             _reportUnkownFormat(_dataFormatReaders, match);
         }
-        JsonParser jp = match.createParserWithMatch();
-        return match.getReader()._bindAndClose(jp, _valueToUpdate);
+        JsonParser p = match.createParserWithMatch();
+        return match.getReader()._bindAndClose(p);
     }
 
+    @SuppressWarnings("resource")
     protected Object _detectBindAndClose(DataFormatReaders.Match match, boolean forceClosing)
         throws IOException
     {
@@ -1664,11 +1776,12 @@ public class ObjectReader
             p.enable(JsonParser.Feature.AUTO_CLOSE_SOURCE);
         }
         // important: use matching ObjectReader (may not be 'this')
-        return match.getReader()._bindAndClose(p, _valueToUpdate);
+        return match.getReader()._bindAndClose(p);
     }
 
+    @SuppressWarnings("resource")
     protected <T> MappingIterator<T> _detectBindAndReadValues(DataFormatReaders.Match match, boolean forceClosing)
-        throws IOException, JsonProcessingException
+        throws IOException
     {
         if (!match.hasMatch()) {
             _reportUnkownFormat(_dataFormatReaders, match);
@@ -1680,9 +1793,10 @@ public class ObjectReader
             p.enable(JsonParser.Feature.AUTO_CLOSE_SOURCE);
         }
         // important: use matching ObjectReader (may not be 'this')
-        return match.getReader()._bindAndReadValues(p, _valueToUpdate);
+        return match.getReader()._bindAndReadValues(p);
     }
     
+    @SuppressWarnings("resource")
     protected JsonNode _detectBindAndCloseAsTree(InputStream in) throws IOException
     {
         DataFormatReaders.Match match = _dataFormatReaders.findFormat(in);
@@ -1698,13 +1812,14 @@ public class ObjectReader
      * Method called to indicate that format detection failed to detect format
      * of given input
      */
-    protected void _reportUnkownFormat(DataFormatReaders detector, DataFormatReaders.Match match) throws JsonProcessingException
+    protected void _reportUnkownFormat(DataFormatReaders detector, DataFormatReaders.Match match)
+        throws JsonProcessingException
     {
-        throw new JsonParseException("Can not detect format from input, does not look like any of detectable formats "
-                +detector.toString(),
-                JsonLocation.NA);
+        // 17-Aug-2015, tatu: Unfortunately, no parser/generator available so:
+        throw new JsonParseException(null, "Cannot detect format from input, does not look like any of detectable formats "
+                +detector.toString());
     }
-    
+
     /*
     /**********************************************************
     /* Internal methods, other
@@ -1718,7 +1833,7 @@ public class ObjectReader
     {
         if (schema != null) {
             if (!_parserFactory.canUseSchema(schema)) {
-                    throw new IllegalArgumentException("Can not use FormatSchema of type "+schema.getClass().getName()
+                    throw new IllegalArgumentException("Cannot use FormatSchema of type "+schema.getClass().getName()
                             +" for format "+_parserFactory.getFormatName());
             }
         }
@@ -1729,17 +1844,8 @@ public class ObjectReader
      * for deserializing a single root value.
      * Can be overridden if a custom context is needed.
      */
-    protected DefaultDeserializationContext createDeserializationContext(JsonParser jp,
-            DeserializationConfig cfg) {
-        // 04-Jan-2010, tatu: we do actually need the provider too... (for polymorphic deser)
-        return _context.createInstance(cfg, jp, _injectableValues);
-    }
-
-    protected void _reportUndetectableSource(Object src) throws JsonProcessingException
-    {
-        throw new JsonParseException("Can not use source of type "
-                +src.getClass().getName()+" with format auto-detection: must be byte- not char-based",
-                JsonLocation.NA);
+    protected DefaultDeserializationContext createDeserializationContext(JsonParser p) {
+        return _context.createInstance(_config, p, _injectableValues);
     }
 
     protected InputStream _inputStream(URL src) throws IOException {
@@ -1748,5 +1854,95 @@ public class ObjectReader
 
     protected InputStream _inputStream(File f) throws IOException {
         return new FileInputStream(f);
+    }
+
+    protected void _reportUndetectableSource(Object src) throws JsonProcessingException
+    {
+        // 17-Aug-2015, tatu: Unfortunately, no parser/generator available so:
+        throw new JsonParseException(null, "Cannot use source of type "
+                +src.getClass().getName()+" with format auto-detection: must be byte- not char-based");
+    }
+
+    /*
+    /**********************************************************
+    /* Helper methods, locating deserializers etc
+    /**********************************************************
+     */
+    
+    /**
+     * Method called to locate deserializer for the passed root-level value.
+     */
+    protected JsonDeserializer<Object> _findRootDeserializer(DeserializationContext ctxt)
+        throws JsonMappingException
+    {
+        if (_rootDeserializer != null) {
+            return _rootDeserializer;
+        }
+
+        // Sanity check: must have actual type...
+        JavaType t = _valueType;
+        if (t == null) {
+            ctxt.reportBadDefinition((JavaType) null,
+                    "No value type configured for ObjectReader");
+        }
+        // First: have we already seen it?
+        JsonDeserializer<Object> deser = _rootDeserializers.get(t);
+        if (deser != null) {
+            return deser;
+        }
+        // Nope: need to ask provider to resolve it
+        deser = ctxt.findRootValueDeserializer(t);
+        if (deser == null) { // can this happen?
+            ctxt.reportBadDefinition(t, "Cannot find a deserializer for type "+t);
+        }
+        _rootDeserializers.put(t, deser);
+        return deser;
+    }
+
+    /**
+     * @since 2.6
+     */
+    protected JsonDeserializer<Object> _findTreeDeserializer(DeserializationContext ctxt)
+        throws JsonMappingException
+    {
+        JsonDeserializer<Object> deser = _rootDeserializers.get(JSON_NODE_TYPE);
+        if (deser == null) {
+            // Nope: need to ask provider to resolve it
+            deser = ctxt.findRootValueDeserializer(JSON_NODE_TYPE);
+            if (deser == null) { // can this happen?
+                ctxt.reportBadDefinition(JSON_NODE_TYPE,
+                        "Cannot find a deserializer for type "+JSON_NODE_TYPE);
+            }
+            _rootDeserializers.put(JSON_NODE_TYPE, deser);
+        }
+        return deser;
+    }
+
+    /**
+     * Method called to locate deserializer ahead of time, if permitted
+     * by configuration. Method also is NOT to throw an exception if
+     * access fails.
+     */
+    protected JsonDeserializer<Object> _prefetchRootDeserializer(JavaType valueType)
+    {
+        if ((valueType == null) || !_config.isEnabled(DeserializationFeature.EAGER_DESERIALIZER_FETCH)) {
+            return null;
+        }
+        // already cached?
+        JsonDeserializer<Object> deser = _rootDeserializers.get(valueType);
+        if (deser == null) {
+            try {
+                // If not, need to resolve; for which we need a temporary context as well:
+                DeserializationContext ctxt = createDeserializationContext(null);
+                deser = ctxt.findRootValueDeserializer(valueType);
+                if (deser != null) {
+                    _rootDeserializers.put(valueType, deser);
+                }
+                return deser;
+            } catch (JsonProcessingException e) {
+                // need to swallow?
+            }
+        }
+        return deser;
     }
 }

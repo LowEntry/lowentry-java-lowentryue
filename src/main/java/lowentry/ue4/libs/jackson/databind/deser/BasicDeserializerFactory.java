@@ -1,27 +1,30 @@
 package lowentry.ue4.libs.jackson.databind.deser;
 
-import java.lang.reflect.Method;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicReference;
 
+import lowentry.ue4.libs.jackson.annotation.JacksonInject;
 import lowentry.ue4.libs.jackson.annotation.JsonCreator;
+import lowentry.ue4.libs.jackson.annotation.JsonIgnoreProperties;
+import lowentry.ue4.libs.jackson.annotation.JsonCreator.Mode;
 import lowentry.ue4.libs.jackson.core.JsonLocation;
+import lowentry.ue4.libs.jackson.core.JsonParser;
 import lowentry.ue4.libs.jackson.databind.*;
 import lowentry.ue4.libs.jackson.databind.cfg.DeserializerFactoryConfig;
 import lowentry.ue4.libs.jackson.databind.cfg.HandlerInstantiator;
+import lowentry.ue4.libs.jackson.databind.deser.impl.CreatorCandidate;
 import lowentry.ue4.libs.jackson.databind.deser.impl.CreatorCollector;
+import lowentry.ue4.libs.jackson.databind.deser.impl.JavaUtilCollectionsDeserializers;
 import lowentry.ue4.libs.jackson.databind.deser.std.*;
+import lowentry.ue4.libs.jackson.databind.exc.InvalidDefinitionException;
 import lowentry.ue4.libs.jackson.databind.ext.OptionalHandlerFactory;
 import lowentry.ue4.libs.jackson.databind.introspect.*;
 import lowentry.ue4.libs.jackson.databind.jsontype.NamedType;
 import lowentry.ue4.libs.jackson.databind.jsontype.TypeDeserializer;
 import lowentry.ue4.libs.jackson.databind.jsontype.TypeResolverBuilder;
 import lowentry.ue4.libs.jackson.databind.type.*;
-import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
-import lowentry.ue4.libs.jackson.databind.util.EnumResolver;
-import lowentry.ue4.libs.jackson.databind.util.NameTransformer;
-import lowentry.ue4.libs.jackson.databind.util.TokenBuffer;
+import lowentry.ue4.libs.jackson.databind.util.*;
 
 /**
  * Abstract factory base class that can provide deserializers for standard
@@ -40,7 +43,7 @@ public abstract class BasicDeserializerFactory
 {
     private final static Class<?> CLASS_OBJECT = Object.class;
     private final static Class<?> CLASS_STRING = String.class;
-    private final static Class<?> CLASS_CHAR_BUFFER = CharSequence.class;
+    private final static Class<?> CLASS_CHAR_SEQUENCE = CharSequence.class;
     private final static Class<?> CLASS_ITERABLE = Iterable.class;
     private final static Class<?> CLASS_MAP_ENTRY = Map.Entry.class;
 
@@ -81,15 +84,15 @@ public abstract class BasicDeserializerFactory
         _collectionFallbacks.put(SortedSet.class.getName(), TreeSet.class);
         _collectionFallbacks.put(Queue.class.getName(), LinkedList.class);
 
-        // then 1.6 types:
-        /* 17-May-2013, tatu: [Issue#216] Should be fine to use straight Class references EXCEPT
-         *   that some godforsaken platforms (... looking at you, Android) do not
+        // then JDK 1.6 types:
+        /* 17-May-2013, tatu: [databind#216] Should be fine to use straight Class references EXCEPT
+         *   that some god-forsaken platforms (... looking at you, Android) do not
          *   include these. So, use "soft" references...
          */
         _collectionFallbacks.put("java.util.Deque", LinkedList.class);
         _collectionFallbacks.put("java.util.NavigableSet", TreeSet.class);
     }
-    
+
     /*
     /**********************************************************
     /* Config
@@ -101,7 +104,7 @@ public abstract class BasicDeserializerFactory
      * factory), new version created via copy-constructor (fluent-style)
      */
     protected final DeserializerFactoryConfig _factoryConfig;
-    
+
     /*
     /**********************************************************
     /* Life cycle
@@ -178,13 +181,12 @@ public abstract class BasicDeserializerFactory
 
     /*
     /**********************************************************
-    /* JsonDeserializerFactory impl (partial): type mappings
+    /* DeserializerFactory impl (partial): type mappings
     /**********************************************************
      */
 
     @Override
-    public JavaType mapAbstractType(DeserializationConfig config, JavaType type)
-        throws JsonMappingException
+    public JavaType mapAbstractType(DeserializationConfig config, JavaType type) throws JsonMappingException
     {
         // first, general mappings
         while (true) {
@@ -192,10 +194,8 @@ public abstract class BasicDeserializerFactory
             if (next == null) {
                 return type;
             }
-            /* Should not have to worry about cycles; but better verify since they will invariably
-             * occur... :-)
-             * (also: guard against invalid resolution to a non-related type)
-             */
+            // Should not have to worry about cycles; but better verify since they will invariably occur... :-)
+            // (also: guard against invalid resolution to a non-related type)
             Class<?> prevCls = type.getRawClass();
             Class<?> nextCls = next.getRawClass();
             if ((prevCls == nextCls) || !prevCls.isAssignableFrom(nextCls)) {
@@ -216,14 +216,14 @@ public abstract class BasicDeserializerFactory
         if (_factoryConfig.hasAbstractTypeResolvers()) {
             for (AbstractTypeResolver resolver : _factoryConfig.abstractTypeResolvers()) {
                 JavaType concrete = resolver.findTypeMapping(config, type);
-                if (concrete != null && concrete.getRawClass() != currClass) {
+                if ((concrete != null) && !concrete.hasRawClass(currClass)) {
                     return concrete;
                 }
             }
         }
         return null;
     }
-    
+
     /*
     /**********************************************************
     /* JsonDeserializerFactory impl (partial): ValueInstantiators
@@ -243,39 +243,40 @@ public abstract class BasicDeserializerFactory
         final DeserializationConfig config = ctxt.getConfig();
 
         ValueInstantiator instantiator = null;
-        // [JACKSON-633] Check @JsonValueInstantiator before anything else
+        // Check @JsonValueInstantiator before anything else
         AnnotatedClass ac = beanDesc.getClassInfo();
         Object instDef = ctxt.getAnnotationIntrospector().findValueInstantiator(ac);
         if (instDef != null) {
             instantiator = _valueInstantiatorInstance(config, ac, instDef);
         }
         if (instantiator == null) {
-            /* Second: see if some of standard Jackson/JDK types might provide value
-             * instantiators.
-             */
+            // Second: see if some of standard Jackson/JDK types might provide value
+            // instantiators.
             instantiator = _findStdValueInstantiator(config, beanDesc);
             if (instantiator == null) {
                 instantiator = _constructDefaultValueInstantiator(ctxt, beanDesc);
             }
         }
-        
+
         // finally: anyone want to modify ValueInstantiator?
         if (_factoryConfig.hasValueInstantiators()) {
             for (ValueInstantiators insts : _factoryConfig.valueInstantiators()) {
                 instantiator = insts.findValueInstantiator(config, beanDesc, instantiator);
                 // let's do sanity check; easier to spot buggy handlers
                 if (instantiator == null) {
-                    throw new JsonMappingException("Broken registered ValueInstantiators (of type "
-                            +insts.getClass().getName()+"): returned null ValueInstantiator");
+                    ctxt.reportBadTypeDefinition(beanDesc,
+						"Broken registered ValueInstantiators (of type %s): returned null ValueInstantiator",
+						insts.getClass().getName());
                 }
             }
         }
 
-        // Sanity check: does the chosen instantatior have incomplete creators?
+        // Sanity check: does the chosen ValueInstantiator have incomplete creators?
         if (instantiator.getIncompleteParameter() != null) {
             final AnnotatedParameter nonAnnotatedParam = instantiator.getIncompleteParameter();
             final AnnotatedWithParams ctor = nonAnnotatedParam.getOwner();
-            throw new IllegalArgumentException("Argument #"+nonAnnotatedParam.getIndex()+" of constructor "+ctor+" has no property name annotation; must have name when multiple-parameter constructor annotated as Creator");
+            throw new IllegalArgumentException("Argument #"+nonAnnotatedParam.getIndex()
+                +" of constructor "+ctor+" has no property name annotation; must have name when multiple-parameter constructor annotated as Creator");
         }
 
         return instantiator;
@@ -285,8 +286,22 @@ public abstract class BasicDeserializerFactory
             BeanDescription beanDesc)
         throws JsonMappingException
     {
-        if (beanDesc.getBeanClass() == JsonLocation.class) {
+        Class<?> raw = beanDesc.getBeanClass();
+        if (raw == JsonLocation.class) {
             return new JsonLocationInstantiator();
+        }
+        // [databind#1868]: empty List/Set/Map
+        if (Collection.class.isAssignableFrom(raw)) {
+            if (Collections.EMPTY_SET.getClass() == raw) {
+                return new ConstantValueInstantiator(Collections.EMPTY_SET);
+            }
+            if (Collections.EMPTY_LIST.getClass() == raw) {
+                return new ConstantValueInstantiator(Collections.EMPTY_LIST);
+            }
+        } else if (Map.class.isAssignableFrom(raw)) {
+            if (Collections.EMPTY_MAP.getClass() == raw) {
+                return new ConstantValueInstantiator(Collections.EMPTY_MAP);
+            }
         }
         return null;
     }
@@ -299,32 +314,32 @@ public abstract class BasicDeserializerFactory
             BeanDescription beanDesc)
         throws JsonMappingException
     {
-        boolean fixAccess = ctxt.canOverrideAccessModifiers();
-        CreatorCollector creators =  new CreatorCollector(beanDesc, fixAccess);
+        CreatorCollector creators = new CreatorCollector(beanDesc, ctxt.getConfig());
         AnnotationIntrospector intr = ctxt.getAnnotationIntrospector();
         
         // need to construct suitable visibility checker:
         final DeserializationConfig config = ctxt.getConfig();
-        VisibilityChecker<?> vchecker = config.getDefaultVisibilityChecker();
-        vchecker = intr.findAutoDetectVisibility(beanDesc.getClassInfo(), vchecker);
+        VisibilityChecker<?> vchecker = config.getDefaultVisibilityChecker(beanDesc.getBeanClass(),
+                beanDesc.getClassInfo());
 
         /* 24-Sep-2014, tatu: Tricky part first; need to merge resolved property information
          *  (which has creator parameters sprinkled around) with actual creator
          *  declarations (which are needed to access creator annotation, amongst other things).
          *  Easiest to combine that info first, then pass it to remaining processing.
          */
+        /* 15-Mar-2015, tatu: Alas, this won't help with constructors that only have implicit
+         *   names. Those will need to be resolved later on.
+         */
         Map<AnnotatedWithParams,BeanPropertyDefinition[]> creatorDefs = _findCreatorsFromProperties(ctxt,
                 beanDesc);
-        
-        /* Important: first add factory methods; then constructors, so
-         * latter can override former!
-         */
+        // Important: first add factory methods; then constructors, so
+        // latter can override former!
         _addDeserializerFactoryMethods(ctxt, beanDesc, vchecker, intr, creators, creatorDefs);
         // constructors only usable on concrete types:
         if (beanDesc.getType().isConcrete()) {
             _addDeserializerConstructors(ctxt, beanDesc, vchecker, intr, creators, creatorDefs);
         }
-        return creators.constructValueInstantiator(config);
+        return creators.constructValueInstantiator(ctxt);
     }
 
     protected Map<AnnotatedWithParams,BeanPropertyDefinition[]> _findCreatorsFromProperties(DeserializationContext ctxt,
@@ -340,15 +355,16 @@ public abstract class BasicDeserializerFactory
                 final int index = param.getIndex();
                 
                 if (defs == null) {
-                    if (result.isEmpty()) {
+                    if (result.isEmpty()) { // since emptyMap is immutable need to create a 'real' one
                         result = new LinkedHashMap<AnnotatedWithParams,BeanPropertyDefinition[]>();
                     }
                     defs = new BeanPropertyDefinition[owner.getParameterCount()];
                     result.put(owner, defs);
                 } else {
                     if (defs[index] != null) {
-                        throw new IllegalStateException("Conflict: parameter #"+index+" of "+owner
-                                +" bound to more than one property; "+defs[index]+" vs "+propDef);
+                        ctxt.reportBadTypeDefinition(beanDesc,
+"Conflict: parameter #%d of %s bound to more than one property; %s vs %s",
+index, owner, defs[index], propDef);
                     }
                 }
                 defs[index] = propDef;
@@ -394,55 +410,95 @@ public abstract class BasicDeserializerFactory
                 config.canOverrideAccessModifiers());
     }
 
-    @Deprecated // since 2.5.0, removed from 2.6.0
-    protected void _addDeserializerConstructors(DeserializationContext ctxt, BeanDescription beanDesc, VisibilityChecker<?> vchecker,
-            AnnotationIntrospector intr, CreatorCollector creators)
-        throws JsonMappingException
-    {
-        _addDeserializerConstructors(ctxt, beanDesc, vchecker, intr, creators,
-                Collections.<AnnotatedWithParams,BeanPropertyDefinition[]>emptyMap());
-    }
-    
-    protected void _addDeserializerConstructors
-        (DeserializationContext ctxt, BeanDescription beanDesc, VisibilityChecker<?> vchecker,
+    /*
+    /**********************************************************
+    /* Creator introspection
+    /**********************************************************
+     */
+
+    protected void _addDeserializerConstructors(DeserializationContext ctxt,
+            BeanDescription beanDesc, VisibilityChecker<?> vchecker,
          AnnotationIntrospector intr, CreatorCollector creators,
          Map<AnnotatedWithParams,BeanPropertyDefinition[]> creatorParams)
-        throws JsonMappingException
+                 throws JsonMappingException
     {
+        // 25-Jan-2017, tatu: As per [databind#1501], [databind#1502], [databind#1503], best
+        //     for now to skip attempts at using anything but no-args constructor (see
+        //     `InnerClassProperty` construction for that)
+        final boolean isNonStaticInnerClass = beanDesc.isNonStaticInnerClass();
+        if (isNonStaticInnerClass) {
+            // TODO: look for `@JsonCreator` annotated ones, throw explicit exception?
+            return;
+        }
+
         // First things first: the "default constructor" (zero-arg
         // constructor; whether implicit or explicit) is NOT included
         // in list of constructors, so needs to be handled separately.
         AnnotatedConstructor defaultCtor = beanDesc.findDefaultConstructor();
         if (defaultCtor != null) {
-            if (!creators.hasDefaultCreator() || intr.hasCreatorAnnotation(defaultCtor)) {
+            if (!creators.hasDefaultCreator() || _hasCreatorAnnotation(ctxt, defaultCtor)) {
                 creators.setDefaultCreator(defaultCtor);
             }
         }
+        // 21-Sep-2017, tatu: First let's handle explicitly annotated ones
+        List<CreatorCandidate> nonAnnotated = new LinkedList<>();
+        int explCount = 0;
         for (AnnotatedConstructor ctor : beanDesc.getConstructors()) {
-            final boolean isCreator = intr.hasCreatorAnnotation(ctor);
-            BeanPropertyDefinition[] propDefs = creatorParams.get(ctor);
-            final int argCount = ctor.getParameterCount();
+            JsonCreator.Mode creatorMode = intr.findCreatorAnnotation(ctxt.getConfig(), ctor);
+            if (Mode.DISABLED == creatorMode) {
+                continue;
+            }
+            if (creatorMode == null) {
+                // let's check Visibility here, to avoid further processing for non-visible?
+                if (vchecker.isCreatorVisible(ctor)) {
+                    nonAnnotated.add(CreatorCandidate.construct(intr, ctor, creatorParams.get(ctor)));
+                }
+                continue;
+            }
+            switch (creatorMode) {
+            case DELEGATING:
+                _addExplicitDelegatingCreator(ctxt, beanDesc, creators,
+                        CreatorCandidate.construct(intr, ctor, null));
+                break;
+            case PROPERTIES:
+                _addExplicitPropertyCreator(ctxt, beanDesc, creators,
+                        CreatorCandidate.construct(intr, ctor, creatorParams.get(ctor)));
+                break;
+            default:
+                _addExplicitAnyCreator(ctxt, beanDesc, creators,
+                        CreatorCandidate.construct(intr, ctor, creatorParams.get(ctor)));
+                break;
+            }
+            ++explCount;
+        }
+        // And only if and when those handled, consider potentially visible ones
+        if (explCount > 0) { // TODO: split method into two since we could have expl factories
+            return;
+        }
+        List<AnnotatedWithParams> implicitCtors = null;
+        for (CreatorCandidate candidate : nonAnnotated) {
+            final int argCount = candidate.paramCount();
+            final AnnotatedWithParams ctor = candidate.creator();
 
             // some single-arg factory methods (String, number) are auto-detected
             if (argCount == 1) {
-                BeanPropertyDefinition argDef = (propDefs == null) ? null : propDefs[0];
-                boolean useProps = _checkIfCreatorPropertyBased(intr, ctor, argDef);
+                BeanPropertyDefinition propDef = candidate.propertyDef(0);
+                boolean useProps = _checkIfCreatorPropertyBased(intr, ctor, propDef);
 
                 if (useProps) {
-                    CreatorProperty[] properties = new CreatorProperty[1];
-                    PropertyName name = (argDef == null) ? null : argDef.getFullName();
-                    AnnotatedParameter arg = ctor.getParameter(0);
-                    properties[0] = constructCreatorProperty(ctxt, beanDesc, name, 0, arg,
-                            intr.findInjectableValueId(arg));
-                    creators.addPropertyCreator(ctor, isCreator, properties);
+                    SettableBeanProperty[] properties = new SettableBeanProperty[1];
+                    PropertyName name = candidate.paramName(0);
+                    properties[0] = constructCreatorProperty(ctxt, beanDesc, name, 0,
+                            candidate.parameter(0), candidate.injection(0));
+                    creators.addPropertyCreator(ctor, false, properties);
                 } else {
-                    /*boolean added = */ _handleSingleArgumentConstructor(ctxt, beanDesc, vchecker, intr, creators,
-                            ctor, isCreator,
+                    /*boolean added = */ _handleSingleArgumentCreator(creators,
+                            ctor, false,
                             vchecker.isCreatorVisible(ctor));
                     // one more thing: sever link to creator property, to avoid possible later
                     // problems with "unresolved" constructor property
-                    if (argDef != null) {
-                        ((POJOPropertyBuilder) argDef).removeConstructors();
+                    if (propDef != null) {
+                        ((POJOPropertyBuilder) propDef).removeConstructors();
                     }
                 }
                 // regardless, fully handled
@@ -450,16 +506,21 @@ public abstract class BasicDeserializerFactory
             }
 
             // 2 or more args; all params must have names or be injectable
-            AnnotatedParameter nonAnnotatedParam = null;            
-            CreatorProperty[] properties = new CreatorProperty[argCount];
+            // 14-Mar-2015, tatu (2.6): Or, as per [#725], implicit names will also
+            //   do, with some constraints. But that will require bit post processing...
+
+            int nonAnnotatedParamIndex = -1;
+            SettableBeanProperty[] properties = new SettableBeanProperty[argCount];
             int explicitNameCount = 0;
-            int implicitNameCount = 0;
-            int injectCount = 0;            
+            int implicitWithCreatorCount = 0;
+            int injectCount = 0;
+
             for (int i = 0; i < argCount; ++i) {
                 final AnnotatedParameter param = ctor.getParameter(i);
-                BeanPropertyDefinition propDef = (propDefs == null) ? null : propDefs[i];
-                Object injectId = intr.findInjectableValueId(param);
+                BeanPropertyDefinition propDef = candidate.propertyDef(i);
+                JacksonInject.Value injectId = intr.findInjectableValue(param);
                 final PropertyName name = (propDef == null) ? null : propDef.getFullName();
+
                 if (propDef != null && propDef.isExplicitlyNamed()) {
                     ++explicitNameCount;
                     properties[i] = constructCreatorProperty(ctxt, beanDesc, name, i, param, injectId);
@@ -472,60 +533,230 @@ public abstract class BasicDeserializerFactory
                 }
                 NameTransformer unwrapper = intr.findUnwrappingNameTransformer(param);
                 if (unwrapper != null) {
+                    _reportUnwrappedCreatorProperty(ctxt, beanDesc, param);
+                    /*
                     properties[i] = constructCreatorProperty(ctxt, beanDesc, UNWRAPPED_CREATOR_PARAM_NAME, i, param, null);
                     ++explicitNameCount;
+                    */
                     continue;
                 }
                 // One more thing: implicit names are ok iff ctor has creator annotation
-                if (isCreator) {
-                    if (name != null && !name.isEmpty()) {
-                        ++implicitNameCount;
-                        properties[i] = constructCreatorProperty(ctxt, beanDesc, name, i, param, injectId);
-                        continue;
-                    }
+                /*
+                if (isCreator && (name != null && !name.isEmpty())) {
+                    ++implicitWithCreatorCount;
+                    properties[i] = constructCreatorProperty(ctxt, beanDesc, name, i, param, injectId);
+                    continue;
                 }
-                if (nonAnnotatedParam == null) {
-                    nonAnnotatedParam = param;
+                */
+                if (nonAnnotatedParamIndex < 0) {
+                    nonAnnotatedParamIndex = i;
                 }
             }
 
-            final int namedCount = explicitNameCount + implicitNameCount;
+            final int namedCount = explicitNameCount + implicitWithCreatorCount;
             // Ok: if named or injectable, we have more work to do
-            if (isCreator || explicitNameCount > 0 || injectCount > 0) {
+            if ((explicitNameCount > 0) || (injectCount > 0)) {
                 // simple case; everything covered:
                 if ((namedCount + injectCount) == argCount) {
-                    creators.addPropertyCreator(ctor, isCreator, properties);
-                } else if ((explicitNameCount == 0) && ((injectCount + 1) == argCount)) {
-                    // [712] secondary: all but one injectable, one un-annotated (un-named)
-                    creators.addDelegatingCreator(ctor, isCreator, properties);
-                } else { // otherwise, epic fail
-                    // 28-Dec-2014, tatu: Let's consider non-static inner class as a special case...
-                    int ix = nonAnnotatedParam.getIndex();
-                    if ((ix == 0) && ClassUtil.isNonStaticInnerClass(ctor.getDeclaringClass())) {
+                    creators.addPropertyCreator(ctor, false, properties);
+                    continue;
+                }
+                if ((explicitNameCount == 0) && ((injectCount + 1) == argCount)) {
+                    // Secondary: all but one injectable, one un-annotated (un-named)
+                    creators.addDelegatingCreator(ctor, false, properties, 0);
+                    continue;
+                }
+                // otherwise, epic fail?
+                // 16-Mar-2015, tatu: due to [#725], need to be more permissive. For now let's
+                //    only report problem if there's no implicit name
+                PropertyName impl = candidate.findImplicitParamName(nonAnnotatedParamIndex);
+                if (impl == null || impl.isEmpty()) {
+                    // Let's consider non-static inner class as a special case...
+                    // 25-Jan-2017, tatu: Non-static inner classes skipped altogether, now
+                    /*
+                    if ((nonAnnotatedParamIndex == 0) && isNonStaticInnerClass) {
                         throw new IllegalArgumentException("Non-static inner classes like "
-                                +ctor.getDeclaringClass().getName()+" can not use @JsonCreator for constructors");
+                                +ctor.getDeclaringClass().getName()+" cannot use @JsonCreator for constructors");
                     }
-                    throw new IllegalArgumentException("Argument #"+ix
-                            +" of constructor "+ctor+" has no property name annotation; must have name when multiple-parameter constructor annotated as Creator");
+                    */
+                    ctxt.reportBadTypeDefinition(beanDesc,
+"Argument #%d of constructor %s has no property name annotation; must have name when multiple-parameter constructor annotated as Creator",
+nonAnnotatedParamIndex, ctor);
                 }
             }
+            // [#725]: as a fallback, all-implicit names may work as well
+            if (!creators.hasDefaultCreator()) {
+                if (implicitCtors == null) {
+                    implicitCtors = new LinkedList<>();
+                }
+                implicitCtors.add(ctor);
+            }
+        }
+        // last option, as per [#725]: consider implicit-names-only, visible constructor,
+        // if just one found
+        if ((implicitCtors != null) && !creators.hasDelegatingCreator()
+                && !creators.hasPropertyBasedCreator()) {
+            _checkImplicitlyNamedConstructors(ctxt, beanDesc, vchecker, intr,
+                    creators, implicitCtors);
         }
     }
 
-    protected boolean _checkIfCreatorPropertyBased(AnnotationIntrospector intr,
+    /**
+     * Helper method called when there is the explicit "is-creator" with mode of "delegating"
+     *
+     * @since 2.9.2
+     */
+    protected void _addExplicitDelegatingCreator(DeserializationContext ctxt,
+            BeanDescription beanDesc, CreatorCollector creators,
+            CreatorCandidate candidate)
+        throws JsonMappingException
+    {
+        // Somewhat simple: find injectable values, if any, ensure there is one
+        // and just one delegated argument; report violations if any
+
+        int ix = -1;
+        final int argCount = candidate.paramCount();
+        SettableBeanProperty[] properties = new SettableBeanProperty[argCount];
+        for (int i = 0; i < argCount; ++i) {
+            AnnotatedParameter param = candidate.parameter(i);
+            JacksonInject.Value injectId = candidate.injection(i);
+            if (injectId != null) {
+                properties[i] = constructCreatorProperty(ctxt, beanDesc, null, i, param, injectId);
+                continue;
+            }
+            if (ix < 0) {
+                ix = i;
+                continue;
+            }
+            // Illegal to have more than one value to delegate to
+            ctxt.reportBadTypeDefinition(beanDesc,
+                    "More than one argument (#%d and #%d) left as delegating for Creator %s: only one allowed",
+                    ix, i, candidate);
+        }
+        // Also, let's require that one Delegating argument does eixt
+        if (ix < 0) {
+            ctxt.reportBadTypeDefinition(beanDesc,
+                    "No argument left as delegating for Creator %s: exactly one required", candidate);
+        }
+        // 17-Jan-2018, tatu: as per [databind#1853] need to ensure we will distinguish
+        //   "well-known" single-arg variants (String, int/long, boolean) from "generic" delegating...
+        if (argCount == 1) {
+            _handleSingleArgumentCreator(creators, candidate.creator(), true, true);
+            // one more thing: sever link to creator property, to avoid possible later
+            // problems with "unresolved" constructor property
+            BeanPropertyDefinition paramDef = candidate.propertyDef(0);
+            if (paramDef != null) {
+                ((POJOPropertyBuilder) paramDef).removeConstructors();
+            }
+            return;
+        }
+        creators.addDelegatingCreator(candidate.creator(), true, properties, ix);
+    }
+
+    /**
+     * Helper method called when there is the explicit "is-creator" with mode of "properties-based"
+     *
+     * @since 2.9.2
+     */
+    protected void _addExplicitPropertyCreator(DeserializationContext ctxt,
+            BeanDescription beanDesc, CreatorCollector creators,
+            CreatorCandidate candidate)
+        throws JsonMappingException
+    {
+        final int paramCount = candidate.paramCount();
+        SettableBeanProperty[] properties = new SettableBeanProperty[paramCount];
+
+        for (int i = 0; i < paramCount; ++i) {
+            JacksonInject.Value injectId = candidate.injection(i);
+            AnnotatedParameter param = candidate.parameter(i);
+            PropertyName name = candidate.paramName(i);
+            if (name == null) {
+                // 21-Sep-2017, tatu: Looks like we want to block accidental use of Unwrapped,
+                //   as that will not work with Creators well at all
+                NameTransformer unwrapper = ctxt.getAnnotationIntrospector().findUnwrappingNameTransformer(param);
+                if (unwrapper != null) {
+                    _reportUnwrappedCreatorProperty(ctxt, beanDesc, param);
+                    /*
+                    properties[i] = constructCreatorProperty(ctxt, beanDesc, UNWRAPPED_CREATOR_PARAM_NAME, i, param, null);
+                    ++explicitNameCount;
+                    */
+                }
+                name = candidate.findImplicitParamName(i);
+                // Must be injectable or have name; without either won't work
+                if ((name == null) && (injectId == null)) {
+                    ctxt.reportBadTypeDefinition(beanDesc,
+"Argument #%d has no property name, is not Injectable: can not use as Creator %s", i, candidate);
+                }
+            }
+            properties[i] = constructCreatorProperty(ctxt, beanDesc, name, i, param, injectId);
+        }
+        creators.addPropertyCreator(candidate.creator(), true, properties);
+    }
+
+    /**
+     * Helper method called when there is the explicit "is-creator", but no mode declaration.
+     *
+     * @since 2.9.2
+     */
+    protected void _addExplicitAnyCreator(DeserializationContext ctxt,
+            BeanDescription beanDesc, CreatorCollector creators,
+            CreatorCandidate candidate)
+        throws JsonMappingException
+    {
+        // Looks like there's bit of magic regarding 1-parameter creators; others simpler:
+        if (1 != candidate.paramCount()) {
+            // Ok: for delegates, we want one and exactly one parameter without
+            // injection AND without name
+            int oneNotInjected = candidate.findOnlyParamWithoutInjection();
+            if (oneNotInjected >= 0) {
+                // getting close; but most not have name
+                if (candidate.paramName(oneNotInjected) == null) {
+                    _addExplicitDelegatingCreator(ctxt, beanDesc, creators, candidate);
+                    return;
+                }
+            }
+            _addExplicitPropertyCreator(ctxt, beanDesc, creators, candidate);
+            return;
+        }
+        AnnotatedParameter param = candidate.parameter(0);
+        JacksonInject.Value injectId = candidate.injection(0);
+        PropertyName paramName = candidate.explicitParamName(0);
+        BeanPropertyDefinition paramDef = candidate.propertyDef(0);
+
+        // If there's injection or explicit name, should be properties-based
+        boolean useProps = (paramName != null) || (injectId != null);
+        if (!useProps && (paramDef != null)) {
+            // One more thing: if implicit name matches property with a getter
+            // or field, we'll consider it property-based as well
+
+            // 25-May-2018, tatu: as per [databind#2051], looks like we have to get
+            //    not implicit name, but name with possible strategy-based-rename
+//            paramName = candidate.findImplicitParamName(0);
+            paramName = candidate.paramName(0);
+            useProps = (paramName != null) && paramDef.couldSerialize();
+        }
+        if (useProps) {
+            SettableBeanProperty[] properties = new SettableBeanProperty[] {
+                    constructCreatorProperty(ctxt, beanDesc, paramName, 0, param, injectId)
+            };
+            creators.addPropertyCreator(candidate.creator(), true, properties);
+            return;
+        }
+        _handleSingleArgumentCreator(creators, candidate.creator(), true, true);
+
+        // one more thing: sever link to creator property, to avoid possible later
+        // problems with "unresolved" constructor property
+        if (paramDef != null) {
+            ((POJOPropertyBuilder) paramDef).removeConstructors();
+        }
+    }
+
+    private boolean _checkIfCreatorPropertyBased(AnnotationIntrospector intr,
             AnnotatedWithParams creator, BeanPropertyDefinition propDef)
     {
-        JsonCreator.Mode mode = intr.findCreatorBinding(creator);
-
-        if (mode == JsonCreator.Mode.PROPERTIES) {
-            return true;
-        }
-        if (mode == JsonCreator.Mode.DELEGATING) {
-            return false;
-        }
         // If explicit name, or inject id, property-based
         if (((propDef != null) && propDef.isExplicitlyNamed())
-                || (intr.findInjectableValueId(creator.getParameter(0)) != null)) {
+                || (intr.findInjectableValue(creator.getParameter(0)) != null)) {
             return true;
         }
         if (propDef != null) {
@@ -541,16 +772,215 @@ public abstract class BasicDeserializerFactory
         // in absence of everything else, default to delegating
         return false;
     }
-    
-    protected boolean _handleSingleArgumentConstructor(DeserializationContext ctxt,
+
+    private void _checkImplicitlyNamedConstructors(DeserializationContext ctxt,
             BeanDescription beanDesc, VisibilityChecker<?> vchecker,
             AnnotationIntrospector intr, CreatorCollector creators,
-            AnnotatedConstructor ctor, boolean isCreator, boolean isVisible)
+            List<AnnotatedWithParams> implicitCtors) throws JsonMappingException
+    {
+        AnnotatedWithParams found = null;
+        SettableBeanProperty[] foundProps = null;
+
+        // Further checks: (a) must have names for all parameters, (b) only one visible
+        // Also, since earlier matching of properties and creators relied on existence of
+        // `@JsonCreator` (or equivalent) annotation, we need to do bit more re-inspection...
+
+        main_loop:
+        for (AnnotatedWithParams ctor : implicitCtors) {
+            if (!vchecker.isCreatorVisible(ctor)) {
+                continue;
+            }
+            // as per earlier notes, only end up here if no properties associated with creator
+            final int argCount = ctor.getParameterCount();
+            SettableBeanProperty[] properties = new SettableBeanProperty[argCount];
+            for (int i = 0; i < argCount; ++i) {
+                final AnnotatedParameter param = ctor.getParameter(i);
+                final PropertyName name = _findParamName(param, intr);
+
+                // must have name (implicit fine)
+                if (name == null || name.isEmpty()) {
+                    continue main_loop;
+                }
+                properties[i] = constructCreatorProperty(ctxt, beanDesc, name, param.getIndex(),
+                        param, /*injectId*/ null);
+            }
+            if (found != null) { // only one allowed; but multiple not an error
+                found = null;
+                break;
+            }
+            found = ctor;
+            foundProps = properties;
+        }
+        // found one and only one visible? Ship it!
+        if (found != null) {
+            creators.addPropertyCreator(found, /*isCreator*/ false, foundProps);
+            BasicBeanDescription bbd = (BasicBeanDescription) beanDesc;
+            // Also: add properties, to keep error messages complete wrt known properties...
+            for (SettableBeanProperty prop : foundProps) {
+                PropertyName pn = prop.getFullName();
+                if (!bbd.hasProperty(pn)) {
+                    BeanPropertyDefinition newDef = SimpleBeanPropertyDefinition.construct(
+                            ctxt.getConfig(), prop.getMember(), pn);
+                    bbd.addProperty(newDef);
+                }
+            }
+        }
+    }
+
+    protected void _addDeserializerFactoryMethods
+        (DeserializationContext ctxt, BeanDescription beanDesc, VisibilityChecker<?> vchecker,
+         AnnotationIntrospector intr, CreatorCollector creators,
+         Map<AnnotatedWithParams,BeanPropertyDefinition[]> creatorParams)
         throws JsonMappingException
+    {
+        List<CreatorCandidate> nonAnnotated = new LinkedList<>();
+        int explCount = 0;
+
+        // 21-Sep-2017, tatu: First let's handle explicitly annotated ones
+        for (AnnotatedMethod factory : beanDesc.getFactoryMethods()) {
+            JsonCreator.Mode creatorMode = intr.findCreatorAnnotation(ctxt.getConfig(), factory);
+            final int argCount = factory.getParameterCount();
+            if (creatorMode == null) {
+                // Only potentially accept 1-argument factory methods
+                if ((argCount == 1) && vchecker.isCreatorVisible(factory)) {
+                    nonAnnotated.add(CreatorCandidate.construct(intr, factory, null));
+                }
+                continue;
+            }
+            if (creatorMode == Mode.DISABLED) {
+                continue;
+            }
+            
+            // zero-arg method factory methods fine, as long as explicit
+            if (argCount == 0) {
+                creators.setDefaultCreator(factory);
+                continue;
+            }
+
+            switch (creatorMode) {
+            case DELEGATING:
+                _addExplicitDelegatingCreator(ctxt, beanDesc, creators,
+                        CreatorCandidate.construct(intr, factory, null));
+                break;
+            case PROPERTIES:
+                _addExplicitPropertyCreator(ctxt, beanDesc, creators,
+                        CreatorCandidate.construct(intr, factory, creatorParams.get(factory)));
+                break;
+            case DEFAULT:
+            default:
+                _addExplicitAnyCreator(ctxt, beanDesc, creators,
+                        CreatorCandidate.construct(intr, factory, creatorParams.get(factory)));
+                break;
+            }
+            ++explCount;
+        }
+        // And only if and when those handled, consider potentially visible ones
+        if (explCount > 0) { // TODO: split method into two since we could have expl factories
+            return;
+        }
+        // And then implicitly found
+        for (CreatorCandidate candidate : nonAnnotated) {
+            final int argCount = candidate.paramCount();
+            AnnotatedWithParams factory = candidate.creator();
+            final BeanPropertyDefinition[] propDefs = creatorParams.get(factory);
+            // some single-arg factory methods (String, number) are auto-detected
+            if (argCount != 1) {
+                continue; // 2 and more args? Must be explicit, handled earlier
+            }
+            BeanPropertyDefinition argDef = candidate.propertyDef(0);
+            boolean useProps = _checkIfCreatorPropertyBased(intr, factory, argDef);
+            if (!useProps) { // not property based but delegating
+                /*boolean added=*/ _handleSingleArgumentCreator(creators,
+                        factory, false, vchecker.isCreatorVisible(factory));
+                // 23-Sep-2016, tatu: [databind#1383]: Need to also sever link to avoid possible
+                //    later problems with "unresolved" constructor property
+                if (argDef != null) {
+                    ((POJOPropertyBuilder) argDef).removeConstructors();
+                }
+                continue;
+            }
+            AnnotatedParameter nonAnnotatedParam = null;            
+            SettableBeanProperty[] properties = new SettableBeanProperty[argCount];
+            int implicitNameCount = 0;
+            int explicitNameCount = 0;
+            int injectCount = 0;
+            
+            for (int i = 0; i < argCount; ++i) {
+                final AnnotatedParameter param = factory.getParameter(i);
+                BeanPropertyDefinition propDef = (propDefs == null) ? null : propDefs[i];
+                JacksonInject.Value injectable = intr.findInjectableValue(param);
+                final PropertyName name = (propDef == null) ? null : propDef.getFullName();
+
+                if (propDef != null && propDef.isExplicitlyNamed()) {
+                    ++explicitNameCount;
+                    properties[i] = constructCreatorProperty(ctxt, beanDesc, name, i, param, injectable);
+                    continue;
+                }
+                if (injectable != null) {
+                    ++injectCount;
+                    properties[i] = constructCreatorProperty(ctxt, beanDesc, name, i, param, injectable);
+                    continue;
+                }
+                NameTransformer unwrapper = intr.findUnwrappingNameTransformer(param);
+                if (unwrapper != null) {
+                    _reportUnwrappedCreatorProperty(ctxt, beanDesc, param);
+                    /*
+                    properties[i] = constructCreatorProperty(ctxt, beanDesc, UNWRAPPED_CREATOR_PARAM_NAME, i, param, null);
+                    ++implicitNameCount;
+                    */
+                    continue;
+                }
+                // One more thing: implicit names are ok iff ctor has creator annotation
+                /*
+                if (isCreator) {
+                    if (name != null && !name.isEmpty()) {
+                        ++implicitNameCount;
+                        properties[i] = constructCreatorProperty(ctxt, beanDesc, name, i, param, injectable);
+                        continue;
+                    }
+                }
+                */
+                /* 25-Sep-2014, tatu: Actually, we may end up "losing" naming due to higher-priority constructor
+                 *  (see TestCreators#testConstructorCreator() test). And just to avoid running into that problem,
+                 *  let's add one more work around
+                 */
+                /*
+                PropertyName name2 = _findExplicitParamName(param, intr);
+                if (name2 != null && !name2.isEmpty()) {
+                    // Hmmh. Ok, fine. So what are we to do with it... ?
+                    // For now... skip. May need to revisit this, should this become problematic
+                    continue main_loop;
+                }
+                */
+                if (nonAnnotatedParam == null) {
+                    nonAnnotatedParam = param;
+                }
+            }
+            final int namedCount = explicitNameCount + implicitNameCount;
+            
+            // Ok: if named or injectable, we have more work to do
+            if (explicitNameCount > 0 || injectCount > 0) {
+                // simple case; everything covered:
+                if ((namedCount + injectCount) == argCount) {
+                    creators.addPropertyCreator(factory, false, properties);
+                } else if ((explicitNameCount == 0) && ((injectCount + 1) == argCount)) {
+                    // secondary: all but one injectable, one un-annotated (un-named)
+                    creators.addDelegatingCreator(factory, false, properties, 0);
+                } else { // otherwise, epic fail
+                    ctxt.reportBadTypeDefinition(beanDesc,
+"Argument #%d of factory method %s has no property name annotation; must have name when multiple-parameter constructor annotated as Creator",
+                    nonAnnotatedParam.getIndex(), factory);
+                }
+            }
+        }
+    }
+
+    protected boolean _handleSingleArgumentCreator(CreatorCollector creators,
+            AnnotatedWithParams ctor, boolean isCreator, boolean isVisible)
     {
         // otherwise either 'simple' number, String, or general delegate:
         Class<?> type = ctor.getRawParameterType(0);
-        if (type == String.class || type == CharSequence.class) {
+        if (type == String.class || type == CLASS_CHAR_SEQUENCE) {
             if (isCreator || isVisible) {
                 creators.addStringCreator(ctor, isCreator);
             }
@@ -582,171 +1012,21 @@ public abstract class BasicDeserializerFactory
         }
         // Delegating Creator ok iff it has @JsonCreator (etc)
         if (isCreator) {
-            creators.addDelegatingCreator(ctor, isCreator, null);
+            creators.addDelegatingCreator(ctor, isCreator, null, 0);
             return true;
         }
         return false;
     }
 
-    @Deprecated // since 2.5, remove from 2.6
-    protected void _addDeserializerFactoryMethods(DeserializationContext ctxt, BeanDescription beanDesc, VisibilityChecker<?> vchecker,
-            AnnotationIntrospector intr, CreatorCollector creators)
+    // 01-Dec-2016, tatu: As per [databind#265] we cannot yet support passing
+    //   of unwrapped values through creator properties, so fail fast
+    protected void _reportUnwrappedCreatorProperty(DeserializationContext ctxt,
+            BeanDescription beanDesc, AnnotatedParameter param)
         throws JsonMappingException
     {
-        _addDeserializerFactoryMethods(ctxt, beanDesc, vchecker, intr, creators,
-                Collections.<AnnotatedWithParams,BeanPropertyDefinition[]>emptyMap());
-    }
-
-    protected void _addDeserializerFactoryMethods
-        (DeserializationContext ctxt, BeanDescription beanDesc, VisibilityChecker<?> vchecker,
-         AnnotationIntrospector intr, CreatorCollector creators,
-         Map<AnnotatedWithParams,BeanPropertyDefinition[]> creatorParams)
-        throws JsonMappingException
-    {
-        final DeserializationConfig config = ctxt.getConfig();
-        for (AnnotatedMethod factory : beanDesc.getFactoryMethods()) {
-            final boolean isCreator = intr.hasCreatorAnnotation(factory);
-            final int argCount = factory.getParameterCount();
-            // zero-arg methods must be annotated; if so, are "default creators" [JACKSON-850]
-            if (argCount == 0) {
-                if (isCreator) {
-                    creators.setDefaultCreator(factory);
-                }
-                continue;
-            }
-
-            final BeanPropertyDefinition[] propDefs = creatorParams.get(factory);
-            // some single-arg factory methods (String, number) are auto-detected
-            if (argCount == 1) {
-                BeanPropertyDefinition argDef = (propDefs == null) ? null : propDefs[0];
-                boolean useProps = _checkIfCreatorPropertyBased(intr, factory, argDef);
-                if (!useProps) { // not property based but delegating
-                    /*boolean added=*/ _handleSingleArgumentFactory(config, beanDesc, vchecker, intr, creators,
-                            factory, isCreator);
-                    // otherwise just ignored
-                    continue;
-                }
-                // fall through if there's name
-            } else {
-                // more than 2 args, must have @JsonCreator
-                if (!isCreator) {
-                    continue;
-                }
-            }
-            // 1 or more args; all params must have name annotations
-            AnnotatedParameter nonAnnotatedParam = null;            
-            CreatorProperty[] properties = new CreatorProperty[argCount];
-            int implicitNameCount = 0;
-            int explicitNameCount = 0;
-            int injectCount = 0;
-            
-            for (int i = 0; i < argCount; ++i) {
-                final AnnotatedParameter param = factory.getParameter(i);
-                BeanPropertyDefinition propDef = (propDefs == null) ? null : propDefs[i];
-                Object injectId = intr.findInjectableValueId(param);
-                final PropertyName name = (propDef == null) ? null : propDef.getFullName();
-
-                if (propDef != null && propDef.isExplicitlyNamed()) {
-                    ++explicitNameCount;
-                    properties[i] = constructCreatorProperty(ctxt, beanDesc, name, i, param, injectId);
-                    continue;
-                }
-                if (injectId != null) {
-                    ++injectCount;
-                    properties[i] = constructCreatorProperty(ctxt, beanDesc, name, i, param, injectId);
-                    continue;
-                }
-                NameTransformer unwrapper = intr.findUnwrappingNameTransformer(param);
-                if (unwrapper != null) {
-                    properties[i] = constructCreatorProperty(ctxt, beanDesc, UNWRAPPED_CREATOR_PARAM_NAME, i, param, null);
-                    ++implicitNameCount;
-                    continue;
-                }
-                // One more thing: implicit names are ok iff ctor has creator annotation
-                if (isCreator) {
-                    if (name != null && !name.isEmpty()) {
-                        ++implicitNameCount;
-                        properties[i] = constructCreatorProperty(ctxt, beanDesc, name, i, param, injectId);
-                        continue;
-                    }
-                }
-                /* 25-Sep-2014, tatu: Actually, we may end up "losing" naming due to higher-priority constructor
-                 *  (see TestCreators#testConstructorCreator() test). And just to avoid running into that problem,
-                 *  let's add one more work around
-                 */
-                /*
-                PropertyName name2 = _findExplicitParamName(param, intr);
-                if (name2 != null && !name2.isEmpty()) {
-                    // Hmmh. Ok, fine. So what are we to do with it... ?
-                    // For now... skip. May need to revisit this, should this become problematic
-                    continue main_loop;
-                }
-                */
-                if (nonAnnotatedParam == null) {
-                    nonAnnotatedParam = param;
-                }
-            }
-            final int namedCount = explicitNameCount + implicitNameCount;
-            
-            // Ok: if named or injectable, we have more work to do
-            if (isCreator || explicitNameCount > 0 || injectCount > 0) {
-                // simple case; everything covered:
-                if ((namedCount + injectCount) == argCount) {
-                    creators.addPropertyCreator(factory, isCreator, properties);
-                } else if ((explicitNameCount == 0) && ((injectCount + 1) == argCount)) {
-                    // [712] secondary: all but one injectable, one un-annotated (un-named)
-                    creators.addDelegatingCreator(factory, isCreator, properties);
-                } else { // otherwise, epic fail
-                    throw new IllegalArgumentException("Argument #"+nonAnnotatedParam.getIndex()
-                            +" of factory method "+factory+" has no property name annotation; must have name when multiple-parameter constructor annotated as Creator");
-                }
-            }
-        }
-    }
-
-    protected boolean _handleSingleArgumentFactory(DeserializationConfig config,
-            BeanDescription beanDesc, VisibilityChecker<?> vchecker,
-            AnnotationIntrospector intr, CreatorCollector creators,
-            AnnotatedMethod factory, boolean isCreator)
-        throws JsonMappingException
-    {
-        Class<?> type = factory.getRawParameterType(0);
-        
-        if (type == String.class || type == CharSequence.class) {
-            if (isCreator || vchecker.isCreatorVisible(factory)) {
-                creators.addStringCreator(factory, isCreator);
-            }
-            return true;
-        }
-        if (type == int.class || type == Integer.class) {
-            if (isCreator || vchecker.isCreatorVisible(factory)) {
-                creators.addIntCreator(factory, isCreator);
-            }
-            return true;
-        }
-        if (type == long.class || type == Long.class) {
-            if (isCreator || vchecker.isCreatorVisible(factory)) {
-                creators.addLongCreator(factory, isCreator);
-            }
-            return true;
-        }
-        if (type == double.class || type == Double.class) {
-            if (isCreator || vchecker.isCreatorVisible(factory)) {
-                creators.addDoubleCreator(factory, isCreator);
-            }
-            return true;
-        }
-        if (type == boolean.class || type == Boolean.class) {
-            if (isCreator || vchecker.isCreatorVisible(factory)) {
-                creators.addBooleanCreator(factory, isCreator);
-            }
-            return true;
-        }
-        if (isCreator) {
-            creators.addDelegatingCreator(factory, isCreator, null);
-            return true;
-        }
-        return false;
+        ctxt.reportBadDefinition(beanDesc.getType(), String.format(
+                "Cannot define Creator parameter %d as `@JsonUnwrapped`: combination not yet supported",
+                param.getIndex()));
     }
 
     /**
@@ -754,10 +1034,10 @@ public abstract class BasicDeserializerFactory
      * a logical property passed via Creator (constructor or static
      * factory method)
      */
-    protected CreatorProperty constructCreatorProperty(DeserializationContext ctxt,
+    protected SettableBeanProperty constructCreatorProperty(DeserializationContext ctxt,
             BeanDescription beanDesc, PropertyName name, int index,
             AnnotatedParameter param,
-            Object injectableValueId)
+            JacksonInject.Value injectable)
         throws JsonMappingException
     {
         final DeserializationConfig config = ctxt.getConfig();
@@ -768,28 +1048,15 @@ public abstract class BasicDeserializerFactory
                 metadata = PropertyMetadata.STD_REQUIRED_OR_OPTIONAL;
             } else {
                 Boolean b = intr.hasRequiredMarker(param);
-                boolean req = (b != null && b.booleanValue());
                 String desc = intr.findPropertyDescription(param);
                 Integer idx = intr.findPropertyIndex(param);
                 String def = intr.findPropertyDefaultValue(param);
-                metadata = PropertyMetadata.construct(req, desc, idx, def);
+                metadata = PropertyMetadata.construct(b, desc, idx, def);
             }
         }
-            
-        JavaType t0 = config.getTypeFactory().constructType(param.getParameterType(), beanDesc.bindingsForBeanType());
-        BeanProperty.Std property = new BeanProperty.Std(name, t0,
-                intr.findWrapperName(param),
-                beanDesc.getClassAnnotations(), param, metadata);
-        JavaType type = resolveType(ctxt, beanDesc, t0, param);
-        if (type != t0) {
-            property = property.withType(type);
-        }
-        // Is there an annotation that specifies exact deserializer?
-        JsonDeserializer<?> deser = findDeserializerFromAnnotation(ctxt, param);
-
-        // If yes, we are mostly done:
-        type = modifyTypeByAnnotation(ctxt, param, type);
-
+        JavaType type = resolveMemberAndTypeAnnotations(ctxt, param, param.getType());
+        BeanProperty.Std property = new BeanProperty.Std(name, type,
+                intr.findWrapperName(param), param, metadata);
         // Type deserializer: either comes from property (and already resolved)
         TypeDeserializer typeDeser = (TypeDeserializer) type.getTypeHandler();
         // or if not, based on type being referenced:
@@ -798,61 +1065,42 @@ public abstract class BasicDeserializerFactory
         }
         // Note: contextualization of typeDeser _should_ occur in constructor of CreatorProperty
         // so it is not called directly here
-        CreatorProperty prop = new CreatorProperty(name, type, property.getWrapperName(),
+
+        Object injectableValueId = (injectable == null) ? null : injectable.getId();
+        
+        SettableBeanProperty prop = new CreatorProperty(name, type, property.getWrapperName(),
                 typeDeser, beanDesc.getClassAnnotations(), param, index, injectableValueId,
                 metadata);
+        JsonDeserializer<?> deser = findDeserializerFromAnnotation(ctxt, param);
+        if (deser == null) {
+            deser = type.getValueHandler();
+        }
         if (deser != null) {
-            // As per [Issue#462] need to ensure we contextualize deserializer before passing it on
+            // As per [databind#462] need to ensure we contextualize deserializer before passing it on
             deser = ctxt.handlePrimaryContextualization(deser, prop, type);
             prop = prop.withValueDeserializer(deser);
         }
         return prop;
     }
-    
-    protected PropertyName _findParamName(AnnotatedParameter param, AnnotationIntrospector intr)
+
+    private PropertyName _findParamName(AnnotatedParameter param, AnnotationIntrospector intr)
     {
         if (param != null && intr != null) {
             PropertyName name = intr.findNameForDeserialization(param);
             if (name != null) {
                 return name;
             }
-            /* 14-Apr-2014, tatu: Need to also consider possible implicit name
-            *   (for JDK8, or via paranamer)
-            */
+            // 14-Apr-2014, tatu: Need to also consider possible implicit name
+            //  (for JDK8, or via paranamer)
+
             String str = intr.findImplicitPropertyName(param);
             if (str != null && !str.isEmpty()) {
-                return new PropertyName(str);
+                return PropertyName.construct(str);
             }
         }
         return null;
     }
 
-    protected PropertyName _findExplicitParamName(AnnotatedParameter param, AnnotationIntrospector intr)
-    {
-        if (param != null && intr != null) {
-            return intr.findNameForDeserialization(param);
-        }
-        return null;
-    }
-
-    protected PropertyName _findImplicitParamName(AnnotatedParameter param, AnnotationIntrospector intr)
-    {
-        String str = intr.findImplicitPropertyName(param);
-        if (str != null && !str.isEmpty()) {
-            return new PropertyName(str);
-        }
-        return null;
-    }
-    
-    protected boolean _hasExplicitParamName(AnnotatedParameter param, AnnotationIntrospector intr)
-    {
-        if (param != null && intr != null) {
-            PropertyName n = intr.findNameForDeserialization(param);
-            return (n != null) && n.hasSimpleName();
-        }
-        return false;
-    }
-    
     /*
     /**********************************************************
     /* JsonDeserializerFactory impl: array deserializers
@@ -883,7 +1131,8 @@ public abstract class BasicDeserializerFactory
                 Class<?> raw = elemType.getRawClass();
                 if (elemType.isPrimitive()) {
                     return PrimitiveArrayDeserializers.forType(raw);
-                } else if (raw == String.class) {
+                }
+                if (raw == String.class) {
                     return StringArrayDeserializer.instance;
                 }
             }
@@ -914,13 +1163,12 @@ public abstract class BasicDeserializerFactory
         JsonDeserializer<Object> contentDeser = contentType.getValueHandler();
         final DeserializationConfig config = ctxt.getConfig();
 
-        // Then optional type info (1.5): if type has been resolved, we may already know type deserializer:
+        // Then optional type info: if type has been resolved, we may already know type deserializer:
         TypeDeserializer contentTypeDeser = contentType.getTypeHandler();
         // but if not, may still be possible to find:
         if (contentTypeDeser == null) {
             contentTypeDeser = findTypeDeserializer(config, contentType);
         }
-
         // 23-Nov-2010, tatu: Custom deserializer?
         JsonDeserializer<?> deser = _findCustomCollectionDeserializer(type,
                 config, beanDesc, contentTypeDeser, contentDeser);
@@ -933,7 +1181,7 @@ public abstract class BasicDeserializerFactory
                 }
             }
         }
-        
+
         /* One twist: if we are being asked to instantiate an interface or
          * abstract Collection, we need to either find something that implements
          * the thing, or give up.
@@ -947,9 +1195,9 @@ public abstract class BasicDeserializerFactory
             if (type.isInterface() || type.isAbstract()) {
                 CollectionType implType = _mapAbstractCollectionType(type, config);
                 if (implType == null) {
-                    // [Issue#292]: Actually, may be fine, but only if polymorphich deser enabled
+                    // [databind#292]: Actually, may be fine, but only if polymorphich deser enabled
                     if (type.getTypeHandler() == null) {
-                        throw new IllegalArgumentException("Can not find a deserializer for non-concrete Collection type "+type);
+                        throw new IllegalArgumentException("Cannot find a deserializer for non-concrete Collection type "+type);
                     }
                     deser = AbstractDeserializer.constructForNonPOJO(beanDesc);
                 } else {
@@ -961,13 +1209,18 @@ public abstract class BasicDeserializerFactory
             if (deser == null) {
                 ValueInstantiator inst = findValueInstantiator(ctxt, beanDesc);
                 if (!inst.canCreateUsingDefault()) {
-                    // [Issue#161]: No default constructor for ArrayBlockingQueue...
-                    if (type.getRawClass() == ArrayBlockingQueue.class) {
-                        return new ArrayBlockingQueueDeserializer(type, contentDeser, contentTypeDeser, inst, null);
+                    // [databind#161]: No default constructor for ArrayBlockingQueue...
+                    if (type.hasRawClass(ArrayBlockingQueue.class)) {
+                        return new ArrayBlockingQueueDeserializer(type, contentDeser, contentTypeDeser, inst);
+                    }
+                    // 10-Jan-2017, tatu: `java.util.Collections` types need help:
+                    deser = JavaUtilCollectionsDeserializers.findForCollection(ctxt, type);
+                    if (deser != null) {
+                        return deser;
                     }
                 }
-                // 13-Dec-2010, tatu: Can use more optimal deserializer if content type is String, so:
-                if (contentType.getRawClass() == String.class) {
+                // Can use more optimal deserializer if content type is String, so:
+                if (contentType.hasRawClass(String.class)) {
                     // no value type deserializer because Strings are one of natural/native types:
                     deser = new StringCollectionDeserializer(type, contentDeser, inst);
                 } else {
@@ -975,7 +1228,7 @@ public abstract class BasicDeserializerFactory
                 }
             }
         }
-        // and then new with 2.2: ability to post-process it too (Issue#120)
+        // allow post-processing it too
         if (_factoryConfig.hasDeserializerModifiers()) {
             for (BeanDeserializerModifier mod : _factoryConfig.deserializerModifiers()) {
                 deser = mod.modifyCollectionDeserializer(config, type, beanDesc, deser);
@@ -1042,16 +1295,16 @@ public abstract class BasicDeserializerFactory
         // First: is there annotation-specified deserializer for values?
         @SuppressWarnings("unchecked")
         JsonDeserializer<Object> contentDeser = (JsonDeserializer<Object>) contentType.getValueHandler();
-        
+
         // Ok: need a key deserializer (null indicates 'default' here)
         KeyDeserializer keyDes = (KeyDeserializer) keyType.getValueHandler();
-        // Then optional type info (1.5); either attached to type, or resolved separately:
+        // Then optional type info; either attached to type, or resolved separately:
         TypeDeserializer contentTypeDeser = contentType.getTypeHandler();
         // but if not, may still be possible to find:
         if (contentTypeDeser == null) {
             contentTypeDeser = findTypeDeserializer(config, contentType);
         }
-        
+
         // 23-Nov-2010, tatu: Custom deserializer?
         JsonDeserializer<?> deser = _findCustomMapDeserializer(type, config, beanDesc,
                 keyDes, contentTypeDeser, contentDeser);
@@ -1060,11 +1313,21 @@ public abstract class BasicDeserializerFactory
             // Value handling is identical for all, but EnumMap requires special handling for keys
             Class<?> mapClass = type.getRawClass();
             if (EnumMap.class.isAssignableFrom(mapClass)) {
+                ValueInstantiator inst;
+
+                // 06-Mar-2017, tatu: Should only need to check ValueInstantiator for
+                //    custom sub-classes, see [databind#1544]
+                if (mapClass == EnumMap.class) {
+                    inst = null;
+                } else {
+                    inst = findValueInstantiator(ctxt, beanDesc);
+                }
                 Class<?> kt = keyType.getRawClass();
                 if (kt == null || !kt.isEnum()) {
-                    throw new IllegalArgumentException("Can not construct EnumMap; generic (key) type not available");
+                    throw new IllegalArgumentException("Cannot construct EnumMap; generic (key) type not available");
                 }
-                deser = new EnumMapDeserializer(type, null, contentDeser, contentTypeDeser);
+                deser = new EnumMapDeserializer(type, inst, null,
+                        contentDeser, contentTypeDeser, null);
             }
 
             // Otherwise, generic handler works ok.
@@ -1088,22 +1351,35 @@ public abstract class BasicDeserializerFactory
                         // But if so, also need to re-check creators...
                         beanDesc = config.introspectForCreation(type);
                     } else {
-                        // [Issue#292]: Actually, may be fine, but only if polymorphich deser enabled
+                        // [databind#292]: Actually, may be fine, but only if polymorphic deser enabled
                         if (type.getTypeHandler() == null) {
-                            throw new IllegalArgumentException("Can not find a deserializer for non-concrete Map type "+type);
+                            throw new IllegalArgumentException("Cannot find a deserializer for non-concrete Map type "+type);
                         }
                         deser = AbstractDeserializer.constructForNonPOJO(beanDesc);
+                    }
+                } else {
+                    // 10-Jan-2017, tatu: `java.util.Collections` types need help:
+                    deser = JavaUtilCollectionsDeserializers.findForMap(ctxt, type);
+                    if (deser != null) {
+                        return deser;
                     }
                 }
                 if (deser == null) {
                     ValueInstantiator inst = findValueInstantiator(ctxt, beanDesc);
+                    // 01-May-2016, tatu: Which base type to use here gets tricky, since
+                    //   most often it ought to be `Map` or `EnumMap`, but due to abstract
+                    //   mapping it will more likely be concrete type like `HashMap`.
+                    //   So, for time being, just pass `Map.class`
                     MapDeserializer md = new MapDeserializer(type, inst, keyDes, contentDeser, contentTypeDeser);
-                    md.setIgnorableProperties(config.getAnnotationIntrospector().findPropertiesToIgnore(beanDesc.getClassInfo()));
+                    JsonIgnoreProperties.Value ignorals = config.getDefaultPropertyIgnorals(Map.class,
+                            beanDesc.getClassInfo());
+                    Set<String> ignored = (ignorals == null) ? null
+                            : ignorals.findIgnoredForDeserialization();
+                    md.setIgnorableProperties(ignored);
                     deser = md;
                 }
             }
         }
-        // and then new with 2.2: ability to post-process it too (Issue#120)
         if (_factoryConfig.hasDeserializerModifiers()) {
             for (BeanDeserializerModifier mod : _factoryConfig.deserializerModifiers()) {
                 deser = mod.modifyMapDeserializer(config, type, beanDesc, deser);
@@ -1154,7 +1430,7 @@ public abstract class BasicDeserializerFactory
 
     /*
     /**********************************************************
-    /* JsonDeserializerFactory impl: Enum deserializers
+    /* JsonDeserializerFactory impl: other types
     /**********************************************************
      */
     
@@ -1170,30 +1446,36 @@ public abstract class BasicDeserializerFactory
         final Class<?> enumClass = type.getRawClass();
         // 23-Nov-2010, tatu: Custom deserializer?
         JsonDeserializer<?> deser = _findCustomEnumDeserializer(enumClass, config, beanDesc);
+
         if (deser == null) {
-            // [JACKSON-193] May have @JsonCreator for static factory method:
+            ValueInstantiator valueInstantiator = _constructDefaultValueInstantiator(ctxt, beanDesc);
+            SettableBeanProperty[] creatorProps = (valueInstantiator == null) ? null
+                    : valueInstantiator.getFromObjectArguments(ctxt.getConfig());
+            // May have @JsonCreator for static factory method:
             for (AnnotatedMethod factory : beanDesc.getFactoryMethods()) {
-                if (ctxt.getAnnotationIntrospector().hasCreatorAnnotation(factory)) {
-                    int argCount = factory.getParameterCount();
-                    if (argCount == 1) {
-                        Class<?> returnType = factory.getRawReturnType();
-                        // usually should be class, but may be just plain Enum<?> (for Enum.valueOf()?)
-                        if (returnType.isAssignableFrom(enumClass)) {
-                            deser = EnumDeserializer.deserializerForCreator(config, enumClass, factory);
-                            break;
-                        }
+                if (_hasCreatorAnnotation(ctxt, factory)) {
+                    if (factory.getParameterCount() == 0) { // [databind#960]
+                        deser = EnumDeserializer.deserializerForNoArgsCreator(config, enumClass, factory);
+                        break;
                     }
-                    throw new IllegalArgumentException("Unsuitable method ("+factory+") decorated with @JsonCreator (for Enum type "
-                            +enumClass.getName()+")");
+                    Class<?> returnType = factory.getRawReturnType();
+                    // usually should be class, but may be just plain Enum<?> (for Enum.valueOf()?)
+                    if (returnType.isAssignableFrom(enumClass)) {
+                        deser = EnumDeserializer.deserializerForCreator(config, enumClass, factory, valueInstantiator, creatorProps);
+                        break;
+                    }
                 }
             }
-            // [JACKSON-749] Also, need to consider @JsonValue, if one found
+           
+            // Need to consider @JsonValue if one found
             if (deser == null) {
-                deser = new EnumDeserializer(constructEnumResolver(enumClass, config, beanDesc.findJsonValueMethod()));
+                deser = new EnumDeserializer(constructEnumResolver(enumClass,
+                        config, beanDesc.findJsonValueAccessor()),
+                        config.isEnabled(MapperFeature.ACCEPT_CASE_INSENSITIVE_ENUMS));
             }
         }
 
-        // and then new with 2.2: ability to post-process it too (Issue#120)
+        // and then post-process it too
         if (_factoryConfig.hasDeserializerModifiers()) {
             for (BeanDeserializerModifier mod : _factoryConfig.deserializerModifiers()) {
                 deser = mod.modifyEnumDeserializer(config, type, beanDesc, deser);
@@ -1201,13 +1483,7 @@ public abstract class BasicDeserializerFactory
         }
         return deser;
     }
-    
-    /*
-    /**********************************************************
-    /* JsonDeserializerFactory impl: Tree deserializers
-    /**********************************************************
-     */
-    
+
     @Override
     public JsonDeserializer<?> createTreeDeserializer(DeserializationConfig config,
             JavaType nodeType, BeanDescription beanDesc)
@@ -1223,7 +1499,52 @@ public abstract class BasicDeserializerFactory
         }
         return JsonNodeDeserializer.getDeserializer(nodeClass);
     }
-    
+
+    @Override
+    public JsonDeserializer<?> createReferenceDeserializer(DeserializationContext ctxt,
+            ReferenceType type, BeanDescription beanDesc)
+        throws JsonMappingException
+    {
+        JavaType contentType = type.getContentType();
+        // Very first thing: is deserializer hard-coded for elements?
+        JsonDeserializer<Object> contentDeser = contentType.getValueHandler();
+        final DeserializationConfig config = ctxt.getConfig();
+        // Then optional type info: if type has been resolved, we may already know type deserializer:
+        TypeDeserializer contentTypeDeser = contentType.getTypeHandler();
+        if (contentTypeDeser == null) { // or if not, may be able to find:
+            contentTypeDeser = findTypeDeserializer(config, contentType);
+        }
+        JsonDeserializer<?> deser = _findCustomReferenceDeserializer(type, config, beanDesc,
+                contentTypeDeser, contentDeser);
+
+        if (deser == null) {
+            // Just one referential type as of JDK 1.7 / Java 7: AtomicReference (Java 8 adds Optional)
+            if (type.isTypeOrSubTypeOf(AtomicReference.class)) {
+                Class<?> rawType = type.getRawClass();
+                ValueInstantiator inst;
+                if (rawType == AtomicReference.class) {
+                    inst = null;
+                } else {
+                    /* 23-Oct-2016, tatu: Note that subtypes are probably not supportable
+                     *    without either forcing merging (to avoid having to create instance)
+                     *    or something else...
+                     */
+                    inst = findValueInstantiator(ctxt, beanDesc);
+                }
+                return new AtomicReferenceDeserializer(type, inst, contentTypeDeser, contentDeser);
+            }
+        }
+        if (deser != null) {
+            // and then post-process
+            if (_factoryConfig.hasDeserializerModifiers()) {
+                for (BeanDeserializerModifier mod : _factoryConfig.deserializerModifiers()) {
+                    deser = mod.modifyReferenceDeserializer(config, type, beanDesc, deser);
+                }
+            }
+        }
+        return deser;
+    }
+
     /*
     /**********************************************************
     /* JsonDeserializerFactory impl (partial): type deserializers
@@ -1240,9 +1561,8 @@ public abstract class BasicDeserializerFactory
         AnnotationIntrospector ai = config.getAnnotationIntrospector();
         TypeResolverBuilder<?> b = ai.findTypeResolver(config, ac, baseType);
 
-        /* Ok: if there is no explicit type info handler, we may want to
-         * use a default. If so, config object knows what to use.
-         */
+        // Ok: if there is no explicit type info handler, we may want to
+        // use a default. If so, config object knows what to use.
         Collection<NamedType> subtypes = null;
         if (b == null) {
             b = config.getDefaultTyper(baseType);
@@ -1250,17 +1570,26 @@ public abstract class BasicDeserializerFactory
                 return null;
             }
         } else {
-            subtypes = config.getSubtypeResolver().collectAndResolveSubtypes(ac, config, ai);
+            subtypes = config.getSubtypeResolver().collectAndResolveSubtypesByTypeId(config, ac);
         }
-        // [JACKSON-505]: May need to figure out default implementation, if none found yet
+        // May need to figure out default implementation, if none found yet
         // (note: check for abstract type is not 100% mandatory, more of an optimization)
         if ((b.getDefaultImpl() == null) && baseType.isAbstract()) {
             JavaType defaultType = mapAbstractType(config, baseType);
-            if (defaultType != null && defaultType.getRawClass() != baseType.getRawClass()) {
+            if ((defaultType != null) && !defaultType.hasRawClass(baseType.getRawClass())) {
                 b = b.defaultImpl(defaultType.getRawClass());
             }
         }
-        return b.buildTypeDeserializer(config, baseType, subtypes);
+        // 05-Apt-2018, tatu: Since we get non-mapping exception due to various limitations,
+        //    map to better type here
+        try {
+            return b.buildTypeDeserializer(config, baseType, subtypes);
+        } catch (IllegalArgumentException e0) {
+            InvalidDefinitionException e = InvalidDefinitionException.from((JsonParser) null,
+                    ClassUtil.exceptionMessage(e0), baseType);
+            e.initCause(e0);
+            throw e;
+        }
     }
 
     /**
@@ -1300,12 +1629,12 @@ public abstract class BasicDeserializerFactory
         // the only non-standard thing is this:
         if (deser == null) {
             if (type.isEnumType()) {
-                return _createEnumKeyDeserializer(ctxt, type);
+                deser = _createEnumKeyDeserializer(ctxt, type);
+            } else {
+                deser = StdKeyDeserializers.findStringBasedKeyDeserializer(config, type);
             }
-            deser = StdKeyDeserializers.findStringBasedKeyDeserializer(config, type);
         }
-        
-        // and then new with 2.2: ability to post-process it too (Issue#120)
+        // and then post-processing
         if (deser != null) {
             if (_factoryConfig.hasDeserializerModifiers()) {
                 for (BeanDeserializerModifier mod : _factoryConfig.deserializerModifiers()) {
@@ -1321,33 +1650,40 @@ public abstract class BasicDeserializerFactory
         throws JsonMappingException
     {
         final DeserializationConfig config = ctxt.getConfig();
-        BeanDescription beanDesc = config.introspect(type);
-        JsonDeserializer<?> des = findDeserializerFromAnnotation(ctxt, beanDesc.getClassInfo());
-        if (des != null) {
-            return StdKeyDeserializers.constructDelegatingKeyDeserializer(config, type, des);
-        }
         Class<?> enumClass = type.getRawClass();
-        // 23-Nov-2010, tatu: Custom deserializer?
-        JsonDeserializer<?> custom = _findCustomEnumDeserializer(enumClass, config, beanDesc);
-        if (custom != null) {
-            return StdKeyDeserializers.constructDelegatingKeyDeserializer(config, type, custom);
-        }
 
-        EnumResolver<?> enumRes = constructEnumResolver(enumClass, config, beanDesc.findJsonValueMethod());
-        // [JACKSON-193] May have @JsonCreator for static factory method:
+        BeanDescription beanDesc = config.introspect(type);
+        // 24-Sep-2015, bim: a key deserializer is the preferred thing.
+        KeyDeserializer des = findKeyDeserializerFromAnnotation(ctxt, beanDesc.getClassInfo());
+        if (des != null) {
+            return des;
+        } else {
+            // 24-Sep-2015, bim: if no key deser, look for enum deserializer first, then a plain deser.
+            JsonDeserializer<?> custom = _findCustomEnumDeserializer(enumClass, config, beanDesc);
+            if (custom != null) {
+                return StdKeyDeserializers.constructDelegatingKeyDeserializer(config, type, custom);
+            }
+            JsonDeserializer<?> valueDesForKey = findDeserializerFromAnnotation(ctxt, beanDesc.getClassInfo());
+            if (valueDesForKey != null) {
+                return StdKeyDeserializers.constructDelegatingKeyDeserializer(config, type, valueDesForKey);
+            }
+        }
+        EnumResolver enumRes = constructEnumResolver(enumClass, config, beanDesc.findJsonValueAccessor());
+        // May have @JsonCreator for static factory method:
         for (AnnotatedMethod factory : beanDesc.getFactoryMethods()) {
-            if (config.getAnnotationIntrospector().hasCreatorAnnotation(factory)) {
+            if (_hasCreatorAnnotation(ctxt, factory)) {
                 int argCount = factory.getParameterCount();
                 if (argCount == 1) {
                     Class<?> returnType = factory.getRawReturnType();
                     // usually should be class, but may be just plain Enum<?> (for Enum.valueOf()?)
                     if (returnType.isAssignableFrom(enumClass)) {
                         // note: mostly copied from 'EnumDeserializer.deserializerForCreator(...)'
-                        if (factory.getGenericParameterType(0) != String.class) {
+                        if (factory.getRawParameterType(0) != String.class) {
                             throw new IllegalArgumentException("Parameter #0 type for factory method ("+factory+") not suitable, must be java.lang.String");
                         }
                         if (config.canOverrideAccessModifiers()) {
-                            ClassUtil.checkAndFixAccess(factory.getMember());
+                            ClassUtil.checkAndFixAccess(factory.getMember(),
+                                    ctxt.isEnabled(MapperFeature.OVERRIDE_PUBLIC_ACCESS_MODIFIERS));
                         }
                         return StdKeyDeserializers.constructEnumKeyDeserializer(enumRes, factory);
                     }
@@ -1356,10 +1692,10 @@ public abstract class BasicDeserializerFactory
                         +enumClass.getName()+")");
             }
         }
-        // [JACKSON-749] Also, need to consider @JsonValue, if one found
+        // Also, need to consider @JsonValue, if one found
         return StdKeyDeserializers.constructEnumKeyDeserializer(enumRes);
     }
-    
+
     /*
     /**********************************************************
     /* Extended API
@@ -1390,8 +1726,8 @@ public abstract class BasicDeserializerFactory
             return findTypeDeserializer(config, baseType);
         }
         // but if annotations found, may need to resolve subtypes:
-        Collection<NamedType> subtypes = config.getSubtypeResolver().collectAndResolveSubtypes(
-                annotated, config, ai, baseType);
+        Collection<NamedType> subtypes = config.getSubtypeResolver().collectAndResolveSubtypesByTypeId(
+                config, annotated, baseType);
         return b.buildTypeDeserializer(config, baseType, subtypes);
     }
     
@@ -1418,8 +1754,8 @@ public abstract class BasicDeserializerFactory
             return findTypeDeserializer(config, contentType);
         }
         // but if annotations found, may need to resolve subtypes:
-        Collection<NamedType> subtypes = config.getSubtypeResolver().collectAndResolveSubtypes(
-                propertyEntity, config, ai, contentType);
+        Collection<NamedType> subtypes = config.getSubtypeResolver().collectAndResolveSubtypesByTypeId(
+                config, propertyEntity, contentType);
         return b.buildTypeDeserializer(config, contentType, subtypes);
     }
 
@@ -1437,13 +1773,23 @@ public abstract class BasicDeserializerFactory
         Class<?> rawType = type.getRawClass();
         // Object ("untyped"), String equivalents:
         if (rawType == CLASS_OBJECT) {
-            return new UntypedObjectDeserializer();
+            // 11-Feb-2015, tatu: As per [databind#700] need to be careful wrt non-default Map, List.
+            DeserializationConfig config = ctxt.getConfig();
+            JavaType lt, mt;
+            
+            if (_factoryConfig.hasAbstractTypeResolvers()) {
+                lt = _findRemappedType(config, List.class);
+                mt = _findRemappedType(config, Map.class);
+            } else {
+                lt = mt = null;
+            }
+            return new UntypedObjectDeserializer(lt, mt);
         }
-        if (rawType == CLASS_STRING || rawType == CLASS_CHAR_BUFFER) {
+        if (rawType == CLASS_STRING || rawType == CLASS_CHAR_SEQUENCE) {
             return StringDeserializer.instance;
         }
         if (rawType == CLASS_ITERABLE) {
-            // [Issue#199]: Can and should 'upgrade' to a Collection type:
+            // [databind#199]: Can and should 'upgrade' to a Collection type:
             TypeFactory tf = ctxt.getTypeFactory();
             JavaType[] tps = tf.findTypeParameters(type, CLASS_ITERABLE);
             JavaType elemType = (tps == null || tps.length != 1) ? TypeFactory.unknownType() : tps[0];
@@ -1452,19 +1798,12 @@ public abstract class BasicDeserializerFactory
             return createCollectionDeserializer(ctxt, ct, beanDesc);
         }
         if (rawType == CLASS_MAP_ENTRY) {
-            final DeserializationConfig config = ctxt.getConfig();
-            TypeFactory tf = ctxt.getTypeFactory();
-            JavaType[] tps = tf.findTypeParameters(type, CLASS_MAP_ENTRY);
-            JavaType kt, vt;
-            if (tps == null || tps.length != 2) {
-                kt = vt = TypeFactory.unknownType();
-            } else {
-                kt = tps[0];
-                vt = tps[1];
-            }
+            // 28-Apr-2015, tatu: TypeFactory does it all for us already so
+            JavaType kt = type.containedTypeOrUnknown(0);
+            JavaType vt = type.containedTypeOrUnknown(1);
             TypeDeserializer vts = (TypeDeserializer) vt.getTypeHandler();
             if (vts == null) {
-                vts = findTypeDeserializer(config, vt);
+                vts = findTypeDeserializer(ctxt.getConfig(), vt);
             }
             JsonDeserializer<Object> valueDeser = vt.getValueHandler();
             KeyDeserializer keyDes = (KeyDeserializer) kt.getValueHandler();
@@ -1485,26 +1824,16 @@ public abstract class BasicDeserializerFactory
         if (rawType == TokenBuffer.class) {
             return new TokenBufferDeserializer();
         }
-        if (AtomicReference.class.isAssignableFrom(rawType)) {
-            // Must find parameterization
-            TypeFactory tf = ctxt.getTypeFactory();
-            JavaType[] params = tf.findTypeParameters(type, AtomicReference.class);
-            JavaType referencedType;
-            if (params == null || params.length < 1) { // untyped (raw)
-                referencedType = TypeFactory.unknownType();
-            } else {
-                referencedType = params[0];
-            }
-            TypeDeserializer vts = findTypeDeserializer(ctxt.getConfig(), referencedType);
-            BeanDescription refdDesc = ctxt.getConfig().introspectClassAnnotations(referencedType);
-            JsonDeserializer<?> deser = findDeserializerFromAnnotation(ctxt, refdDesc.getClassInfo());
-            return new AtomicReferenceDeserializer(referencedType, vts, deser);
-        }
         JsonDeserializer<?> deser = findOptionalStdDeserializer(ctxt, type, beanDesc);
         if (deser != null) {
             return deser;
         }
         return JdkDeserializers.find(rawType, clsName);
+    }
+
+    protected JavaType _findRemappedType(DeserializationConfig config, Class<?> rawType) throws JsonMappingException {
+        JavaType type = mapAbstractType(config, config.constructType(rawType));
+        return (type == null || type.hasRawClass(rawType)) ? null : type;
     }
 
     /*
@@ -1513,14 +1842,27 @@ public abstract class BasicDeserializerFactory
     /**********************************************************
      */
 
-    protected JsonDeserializer<?> _findCustomArrayDeserializer(ArrayType type,
-            DeserializationConfig config, BeanDescription beanDesc,
-            TypeDeserializer elementTypeDeserializer, JsonDeserializer<?> elementDeserializer)
+    protected JsonDeserializer<?> _findCustomTreeNodeDeserializer(Class<? extends JsonNode> type,
+            DeserializationConfig config, BeanDescription beanDesc)
         throws JsonMappingException
     {
         for (Deserializers d  : _factoryConfig.deserializers()) {
-            JsonDeserializer<?> deser = d.findArrayDeserializer(type, config,
-                    beanDesc, elementTypeDeserializer, elementDeserializer);
+            JsonDeserializer<?> deser = d.findTreeNodeDeserializer(type, config, beanDesc);
+            if (deser != null) {
+                return deser;
+            }
+        }
+        return null;
+    }
+
+    protected JsonDeserializer<?> _findCustomReferenceDeserializer(ReferenceType type,
+            DeserializationConfig config, BeanDescription beanDesc,
+            TypeDeserializer contentTypeDeserializer, JsonDeserializer<?> contentDeserializer)
+        throws JsonMappingException
+    {
+        for (Deserializers d  : _factoryConfig.deserializers()) {
+            JsonDeserializer<?> deser = d.findReferenceDeserializer(type, config, beanDesc,
+                    contentTypeDeserializer, contentDeserializer);
             if (deser != null) {
                 return deser;
             }
@@ -1542,6 +1884,21 @@ public abstract class BasicDeserializerFactory
         return null;
     }
 
+    protected JsonDeserializer<?> _findCustomArrayDeserializer(ArrayType type,
+            DeserializationConfig config, BeanDescription beanDesc,
+            TypeDeserializer elementTypeDeserializer, JsonDeserializer<?> elementDeserializer)
+        throws JsonMappingException
+    {
+        for (Deserializers d  : _factoryConfig.deserializers()) {
+            JsonDeserializer<?> deser = d.findArrayDeserializer(type, config,
+                    beanDesc, elementTypeDeserializer, elementDeserializer);
+            if (deser != null) {
+                return deser;
+            }
+        }
+        return null;
+    }
+    
     protected JsonDeserializer<?> _findCustomCollectionDeserializer(CollectionType type,
             DeserializationConfig config, BeanDescription beanDesc,
             TypeDeserializer elementTypeDeserializer, JsonDeserializer<?> elementDeserializer)
@@ -1617,19 +1974,6 @@ public abstract class BasicDeserializerFactory
         return null;
     }
 
-    protected JsonDeserializer<?> _findCustomTreeNodeDeserializer(Class<? extends JsonNode> type,
-            DeserializationConfig config, BeanDescription beanDesc)
-        throws JsonMappingException
-    {
-        for (Deserializers d  : _factoryConfig.deserializers()) {
-            JsonDeserializer<?> deser = d.findTreeNodeDeserializer(type, config, beanDesc);
-            if (deser != null) {
-                return deser;
-            }
-        }
-        return null;
-    }
-    
     /*
     /**********************************************************
     /* Helper methods, value/content/key type introspection
@@ -1638,116 +1982,84 @@ public abstract class BasicDeserializerFactory
     
     /**
      * Helper method called to check if a class or method
-     * has annotation that tells which class to use for deserialization.
+     * has annotation that tells which class to use for deserialization; and if
+     * so, to instantiate, that deserializer to use.
+     * Note that deserializer will NOT yet be contextualized so caller needs to
+     * take care to call contextualization appropriately.
      * Returns null if no such annotation found.
      */
     protected JsonDeserializer<Object> findDeserializerFromAnnotation(DeserializationContext ctxt,
             Annotated ann)
         throws JsonMappingException
     {
-        Object deserDef = ctxt.getAnnotationIntrospector().findDeserializer(ann);
-        if (deserDef == null) {
-            return null;
+        AnnotationIntrospector intr = ctxt.getAnnotationIntrospector();
+        if (intr != null) {
+            Object deserDef = intr.findDeserializer(ann);
+            if (deserDef != null) {
+                return ctxt.deserializerInstance(ann, deserDef);
+            }
         }
-        return ctxt.deserializerInstance(ann, deserDef);
+        return null;
     }
 
     /**
-     * Method called to see if given method has annotations that indicate
-     * a more specific type than what the argument specifies.
-     * If annotations are present, they must specify compatible Class;
-     * instance of which can be assigned using the method. This means
-     * that the Class has to be raw class of type, or its sub-class
-     * (or, implementing class if original Class instance is an interface).
-     *
-     * @param a Method or field that the type is associated with
-     * @param type Type of field, or the setter argument
-     *
-     * @return Original type if no annotations are present; or a more
-     *   specific type derived from it if type annotation(s) was found
-     *
-     * @throws JsonMappingException if invalid annotation is found
+     * Helper method called to check if a class or method
+     * has annotation that tells which class to use for deserialization.
+     * Returns null if no such annotation found.
      */
-    @SuppressWarnings({ "unchecked" })
-    protected <T extends JavaType> T modifyTypeByAnnotation(DeserializationContext ctxt,
-            Annotated a, T type)
+    protected KeyDeserializer findKeyDeserializerFromAnnotation(DeserializationContext ctxt,
+            Annotated ann)
+            throws JsonMappingException
+    {
+        AnnotationIntrospector intr = ctxt.getAnnotationIntrospector();
+        if (intr != null) {
+            Object deserDef = intr.findKeyDeserializer(ann);
+            if (deserDef != null) {
+                return ctxt.keyDeserializerInstance(ann, deserDef);
+            }
+        }
+        return null;
+    }
+
+    /**
+     * @since 2.9
+     */
+    protected JsonDeserializer<Object> findContentDeserializerFromAnnotation(DeserializationContext ctxt,
+            Annotated ann)
         throws JsonMappingException
     {
-        // first: let's check class for the instance itself:
         AnnotationIntrospector intr = ctxt.getAnnotationIntrospector();
-        Class<?> subclass = intr.findDeserializationType(a, type);
-        if (subclass != null) {
-            try {
-                type = (T) type.narrowBy(subclass);
-            } catch (IllegalArgumentException iae) {
-                throw new JsonMappingException("Failed to narrow type "+type+" with concrete-type annotation (value "+subclass.getName()+"), method '"+a.getName()+"': "+iae.getMessage(), null, iae);
+        if (intr != null) {
+            Object deserDef = intr.findContentDeserializer(ann);
+            if (deserDef != null) {
+                return ctxt.deserializerInstance(ann, deserDef);
             }
         }
-
-        // then key class
-        if (type.isContainerType()) {
-            Class<?> keyClass = intr.findDeserializationKeyType(a, type.getKeyType());
-            if (keyClass != null) {
-                // illegal to use on non-Maps
-                if (!(type instanceof MapLikeType)) {
-                    throw new JsonMappingException("Illegal key-type annotation: type "+type+" is not a Map(-like) type");
-                }
-                try {
-                    type = (T) ((MapLikeType) type).narrowKey(keyClass);
-                } catch (IllegalArgumentException iae) {
-                    throw new JsonMappingException("Failed to narrow key type "+type+" with key-type annotation ("+keyClass.getName()+"): "+iae.getMessage(), null, iae);
-                }
-            }
-            JavaType keyType = type.getKeyType();
-            /* 21-Mar-2011, tatu: ... and associated deserializer too (unless already assigned)
-             *   (not 100% why or how, but this does seem to get called more than once, which
-             *   is not good: for now, let's just avoid errors)
-             */
-            if (keyType != null && keyType.getValueHandler() == null) {
-                Object kdDef = intr.findKeyDeserializer(a);
-                KeyDeserializer kd = ctxt.keyDeserializerInstance(a, kdDef);
-                if (kd != null) {
-                    type = (T) ((MapLikeType) type).withKeyValueHandler(kd);
-                    keyType = type.getKeyType(); // just in case it's used below
-                }
-            }            
-           
-           // and finally content class; only applicable to structured types
-           Class<?> cc = intr.findDeserializationContentType(a, type.getContentType());
-           if (cc != null) {
-               try {
-                   type = (T) type.narrowContentsBy(cc);
-               } catch (IllegalArgumentException iae) {
-                   throw new JsonMappingException("Failed to narrow content type "+type+" with content-type annotation ("+cc.getName()+"): "+iae.getMessage(), null, iae);
-               }
-           }
-           // ... as well as deserializer for contents:
-           JavaType contentType = type.getContentType();
-           if (contentType.getValueHandler() == null) { // as with above, avoid resetting (which would trigger exception)
-               Object cdDef = intr.findContentDeserializer(a);
-                JsonDeserializer<?> cd = ctxt.deserializerInstance(a, cdDef);
-                if (cd != null) {
-                    type = (T) type.withContentValueHandler(cd);
-                }
-            }
-        }
-        return type;
+        return null;
     }
     
     /**
-     * Helper method used to resolve method return types and field
-     * types. The main trick here is that the containing bean may
-     * have type variable binding information (when deserializing
-     * using generic type passed as type reference), which is
-     * needed in some cases.
+     * Helper method used to resolve additional type-related annotation information
+     * like type overrides, or handler (serializer, deserializer) overrides,
+     * so that from declared field, property or constructor parameter type
+     * is used as the base and modified based on annotations, if any.
+     * 
+     * @since 2.8 Combines functionality of <code>modifyTypeByAnnotation</code>
+     *     and <code>resolveType</code>
      */
-    protected JavaType resolveType(DeserializationContext ctxt,
-            BeanDescription beanDesc, JavaType type, AnnotatedMember member)
+    protected JavaType resolveMemberAndTypeAnnotations(DeserializationContext ctxt,
+            AnnotatedMember member, JavaType type)
         throws JsonMappingException
     {
-        // [JACKSON-154]: Also need to handle keyUsing, contentUsing
-        if (type.isContainerType()) {
-            AnnotationIntrospector intr = ctxt.getAnnotationIntrospector();
+        AnnotationIntrospector intr = ctxt.getAnnotationIntrospector();
+        if (intr == null) {
+            return type;
+        }
+
+        // First things first: see if we can find annotations on declared
+        // type
+
+        if (type.isMapLikeType()) {
             JavaType keyType = type.getKeyType();
             if (keyType != null) {
                 Object kdDef = intr.findKeyDeserializer(member);
@@ -1757,57 +2069,103 @@ public abstract class BasicDeserializerFactory
                     keyType = type.getKeyType(); // just in case it's used below
                 }
             }
-            // and all container types have content types...
+        }
+
+        if (type.hasContentType()) { // that is, is either container- or reference-type
             Object cdDef = intr.findContentDeserializer(member);
             JsonDeserializer<?> cd = ctxt.deserializerInstance(member, cdDef);
             if (cd != null) {
                 type = type.withContentValueHandler(cd);
             }
-            /* 04-Feb-2010, tatu: Need to figure out JAXB annotations that indicate type
-             *    information to use for polymorphic members; and specifically types for
-             *    collection values (contents).
-             *    ... but only applies to members (fields, methods), not classes
-             */
-            if (member instanceof AnnotatedMember) {
-            	TypeDeserializer contentTypeDeser = findPropertyContentTypeDeserializer(
-            	        ctxt.getConfig(), type, (AnnotatedMember) member);            	
-            	if (contentTypeDeser != null) {
-            	    type = type.withContentTypeHandler(contentTypeDeser);
-            	}
+            TypeDeserializer contentTypeDeser = findPropertyContentTypeDeserializer(
+                    ctxt.getConfig(), type, (AnnotatedMember) member);            	
+            if (contentTypeDeser != null) {
+                type = type.withContentTypeHandler(contentTypeDeser);
             }
         }
-        TypeDeserializer valueTypeDeser;
-
-        if (member instanceof AnnotatedMember) { // JAXB allows per-property annotations
-            valueTypeDeser = findPropertyTypeDeserializer(ctxt.getConfig(),
+        TypeDeserializer valueTypeDeser = findPropertyTypeDeserializer(ctxt.getConfig(),
                     type, (AnnotatedMember) member);
-        } else { // classes just have Jackson annotations
-            // probably only occurs if 'property' is null anyway
-            valueTypeDeser = findTypeDeserializer(ctxt.getConfig(), type);
-        }
         if (valueTypeDeser != null) {
             type = type.withTypeHandler(valueTypeDeser);
         }
+
+        // Second part: find actual type-override annotations on member, if any
+
+        // 18-Jun-2016, tatu: Should we re-do checks for annotations on refined
+        //   subtypes as well? Code pre-2.8 did not do this, but if we get bug
+        //   reports may need to consider
+        type = intr.refineDeserializationType(ctxt.getConfig(), member, type);
         return type;
     }
-    
-    protected EnumResolver<?> constructEnumResolver(Class<?> enumClass,
-            DeserializationConfig config, AnnotatedMethod jsonValueMethod)
+
+    protected EnumResolver constructEnumResolver(Class<?> enumClass,
+            DeserializationConfig config, AnnotatedMember jsonValueAccessor)
     {
-        if (jsonValueMethod != null) {
-            Method accessor = jsonValueMethod.getAnnotated();
+        if (jsonValueAccessor != null) {
             if (config.canOverrideAccessModifiers()) {
-                ClassUtil.checkAndFixAccess(accessor);
+                ClassUtil.checkAndFixAccess(jsonValueAccessor.getMember(),
+                        config.isEnabled(MapperFeature.OVERRIDE_PUBLIC_ACCESS_MODIFIERS));
             }
-            return EnumResolver.constructUnsafeUsingMethod(enumClass, accessor);
+            return EnumResolver.constructUnsafeUsingMethod(enumClass,
+                    jsonValueAccessor, config.getAnnotationIntrospector());
         }
-        // [JACKSON-212]: may need to use Enum.toString()
-        if (config.isEnabled(DeserializationFeature.READ_ENUMS_USING_TO_STRING)) {
-            return EnumResolver.constructUnsafeUsingToString(enumClass);
-        }
+        // 14-Mar-2016, tatu: We used to check `DeserializationFeature.READ_ENUMS_USING_TO_STRING`
+        //   here, but that won't do: it must be dynamically changeable...
         return EnumResolver.constructUnsafe(enumClass, config.getAnnotationIntrospector());
     }
 
+    /**
+     * @since 2.9
+     */
+    protected boolean _hasCreatorAnnotation(DeserializationContext ctxt,
+            Annotated ann) {
+        AnnotationIntrospector intr = ctxt.getAnnotationIntrospector();
+        if (intr != null) {
+            JsonCreator.Mode mode = intr.findCreatorAnnotation(ctxt.getConfig(), ann);
+            return (mode != null) && (mode != JsonCreator.Mode.DISABLED); 
+        }
+        return false;
+    }
+    
+    /*
+    /**********************************************************
+    /* Deprecated helper methods
+    /**********************************************************
+     */
+    
+    /**
+     * Method called to see if given method has annotations that indicate
+     * a more specific type than what the argument specifies.
+     *
+     * @deprecated Since 2.8; call {@link #resolveMemberAndTypeAnnotations} instead
+     */
+    @Deprecated
+    protected JavaType modifyTypeByAnnotation(DeserializationContext ctxt,
+            Annotated a, JavaType type)
+        throws JsonMappingException
+    {
+        AnnotationIntrospector intr = ctxt.getAnnotationIntrospector();
+        if (intr == null) {
+            return type;
+        }
+        return intr.refineDeserializationType(ctxt.getConfig(), a, type);
+    }
+
+    /**
+     * @deprecated since 2.8 call {@link #resolveMemberAndTypeAnnotations} instead.
+     */
+    @Deprecated // since 2.8
+    protected JavaType resolveType(DeserializationContext ctxt,
+            BeanDescription beanDesc, JavaType type, AnnotatedMember member)
+        throws JsonMappingException
+    {
+        return resolveMemberAndTypeAnnotations(ctxt, member, type);
+    }
+
+    /**
+     * @deprecated since 2.8 call <code>findJsonValueMethod</code> on {@link BeanDescription} instead
+     */
+    @Deprecated // not used, possibly remove as early as 2.9
     protected AnnotatedMethod _findJsonValueFor(DeserializationConfig config, JavaType enumType)
     {
         if (enumType == null) {

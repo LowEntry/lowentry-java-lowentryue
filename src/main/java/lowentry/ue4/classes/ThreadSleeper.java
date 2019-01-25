@@ -8,7 +8,7 @@ package lowentry.ue4.classes;
  */
 public class ThreadSleeper
 {
-	public final Object	object	= new Object();
+	public final Object object = new Object();
 	
 	
 	/**

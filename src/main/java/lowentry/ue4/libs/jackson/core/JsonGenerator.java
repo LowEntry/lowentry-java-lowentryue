@@ -4,19 +4,7 @@
  */
 package lowentry.ue4.libs.jackson.core;
 
-import static lowentry.ue4.libs.jackson.core.JsonTokenId.ID_EMBEDDED_OBJECT;
-import static lowentry.ue4.libs.jackson.core.JsonTokenId.ID_END_ARRAY;
-import static lowentry.ue4.libs.jackson.core.JsonTokenId.ID_END_OBJECT;
-import static lowentry.ue4.libs.jackson.core.JsonTokenId.ID_FALSE;
-import static lowentry.ue4.libs.jackson.core.JsonTokenId.ID_FIELD_NAME;
-import static lowentry.ue4.libs.jackson.core.JsonTokenId.ID_NOT_AVAILABLE;
-import static lowentry.ue4.libs.jackson.core.JsonTokenId.ID_NULL;
-import static lowentry.ue4.libs.jackson.core.JsonTokenId.ID_NUMBER_FLOAT;
-import static lowentry.ue4.libs.jackson.core.JsonTokenId.ID_NUMBER_INT;
-import static lowentry.ue4.libs.jackson.core.JsonTokenId.ID_START_ARRAY;
-import static lowentry.ue4.libs.jackson.core.JsonTokenId.ID_START_OBJECT;
-import static lowentry.ue4.libs.jackson.core.JsonTokenId.ID_STRING;
-import static lowentry.ue4.libs.jackson.core.JsonTokenId.ID_TRUE;
+import static lowentry.ue4.libs.jackson.core.JsonTokenId.*;
 
 import java.io.*;
 import java.math.BigDecimal;
@@ -27,6 +15,8 @@ import java.util.concurrent.atomic.AtomicLong;
 
 import lowentry.ue4.libs.jackson.core.JsonParser.NumberType;
 import lowentry.ue4.libs.jackson.core.io.CharacterEscapes;
+import lowentry.ue4.libs.jackson.core.type.WritableTypeId;
+import lowentry.ue4.libs.jackson.core.type.WritableTypeId.Inclusion;
 import lowentry.ue4.libs.jackson.core.util.VersionUtil;
 
 /**
@@ -43,6 +33,8 @@ public abstract class JsonGenerator
      * Enumeration that defines all togglable features for generators.
      */
     public enum Feature {
+        // // Low-level I/O / content features
+        
         /**
          * Feature that determines whether generator will automatically
          * close underlying output target that is NOT owned by the
@@ -70,6 +62,21 @@ public abstract class JsonGenerator
          */
         AUTO_CLOSE_JSON_CONTENT(true),
 
+        /**
+         * Feature that specifies that calls to {@link #flush} will cause
+         * matching <code>flush()</code> to underlying {@link OutputStream}
+         * or {@link Writer}; if disabled this will not be done.
+         * Main reason to disable this feature is to prevent flushing at
+         * generator level, if it is not possible to prevent method being
+         * called by other code (like <code>ObjectMapper</code> or third
+         * party libraries).
+         *<p>
+         * Feature is enabled by default.
+         */
+        FLUSH_PASSED_TO_STREAM(true),
+
+        // // Quoting-related features
+        
         /**
          * Feature that determines whether JSON Object field names are
          * quoted using double-quotes, as specified by JSON specification
@@ -125,19 +132,6 @@ public abstract class JsonGenerator
         WRITE_BIGDECIMAL_AS_PLAIN(false),
         
         /**
-         * Feature that specifies that calls to {@link #flush} will cause
-         * matching <code>flush()</code> to underlying {@link OutputStream}
-         * or {@link Writer}; if disabled this will not be done.
-         * Main reason to disable this feature is to prevent flushing at
-         * generator level, if it is not possible to prevent method being
-         * called by other code (like <code>ObjectMapper</code> or third
-         * party libraries).
-         *<p>
-         * Feature is enabled by default.
-         */
-        FLUSH_PASSED_TO_STREAM(true),
-        
-        /**
          * Feature that specifies that all characters beyond 7-bit ASCII
          * range (i.e. code points of 128 and above) need to be output
          * using format-specific escapes (for JSON, backslash escapes),
@@ -153,6 +147,32 @@ public abstract class JsonGenerator
          * Feature is disabled by default.
          */
         ESCAPE_NON_ASCII(false),
+
+// 23-Nov-2015, tatu: for [core#223], if and when it gets implemented
+        /**
+         * Feature that specifies handling of UTF-8 content that contains
+         * characters beyond BMP (Basic Multilingual Plane), which are
+         * represented in UCS-2 (Java internal character encoding) as two
+         * "surrogate" characters. If feature is enabled, these surrogate
+         * pairs are separately escaped using backslash escapes; if disabled,
+         * native output (4-byte UTF-8 sequence, or, with char-backed output
+         * targets, writing of surrogates as is which is typically converted
+         * by {@link java.io.Writer} into 4-byte UTF-8 sequence eventually)
+         * is used.
+         *<p>
+         * Note that the original JSON specification suggests use of escaping;
+         * but that this is not correct from standard UTF-8 handling perspective.
+         * Because of two competing goals, this feature was added to allow either
+         * behavior to be used, but defaulting to UTF-8 specification compliant
+         * mode.
+         *<p>
+         * Feature is disabled by default.
+         *
+         * @since Xxx
+         */
+//        ESCAPE_UTF8_SURROGATES(false),
+        
+        // // Schema/Validity support features
 
         /**
          * Feature that determines whether {@link JsonGenerator} will explicitly
@@ -170,7 +190,7 @@ public abstract class JsonGenerator
          * @since 2.3
          */
         STRICT_DUPLICATE_DETECTION(false),
-
+        
         /**
          * Feature that determines what to do if the underlying data format requires knowledge
          * of all properties to output, and if no definition is found for a property that
@@ -259,7 +279,7 @@ public abstract class JsonGenerator
 
     /**
      * Method for accessing the object used for writing Java
-     * object as Json content
+     * object as JSON content
      * (using method {@link #writeObject}).
      */
     public abstract ObjectCodec getCodec();
@@ -269,53 +289,6 @@ public abstract class JsonGenerator
      */
     @Override
     public abstract Version version();
-
-    /**
-     * Method that can be used to get access to object that is used
-     * as target for generated output; this is usually either
-     * {@link OutputStream} or {@link Writer}, depending on what
-     * generator was constructed with.
-     * Note that returned value may be null in some cases; including
-     * case where implementation does not want to exposed raw
-     * source to caller.
-     * In cases where output has been decorated, object returned here
-     * is the decorated version; this allows some level of interaction
-     * between users of generator and decorator object.
-     *<p>
-     * In general use of this accessor should be considered as
-     * "last effort", i.e. only used if no other mechanism is applicable.
-     */
-    public Object getOutputTarget() {
-        return null;
-    }
-
-    /**
-     * Helper method, usually equivalent to:
-     *<code>
-     *   getOutputContext().getCurrentValue();
-     *</code>
-     * 
-     * @since 2.5
-     */
-    public Object getCurrentValue() {
-        JsonStreamContext ctxt = getOutputContext();
-        return (ctxt == null) ? null : ctxt.getCurrentValue();
-    }
-
-    /**
-     * Helper method, usually equivalent to:
-     *<code>
-     *   getOutputContext().setCurrentValue(v);
-     *</code>
-     * 
-     * @since 2.5
-     */
-    public void setCurrentValue(Object v) {
-        JsonStreamContext ctxt = getOutputContext();
-        if (ctxt != null) {
-            ctxt.setCurrentValue(v);
-        }
-    }
 
     /*
     /**********************************************************
@@ -356,11 +329,11 @@ public abstract class JsonGenerator
      */
     public abstract boolean isEnabled(Feature f);
 
-
     /**
-     * Bulk access method for getting state of all standard {@link Feature}s.
+     * Bulk access method for getting state of all standard (non-dataformat-specific)
+     * {@link JsonGenerator.Feature}s.
      * 
-     * @return Bit mask that defines current states of all standard {@link Feature}s.
+     * @return Bit mask that defines current states of all standard {@link JsonGenerator.Feature}s.
      * 
      * @since 2.3
      */
@@ -375,9 +348,67 @@ public abstract class JsonGenerator
      *    and which disabled
      *
      * @return This parser object, to allow chaining of calls
+     *
+     * @deprecated Since 2.7, use {@link #overrideStdFeatures(int, int)} instead -- remove from 2.9
      */
+    @Deprecated
     public abstract JsonGenerator setFeatureMask(int values);
 
+    /**
+     * Bulk set method for (re)setting states of features specified by <code>mask</code>.
+     * Functionally equivalent to
+     *<code>
+     *    int oldState = getFeatureMask();
+     *    int newState = (oldState &amp; ~mask) | (values &amp; mask);
+     *    setFeatureMask(newState);
+     *</code>
+     * but preferred as this lets caller more efficiently specify actual changes made.
+     * 
+     * @param values Bit mask of set/clear state for features to change
+     * @param mask Bit mask of features to change
+     * 
+     * @since 2.6
+     */
+    public JsonGenerator overrideStdFeatures(int values, int mask) {
+        int oldState = getFeatureMask();
+        int newState = (oldState & ~mask) | (values & mask);
+        return setFeatureMask(newState);
+    }
+
+    /**
+     * Bulk access method for getting state of all {@link FormatFeature}s, format-specific
+     * on/off configuration settings.
+     * 
+     * @return Bit mask that defines current states of all standard {@link FormatFeature}s.
+     * 
+     * @since 2.6
+     */
+    public int getFormatFeatures() {
+        return 0;
+    }
+    
+    /**
+     * Bulk set method for (re)setting states of {@link FormatFeature}s,
+     * by specifying values (set / clear) along with a mask, to determine
+     * which features to change, if any.
+     *<p>
+     * Default implementation will simply throw an exception to indicate that
+     * the generator implementation does not support any {@link FormatFeature}s.
+     * 
+     * @param values Bit mask of set/clear state for features to change
+     * @param mask Bit mask of features to change
+     * 
+     * @since 2.6
+     */
+    public JsonGenerator overrideFormatFeatures(int values, int mask) {
+        throw new IllegalArgumentException("No FormatFeatures defined for generator of type "+getClass().getName());
+        /*
+        int oldState = getFeatureMask();
+        int newState = (oldState & ~mask) | (values & mask);
+        return setFeatureMask(newState);
+        */
+    }
+    
     /*
     /**********************************************************
     /* Public API, Schema configuration
@@ -521,6 +552,86 @@ public abstract class JsonGenerator
 
     /*
     /**********************************************************
+    /* Public API, output state access
+    /**********************************************************
+     */
+    
+    /**
+     * Method that can be used to get access to object that is used
+     * as target for generated output; this is usually either
+     * {@link OutputStream} or {@link Writer}, depending on what
+     * generator was constructed with.
+     * Note that returned value may be null in some cases; including
+     * case where implementation does not want to exposed raw
+     * source to caller.
+     * In cases where output has been decorated, object returned here
+     * is the decorated version; this allows some level of interaction
+     * between users of generator and decorator object.
+     *<p>
+     * In general use of this accessor should be considered as
+     * "last effort", i.e. only used if no other mechanism is applicable.
+     */
+    public Object getOutputTarget() {
+        return null;
+    }
+
+    /**
+     * Method for verifying amount of content that is buffered by generator
+     * but not yet flushed to the underlying target (stream, writer),
+     * in units (byte, char) that the generator implementation uses for buffering;
+     * or -1 if this information is not available.
+     * Unit used is often the same as the unit of underlying target (that is,
+     * `byte` for {@link java.io.OutputStream}, `char` for {@link java.io.Writer}),
+     * but may differ if buffering is done before encoding.
+     * Default JSON-backed implementations do use matching units.
+     *<p>
+     * Note: non-JSON implementations will be retrofitted for 2.6 and beyond;
+     * please report if you see -1 (missing override)
+     *
+     * @return Amount of content buffered in internal units, if amount known and
+     *    accessible; -1 if not accessible.
+     *
+     * @since 2.6
+     */
+    public int getOutputBuffered() {
+        return -1;
+    }
+
+    /**
+     * Helper method, usually equivalent to:
+     *<code>
+     *   getOutputContext().getCurrentValue();
+     *</code>
+     *<p>
+     * Note that "current value" is NOT populated (or used) by Streaming parser;
+     * it is only used by higher-level data-binding functionality.
+     * The reason it is included here is that it can be stored and accessed hierarchically,
+     * and gets passed through data-binding.
+     * 
+     * @since 2.5
+     */
+    public Object getCurrentValue() {
+        JsonStreamContext ctxt = getOutputContext();
+        return (ctxt == null) ? null : ctxt.getCurrentValue();
+    }
+
+    /**
+     * Helper method, usually equivalent to:
+     *<code>
+     *   getOutputContext().setCurrentValue(v);
+     *</code>
+     * 
+     * @since 2.5
+     */
+    public void setCurrentValue(Object v) {
+        JsonStreamContext ctxt = getOutputContext();
+        if (ctxt != null) {
+            ctxt.setCurrentValue(v);
+        }
+    }
+    
+    /*
+    /**********************************************************
     /* Public API, capability introspection methods
     /**********************************************************
      */
@@ -589,6 +700,20 @@ public abstract class JsonGenerator
      */
     public boolean canOmitFields() { return true; }
 
+    /**
+     * Introspection method to call to check whether it is possible
+     * to write numbers using {@link #writeNumber(java.lang.String)}
+     * using possible custom format, or not. Typically textual formats
+     * allow this (and JSON specifically does), whereas binary formats
+     * do not allow this (except by writing them as Strings).
+     * Usual reason for calling this method is to check whether custom
+     * formatting of numbers may be applied by higher-level code (databinding)
+     * or not.
+     *
+     * @since 2.8
+     */
+    public boolean canWriteFormattedNumbers() { return false; }
+
     /*
     /**********************************************************
     /* Public API, write methods, structural
@@ -644,8 +769,27 @@ public abstract class JsonGenerator
      * are allowed: meaning everywhere except for when
      * a field name is expected.
      */
-    public abstract void writeStartObject()
-        throws IOException;
+    public abstract void writeStartObject() throws IOException;
+
+    /**
+     * Method for writing starting marker of a JSON Object value
+     * (character '{'; plus possible white space decoration
+     * if pretty-printing is enabled), to represent Java given
+     * as the argument. Argument is offered as metadata, but more
+     * importantly it should be assigned as the "current value"
+     * for the Object content that gets constructed and initialized.
+     *<p>
+     * Object values can be written in any context where values
+     * are allowed: meaning everywhere except for when
+     * a field name is expected.
+     *
+     * @since 2.8.
+     */
+    public void writeStartObject(Object forValue) throws IOException
+    {
+        writeStartObject();
+        setCurrentValue(forValue);
+    }
 
     /**
      * Method for writing closing marker of a JSON Object value
@@ -657,8 +801,7 @@ public abstract class JsonGenerator
      * complete value, or START-OBJECT marker (see JSON specification
      * for more details).
      */
-    public abstract void writeEndObject()
-        throws IOException;
+    public abstract void writeEndObject() throws IOException;
 
     /**
      * Method for writing a field name (JSON String surrounded by
@@ -669,8 +812,7 @@ public abstract class JsonGenerator
      * JSON specification for details), when field name is expected
      * (field names alternate with values).
      */
-    public abstract void writeFieldName(String name)
-        throws IOException;
+    public abstract void writeFieldName(String name) throws IOException;
 
     /**
      * Method similar to {@link #writeFieldName(String)}, main difference
@@ -683,8 +825,99 @@ public abstract class JsonGenerator
      * serialized String; implementations are strongly encouraged to make
      * use of more efficient methods argument object has.
      */
-    public abstract void writeFieldName(SerializableString name)
-        throws IOException;
+    public abstract void writeFieldName(SerializableString name) throws IOException;
+
+    /**
+     * Alternative to {@link #writeFieldName(String)} that may be used
+     * in cases where property key is of numeric type; either where
+     * underlying format supports such notion (some binary formats do,
+     * unlike JSON), or for convenient conversion into String presentation.
+     * Default implementation will simply convert id into <code>String</code>
+     * and call {@link #writeFieldName(String)}.
+     *
+     * @since 2.8
+     */
+    public void writeFieldId(long id) throws IOException {
+        writeFieldName(Long.toString(id));
+    }
+
+    /*
+    /**********************************************************
+    /* Public API, write methods, scalar arrays (2.8)
+    /**********************************************************
+     */
+
+    /**
+     * Value write method that can be called to write a single
+     * array (sequence of {@link JsonToken#START_ARRAY}, zero or
+     * more {@link JsonToken#VALUE_NUMBER_INT}, {@link JsonToken#END_ARRAY})
+     *
+     * @since 2.8
+     *
+     * @param array Array that contains values to write
+     * @param offset Offset of the first element to write, within array
+     * @param length Number of elements in array to write, from `offset` to `offset + len - 1`
+     */
+    public void writeArray(int[] array, int offset, int length) throws IOException
+    {
+        if (array == null) {
+            throw new IllegalArgumentException("null array");
+        }
+        _verifyOffsets(array.length, offset, length);
+        writeStartArray();
+        for (int i = offset, end = offset+length; i < end; ++i) {
+            writeNumber(array[i]);
+        }
+        writeEndArray();
+    }
+
+    /**
+     * Value write method that can be called to write a single
+     * array (sequence of {@link JsonToken#START_ARRAY}, zero or
+     * more {@link JsonToken#VALUE_NUMBER_INT}, {@link JsonToken#END_ARRAY})
+     *
+     * @since 2.8
+     *
+     * @param array Array that contains values to write
+     * @param offset Offset of the first element to write, within array
+     * @param length Number of elements in array to write, from `offset` to `offset + len - 1`
+     */
+    public void writeArray(long[] array, int offset, int length) throws IOException
+    {
+        if (array == null) {
+            throw new IllegalArgumentException("null array");
+        }
+        _verifyOffsets(array.length, offset, length);
+        writeStartArray();
+        for (int i = offset, end = offset+length; i < end; ++i) {
+            writeNumber(array[i]);
+        }
+        writeEndArray();
+    }
+
+    /**
+     * Value write method that can be called to write a single
+     * array (sequence of {@link JsonToken#START_ARRAY}, zero or
+     * more {@link JsonToken#VALUE_NUMBER_FLOAT}, {@link JsonToken#END_ARRAY})
+     *
+     * @since 2.8
+     *
+     * @param array Array that contains values to write
+     * @param offset Offset of the first element to write, within array
+     * @param length Number of elements in array to write, from `offset` to `offset + len - 1`
+     */
+    public void writeArray(double[] array, int offset, int length) throws IOException
+    {
+        if (array == null) {
+            throw new IllegalArgumentException("null array");
+        }
+        _verifyOffsets(array.length, offset, length);
+        writeStartArray();
+        for (int i = offset, end = offset+length; i < end; ++i) {
+            writeNumber(array[i]);
+        }
+        writeEndArray();
+    }
 
     /*
     /**********************************************************
@@ -699,8 +932,24 @@ public abstract class JsonGenerator
      * surrounded in double quotes, and contents will be properly
      * escaped as required by JSON specification.
      */
-    public abstract void writeString(String text)
-        throws IOException;
+    public abstract void writeString(String text) throws IOException;
+
+    /**
+     * Method for outputting a String value. Depending on context
+     * this means either array element, (object) field value or
+     * a stand alone String; but in all cases, String will be
+     * surrounded in double quotes, and contents will be properly
+     * escaped as required by JSON specification.
+     * If the reader is null, then write a null.
+     * If len is &lt; 0, then write all contents of the reader.
+     * Otherwise, write only len characters.
+     *
+     * @since 2.9
+     */
+    public void writeString(Reader reader, int len) throws IOException {
+        // Let's implement this as "unsupported" to make it easier to add new parser impls
+        _reportUnsupportedOperation();
+    }
 
     /**
      * Method for outputting a String value. Depending on context
@@ -709,8 +958,7 @@ public abstract class JsonGenerator
      * surrounded in double quotes, and contents will be properly
      * escaped as required by JSON specification.
      */
-    public abstract void writeString(char[] text, int offset, int len)
-        throws IOException;
+    public abstract void writeString(char[] text, int offset, int len) throws IOException;
 
     /**
      * Method similar to {@link #writeString(String)}, but that takes
@@ -722,8 +970,7 @@ public abstract class JsonGenerator
      * sub-classes should override it with more efficient implementation
      * if possible.
      */
-    public abstract void writeString(SerializableString text)
-        throws IOException;
+    public abstract void writeString(SerializableString text) throws IOException;
 
     /**
      * Method similar to {@link #writeString(String)} but that takes as
@@ -878,7 +1125,7 @@ public abstract class JsonGenerator
      * encoded, as a complete String value (surrounded by double quotes).
      * This method defaults
      *<p>
-     * Note: because Json Strings can not contain unescaped linefeeds,
+     * Note: because JSON Strings can not contain unescaped linefeeds,
      * if linefeeds are included (as per last argument), they must be
      * escaped. This adds overhead for decoding without improving
      * readability.
@@ -960,7 +1207,7 @@ public abstract class JsonGenerator
 
     /*
     /**********************************************************
-    /* Public API, write methods, other value types
+    /* Public API, write methods, numeric
     /**********************************************************
      */
 
@@ -1066,8 +1313,14 @@ public abstract class JsonGenerator
      */
     public abstract void writeNumber(String encodedValue) throws IOException;
 
+    /*
+    /**********************************************************
+    /* Public API, write methods, other value types
+    /**********************************************************
+     */
+    
     /**
-     * Method for outputting literal Json boolean value (one of
+     * Method for outputting literal JSON boolean value (one of
      * Strings 'true' and 'false').
      * Can be called in any context where a value is expected
      * (Array value, Object field value, root-level value).
@@ -1077,7 +1330,7 @@ public abstract class JsonGenerator
     public abstract void writeBoolean(boolean state) throws IOException;
 
     /**
-     * Method for outputting literal Json null value.
+     * Method for outputting literal JSON null value.
      * Can be called in any context where a value is expected
      * (Array value, Object field value, root-level value).
      * Additional white space may be added around the value
@@ -1085,6 +1338,27 @@ public abstract class JsonGenerator
      */
     public abstract void writeNull() throws IOException;
 
+    /**
+     * Method that can be called on backends that support passing opaque datatypes of
+     * non-JSON formats
+     *
+     * @since 2.8
+     */
+    public void writeEmbeddedObject(Object object) throws IOException {
+        // 01-Sep-2016, tatu: As per [core#318], handle small number of cases
+        if (object == null) {
+            writeNull();
+            return;
+        }
+        if (object instanceof byte[]) {
+            writeBinary((byte[]) object);
+            return;
+        }
+        throw new JsonGenerationException("No native support for writing embedded objects of type "
+                +object.getClass().getName(),
+                this);
+    }
+    
     /*
     /**********************************************************
     /* Public API, write methods, Native Ids (type, object)
@@ -1103,7 +1377,7 @@ public abstract class JsonGenerator
      * @since 2.3
      */
     public void writeObjectId(Object id) throws IOException {
-        throw new JsonGenerationException("No native support for writing Object Ids");
+        throw new JsonGenerationException("No native support for writing Object Ids", this);
     }
 
     /**
@@ -1116,7 +1390,7 @@ public abstract class JsonGenerator
      * a {@link JsonGenerationException} will be thrown.
      */
     public void writeObjectRef(Object id) throws IOException {
-        throw new JsonGenerationException("No native support for writing Object Ids");
+        throw new JsonGenerationException("No native support for writing Object Ids", this);
     }
     
     /**
@@ -1131,9 +1405,121 @@ public abstract class JsonGenerator
      * @since 2.3
      */
     public void writeTypeId(Object id) throws IOException {
-        throw new JsonGenerationException("No native support for writing Type Ids");
+        throw new JsonGenerationException("No native support for writing Type Ids", this);
     }
-    
+
+    /*
+     * Replacement method for {@link #writeTypeId(Object)} which is called
+     * regardless of whether format has native type ids. If it does have native
+     * type ids, those are to be used (if configuration allows this), if not,
+     * structural type id inclusion is to be used. For JSON, for example, no
+     * native type ids exist and structural inclusion is always used.
+     *<p>
+     * NOTE: databind may choose to skip calling this method for some special cases
+     * (and instead included type id via regular write methods and/or {@link #writeTypeId}
+     * -- this is discouraged, but not illegal, and may be necessary as a work-around
+     * in some cases.
+     *
+     * @since 2.9
+     */
+    public WritableTypeId writeTypePrefix(WritableTypeId typeIdDef) throws IOException
+    {
+        Object id = typeIdDef.id;
+
+        final JsonToken valueShape = typeIdDef.valueShape;
+        if (canWriteTypeId()) {
+            typeIdDef.wrapperWritten = false;
+            // just rely on native type output method (sub-classes likely to override)
+            writeTypeId(id);
+        } else {
+            // No native type id; write wrappers
+            // Normally we only support String type ids (non-String reserved for native type ids)
+            String idStr = (id instanceof String) ? (String) id : String.valueOf(id);
+            typeIdDef.wrapperWritten = true;
+
+            Inclusion incl = typeIdDef.include;
+            // first: can not output "as property" if value not Object; if so, must do "as array"
+            if ((valueShape != JsonToken.START_OBJECT)
+                    && incl.requiresObjectContext()) {
+                typeIdDef.include = incl = WritableTypeId.Inclusion.WRAPPER_ARRAY;
+            }
+            
+            switch (incl) {
+            case PARENT_PROPERTY:
+                // nothing to do here, as it has to be written in suffix...
+                break;
+            case PAYLOAD_PROPERTY:
+                // only output as native type id; otherwise caller must handle using some
+                // other mechanism, so...
+                break;
+            case METADATA_PROPERTY:
+                // must have Object context by now, so simply write as field name
+                // Note, too, that it's bit tricky, since we must print START_OBJECT that is part
+                // of value first -- and then NOT output it later on: hence return "early"
+                writeStartObject(typeIdDef.forValue);
+                writeStringField(typeIdDef.asProperty, idStr);
+                return typeIdDef;
+
+            case WRAPPER_OBJECT:
+                // NOTE: this is wrapper, not directly related to value to output, so don't pass
+                writeStartObject();
+                writeFieldName(idStr);
+                break;
+            case WRAPPER_ARRAY:
+            default: // should never occur but translate as "as-array"
+                writeStartArray(); // wrapper, not actual array object to write
+                writeString(idStr);
+            }
+        }
+        // and finally possible start marker for value itself:
+        if (valueShape == JsonToken.START_OBJECT) {
+            writeStartObject(typeIdDef.forValue);
+        } else if (valueShape == JsonToken.START_ARRAY) {
+            // should we now set the current object?
+            writeStartArray();
+        }
+        return typeIdDef;
+    }
+
+    /*
+     * @since 2.9
+     */
+    public WritableTypeId writeTypeSuffix(WritableTypeId typeIdDef) throws IOException
+    {
+        final JsonToken valueShape = typeIdDef.valueShape;
+        // First: does value need closing?
+        if (valueShape == JsonToken.START_OBJECT) {
+            writeEndObject();
+        } else if (valueShape == JsonToken.START_ARRAY) {
+            writeEndArray();
+        }
+
+        if (typeIdDef.wrapperWritten) {
+            switch (typeIdDef.include) {
+            case WRAPPER_ARRAY:
+                writeEndArray();
+                break;
+            case PARENT_PROPERTY:
+                // unusually, need to output AFTER value. And no real wrapper...
+                {
+                    Object id = typeIdDef.id;
+                    String idStr = (id instanceof String) ? (String) id : String.valueOf(id);
+                    writeStringField(typeIdDef.asProperty, idStr);
+                }
+                break;
+            case METADATA_PROPERTY:
+            case PAYLOAD_PROPERTY:
+                // no actual wrapper; included within Object itself
+                break;
+            case WRAPPER_OBJECT:
+            default: // should never occur but...
+                writeEndObject();
+                break;
+            }
+        }
+        return typeIdDef;
+    }
+
     /*
     /**********************************************************
     /* Public API, write methods, serializing Java objects
@@ -1144,8 +1530,8 @@ public abstract class JsonGenerator
      * Method for writing given Java object (POJO) as Json.
      * Exactly how the object gets written depends on object
      * in question (ad on codec, its configuration); for most
-     * beans it will result in Json object, but for others Json
-     * array, or String or numeric value (and for nulls, Json
+     * beans it will result in JSON Object, but for others JSON
+     * Array, or String or numeric value (and for nulls, JSON
      * null literal.
      * <b>NOTE</b>: generator must have its <b>object codec</b>
      * set to non-null value; for generators created by a mapping
@@ -1361,15 +1747,15 @@ public abstract class JsonGenerator
      * Method for copying contents of the current event that
      * the given parser instance points to.
      * Note that the method <b>will not</b> copy any other events,
-     * such as events contained within Json Array or Object structures.
+     * such as events contained within JSON Array or Object structures.
      *<p>
      * Calling this method will not advance the given
      * parser, although it may cause parser to internally process
      * more data (if it lazy loads contents of value events, for example)
      */
-    public void copyCurrentEvent(JsonParser jp) throws IOException
+    public void copyCurrentEvent(JsonParser p) throws IOException
     {
-        JsonToken t = jp.getCurrentToken();
+        JsonToken t = p.currentToken();
         // sanity check; what to do?
         if (t == null) {
             _reportError("No current event to copy");
@@ -1377,6 +1763,7 @@ public abstract class JsonGenerator
         switch (t.id()) {
         case ID_NOT_AVAILABLE:
             _reportError("No current event to copy");
+            break; // never gets here
         case ID_START_OBJECT:
             writeStartObject();
             break;
@@ -1390,36 +1777,36 @@ public abstract class JsonGenerator
             writeEndArray();
             break;
         case ID_FIELD_NAME:
-            writeFieldName(jp.getCurrentName());
+            writeFieldName(p.getCurrentName());
             break;
         case ID_STRING:
-            if (jp.hasTextCharacters()) {
-                writeString(jp.getTextCharacters(), jp.getTextOffset(), jp.getTextLength());
+            if (p.hasTextCharacters()) {
+                writeString(p.getTextCharacters(), p.getTextOffset(), p.getTextLength());
             } else {
-                writeString(jp.getText());
+                writeString(p.getText());
             }
             break;
         case ID_NUMBER_INT:
         {
-            NumberType n = jp.getNumberType();
+            NumberType n = p.getNumberType();
             if (n == NumberType.INT) {
-                writeNumber(jp.getIntValue());
+                writeNumber(p.getIntValue());
             } else if (n == NumberType.BIG_INTEGER) {
-                writeNumber(jp.getBigIntegerValue());
+                writeNumber(p.getBigIntegerValue());
             } else {
-                writeNumber(jp.getLongValue());
+                writeNumber(p.getLongValue());
             }
             break;
         }
         case ID_NUMBER_FLOAT:
         {
-            NumberType n = jp.getNumberType();
+            NumberType n = p.getNumberType();
             if (n == NumberType.BIG_DECIMAL) {
-                writeNumber(jp.getDecimalValue());
+                writeNumber(p.getDecimalValue());
             } else if (n == NumberType.FLOAT) {
-                writeNumber(jp.getFloatValue());
+                writeNumber(p.getFloatValue());
             } else {
-                writeNumber(jp.getDoubleValue());
+                writeNumber(p.getDoubleValue());
             }
             break;
         }
@@ -1433,7 +1820,7 @@ public abstract class JsonGenerator
             writeNull();
             break;
         case ID_EMBEDDED_OBJECT:
-            writeObject(jp.getEmbeddedObject());
+            writeObject(p.getEmbeddedObject());
             break;
         default:
             _throwInternal();
@@ -1459,7 +1846,7 @@ public abstract class JsonGenerator
      *  </li>
      * <li>{@link JsonToken#FIELD_NAME} the logical value (which
      *   can consist of a single scalar value; or a sequence of related
-     *   events for structured types (Json Arrays, Objects)) will
+     *   events for structured types (JSON Arrays, Objects)) will
      *   be copied along with the name itself. So essentially the
      *   whole <b>field entry</b> (name and value) will be copied.
      *  </li>
@@ -1470,37 +1857,37 @@ public abstract class JsonGenerator
      * the event parser already pointed to (if there were no
      * enclosed events), or the last enclosed event copied.
      */
-    public void copyCurrentStructure(JsonParser jp) throws IOException
+    public void copyCurrentStructure(JsonParser p) throws IOException
     {
-        JsonToken t = jp.getCurrentToken();
+        JsonToken t = p.currentToken();
         if (t == null) {
             _reportError("No current event to copy");
         }
         // Let's handle field-name separately first
         int id = t.id();
         if (id == ID_FIELD_NAME) {
-            writeFieldName(jp.getCurrentName());
-            t = jp.nextToken();
+            writeFieldName(p.getCurrentName());
+            t = p.nextToken();
             id = t.id();
             // fall-through to copy the associated value
         }
         switch (id) {
         case ID_START_OBJECT:
             writeStartObject();
-            while (jp.nextToken() != JsonToken.END_OBJECT) {
-                copyCurrentStructure(jp);
+            while (p.nextToken() != JsonToken.END_OBJECT) {
+                copyCurrentStructure(p);
             }
             writeEndObject();
             break;
         case ID_START_ARRAY:
             writeStartArray();
-            while (jp.nextToken() != JsonToken.END_ARRAY) {
-                copyCurrentStructure(jp);
+            while (p.nextToken() != JsonToken.END_ARRAY) {
+                copyCurrentStructure(p);
             }
             writeEndArray();
             break;
         default:
-            copyCurrentEvent(jp);
+            copyCurrentEvent(p);
         }
     }
 
@@ -1571,7 +1958,7 @@ public abstract class JsonGenerator
      * or use a {@link JsonGenerationException} sub-class.
      */
     protected void _reportError(String msg) throws JsonGenerationException {
-        throw new JsonGenerationException(msg);
+        throw new JsonGenerationException(msg, this);
     }
 
     protected final void _throwInternal() { VersionUtil.throwInternal(); }
@@ -1579,7 +1966,19 @@ public abstract class JsonGenerator
     protected void _reportUnsupportedOperation() {
         throw new UnsupportedOperationException("Operation not supported by generator of type "+getClass().getName());
     }
-    
+
+    /**
+     * @since 2.8
+     */
+    protected final void _verifyOffsets(int arrayLength, int offset, int length)
+    {
+        if ((offset < 0) || (offset + length) > arrayLength) {
+            throw new IllegalArgumentException(String.format(
+                    "invalid argument(s) (offset=%d, length=%d) for input array of %d element",
+                    offset, length, arrayLength));
+        }
+    }
+
     /**
      * Helper method to try to call appropriate write method for given
      * untyped Object. At this point, no structural conversions should be done,
@@ -1627,9 +2026,8 @@ public abstract class JsonGenerator
             } else if (n instanceof BigDecimal) {
                 writeNumber((BigDecimal) n);
                 return;
-                
+
             // then Atomic types
-                
             } else if (n instanceof AtomicInteger) {
                 writeNumber(((AtomicInteger) n).get());
                 return;

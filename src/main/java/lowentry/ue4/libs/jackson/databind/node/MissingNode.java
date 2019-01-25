@@ -24,13 +24,22 @@ public final class MissingNode
 {
     private final static MissingNode instance = new MissingNode();
 
-    private MissingNode() { }
+    /**
+     *<p>
+     * NOTE: visibility raised to `protected` in 2.9.3 to allow custom subtypes.
+     */
+    protected MissingNode() { }
+
+    @Override
+    public boolean isMissingNode() {
+        return true;
+    }
 
     // Immutable: no need to copy
     @SuppressWarnings("unchecked")
     @Override
     public <T extends JsonNode> T deepCopy() { return (T) this; }
-    
+
     public static MissingNode getInstance() { return instance; }
     
     @Override
@@ -61,18 +70,18 @@ public final class MissingNode
         /* Nothing to output... should we signal an error tho?
          * Chances are, this is an erroneous call. For now, let's
          * not do that; serialize as explicit null. Why? Because we
-         * can not just omit a value as JSON Object field name may have
+         * cannot just omit a value as JSON Object field name may have
          * been written out.
          */
         jg.writeNull();
     }
 
     @Override
-    public void serializeWithType(JsonGenerator jg, SerializerProvider provider,
+    public void serializeWithType(JsonGenerator g, SerializerProvider provider,
             TypeSerializer typeSer)
         throws IOException, JsonProcessingException
     {
-        jg.writeNull();
+        g.writeNull();
     }
     
     @Override
@@ -90,9 +99,13 @@ public final class MissingNode
     }
 
     @Override
-    public String toString()
-    {
+    public String toString() {
         // toString() should never return null
         return "";
+    }
+
+    @Override
+    public int hashCode() {
+        return JsonNodeType.MISSING.ordinal();
     }
 }

@@ -1,7 +1,6 @@
 package lowentry.ue4.libs.jackson.core.json;
 
 import lowentry.ue4.libs.jackson.core.*;
-import lowentry.ue4.libs.jackson.core.io.CharTypes;
 
 /**
  * Extension of {@link JsonStreamContext}, which implements
@@ -30,7 +29,7 @@ public final class JsonReadContext extends JsonStreamContext
     /**********************************************************
      */
 
-    protected JsonReadContext _child = null;
+    protected JsonReadContext _child;
 
     /*
     /**********************************************************
@@ -77,8 +76,8 @@ public final class JsonReadContext extends JsonStreamContext
     }
 
     /*
-    public void trackDups(JsonParser jp) {
-        _dups = DupDetector.rootDetector(jp);
+    public void trackDups(JsonParser p) {
+        _dups = DupDetector.rootDetector(p);
     }
     */
 
@@ -96,31 +95,21 @@ public final class JsonReadContext extends JsonStreamContext
     public void setCurrentValue(Object v) {
         _currentValue = v;
     }
-    
+
     /*
     /**********************************************************
     /* Factory methods
     /**********************************************************
      */
 
-    @Deprecated // since 2.3, use variant that takes dup detector
-    public static JsonReadContext createRootContext(int lineNr, int colNr) {
-        return createRootContext(lineNr, colNr, null);
-    }
-
     public static JsonReadContext createRootContext(int lineNr, int colNr, DupDetector dups) {
         return new JsonReadContext(null, dups, TYPE_ROOT, lineNr, colNr);
-    }
-
-    @Deprecated // since 2.3, use variant that takes dup detector
-    public static JsonReadContext createRootContext() {
-        return createRootContext(null);
     }
 
     public static JsonReadContext createRootContext(DupDetector dups) {
         return new JsonReadContext(null, dups, TYPE_ROOT, 1, 0);
     }
-    
+
     public JsonReadContext createChildArrayContext(int lineNr, int colNr) {
         JsonReadContext ctxt = _child;
         if (ctxt == null) {
@@ -145,12 +134,23 @@ public final class JsonReadContext extends JsonStreamContext
 
     /*
     /**********************************************************
-    /* Abstract method implementation
+    /* Abstract method implementations, overrides
     /**********************************************************
      */
 
     @Override public String getCurrentName() { return _currentName; }
+
+    // @since 2.9
+    @Override public boolean hasCurrentName() { return _currentName != null; }
+
     @Override public JsonReadContext getParent() { return _parent; }
+
+    @Override
+    public JsonLocation getStartLocation(Object srcRef) {
+        // We don't keep track of offsets at this level (only reader does)
+        long totalChars = -1L;
+        return new JsonLocation(srcRef, totalChars, _lineNr, _columnNr);
+    }
 
     /*
     /**********************************************************
@@ -159,13 +159,19 @@ public final class JsonReadContext extends JsonStreamContext
      */
 
     /**
-     * @return Location pointing to the point where the context
-     *   start marker was found
+     * Method that can be used to both clear the accumulated references
+     * (specifically value set with {@link #setCurrentValue(Object)})
+     * that should not be retained, and returns parent (as would
+     * {@link #getParent()} do). Typically called when closing the active
+     * context when encountering {@link JsonToken#END_ARRAY} or
+     * {@link JsonToken#END_OBJECT}.
+     *
+     * @since 2.7
      */
-    public JsonLocation getStartLocation(Object srcRef) {
-        // We don't keep track of offsets at this level (only reader does)
-        long totalChars = -1L;
-        return new JsonLocation(srcRef, totalChars, _lineNr, _columnNr);
+    public JsonReadContext clearAndGetParent() {
+        _currentValue = null;
+        // could also clear the current name, but seems cheap enough to leave?
+        return _parent;
     }
 
     public DupDetector getDupDetector() {
@@ -194,44 +200,9 @@ public final class JsonReadContext extends JsonStreamContext
 
     private void _checkDup(DupDetector dd, String name) throws JsonProcessingException {
         if (dd.isDup(name)) {
-            throw new JsonParseException("Duplicate field '"+name+"'", dd.findLocation());
+            Object src = dd.getSource();
+            throw new JsonParseException(((src instanceof JsonParser) ? ((JsonParser) src) : null),
+                    "Duplicate field '"+name+"'");
         }
-    }
-    
-    /*
-    /**********************************************************
-    /* Overridden standard methods
-    /**********************************************************
-     */
-
-    /**
-     * Overridden to provide developer readable "JsonPath" representation
-     * of the context.
-     */
-    @Override
-    public String toString() {
-        StringBuilder sb = new StringBuilder(64);
-        switch (_type) {
-        case TYPE_ROOT:
-            sb.append("/");
-            break;
-        case TYPE_ARRAY:
-            sb.append('[');
-            sb.append(getCurrentIndex());
-            sb.append(']');
-            break;
-        case TYPE_OBJECT:
-            sb.append('{');
-            if (_currentName != null) {
-                sb.append('"');
-                CharTypes.appendQuoted(sb, _currentName);
-                sb.append('"');
-            } else {
-                sb.append('?');
-            }
-            sb.append('}');
-            break;
-        }
-        return sb.toString();
     }
 }

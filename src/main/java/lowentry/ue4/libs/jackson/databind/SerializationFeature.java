@@ -37,19 +37,12 @@ public enum SerializationFeature implements ConfigFeature
     /**
      * Feature that allows enabling (or disabling) indentation
      * for the underlying generator, using the default pretty
-     * printer (see
-     * {@link lowentry.ue4.libs.jackson.core.JsonGenerator#useDefaultPrettyPrinter}
-     * for details).
+     * printer configured for {@link ObjectMapper} (and
+     * {@link ObjectWriter}s created from mapper).
      *<p>
-     * Note that this only affects cases where
-     * {@link lowentry.ue4.libs.jackson.core.JsonGenerator}
-     * is constructed implicitly by ObjectMapper: if explicit
-     * generator is passed, its configuration is not changed.
-     *<p>
-     * Also note that if you want to configure details of indentation,
-     * you need to directly configure the generator: there is a
-     * method to use any <code>PrettyPrinter</code> instance.
-     * This feature will only allow using the default implementation.
+     * Note that the default pretty printer is only used if
+     * no explicit {@link com.fasterxml.jackson.core.PrettyPrinter} has been configured
+     * for the generator or {@link ObjectWriter}.
      *<p>
      * Feature is disabled by default.
      */
@@ -108,20 +101,19 @@ public enum SerializationFeature implements ConfigFeature
      */
     WRAP_EXCEPTIONS(true),
 
-	/**
-	 * Feature that determines what happens when an object which
-	 * normally has type information included by Jackson is used
-	 * in conjunction with {@link lowentry.ue4.libs.jackson.annotation.JsonUnwrapped}.
-	 * In the default (enabled) state, an error will be thrown when
-	 * an unwrapped object has type information. When disabled, the
-	 * object will be unwrapped and the type information discarded.
-	 *<p>
-	 * Feature is enabled by default.
-	 *
-	 * @since 2.4
-	 */
-	FAIL_ON_UNWRAPPED_TYPE_IDENTIFIERS(true),
-
+    /**
+     * Feature that determines what happens when an object which
+     * normally has type information included by Jackson is used
+     * in conjunction with {@link com.fasterxml.jackson.annotation.JsonUnwrapped}.
+     * In the default (enabled) state, an error will be thrown when
+     * an unwrapped object has type information. When disabled, the
+     * object will be unwrapped and the type information discarded.
+     *<p>
+     * Feature is enabled by default.
+     *
+     * @since 2.4
+     */
+    FAIL_ON_UNWRAPPED_TYPE_IDENTIFIERS(true),
 
     /*
     /******************************************************
@@ -168,14 +160,14 @@ public enum SerializationFeature implements ConfigFeature
      */
 
     /**
-     * Feature that determines whether {@link java.util.Date} values
+     * Feature that determines whether Date (and date/time) values
      * (and Date-based things like {@link java.util.Calendar}s) are to be
      * serialized as numeric timestamps (true; the default),
      * or as something else (usually textual representation).
      * If textual representation is used, the actual format is
      * one returned by a call to
-     * {@link lowentry.ue4.libs.jackson.databind.SerializationConfig#getDateFormat}:
-     * the default setting being {@link lowentry.ue4.libs.jackson.databind.util.StdDateFormat},
+     * {@link com.fasterxml.jackson.databind.SerializationConfig#getDateFormat}:
+     * the default setting being {@link com.fasterxml.jackson.databind.util.StdDateFormat},
      * which corresponds to format String of "yyyy-MM-dd'T'HH:mm:ss.SSSZ"
      * (see {@link java.text.DateFormat} for details of format Strings).
      *<p>
@@ -190,6 +182,40 @@ public enum SerializationFeature implements ConfigFeature
      * serialized as timestamps.
      */
     WRITE_DATES_AS_TIMESTAMPS(true),
+
+    /**
+     * Feature that determines whether {@link java.util.Date}s
+     * (and sub-types) used as {@link java.util.Map} keys are serialized
+     * as timestamps or not (if not, will be serialized as textual
+     * values).
+     *<p>
+     * Default value is 'false', meaning that Date-valued Map keys are serialized
+     * as textual (ISO-8601) values.
+     *<p>
+     * Feature is disabled by default.
+     */
+    WRITE_DATE_KEYS_AS_TIMESTAMPS(false),
+
+    /**
+     * Feature that determines whether date/date-time values should be serialized
+     * so that they include timezone id, in cases where type itself contains
+     * timezone information. Including this information may lead to compatibility
+     * issues because ISO-8601 specification does not define formats that include
+     * such information.
+     *<p>
+     * If enabled, Timezone id should be included using format specified
+     * with Java 8 <code>DateTimeFormatter#ISO_ZONED_DATE_TIME</code> definition
+     * (for example, '2011-12-03T10:15:30+01:00[Europe/Paris]').
+     *<p>
+     * Note: setting has no relevance if date/time values are serialized as timestamps.
+     *<p>
+     * Feature is disabled by default, so that zone id is NOT included; rather, timezone
+     * offset is used for ISO-8601 compatibility (if any timezone information is
+     * included in value).
+     * 
+     * @since 2.6
+     */
+    WRITE_DATES_WITH_ZONE_ID(false), 
 
     /**
      * Feature that determines whether time values that represents time periods
@@ -207,20 +233,7 @@ public enum SerializationFeature implements ConfigFeature
      * @since 2.5
      */
     WRITE_DURATIONS_AS_TIMESTAMPS(true),
-
-    /**
-     * Feature that determines whether {@link java.util.Date}s
-     * (and sub-types) used as {@link java.util.Map} keys are serialized
-     * as timestamps or not (if not, will be serialized as textual
-     * values).
-     *<p>
-     * Default value is 'false', meaning that Date-valued Map keys are serialized
-     * as textual (ISO-8601) values.
-     *<p>
-     * Feature is disabled by default.
-     */
-    WRITE_DATE_KEYS_AS_TIMESTAMPS(false),
-
+    
     /**
      * Feature that determines how type <code>char[]</code> is serialized:
      * when enabled, will be serialized as an explict JSON array (with
@@ -262,10 +275,17 @@ public enum SerializationFeature implements ConfigFeature
      * Feature that determines whether Map entries with null values are
      * to be serialized (true) or not (false).
      *<p>
-     * For further details, check out [JACKSON-314]
+     * NOTE: unlike other {@link SerializationFeature}s, this feature <b>cannot</b> be
+     * dynamically changed on per-call basis, because its effect is considered during
+     * construction of serializers and property handlers.
      *<p>
      * Feature is enabled by default.
+     *
+     * @deprecated Since 2.9 there are better mechanism for specifying filtering; specifically
+     *   using {@link com.fasterxml.jackson.annotation.JsonInclude} or configuration overrides
+     *   (see {@link ObjectMapper#configOverride(Class)}}).
      */
+    @Deprecated // since 2.9
     WRITE_NULL_MAP_VALUES(true),
 
     /**
@@ -277,8 +297,16 @@ public enum SerializationFeature implements ConfigFeature
      * Note that this does not change behavior of {@link java.util.Map}s, or
      * "Collection-like" types.
      *<p>
+     * NOTE: unlike other {@link SerializationFeature}s, this feature <b>cannot</b> be
+     * dynamically changed on per-call basis, because its effect is considered during
+     * construction of serializers and property handlers.
+     *<p>
      * Feature is enabled by default.
+     *
+     * @deprecated Since 2.8 there are better mechanism for specifying filtering; specifically
+     *   using {@link com.fasterxml.jackson.annotation.JsonInclude} or configuration overrides.
      */
+    @Deprecated // since 2.8
     WRITE_EMPTY_JSON_ARRAYS(true),
 
     /**
@@ -310,15 +338,15 @@ public enum SerializationFeature implements ConfigFeature
      * values to be written using scientific notation.
      *<p>
      * NOTE: since this feature typically requires use of
-     * {@link lowentry.ue4.libs.jackson.core.JsonGenerator#writeNumber(String)}
-     * ot may cause compatibility problems since not all {@link lowentry.ue4.libs.jackson.core.JsonGenerator}
+     * {@link com.fasterxml.jackson.core.JsonGenerator#writeNumber(String)}
+     * it may cause compatibility problems since not all {@link com.fasterxml.jackson.core.JsonGenerator}
      * implementations support such mode of output: usually only text-based formats
      * support it.
      *<p>
      * Feature is disabled by default.
      * 
-     * @deprecated Since 2.5: use {@link lowentry.ue4.libs.jackson.core.JsonGenerator.Feature#WRITE_BIGDECIMAL_AS_PLAIN} directly
-     *    (using {@link ObjectWriter#with(lowentry.ue4.libs.jackson.core.JsonGenerator.Feature)}).
+     * @deprecated Since 2.5: use {@link com.fasterxml.jackson.core.JsonGenerator.Feature#WRITE_BIGDECIMAL_AS_PLAIN} instead
+     *    (using {@link ObjectWriter#with(com.fasterxml.jackson.core.JsonGenerator.Feature)}).
      */
     @Deprecated // since 2.5
     WRITE_BIGDECIMAL_AS_PLAIN(false),
@@ -376,7 +404,15 @@ public enum SerializationFeature implements ConfigFeature
      * Feature that determines whether Object Identity is compared using
      * true JVM-level identity of Object (false); or, <code>equals()</code> method.
      * Latter is sometimes useful when dealing with Database-bound objects with
-     * ORM libraries (like Hibernate).
+     * ORM libraries (like Hibernate). Note that Object itself is actually compared,
+     * and NOT Object Id; naming of this feature is somewhat confusing, so it is important
+     * that Object <b>for which identity is to be preserved</b> are considered equal,
+     * above and beyond ids (which are always compared using equality anyway).
+     *<p>
+     * NOTE: due to the way functionality is implemented, it is very important that
+     * in addition to overriding {@link Object#equals} for Objects to match (to be considered
+     * "same") it is also necessary to ensure that {@link Object#hashCode()} is overridden
+     * to produce the exact same value for equal instances.
      *<p>
      * Feature is disabled by default; meaning that strict identity is used, not
      * <code>equals()</code>
@@ -401,8 +437,6 @@ public enum SerializationFeature implements ConfigFeature
     @Override
     public int getMask() { return _mask; }
 
-    /**
-     * @since 2.5
-     */
+    @Override
     public boolean enabledIn(int flags) { return (flags & _mask) != 0; }
 }

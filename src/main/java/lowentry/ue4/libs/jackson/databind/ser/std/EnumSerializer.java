@@ -9,9 +9,7 @@ import lowentry.ue4.libs.jackson.annotation.JsonFormat.Shape;
 import lowentry.ue4.libs.jackson.core.*;
 import lowentry.ue4.libs.jackson.databind.*;
 import lowentry.ue4.libs.jackson.databind.annotation.JacksonStdImpl;
-import lowentry.ue4.libs.jackson.databind.introspect.Annotated;
 import lowentry.ue4.libs.jackson.databind.jsonFormatVisitors.JsonFormatVisitorWrapper;
-import lowentry.ue4.libs.jackson.databind.jsonFormatVisitors.JsonIntegerFormatVisitor;
 import lowentry.ue4.libs.jackson.databind.jsonFormatVisitors.JsonStringFormatVisitor;
 import lowentry.ue4.libs.jackson.databind.node.ArrayNode;
 import lowentry.ue4.libs.jackson.databind.node.ObjectNode;
@@ -23,8 +21,6 @@ import lowentry.ue4.libs.jackson.databind.util.EnumValues;
  *<p>
  * Based on {@link StdScalarSerializer} since the JSON value is
  * scalar (String).
- * 
- * @author tatu
  */
 @JacksonStdImpl
 public class EnumSerializer
@@ -54,14 +50,6 @@ public class EnumSerializer
     /* Construction, initialization
     /**********************************************************
      */
-    
-    /**
-     * @deprecated Since 2.1
-     */
-    @Deprecated
-    public EnumSerializer(EnumValues v) {
-        this(v, null);
-    }
 
     public EnumSerializer(EnumValues v, Boolean serializeAsIndex)
     {
@@ -69,7 +57,7 @@ public class EnumSerializer
         _values = v;
         _serializeAsIndex = serializeAsIndex;
     }
-    
+
     /**
      * Factory method used by {@link lowentry.ue4.libs.jackson.databind.ser.BasicSerializerFactory}
      * for constructing serializer instance of Enum types.
@@ -80,12 +68,12 @@ public class EnumSerializer
     public static EnumSerializer construct(Class<?> enumClass, SerializationConfig config,
             BeanDescription beanDesc, JsonFormat.Value format)
     {
-        /* 08-Apr-2015, tatu: As per [databind#749], we can not statically determine
+        /* 08-Apr-2015, tatu: As per [databind#749], we cannot statically determine
          *   between name() and toString(), need to construct `EnumValues` with names,
          *   handle toString() case dynamically (for example)
          */
         EnumValues v = EnumValues.constructFromName(config, (Class<Enum<?>>) enumClass);
-        Boolean serializeAsIndex = _isShapeWrittenUsingIndex(enumClass, format, true);
+        Boolean serializeAsIndex = _isShapeWrittenUsingIndex(enumClass, format, true, null);
         return new EnumSerializer(v, serializeAsIndex);
     }
 
@@ -95,15 +83,17 @@ public class EnumSerializer
      * choice here, however.
      */
     @Override
-    public JsonSerializer<?> createContextual(SerializerProvider prov, BeanProperty property) throws JsonMappingException
+    public JsonSerializer<?> createContextual(SerializerProvider serializers,
+            BeanProperty property) throws JsonMappingException
     {
-        if (property != null) {
-            JsonFormat.Value format = prov.getAnnotationIntrospector().findFormat((Annotated) property.getMember());
-            if (format != null) {
-                Boolean serializeAsIndex = _isShapeWrittenUsingIndex(property.getType().getRawClass(), format, false);
-                if (serializeAsIndex != _serializeAsIndex) {
-                    return new EnumSerializer(_values, serializeAsIndex);
-                }
+        JsonFormat.Value format = findFormatOverrides(serializers,
+                property, handledType());
+        if (format != null) {
+            Class<?> type = handledType();
+            Boolean serializeAsIndex = _isShapeWrittenUsingIndex(type,
+                    format, false, _serializeAsIndex);
+            if (serializeAsIndex != _serializeAsIndex) {
+                return new EnumSerializer(_values, serializeAsIndex);
             }
         }
         return this;
@@ -139,11 +129,16 @@ public class EnumSerializer
         }
         gen.writeString(_values.serializedValueFor(en));
     }
-    
+
+    /*
+    /**********************************************************
+    /* Schema support
+    /**********************************************************
+     */
+
     @Override
     public JsonNode getSchema(SerializerProvider provider, Type typeHint)
     {
-        // [JACKSON-684]: serialize as index?
         if (_serializeAsIndex(provider)) {
             return createSchemaNode("integer", true);
         }
@@ -166,22 +161,22 @@ public class EnumSerializer
     {
         SerializerProvider serializers = visitor.getProvider();
         if (_serializeAsIndex(serializers)) {
-            JsonIntegerFormatVisitor v2 = visitor.expectIntegerFormat(typeHint);
-            if (v2 != null) { // typically serialized as a small number (byte or int)
-                v2.numberType(JsonParser.NumberType.INT);
-            }
+            visitIntFormat(visitor, typeHint, JsonParser.NumberType.INT);
             return;
         }
-        boolean usingToString = (serializers != null)  && 
-                serializers.isEnabled(SerializationFeature.WRITE_ENUMS_USING_TO_STRING);
-
         JsonStringFormatVisitor stringVisitor = visitor.expectStringFormat(typeHint);
-        if (typeHint != null && stringVisitor != null) {
+        if (stringVisitor != null) {
             Set<String> enums = new LinkedHashSet<String>();
-            for (SerializableString value : _values.values()) {
-                if (usingToString) {
-                    enums.add(value.toString());
-                } else {
+            
+            // Use toString()?
+            if ((serializers != null) && 
+                    serializers.isEnabled(SerializationFeature.WRITE_ENUMS_USING_TO_STRING)) {
+                for (Enum<?> e : _values.enums()) {
+                    enums.add(e.toString());
+                }
+            } else {
+                // No, serialize using name() or explicit overrides
+                for (SerializableString value : _values.values()) {
                     enums.add(value.getValue());
                 }
             }
@@ -204,28 +199,32 @@ public class EnumSerializer
     }
 
     /**
-     * Helper method called to check whether 
+     * Helper method called to check whether serialization should be done using
+     * index (number) or not.
      */
     protected static Boolean _isShapeWrittenUsingIndex(Class<?> enumClass,
-            JsonFormat.Value format, boolean fromClass)
+            JsonFormat.Value format, boolean fromClass,
+            Boolean defaultValue)
     {
         JsonFormat.Shape shape = (format == null) ? null : format.getShape();
         if (shape == null) {
-            return null;
+            return defaultValue;
         }
-        if (shape == Shape.ANY || shape == Shape.SCALAR) { // i.e. "default", check dynamically
-            return null;
+        // i.e. "default", check dynamically
+        if (shape == Shape.ANY || shape == Shape.SCALAR) {
+            return defaultValue;
         }
-        if (shape == Shape.STRING) {
+        // 19-May-2016, tatu: also consider "natural" shape
+        if (shape == Shape.STRING || shape == Shape.NATURAL) {
             return Boolean.FALSE;
         }
         // 01-Oct-2014, tatu: For convenience, consider "as-array" to also mean 'yes, use index')
         if (shape.isNumeric() || (shape == Shape.ARRAY)) {
             return Boolean.TRUE;
         }
-        throw new IllegalArgumentException("Unsupported serialization shape ("+shape+") for Enum "+enumClass.getName()
-                    +", not supported as "
-                    + (fromClass? "class" : "property")
-                    +" annotation");
+        // 07-Mar-2017, tatu: Also means `OBJECT` not available as property annotation...
+        throw new IllegalArgumentException(String.format(
+                "Unsupported serialization shape (%s) for Enum %s, not supported as %s annotation",
+                    shape, enumClass.getName(), (fromClass? "class" : "property")));
     }
 }

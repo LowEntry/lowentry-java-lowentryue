@@ -18,10 +18,10 @@ public enum MapperFeature implements ConfigFeature
 {
     /*
     /******************************************************
-    /*  Introspection features
+    /* General introspection features
     /******************************************************
      */
-    
+
     /**
      * Feature that determines whether annotation introspection
      * is used for configuration; if enabled, configured
@@ -31,6 +31,43 @@ public enum MapperFeature implements ConfigFeature
      * Feature is enabled by default.
      */
     USE_ANNOTATIONS(true),
+
+    /**
+     * Feature that determines whether otherwise regular "getter"
+     * methods (but only ones that handle Collections and Maps,
+     * not getters of other type)
+     * can be used for purpose of getting a reference to a Collection
+     * and Map to modify the property, without requiring a setter
+     * method.
+     * This is similar to how JAXB framework sets Collections and
+     * Maps: no setter is involved, just setter.
+     *<p>
+     * Note that such getters-as-setters methods have lower
+     * precedence than setters, so they are only used if no
+     * setter is found for the Map/Collection property.
+     *<p>
+     * Feature is enabled by default.
+     */
+    USE_GETTERS_AS_SETTERS(true),
+
+    /**
+     * Feature that determines how <code>transient</code> modifier for fields
+     * is handled: if disabled, it is only taken to mean exclusion of the field
+     * as accessor; if true, it is taken to imply removal of the whole property.
+     *<p>
+     * Feature is disabled by default, meaning that existence of `transient`
+     * for a field does not necessarily lead to ignoral of getters or setters
+     * but just ignoring the use of field for access.
+     *
+     * @since 2.6
+     */
+    PROPAGATE_TRANSIENT_MARKER(false),
+
+    /*
+    /******************************************************
+    /* Introspection-based property auto-detection
+    /******************************************************
+     */
 
     /**
      * Feature that determines whether "creator" methods are
@@ -61,7 +98,7 @@ public enum MapperFeature implements ConfigFeature
      *<p>
      * Feature is enabled by default.
      */
-     AUTO_DETECT_FIELDS(true),
+    AUTO_DETECT_FIELDS(true),
     
     /**
      * Feature that determines whether regular "getter" methods are
@@ -98,22 +135,22 @@ public enum MapperFeature implements ConfigFeature
      */
     AUTO_DETECT_IS_GETTERS(true),
 
-     /**
-      * Feature that determines whether "setter" methods are
-      * automatically detected based on standard Bean naming convention
-      * or not. If yes, then all public one-argument methods that
-      * start with prefix "set"
-      * are considered setters. If disabled, only methods explicitly
-      * annotated are considered setters.
-      *<p>
-      * Note that this feature has lower precedence than per-class
-      * annotations, and is only used if there isn't more granular
-      * configuration available.
-      *<P>
-      * Feature is enabled by default.
-      */
-     AUTO_DETECT_SETTERS(true),
-     
+    /**
+     * Feature that determines whether "setter" methods are
+     * automatically detected based on standard Bean naming convention
+     * or not. If yes, then all public one-argument methods that
+     * start with prefix "set"
+     * are considered setters. If disabled, only methods explicitly
+     * annotated are considered setters.
+     *<p>
+     * Note that this feature has lower precedence than per-class
+     * annotations, and is only used if there isn't more granular
+     * configuration available.
+     *<P>
+     * Feature is enabled by default.
+     */
+    AUTO_DETECT_SETTERS(true),
+
     /**
      * Feature that determines whether getters (getter methods)
      * can be auto-detected if there is no matching mutator (setter,
@@ -126,46 +163,18 @@ public enum MapperFeature implements ConfigFeature
     REQUIRE_SETTERS_FOR_GETTERS(false),
 
     /**
-     * Feature that determines whether otherwise regular "getter"
-     * methods (but only ones that handle Collections and Maps,
-     * not getters of other type)
-     * can be used for purpose of getting a reference to a Collection
-     * and Map to modify the property, without requiring a setter
-     * method.
-     * This is similar to how JAXB framework sets Collections and
-     * Maps: no setter is involved, just setter.
+     * Feature that determines whether member fields declared as 'final' may
+     * be auto-detected to be used mutators (used to change value of the logical
+     * property) or not. If enabled, 'final' access modifier has no effect, and
+     * such fields may be detected according to usual visibility and inference
+     * rules; if disabled, such fields are NOT used as mutators except if
+     * explicitly annotated for such use.
      *<p>
-     * Note that such getters-as-setters methods have lower
-     * precedence than setters, so they are only used if no
-     * setter is found for the Map/Collection property.
-     *<p>
-     * Feature is enabled by default.
+     * Feature is enabled by default, for backwards compatibility reasons.
+     *
+     * @since 2.2
      */
-    USE_GETTERS_AS_SETTERS(true),
-
-    /**
-     * Feature that determines whether method and field access
-     * modifier settings can be overridden when accessing
-     * properties. If enabled, method
-     * {@link java.lang.reflect.AccessibleObject#setAccessible}
-     * may be called to enable access to otherwise unaccessible
-     * objects.
-     *<p>
-     * Note that this setting usually has significant performance implications,
-     * since access override helps remove costly access checks on each
-     * and every Reflection access. If you are considering disabling
-     * this feature, be sure to verify performance consequences if usage
-     * is performance sensitive.
-     * Especially on standard JavaSE platforms difference is significant.
-     *<p>
-     * Conversely, on some platforms, it may be necessary to disable this feature
-     * as platform does not allow such calls. For example, when developing
-     * Applets (or other Java code that runs on tightly restricted sandbox),
-     * it may be necessary to disable the feature regardless of performance effects.
-     *<p>
-     * Feature is enabled by default.
-     */
-    CAN_OVERRIDE_ACCESS_MODIFIERS(true),
+    ALLOW_FINAL_FIELDS_AS_MUTATORS(true),
 
     /**
      * Feature that determines whether member mutators (fields and
@@ -180,25 +189,80 @@ public enum MapperFeature implements ConfigFeature
      * bean-style naming) or explicitly annotated.
      *<p>
      * Feature is enabled by default.
-     * 
+     *
      * @since 2.2
      */
     INFER_PROPERTY_MUTATORS(true),
 
     /**
-     * Feature that determines whether member fields declared as 'final' may
-     * be auto-detected to be used mutators (used to change value of the logical
-     * property) or not. If enabled, 'final' access modifier has no effect, and
-     * such fields may be detected according to usual visibility and inference
-     * rules; if disabled, such fields are NOT used as mutators except if
-     * explicitly annotated for such use.
+     * Feature that determines handling of <code>java.beans.ConstructorProperties<code>
+     * annotation: when enabled, it is considered as alias of
+     * {@link com.fasterxml.jackson.annotation.JsonCreator}, to mean that constructor
+     * should be considered a property-based Creator; when disabled, only constructor
+     * parameter name information is used, but constructor is NOT considered an explicit
+     * Creator (although may be discovered as one using other annotations or heuristics).
      *<p>
-     * Feature is enabled by default, for backwards compatibility reasons.
-     * 
-     * @since 2.2
+     * Feature is mostly used to help interoperability with frameworks like Lombok
+     * that may automatically generate <code>ConstructorProperties</code> annotation
+     * but without necessarily meaning that constructor should be used as Creator
+     * for deserialization.
+     *<p>
+     * Feature is enabled by default.
+     *
+     * @since 2.9
      */
-    ALLOW_FINAL_FIELDS_AS_MUTATORS(true),
-    
+    INFER_CREATOR_FROM_CONSTRUCTOR_PROPERTIES(true),
+
+    /*
+    /******************************************************
+    /* Access modifier handling
+    /******************************************************
+     */
+
+    /**
+     * Feature that determines whether method and field access
+     * modifier settings can be overridden when accessing
+     * properties. If enabled, method
+     * {@link java.lang.reflect.AccessibleObject#setAccessible}
+     * may be called to enable access to otherwise unaccessible objects.
+     *<p>
+     * Note that this setting may have significant performance implications,
+     * since access override helps remove costly access checks on each
+     * and every Reflection access. If you are considering disabling
+     * this feature, be sure to verify performance consequences if usage
+     * is performance sensitive.
+     * Also note that performance effects vary between Java platforms
+     * (JavaSE vs Android, for example), as well as JDK versions: older
+     * versions seemed to have more significant performance difference.
+     *<p>
+     * Conversely, on some platforms, it may be necessary to disable this feature
+     * as platform does not allow such calls. For example, when developing
+     * Applets (or other Java code that runs on tightly restricted sandbox),
+     * it may be necessary to disable the feature regardless of performance effects.
+     *<p>
+     * Feature is enabled by default.
+     */
+    CAN_OVERRIDE_ACCESS_MODIFIERS(true),
+
+    /**
+     * Feature that determines that forces call to
+     * {@link java.lang.reflect.AccessibleObject#setAccessible} even for
+     * <code>public</code> accessors -- that is, even if no such call is
+     * needed from functionality perspective -- if call is allowed
+     * (that is, {@link #CAN_OVERRIDE_ACCESS_MODIFIERS} is set to true).
+     * The main reason to enable this feature is possible performance
+     * improvement as JDK does not have to perform access checks; these
+     * checks are otherwise made for all accessors, including public ones,
+     * and may result in slower Reflection calls. Exact impact (if any)
+     * depends on Java platform (Java SE, Android) as well as JDK version.
+     *<p>
+     * Feature is enabled by default, for legacy reasons (it was the behavior
+     * until 2.6)
+     *
+     * @since 2.7
+     */
+    OVERRIDE_PUBLIC_ACCESS_MODIFIERS(true),
+
     /*
     /******************************************************
     /* Type-handling features
@@ -222,6 +286,20 @@ public enum MapperFeature implements ConfigFeature
      */
     USE_STATIC_TYPING(false),
 
+    /**
+     * Feature that specifies whether the declared base type of a polymorphic value
+     * is to be used as the "default" implementation, if no explicit default class
+     * is specified via {@code @JsonTypeInfo.defaultImpl} annotation.
+     *<p>
+     * Note that feature only has effect on deserialization of regular polymorphic properties:
+     * it does NOT affect non-polymorphic cases, and is unlikely to work with Default Typing.
+     *<p>
+     * Feature is disabled by default for backwards compatibility.
+     *
+     * @since 2.9.6
+     */
+    USE_BASE_TYPE_AS_DEFAULT_IMPL(false),
+
     /*
     /******************************************************
     /* View-related features
@@ -231,7 +309,7 @@ public enum MapperFeature implements ConfigFeature
     /**
      * Feature that determines whether properties that have no view
      * annotations are included in JSON serialization views (see
-     * {@link lowentry.ue4.libs.jackson.annotation.JsonView} for more
+     * {@link com.fasterxml.jackson.annotation.JsonView} for more
      * details on JSON Views).
      * If enabled, non-annotated properties will be included;
      * when disabled, they will be excluded. So this feature
@@ -240,7 +318,7 @@ public enum MapperFeature implements ConfigFeature
      *<p>
      * Default value is enabled, meaning that non-annotated
      * properties are included in all views if there is no
-     * {@link lowentry.ue4.libs.jackson.annotation.JsonView} annotation.
+     * {@link com.fasterxml.jackson.annotation.JsonView} annotation.
      *<p>
      * Feature is enabled by default.
      */
@@ -257,13 +335,13 @@ public enum MapperFeature implements ConfigFeature
      * for POJO fields (note: does <b>not</b> apply to {@link java.util.Map}
      * serialization!):
      * if enabled, default ordering is alphabetic (similar to
-     * how {@link lowentry.ue4.libs.jackson.annotation.JsonPropertyOrder#alphabetic()}
+     * how {@link com.fasterxml.jackson.annotation.JsonPropertyOrder#alphabetic()}
      * works); if disabled, order is unspecified (based on what JDK gives
      * us, which may be declaration order, but is not guaranteed).
      *<p>
      * Note that this is just the default behavior, and can be overridden by
      * explicit overrides in classes (for example with
-     * {@link lowentry.ue4.libs.jackson.annotation.JsonPropertyOrder} annotation)
+     * {@link com.fasterxml.jackson.annotation.JsonPropertyOrder} annotation)
      *<p>
      * Feature is disabled by default.
      */
@@ -274,6 +352,7 @@ public enum MapperFeature implements ConfigFeature
     /* Name-related features
     /******************************************************
      */
+
     /**
      * Feature that will allow for more forgiving deserialization of incoming JSON.
      * If enabled, the bean properties will be matched using their lower-case equivalents,
@@ -289,7 +368,20 @@ public enum MapperFeature implements ConfigFeature
      * @since 2.5
      */
     ACCEPT_CASE_INSENSITIVE_PROPERTIES(false),
-    
+
+
+    /**
+     * Feature that determines if Enum deserialization should be case sensitive or not.
+     * If enabled, Enum deserialization will ignore case, that is, case of incoming String
+     * value and enum id (dependant on other settings, either `name()`, `toString()`, or
+     * explicit override) do not need to match.
+     * <p>
+     * Feature is disabled by default.
+     *
+     * @since 2.9
+     */
+    ACCEPT_CASE_INSENSITIVE_ENUMS(false),
+
     /**
      * Feature that can be enabled to make property names be
      * overridden by wrapper name (usually detected with annotations
@@ -320,6 +412,45 @@ public enum MapperFeature implements ConfigFeature
      */
     USE_STD_BEAN_NAMING(false),
 
+    /**
+     * Feature that when enabled will allow explicitly named properties (i.e., fields or methods
+     * annotated with {@link com.fasterxml.jackson.annotation.JsonProperty}("explicitName")) to
+     * be re-named by a {@link PropertyNamingStrategy}, if one is configured.
+     * <p>
+     * Feature is disabled by default.
+     *
+     * @since 2.7
+     */
+    ALLOW_EXPLICIT_PROPERTY_RENAMING(false),
+
+    /*
+    /******************************************************
+    /* Coercion features
+    /******************************************************
+     */
+
+    /**
+     * Feature that determines whether coercions from secondary representations are allowed
+     * for simple non-textual scalar types: numbers and booleans. This includes `primitive`
+     * types and their wrappers, but excludes `java.lang.String` and date/time types.
+     *<p>
+     * When feature is disabled, only strictly compatible input may be bound: numbers for
+     * numbers, boolean values for booleans. When feature is enabled, conversions from
+     * JSON String are allowed, as long as textual value matches (for example, String
+     * "true" is allowed as equivalent of JSON boolean token `true`; or String "1.0"
+     * for `double`).
+     *<p>
+     * Note that it is possible that other configurability options can override this
+     * in closer scope (like on per-type or per-property basis); this is just the global
+     * default.
+     *<p>
+     * Feature is enabled by default (for backwards compatibility since this was the
+     * default behavior)
+     *
+     * @since 2.9
+     */
+    ALLOW_COERCION_OF_SCALARS(true),
+
     /*
     /******************************************************
     /* Other features
@@ -343,8 +474,22 @@ public enum MapperFeature implements ConfigFeature
      *
      * @since 2.5
      */
-    IGNORE_DUPLICATE_MODULE_REGISTRATIONS(true)
-    
+    IGNORE_DUPLICATE_MODULE_REGISTRATIONS(true),
+
+    /**
+     * Setting that determines what happens if an attempt is made to explicitly
+     * "merge" value of a property, where value does not support merging; either
+     * merging is skipped and new value is created (<code>true</code>) or
+     * an exception is thrown (false).
+     *<p>
+     * Feature is disabled by default since non-mergeable property types are ignored
+     * even if defaults call for merging, and usually explicit per-type or per-property
+     * settings for such types should result in an exception.
+     *
+     * @since 2.9
+     */
+    IGNORE_MERGE_FOR_UNMERGEABLE(true)
+
     ;
 
     private final boolean _defaultState;
@@ -361,8 +506,6 @@ public enum MapperFeature implements ConfigFeature
     @Override
     public int getMask() { return _mask; }
 
-    /**
-     * @since 2.5
-     */
+    @Override
     public boolean enabledIn(int flags) { return (flags & _mask) != 0; }
 }

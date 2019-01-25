@@ -7,6 +7,7 @@ import lowentry.ue4.libs.jackson.databind.JavaType;
 import lowentry.ue4.libs.jackson.databind.PropertyMetadata;
 import lowentry.ue4.libs.jackson.databind.PropertyName;
 import lowentry.ue4.libs.jackson.databind.deser.CreatorProperty;
+import lowentry.ue4.libs.jackson.databind.deser.SettableBeanProperty;
 import lowentry.ue4.libs.jackson.databind.deser.ValueInstantiator;
 
 /**
@@ -14,21 +15,21 @@ import lowentry.ue4.libs.jackson.databind.deser.ValueInstantiator;
  * {@link ValueInstantiator} (not that explicit one would be very
  * hard but...)
  */
-public class JsonLocationInstantiator extends ValueInstantiator
+public class JsonLocationInstantiator
+    extends ValueInstantiator.Base
 {
-    @Override
-    public String getValueTypeDesc() {
-        return JsonLocation.class.getName();
+    public JsonLocationInstantiator() {
+        super(JsonLocation.class);
     }
-    
+
     @Override
     public boolean canCreateFromObjectWith() { return true; }
     
     @Override
-    public CreatorProperty[] getFromObjectArguments(DeserializationConfig config) {
+    public SettableBeanProperty[] getFromObjectArguments(DeserializationConfig config) {
         JavaType intType = config.constructType(Integer.TYPE);
         JavaType longType = config.constructType(Long.TYPE);
-        return  new CreatorProperty[] {
+        return new SettableBeanProperty[] {
                 creatorProp("sourceRef", config.constructType(Object.class), 0),
                 creatorProp("byteOffset", longType, 1),
                 creatorProp("charOffset", longType, 2),
@@ -38,7 +39,7 @@ public class JsonLocationInstantiator extends ValueInstantiator
     }
 
     private static CreatorProperty creatorProp(String name, JavaType type, int index) {
-        return new CreatorProperty(new PropertyName(name), type, null,
+        return new CreatorProperty(PropertyName.construct(name), type, null,
                 null, null, null, index, null, PropertyMetadata.STD_REQUIRED);
     }
     

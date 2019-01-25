@@ -159,6 +159,7 @@ public class PyroClientUdp
 		return getClass().getSimpleName() + "[" + getAddressText() + "]";
 	}
 	
+	@SuppressWarnings("resource")
 	private final String getAddressText()
 	{
 		DatagramSocket sockaddr = channel.socket();

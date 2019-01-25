@@ -3,7 +3,6 @@ package lowentry.ue4.libs.jackson.databind.ser.impl;
 import java.io.IOException;
 
 import lowentry.ue4.libs.jackson.annotation.ObjectIdGenerator;
-import lowentry.ue4.libs.jackson.core.JsonGenerationException;
 import lowentry.ue4.libs.jackson.core.JsonGenerator;
 import lowentry.ue4.libs.jackson.core.SerializableString;
 import lowentry.ue4.libs.jackson.databind.SerializerProvider;
@@ -18,21 +17,24 @@ public final class WritableObjectId
 
     public Object id;
 
+    /**
+     * Marker to denote whether Object Id value has been written as part of an Object,
+     * to be referencible. Remains false when forward-reference is written.
+     */
     protected boolean idWritten = false;
-    
+
     public WritableObjectId(ObjectIdGenerator<?> generator) {
         this.generator = generator;
     }
-    
-    public boolean writeAsId(JsonGenerator jgen, SerializerProvider provider, ObjectIdWriter w)
-        throws IOException, JsonGenerationException
+
+    public boolean writeAsId(JsonGenerator gen, SerializerProvider provider, ObjectIdWriter w) throws IOException
     {
-        if (id != null && (idWritten || w.alwaysAsId)) {
+        if ((id != null) && (idWritten || w.alwaysAsId)) {
             // 03-Aug-2013, tatu: Prefer Native Object Ids if available
-            if (jgen.canWriteObjectId()) {
-                jgen.writeObjectRef(String.valueOf(id));
+            if (gen.canWriteObjectId()) {
+                gen.writeObjectRef(String.valueOf(id));
             } else {
-                w.serializer.serialize(id, jgen, provider);
+                w.serializer.serialize(id, gen, provider);
             }
             return true;
         }
@@ -40,29 +42,34 @@ public final class WritableObjectId
     }
     
     public Object generateId(Object forPojo) {
-        return (id = generator.generateId(forPojo));
+        // 04-Jun-2016, tatu: As per [databind#1255], need to consider possibility of
+        //    id being generated for "alwaysAsId", but not being written as POJO; regardless,
+        //    need to use existing id if there is one:
+        if (id == null) {
+            id = generator.generateId(forPojo);
+        }
+        return id;
     }
 
     /**
      * Method called to output Object Id as specified.
      */
-    public void writeAsField(JsonGenerator jgen, SerializerProvider provider,
-            ObjectIdWriter w)
-        throws IOException, JsonGenerationException
+    public void writeAsField(JsonGenerator gen, SerializerProvider provider,
+            ObjectIdWriter w) throws IOException
     {
         idWritten = true;
 
         // 03-Aug-2013, tatu: Prefer Native Object Ids if available
-        if (jgen.canWriteObjectId()) {
+        if (gen.canWriteObjectId()) {
             // Need to assume String(ified) ids, for now... could add 'long' variant?
-            jgen.writeObjectId(String.valueOf(id));
+            gen.writeObjectId(String.valueOf(id));
             return;
         }
         
         SerializableString name = w.propertyName;
         if (name != null) {
-            jgen.writeFieldName(name);
-            w.serializer.serialize(id, jgen, provider);
+            gen.writeFieldName(name);
+            w.serializer.serialize(id, gen, provider);
         }
     }
 }

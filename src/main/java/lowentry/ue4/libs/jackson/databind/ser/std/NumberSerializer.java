@@ -5,13 +5,13 @@ import java.lang.reflect.Type;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 
+import lowentry.ue4.libs.jackson.annotation.JsonFormat;
 import lowentry.ue4.libs.jackson.core.JsonGenerator;
 import lowentry.ue4.libs.jackson.core.JsonParser;
 import lowentry.ue4.libs.jackson.databind.*;
 import lowentry.ue4.libs.jackson.databind.annotation.JacksonStdImpl;
 import lowentry.ue4.libs.jackson.databind.jsonFormatVisitors.JsonFormatVisitorWrapper;
-import lowentry.ue4.libs.jackson.databind.jsonFormatVisitors.JsonIntegerFormatVisitor;
-import lowentry.ue4.libs.jackson.databind.jsonFormatVisitors.JsonNumberFormatVisitor;
+import lowentry.ue4.libs.jackson.databind.ser.ContextualSerializer;
 
 /**
  * As a fallback, we may need to use this serializer for other
@@ -22,6 +22,7 @@ import lowentry.ue4.libs.jackson.databind.jsonFormatVisitors.JsonNumberFormatVis
 @SuppressWarnings("serial")
 public class NumberSerializer
     extends StdScalarSerializer<Number>
+    implements ContextualSerializer
 {
     /**
      * Static instance that is only to be used for {@link java.lang.Number}.
@@ -29,12 +30,6 @@ public class NumberSerializer
     public final static NumberSerializer instance = new NumberSerializer(Number.class);
 
     protected final boolean _isInt;
-
-    @Deprecated // since 2.5
-    public NumberSerializer() {
-        super(Number.class);
-        _isInt = false;
-    }
 
     /**
      * @since 2.5
@@ -46,30 +41,42 @@ public class NumberSerializer
     }
 
     @Override
-    public void serialize(Number value, JsonGenerator jgen, SerializerProvider provider) throws IOException
+    public JsonSerializer<?> createContextual(SerializerProvider prov,
+            BeanProperty property) throws JsonMappingException
+    {
+        JsonFormat.Value format = findFormatOverrides(prov, property, handledType());
+        if (format != null) {
+            switch (format.getShape()) {
+            case STRING:
+                return ToStringSerializer.instance;
+            default:
+            }
+        }
+        return this;
+    }
+
+    @Override
+    public void serialize(Number value, JsonGenerator g, SerializerProvider provider) throws IOException
     {
         // should mostly come in as one of these two:
         if (value instanceof BigDecimal) {
-            jgen.writeNumber((BigDecimal) value);
+            g.writeNumber((BigDecimal) value);
         } else if (value instanceof BigInteger) {
-            jgen.writeNumber((BigInteger) value);
+            g.writeNumber((BigInteger) value);
             
-        /* These shouldn't match (as there are more specific ones),
-         * but just to be sure:
-         */
-        } else if (value instanceof Integer) {
-            jgen.writeNumber(value.intValue());
+        // These should not occur, as more specific methods should have been called; but
+        // just in case let's cover all bases:
         } else if (value instanceof Long) {
-            jgen.writeNumber(value.longValue());
+            g.writeNumber(value.longValue());
         } else if (value instanceof Double) {
-            jgen.writeNumber(value.doubleValue());
+            g.writeNumber(value.doubleValue());
         } else if (value instanceof Float) {
-            jgen.writeNumber(value.floatValue());
-        } else if ((value instanceof Byte) || (value instanceof Short)) {
-            jgen.writeNumber(value.intValue()); // doesn't need to be cast to smaller numbers
+            g.writeNumber(value.floatValue());
+        } else if (value instanceof Integer || value instanceof Byte || value instanceof Short) {
+            g.writeNumber(value.intValue()); // doesn't need to be cast to smaller numbers
         } else {
             // We'll have to use fallback "untyped" number write method
-            jgen.writeNumber(value.toString());
+            g.writeNumber(value.toString());
         }
     }
 
@@ -82,17 +89,14 @@ public class NumberSerializer
     public void acceptJsonFormatVisitor(JsonFormatVisitorWrapper visitor, JavaType typeHint) throws JsonMappingException
     {
         if (_isInt) {
-            JsonIntegerFormatVisitor v2 = visitor.expectIntegerFormat(typeHint);
-            if (v2 != null) {
-                v2.numberType(JsonParser.NumberType.BIG_INTEGER);
-            }
+            visitIntFormat(visitor, typeHint, JsonParser.NumberType.BIG_INTEGER);
         } else {
-            JsonNumberFormatVisitor v2 = visitor.expectNumberFormat(typeHint);
-            if (v2 != null) {
-                Class<?> h = handledType();
-                if (h == BigDecimal.class) {
-                    v2.numberType(JsonParser.NumberType.BIG_DECIMAL);
-                } // otherwise it's for Number... anything we could do there?
+            Class<?> h = handledType();
+            if (h == BigDecimal.class) {
+                visitFloatFormat(visitor, typeHint, JsonParser.NumberType.BIG_DECIMAL);
+            } else {
+                // otherwise bit unclear what to call... but let's try:
+                /*JsonNumberFormatVisitor v2 =*/ visitor.expectNumberFormat(typeHint);
             }
         }
     }

@@ -32,7 +32,7 @@ public abstract class ContextAttributes
 
     public abstract ContextAttributes withSharedAttribute(Object key, Object value);
 
-    public abstract ContextAttributes withSharedAttributes(Map<Object,Object> attributes);
+    public abstract ContextAttributes withSharedAttributes(Map<?,?> attributes);
     
     public abstract ContextAttributes withoutSharedAttribute(Object key);
     
@@ -69,13 +69,17 @@ public abstract class ContextAttributes
         protected final static Object NULL_SURROGATE = new Object();
         
         /**
-         * Shared attributes that we can not modify in-place.
+         * Shared attributes that we cannot modify in-place.
          */
-        protected final Map<Object,Object> _shared;
+        protected final Map<?,?> _shared;
 
         /**
          * Per-call attributes that we can directly modify, since they are not
          * shared between threads.
+         *<p>
+         * NOTE: typed as Object-to-Object, unlike {@link #_shared}, because
+         * we need to be able to modify contents, and wildcard type would
+         * complicate that access.
          */
         protected transient Map<Object,Object> _nonShared;
         
@@ -85,12 +89,12 @@ public abstract class ContextAttributes
         /**********************************************************
          */
         
-        protected Impl(Map<Object,Object> shared) {
+        protected Impl(Map<?,?> shared) {
             _shared = shared;
             _nonShared = null;
         }
 
-        protected Impl(Map<Object,Object> shared, Map<Object,Object> nonShared) {
+        protected Impl(Map<?,?> shared, Map<Object,Object> nonShared) {
             _shared = shared;
             _nonShared = nonShared;
         }
@@ -120,7 +124,7 @@ public abstract class ContextAttributes
         }
 
         @Override
-        public ContextAttributes withSharedAttributes(Map<Object, Object> shared) {
+        public ContextAttributes withSharedAttributes(Map<?,?> shared) {
             return new Impl(shared);
         }
 
@@ -173,12 +177,14 @@ public abstract class ContextAttributes
                 // need to mask nulls to ensure default values won't be showing
                 if (_shared.containsKey(key)) {
                     value = NULL_SURROGATE;
-                } else {
+                } else if ((_nonShared == null) || !_nonShared.containsKey(key)) {
                     // except if non-mutable shared list has no entry, we don't care
+                    return this;
+                } else {
+                    _nonShared.remove(key);
                     return this;
                 }
             }
-
             // a special case: create non-shared instance if need be
             if (_nonShared == null) {
                 return nonSharedInstance(key, value);
@@ -207,7 +213,7 @@ public abstract class ContextAttributes
             return new Impl(_shared, m);
         }
         
-        private Map<Object,Object> _copy(Map<Object,Object> src)
+        private Map<Object,Object> _copy(Map<?,?> src)
         {
             return new HashMap<Object,Object>(src);
         }

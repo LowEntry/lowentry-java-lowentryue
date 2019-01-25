@@ -1,22 +1,12 @@
 package lowentry.ue4.libs.jackson.databind.introspect;
 
 import java.lang.reflect.Modifier;
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.HashSet;
-import java.util.Iterator;
-import java.util.LinkedHashMap;
-import java.util.LinkedList;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.TreeMap;
+import java.util.*;
 
-import lowentry.ue4.libs.jackson.databind.AnnotationIntrospector;
-import lowentry.ue4.libs.jackson.databind.JavaType;
-import lowentry.ue4.libs.jackson.databind.MapperFeature;
-import lowentry.ue4.libs.jackson.databind.PropertyName;
-import lowentry.ue4.libs.jackson.databind.PropertyNamingStrategy;
+import lowentry.ue4.libs.jackson.annotation.JacksonInject;
+import lowentry.ue4.libs.jackson.annotation.JsonCreator;
+import lowentry.ue4.libs.jackson.annotation.JsonProperty;
+import lowentry.ue4.libs.jackson.databind.*;
 import lowentry.ue4.libs.jackson.databind.cfg.HandlerInstantiator;
 import lowentry.ue4.libs.jackson.databind.cfg.MapperConfig;
 import lowentry.ue4.libs.jackson.databind.util.BeanUtil;
@@ -33,7 +23,7 @@ public class POJOPropertiesCollector
     /* Configuration
     /**********************************************************
      */
-    
+
     /**
      * Configuration settings
      */
@@ -41,7 +31,7 @@ public class POJOPropertiesCollector
 
     /**
      * True if introspection is done for serialization (giving
-     *   precedence for serialization annotations), or not (false, deserialization)
+     * precedence for serialization annotations), or not (false, deserialization)
      */
     protected final boolean _forSerialization;
 
@@ -65,6 +55,11 @@ public class POJOPropertiesCollector
     protected final AnnotationIntrospector _annotationIntrospector;
 
     /**
+     * @since 2.9
+     */
+    protected final boolean _useAnnotations;
+
+    /**
      * Prefix used by auto-detected mutators ("setters"): usually "set",
      * but differs for builder objects ("with" by default).
      */
@@ -77,21 +72,34 @@ public class POJOPropertiesCollector
      */
 
     /**
-     * Set of logical property information collected so far
+     * State flag we keep to indicate whether actual property information
+     * has been collected or not.
      */
-    protected final LinkedHashMap<String, POJOPropertyBuilder> _properties
-        = new LinkedHashMap<String, POJOPropertyBuilder>();
-
-    protected LinkedList<POJOPropertyBuilder> _creatorProperties = null;
+    protected boolean _collected;
     
-    protected LinkedList<AnnotatedMember> _anyGetters = null;
+    /**
+     * Set of logical property information collected so far.
+     *<p>
+     * Since 2.6, this has been constructed (more) lazily, to defer
+     * throwing of exceptions for potential conflicts in cases where
+     * this may not be an actual problem.
+     */
+    protected LinkedHashMap<String, POJOPropertyBuilder> _properties;
 
-    protected LinkedList<AnnotatedMethod> _anySetters = null;
+    protected LinkedList<POJOPropertyBuilder> _creatorProperties;
+    
+    protected LinkedList<AnnotatedMember> _anyGetters;
+
+    protected LinkedList<AnnotatedMethod> _anySetters;
+    
+    protected LinkedList<AnnotatedMember> _anySetterField;
 
     /**
      * Method(s) marked with 'JsonValue' annotation
+     *<p>
+     * NOTE: before 2.9, was `AnnotatedMethod`; with 2.9 allows fields too
      */
-    protected LinkedList<AnnotatedMethod> _jsonValueGetters = null;
+    protected LinkedList<AnnotatedMember> _jsonValueAccessors;
 
     /**
      * Lazily collected list of properties that can be implicitly
@@ -122,16 +130,17 @@ public class POJOPropertiesCollector
         _type = type;
         _classDef = classDef;
         _mutatorPrefix = (mutatorPrefix == null) ? "set" : mutatorPrefix;
-        _annotationIntrospector = config.isAnnotationProcessingEnabled() ?
-                _config.getAnnotationIntrospector() : null;
-        if (_annotationIntrospector == null) {
-            _visibilityChecker = _config.getDefaultVisibilityChecker();
+        if (config.isAnnotationProcessingEnabled()) {
+            _useAnnotations = true;
+            _annotationIntrospector = _config.getAnnotationIntrospector();
         } else {
-            _visibilityChecker = _annotationIntrospector.findAutoDetectVisibility(classDef,
-                    _config.getDefaultVisibilityChecker());
+            _useAnnotations = false;
+            _annotationIntrospector = AnnotationIntrospector.nopInstance();
         }
+        _visibilityChecker = _config.getDefaultVisibilityChecker(type.getRawClass(),
+                classDef);
     }
-    
+
     /*
     /**********************************************************
     /* Public API
@@ -156,45 +165,86 @@ public class POJOPropertiesCollector
     
     public List<BeanPropertyDefinition> getProperties() {
         // make sure we return a copy, so caller can remove entries if need be:
-        return new ArrayList<BeanPropertyDefinition>(_properties.values());
+        Map<String, POJOPropertyBuilder> props = getPropertyMap();
+        return new ArrayList<BeanPropertyDefinition>(props.values());
     }
 
     public Map<Object, AnnotatedMember> getInjectables() {
+        if (!_collected) {
+            collectAll();
+        }
         return _injectables;
     }
-    
-    public AnnotatedMethod getJsonValueMethod()
+
+    @Deprecated // since 2.9
+    public AnnotatedMethod getJsonValueMethod() {
+        AnnotatedMember m = getJsonValueAccessor();
+        if (m instanceof AnnotatedMethod) {
+            return (AnnotatedMethod) m;
+        }
+        return null;
+    }
+
+    /**
+     * @since 2.9
+     */
+    public AnnotatedMember getJsonValueAccessor()
     {
+        if (!_collected) {
+            collectAll();
+        }
         // If @JsonValue defined, must have a single one
-        if (_jsonValueGetters != null) {
-            if (_jsonValueGetters.size() > 1) {
-                reportProblem("Multiple value properties defined ("+_jsonValueGetters.get(0)+" vs "
-                        +_jsonValueGetters.get(1)+")");
+        if (_jsonValueAccessors != null) {
+            if (_jsonValueAccessors.size() > 1) {
+                reportProblem("Multiple 'as-value' properties defined (%s vs %s)",
+                        _jsonValueAccessors.get(0),
+                        _jsonValueAccessors.get(1));
             }
             // otherwise we won't greatly care
-            return _jsonValueGetters.get(0);
+            return _jsonValueAccessors.get(0);
         }
         return null;
     }
 
     public AnnotatedMember getAnyGetter()
     {
+        if (!_collected) {
+            collectAll();
+        }
         if (_anyGetters != null) {
             if (_anyGetters.size() > 1) {
-                reportProblem("Multiple 'any-getters' defined ("+_anyGetters.get(0)+" vs "
-                        +_anyGetters.get(1)+")");
+                reportProblem("Multiple 'any-getters' defined (%s vs %s)",
+                        _anyGetters.get(0), _anyGetters.get(1));
             }
             return _anyGetters.getFirst();
         }        
         return null;
     }
 
+    public AnnotatedMember getAnySetterField()
+    {
+        if (!_collected) {
+            collectAll();
+        }
+        if (_anySetterField != null) {
+            if (_anySetterField.size() > 1) {
+                reportProblem("Multiple 'any-setter' fields defined (%s vs %s)",
+                        _anySetterField.get(0), _anySetterField.get(1));
+            }
+            return _anySetterField.getFirst();
+        }
+        return null;
+    }
+
     public AnnotatedMethod getAnySetterMethod()
     {
+        if (!_collected) {
+            collectAll();
+        }
         if (_anySetters != null) {
             if (_anySetters.size() > 1) {
-                reportProblem("Multiple 'any-setters' defined ("+_anySetters.get(0)+" vs "
-                        +_anySetters.get(1)+")");
+                reportProblem("Multiple 'any-setter' methods defined (%s vs %s)",
+                        _anySetters.get(0), _anySetters.get(1));
             }
             return _anySetters.getFirst();
         }
@@ -215,9 +265,6 @@ public class POJOPropertiesCollector
      */
     public ObjectIdInfo getObjectIdInfo()
     {
-        if (_annotationIntrospector == null) {
-            return null;
-        }
         ObjectIdInfo info = _annotationIntrospector.findObjectIdInfo(_classDef);
         if (info != null) { // 2.1: may also have different defaults for refs:
             info = _annotationIntrospector.findObjectReferenceInfo(_classDef, info);
@@ -228,13 +275,15 @@ public class POJOPropertiesCollector
     /**
      * Method for finding Class to use as POJO builder, if any.
      */
-    public Class<?> findPOJOBuilderClass()
-    {
+    public Class<?> findPOJOBuilderClass() {
         return _annotationIntrospector.findPOJOBuilder(_classDef);
     }
     
     // for unit tests:
     protected Map<String, POJOPropertyBuilder> getPropertyMap() {
+        if (!_collected) {
+            collectAll();
+        }
         return _properties;
     }
 
@@ -245,143 +294,67 @@ public class POJOPropertiesCollector
      */
 
     /**
-     * Method that orchestrates collection activities, and needs to be called
-     * after creating the instance.
+     * Internal method that will collect actual property information.
+     *
+     * @since 2.6
      */
-    public POJOPropertiesCollector collect()
+    protected void collectAll()
     {
-        _properties.clear();
-        
-        // First: gather basic data
-        _addFields();
-        _addMethods();
-        _addCreators();
-        _addInjectables();
+        LinkedHashMap<String, POJOPropertyBuilder> props = new LinkedHashMap<String, POJOPropertyBuilder>();
 
-        // Remove ignored properties, individual entries
-        _removeUnwantedProperties();
+        // First: gather basic data
+        _addFields(props);
+        _addMethods(props);
+        // 25-Jan-2016, tatu: Avoid introspecting (constructor-)creators for non-static
+        //    inner classes, see [databind#1502]
+        if (!_classDef.isNonStaticInnerClass()) {
+            _addCreators(props);
+        }
+        _addInjectables(props);
+
+        // Remove ignored properties, first; this MUST precede annotation merging
+        // since logic relies on knowing exactly which accessor has which annotation
+        _removeUnwantedProperties(props);
+        // and then remove unneeded accessors (wrt read-only, read-write)
+        _removeUnwantedAccessor(props);
 
         // Rename remaining properties
-        _renameProperties();
+        _renameProperties(props);
+
+        // then merge annotations, to simplify further processing
+        // 26-Sep-2017, tatu: Before 2.9.2 was done earlier but that prevented some of
+        //   annotations from getting properly merged
+        for (POJOPropertyBuilder property : props.values()) {
+            property.mergeAnnotations(_forSerialization);
+        }
+
         // And use custom naming strategy, if applicable...
         PropertyNamingStrategy naming = _findNamingStrategy();
         if (naming != null) {
-            _renameUsing(naming);
+            _renameUsing(props, naming);
         }
 
         /* Sort by visibility (explicit over implicit); drop all but first
          * of member type (getter, setter etc) if there is visibility
          * difference
          */
-        for (POJOPropertyBuilder property : _properties.values()) {
+        for (POJOPropertyBuilder property : props.values()) {
             property.trimByVisibility();
-        }
-
-        // and then "merge" annotations
-        for (POJOPropertyBuilder property : _properties.values()) {
-            property.mergeAnnotations(_forSerialization);
         }
 
         /* and, if required, apply wrapper name: note, MUST be done after
          * annotations are merged.
          */
         if (_config.isEnabled(MapperFeature.USE_WRAPPER_NAME_AS_PROPERTY_NAME)) {
-            _renameWithWrappers();
+            _renameWithWrappers(props);
         }
-        
+
         // well, almost last: there's still ordering...
-        _sortProperties();
-        return this;
+        _sortProperties(props);
+        _properties = props;
+        _collected = true;
     }
 
-    /*
-    /**********************************************************
-    /* Overridable internal methods, sorting, other stuff
-    /**********************************************************
-     */
-    
-    /* First, order by [JACKSON-90] (explicit ordering and/or alphabetic)
-     * and then for [JACKSON-170] (implicitly order creator properties before others)
-     */
-    protected void _sortProperties()
-    {
-        // Then how about explicit ordering?
-        AnnotationIntrospector intr = _annotationIntrospector;
-        boolean sort;
-        Boolean alpha = (intr == null) ? null : intr.findSerializationSortAlphabetically((Annotated) _classDef);
-        
-        if (alpha == null) {
-            sort = _config.shouldSortPropertiesAlphabetically();
-        } else {
-            sort = alpha.booleanValue();
-        }
-        String[] propertyOrder = (intr == null) ? null : intr.findSerializationPropertyOrder(_classDef);
-        
-        // no sorting? no need to shuffle, then
-        if (!sort && (_creatorProperties == null) && (propertyOrder == null)) {
-            return;
-        }
-        int size = _properties.size();
-        Map<String, POJOPropertyBuilder> all;
-        // Need to (re)sort alphabetically?
-        if (sort) {
-            all = new TreeMap<String,POJOPropertyBuilder>();
-        } else {
-            all = new LinkedHashMap<String,POJOPropertyBuilder>(size+size);
-        }
-
-        for (POJOPropertyBuilder prop : _properties.values()) {
-            all.put(prop.getName(), prop);
-        }
-        Map<String,POJOPropertyBuilder> ordered = new LinkedHashMap<String,POJOPropertyBuilder>(size+size);
-        // Ok: primarily by explicit order
-        if (propertyOrder != null) {
-            for (String name : propertyOrder) {
-                POJOPropertyBuilder w = all.get(name);
-                if (w == null) { // also, as per [JACKSON-268], we will allow use of "implicit" names
-                    for (POJOPropertyBuilder prop : _properties.values()) {
-                        if (name.equals(prop.getInternalName())) {
-                            w = prop;
-                            // plus re-map to external name, to avoid dups:
-                            name = prop.getName();
-                            break;
-                        }
-                    }
-                }
-                if (w != null) {
-                    ordered.put(name, w);
-                }
-            }
-        }
-        // And secondly by sorting Creator properties before other unordered properties
-        if (_creatorProperties != null) {
-            /* As per [Issue#311], this is bit delicate; but if alphabetic ordering
-             * is mandated, at least ensure creator properties are in alphabetic
-             * order. Related question of creator vs non-creator is punted for now,
-             * so creator properties still fully predate non-creator ones.
-             */
-            Collection<POJOPropertyBuilder> cr;
-            if (sort) {
-                TreeMap<String, POJOPropertyBuilder> sorted =
-                        new TreeMap<String,POJOPropertyBuilder>();
-                for (POJOPropertyBuilder prop : _creatorProperties) {
-                    sorted.put(prop.getName(), prop);
-                }
-                cr = sorted.values();
-            } else {
-                cr = _creatorProperties;
-            }
-            for (POJOPropertyBuilder prop : cr) {
-                ordered.put(prop.getName(), prop);
-            }
-        }
-        // And finally whatever is left (trying to put again will not change ordering)
-        ordered.putAll(all);
-        
-        _properties.clear();
-        _properties.putAll(ordered);
-    }        
-    
     /*
     /**********************************************************
     /* Overridable internal methods, adding members
@@ -391,7 +364,7 @@ public class POJOPropertiesCollector
     /**
      * Method for collecting basic information on all fields found
      */
-    protected void _addFields()
+    protected void _addFields(Map<String, POJOPropertyBuilder> props)
     {
         final AnnotationIntrospector ai = _annotationIntrospector;
         /* 28-Mar-2013, tatu: For deserialization we may also want to remove
@@ -399,20 +372,34 @@ public class POJOPropertiesCollector
          *   (although, maybe surprisingly, JVM _can_ force setting of such fields!)
          */
         final boolean pruneFinalFields = !_forSerialization && !_config.isEnabled(MapperFeature.ALLOW_FINAL_FIELDS_AS_MUTATORS);
+        final boolean transientAsIgnoral = _config.isEnabled(MapperFeature.PROPAGATE_TRANSIENT_MARKER);
         
         for (AnnotatedField f : _classDef.fields()) {
-            String implName = (ai == null) ? null : ai.findImplicitPropertyName(f);
+            String implName = ai.findImplicitPropertyName(f);
+            // @JsonValue?
+            if (Boolean.TRUE.equals(ai.hasAsValue(f))) {
+                if (_jsonValueAccessors == null) {
+                    _jsonValueAccessors = new LinkedList<>();
+                }
+                _jsonValueAccessors.add(f);
+                continue;
+            }
+            // @JsonAnySetter?
+            if (Boolean.TRUE.equals(ai.hasAnySetter(f))) {
+                if (_anySetterField == null) {
+                    _anySetterField = new LinkedList<AnnotatedMember>();
+                }
+                _anySetterField.add(f);
+                continue;
+            }
             if (implName == null) {
                 implName = f.getName();
             }
-            
             PropertyName pn;
 
-            if (ai == null) {
-                pn = null;
-            } else if (_forSerialization) {
+            if (_forSerialization) {
                 /* 18-Aug-2011, tatu: As per existing unit tests, we should only
-                 *   use serialization annotation (@JsonSerializer) when serializing
+                 *   use serialization annotation (@JsonSerialize) when serializing
                  *   fields, and similarly for deserialize-only annotations... so
                  *   no fallbacks in this particular case.
                  */
@@ -420,7 +407,8 @@ public class POJOPropertiesCollector
             } else {
                 pn = ai.findNameForDeserialization(f);
             }
-            boolean nameExplicit = (pn != null);
+            boolean hasName = (pn != null);
+            boolean nameExplicit = hasName;
 
             if (nameExplicit && pn.isEmpty()) { // empty String meaning "use default name", here just means "same as field name"
                 pn = _propNameFromSimple(implName);
@@ -432,41 +420,55 @@ public class POJOPropertiesCollector
                 visible = _visibilityChecker.isFieldVisible(f);
             }
             // and finally, may also have explicit ignoral
-            boolean ignored = (ai != null) && ai.hasIgnoreMarker(f);
-            /* [Issue#190]: this is the place to prune final fields, if they are not
+            boolean ignored = ai.hasIgnoreMarker(f);
+
+            // 13-May-2015, tatu: Moved from earlier place (AnnotatedClass) in 2.6
+            if (f.isTransient()) {
+                // 20-May-2016, tatu: as per [databind#1184] explicit annotation should override
+                //    "default" `transient`
+                if (!hasName) {
+                    visible = false;
+                    if (transientAsIgnoral) {
+                        ignored = true;
+                    }
+                }
+            }
+            /* [databind#190]: this is the place to prune final fields, if they are not
              *  to be used as mutators. Must verify they are not explicitly included.
              *  Also: if 'ignored' is set, need to included until a later point, to
              *  avoid losing ignoral information.
              */
-            if (pruneFinalFields && (pn == null) && !ignored && Modifier.isFinal(f.getModifiers())) {
+            if (pruneFinalFields && (pn == null) && !ignored
+                    && Modifier.isFinal(f.getModifiers())) {
                 continue;
             }
-            _property(implName).addField(f, pn, nameExplicit, visible, ignored);
+            _property(props, implName).addField(f, pn, nameExplicit, visible, ignored);
         }
     }
 
     /**
      * Method for collecting basic information on constructor(s) found
      */
-    protected void _addCreators()
+    protected void _addCreators(Map<String, POJOPropertyBuilder> props)
     {
         // can be null if annotation processing is disabled...
-        if (_annotationIntrospector != null) {
-            for (AnnotatedConstructor ctor : _classDef.getConstructors()) {
-                if (_creatorProperties == null) {
-                    _creatorProperties = new LinkedList<POJOPropertyBuilder>();
-                }
-                for (int i = 0, len = ctor.getParameterCount(); i < len; ++i) {
-                    _addCreatorParam(ctor.getParameter(i));
-                }
+        if (!_useAnnotations) {
+            return;
+        }
+        for (AnnotatedConstructor ctor : _classDef.getConstructors()) {
+            if (_creatorProperties == null) {
+                _creatorProperties = new LinkedList<POJOPropertyBuilder>();
             }
-            for (AnnotatedMethod factory : _classDef.getStaticMethods()) {
-                if (_creatorProperties == null) {
-                    _creatorProperties = new LinkedList<POJOPropertyBuilder>();
-                }
-                for (int i = 0, len = factory.getParameterCount(); i < len; ++i) {
-                    _addCreatorParam(factory.getParameter(i));
-                }
+            for (int i = 0, len = ctor.getParameterCount(); i < len; ++i) {
+                _addCreatorParam(props, ctor.getParameter(i));
+            }
+        }
+        for (AnnotatedMethod factory : _classDef.getFactoryMethods()) {
+            if (_creatorProperties == null) {
+                _creatorProperties = new LinkedList<POJOPropertyBuilder>();
+            }
+            for (int i = 0, len = factory.getParameterCount(); i < len; ++i) {
+                _addCreatorParam(props, factory.getParameter(i));
             }
         }
     }
@@ -474,54 +476,50 @@ public class POJOPropertiesCollector
     /**
      * @since 2.4
      */
-    protected void _addCreatorParam(AnnotatedParameter param)
+    protected void _addCreatorParam(Map<String, POJOPropertyBuilder> props,
+            AnnotatedParameter param)
     {
-        // JDK 8, paranamer can give implicit name
+        // JDK 8, paranamer, Scala can give implicit name
         String impl = _annotationIntrospector.findImplicitPropertyName(param);
         if (impl == null) {
             impl = "";
         }
         PropertyName pn = _annotationIntrospector.findNameForDeserialization(param);
-        boolean expl = ((pn != null) && !pn.isEmpty());
+        boolean expl = (pn != null && !pn.isEmpty());
         if (!expl) {
             if (impl.isEmpty()) {
-                /* Important: if neither implicit nor explicit name, can not make use
-                 * of this creator parameter -- may or may not be a problem, verified
-                 * at a later point.
-                 */
+                // Important: if neither implicit nor explicit name, cannot make use of
+                // this creator parameter -- may or may not be a problem, verified at a later point.
                 return;
             }
             // Also: if this occurs, there MUST be explicit annotation on creator itself
-            if (!_annotationIntrospector.hasCreatorAnnotation(param.getOwner())) {
+            JsonCreator.Mode creatorMode = _annotationIntrospector.findCreatorAnnotation(_config,
+                    param.getOwner());
+            if ((creatorMode == null) || (creatorMode == JsonCreator.Mode.DISABLED)) {
                 return;
             }
-            pn = new PropertyName(impl);
+            pn = PropertyName.construct(impl);
         }
 
         // shouldn't need to worry about @JsonIgnore, since creators only added
         // if so annotated
 
-        /* 14-Apr-2014, tatu: Not ideal, since we should not start with explicit name, ever;
-         *   but with current set up we also can not just use empty name.
-         *   This will cause failure for [#323] until we figure out a better way to handle
-         *   the problem; possibly by creating a placeholder container for "anonymous"
-         *   creator parameters.
+        /* 13-May-2015, tatu: We should try to start with implicit name, similar to how
+         *   fields and methods work; but unlike those, we don't necessarily have
+         *   implicit name to use (pre-Java8 at least). So:
          */
-        POJOPropertyBuilder prop = expl ?  _property(pn) : _property(impl);
-        // should use this (or similar) instead:
-//        POJOPropertyBuilder prop = _property(impl);
+        POJOPropertyBuilder prop = (expl && impl.isEmpty())
+                ? _property(props, pn) : _property(props, impl);
         prop.addCtor(param, pn, expl, true, false);
-
         _creatorProperties.add(prop);
     }
-    
+
     /**
      * Method for collecting basic information on all fields found
      */
-    protected void _addMethods()
+    protected void _addMethods(Map<String, POJOPropertyBuilder> props)
     {
         final AnnotationIntrospector ai = _annotationIntrospector;
-        
         for (AnnotatedMethod m : _classDef.memberMethods()) {
             /* For methods, handling differs between getters and setters; and
              * we will also only consider entries that either follow the bean
@@ -530,21 +528,24 @@ public class POJOPropertiesCollector
              */
             int argCount = m.getParameterCount();
             if (argCount == 0) { // getters (including 'any getter')
-            	_addGetterMethod(m, ai);
+            	_addGetterMethod(props, m, ai);
             } else if (argCount == 1) { // setters
-            	_addSetterMethod(m, ai);
+            	_addSetterMethod(props, m, ai);
             } else if (argCount == 2) { // any getter?
-                if ((ai != null)  && ai.hasAnySetterAnnotation(m)) {
-                    if (_anySetters == null) {
-                        _anySetters = new LinkedList<AnnotatedMethod>();
+                if (ai != null) {
+                    if (Boolean.TRUE.equals(ai.hasAnySetter(m))) {
+                        if (_anySetters == null) {
+                            _anySetters = new LinkedList<AnnotatedMethod>();
+                        }
+                        _anySetters.add(m);
                     }
-                    _anySetters.add(m);
                 }
             }
         }
     }
 
-    protected void _addGetterMethod(AnnotatedMethod m, AnnotationIntrospector ai)
+    protected void _addGetterMethod(Map<String, POJOPropertyBuilder> props,
+            AnnotatedMethod m, AnnotationIntrospector ai)
     {
         // Very first thing: skip if not returning any value
         if (!m.hasReturnType()) {
@@ -552,31 +553,30 @@ public class POJOPropertiesCollector
         }
         
         // any getter?
-        if (ai != null) {
-            if (ai.hasAnyGetterAnnotation(m)) {
-                if (_anyGetters == null) {
-                    _anyGetters = new LinkedList<AnnotatedMember>();
-                }
-                _anyGetters.add(m);
-                return;
+        // @JsonAnyGetter?
+        if (Boolean.TRUE.equals(ai.hasAnyGetter(m))) {
+            if (_anyGetters == null) {
+                _anyGetters = new LinkedList<AnnotatedMember>();
             }
-            // @JsonValue?
-            if (ai.hasAsValueAnnotation(m)) {
-                if (_jsonValueGetters == null) {
-                    _jsonValueGetters = new LinkedList<AnnotatedMethod>();
-                }
-                _jsonValueGetters.add(m);
-                return;
+            _anyGetters.add(m);
+            return;
+        }
+        // @JsonValue?
+        if (Boolean.TRUE.equals(ai.hasAsValue(m))) {
+            if (_jsonValueAccessors == null) {
+                _jsonValueAccessors = new LinkedList<>();
             }
+            _jsonValueAccessors.add(m);
+            return;
         }
         String implName; // from naming convention
         boolean visible;
 
-        PropertyName pn = (ai == null) ? null : ai.findNameForSerialization(m);
+        PropertyName pn = ai.findNameForSerialization(m);
         boolean nameExplicit = (pn != null);
 
         if (!nameExplicit) { // no explicit name; must consider implicit
-            implName = (ai == null) ? null : ai.findImplicitPropertyName(m);
+            implName = ai.findImplicitPropertyName(m);
             if (implName == null) {
                 implName = BeanUtil.okNameForRegularGetter(m, m.getName(), _stdBeanNaming);
             }
@@ -591,7 +591,7 @@ public class POJOPropertiesCollector
             }
         } else { // explicit indication of inclusion, but may be empty
             // we still need implicit name to link with other pieces
-            implName = (ai == null) ? null : ai.findImplicitPropertyName(m);
+            implName = ai.findImplicitPropertyName(m);
             if (implName == null) {
                 implName = BeanUtil.okNameForGetter(m, _stdBeanNaming);
             }
@@ -600,17 +600,18 @@ public class POJOPropertiesCollector
                 implName = m.getName();
             }
             if (pn.isEmpty()) {
-                // !!! aTODO: use PropertyName for implicit names too
+                // !!! TODO: use PropertyName for implicit names too
                 pn = _propNameFromSimple(implName);
                 nameExplicit = false;
             }
             visible = true;
         }
-        boolean ignore = (ai == null) ? false : ai.hasIgnoreMarker(m);
-        _property(implName).addGetter(m, pn, nameExplicit, visible, ignore);
+        boolean ignore = ai.hasIgnoreMarker(m);
+        _property(props, implName).addGetter(m, pn, nameExplicit, visible, ignore);
     }
-    
-    protected void _addSetterMethod(AnnotatedMethod m, AnnotationIntrospector ai)
+
+    protected void _addSetterMethod(Map<String, POJOPropertyBuilder> props,
+            AnnotatedMethod m, AnnotationIntrospector ai)
     {
         String implName; // from naming convention
         boolean visible;
@@ -636,52 +637,50 @@ public class POJOPropertiesCollector
                 implName = m.getName();
             }
             if (pn.isEmpty()) {
-                // !!! aTODO: use PropertyName for implicit names too
+                // !!! TODO: use PropertyName for implicit names too
                 pn = _propNameFromSimple(implName);
                 nameExplicit = false;
             }
             visible = true;
         }
         boolean ignore = (ai == null) ? false : ai.hasIgnoreMarker(m);
-        _property(implName).addSetter(m, pn, nameExplicit, visible, ignore);
+        _property(props, implName).addSetter(m, pn, nameExplicit, visible, ignore);
     }
-    
-    protected void _addInjectables()
+
+    protected void _addInjectables(Map<String, POJOPropertyBuilder> props)
     {
         final AnnotationIntrospector ai = _annotationIntrospector;
-        if (ai == null) {
-            return;
-        }
-        
-        // first fields, then methods
+        // first fields, then methods, to allow overriding
         for (AnnotatedField f : _classDef.fields()) {
-            _doAddInjectable(ai.findInjectableValueId(f), f);
+            _doAddInjectable(ai.findInjectableValue(f), f);
         }
         
         for (AnnotatedMethod m : _classDef.memberMethods()) {
-            /* for now, only allow injection of a single arg
-             * (to be changed in future)
-             */
+            // for now, only allow injection of a single arg (to be changed in future?)
             if (m.getParameterCount() != 1) {
                 continue;
             }
-            _doAddInjectable(ai.findInjectableValueId(m), m);
+            _doAddInjectable(ai.findInjectableValue(m), m);
         }
     }
 
-    protected void _doAddInjectable(Object id, AnnotatedMember m)
+    protected void _doAddInjectable(JacksonInject.Value injectable, AnnotatedMember m)
     {
-        if (id == null) {
+        if (injectable == null) {
             return;
         }
+        Object id = injectable.getId();
         if (_injectables == null) {
             _injectables = new LinkedHashMap<Object, AnnotatedMember>();
         }
         AnnotatedMember prev = _injectables.put(id, m);
         if (prev != null) {
-            String type = id.getClass().getName();
-            throw new IllegalArgumentException("Duplicate injectable value with id '"
-                    +String.valueOf(id)+"' (of type "+type+")");
+            // 12-Apr-2017, tatu: Let's allow masking of Field by Method
+            if (prev.getClass() == m.getClass()) {
+                String type = id.getClass().getName();
+                throw new IllegalArgumentException("Duplicate injectable value with id '"
+                        +String.valueOf(id)+"' (of type "+type+")");
+            }
         }
     }
 
@@ -697,16 +696,13 @@ public class POJOPropertiesCollector
 
     /**
      * Method called to get rid of candidate properties that are marked
-     * as ignored, or that are not visible.
+     * as ignored.
      */
-    protected void _removeUnwantedProperties()
+    protected void _removeUnwantedProperties(Map<String, POJOPropertyBuilder> props)
     {
-        Iterator<Map.Entry<String,POJOPropertyBuilder>> it = _properties.entrySet().iterator();
-        final boolean forceNonVisibleRemoval = !_config.isEnabled(MapperFeature.INFER_PROPERTY_MUTATORS);
-
+        Iterator<POJOPropertyBuilder> it = props.values().iterator();
         while (it.hasNext()) {
-            Map.Entry<String, POJOPropertyBuilder> entry = it.next();
-            POJOPropertyBuilder prop = entry.getValue();
+            POJOPropertyBuilder prop = it.next();
 
             // First: if nothing visible, just remove altogether
             if (!prop.anyVisible()) {
@@ -718,21 +714,44 @@ public class POJOPropertiesCollector
                 // first: if one or more ignorals, and no explicit markers, remove the whole thing
                 if (!prop.isExplicitlyIncluded()) {
                     it.remove();
-                    _addIgnored(prop.getName());
+                    _collectIgnorals(prop.getName());
                     continue;
                 }
                 // otherwise just remove ones marked to be ignored
                 prop.removeIgnored();
-                if (!_forSerialization && !prop.couldDeserialize()) {
-                    _addIgnored(prop.getName());
+                if (!prop.couldDeserialize()) {
+                    _collectIgnorals(prop.getName());
                 }
             }
-            // and finally, handle removal of individual non-visible elements
-            prop.removeNonVisible(forceNonVisibleRemoval);
         }
     }
-    
-    private void _addIgnored(String name)
+
+    /**
+     * Method called to further get rid of unwanted individual accessors,
+     * based on read/write settings and rules for "pulling in" accessors
+     * (or not).
+     */
+    protected void _removeUnwantedAccessor(Map<String, POJOPropertyBuilder> props)
+    {
+        final boolean inferMutators = _config.isEnabled(MapperFeature.INFER_PROPERTY_MUTATORS);
+        Iterator<POJOPropertyBuilder> it = props.values().iterator();
+
+        while (it.hasNext()) {
+            POJOPropertyBuilder prop = it.next();
+            // 26-Jan-2017, tatu: [databind#935]: need to denote removal of
+            JsonProperty.Access acc = prop.removeNonVisible(inferMutators);
+            if (acc == JsonProperty.Access.READ_ONLY) {
+                _collectIgnorals(prop.getName());
+            }
+        }
+    }
+
+    /**
+     * Helper method called to add explicitly ignored properties to a list
+     * of known ignored properties; this helps in proper reporting of
+     * errors.
+     */
+    private void _collectIgnorals(String name)
     {
         if (!_forSerialization) {
             if (_ignoredPropertyNames == null) {
@@ -748,16 +767,17 @@ public class POJOPropertiesCollector
     /**********************************************************
      */
 
-    protected void _renameProperties()
+    protected void _renameProperties(Map<String, POJOPropertyBuilder> props)
     {
         // With renaming need to do in phases: first, find properties to rename
-        Iterator<Map.Entry<String,POJOPropertyBuilder>> it = _properties.entrySet().iterator();
+        Iterator<Map.Entry<String,POJOPropertyBuilder>> it = props.entrySet().iterator();
         LinkedList<POJOPropertyBuilder> renamed = null;
         while (it.hasNext()) {
             Map.Entry<String, POJOPropertyBuilder> entry = it.next();
             POJOPropertyBuilder prop = entry.getValue();
 
             Collection<PropertyName> l = prop.findExplicitNames();
+
             // no explicit names? Implicit one is fine as is
             if (l.isEmpty()) {
                 continue;
@@ -792,28 +812,35 @@ public class POJOPropertiesCollector
         if (renamed != null) {
             for (POJOPropertyBuilder prop : renamed) {
                 String name = prop.getName();
-                POJOPropertyBuilder old = _properties.get(name);
+                POJOPropertyBuilder old = props.get(name);
                 if (old == null) {
-                    _properties.put(name, prop);
+                    props.put(name, prop);
                 } else {
                     old.addAll(prop);
                 }
                 // replace the creatorProperty too, if there is one
                 _updateCreatorProperty(prop, _creatorProperties);
+                // [databind#2001]: New name of property was ignored previously? Remove from ignored
+                // 01-May-2018, tatu: I have a feeling this will need to be revisited at some point,
+                //   to avoid removing some types of removals, possibly. But will do for now.
+                if (_ignoredPropertyNames != null) {
+                    _ignoredPropertyNames.remove(name);
+                }
             }
         }
     }
 
-    protected void _renameUsing(PropertyNamingStrategy naming)
+    protected void _renameUsing(Map<String, POJOPropertyBuilder> propMap,
+            PropertyNamingStrategy naming)
     {
-        POJOPropertyBuilder[] props = _properties.values().toArray(new POJOPropertyBuilder[_properties.size()]);
-        _properties.clear();
+        POJOPropertyBuilder[] props = propMap.values().toArray(new POJOPropertyBuilder[propMap.size()]);
+        propMap.clear();
         for (POJOPropertyBuilder prop : props) {
             PropertyName fullName = prop.getFullName();
             String rename = null;
-            // As per [#428](https://github.com/FasterXML/jackson-databind/issues/428) need
-            // to skip renaming if property has explicitly defined name
-            if (!prop.isExplicitlyNamed()) {
+            // As per [databind#428] need to skip renaming if property has
+            // explicitly defined name, unless feature  is enabled
+            if (!prop.isExplicitlyNamed() || _config.isEnabled(MapperFeature.ALLOW_EXPLICIT_PROPERTY_RENAMING)) {
                 if (_forSerialization) {
                     if (prop.hasGetter()) {
                         rename = naming.nameForGetterMethod(_config, prop.getGetter(), fullName.getSimpleName());
@@ -842,26 +869,24 @@ public class POJOPropertiesCollector
             } else {
                 simpleName = fullName.getSimpleName();
             }
-            /* As per [JACKSON-687], need to consider case where there may already be
-             * something in there...
-             */
-            POJOPropertyBuilder old = _properties.get(simpleName);
+            // Need to consider case where there may already be something in there...
+            POJOPropertyBuilder old = propMap.get(simpleName);
             if (old == null) {
-                _properties.put(simpleName, prop);
+                propMap.put(simpleName, prop);
             } else {
                 old.addAll(prop);
             }
+
             // replace the creatorProperty too, if there is one
             _updateCreatorProperty(prop, _creatorProperties);
         }
     }
 
-    protected void _renameWithWrappers()
+    protected void _renameWithWrappers(Map<String, POJOPropertyBuilder> props)
     {
-        /* 11-Sep-2012, tatu: To support 'MapperFeature.USE_WRAPPER_NAME_AS_PROPERTY_NAME',
-         *   need another round of renaming...
-         */
-        Iterator<Map.Entry<String,POJOPropertyBuilder>> it = _properties.entrySet().iterator();
+        // 11-Sep-2012, tatu: To support 'MapperFeature.USE_WRAPPER_NAME_AS_PROPERTY_NAME',
+        //   need another round of renaming...
+        Iterator<Map.Entry<String,POJOPropertyBuilder>> it = props.entrySet().iterator();
         LinkedList<POJOPropertyBuilder> renamed = null;
         while (it.hasNext()) {
             Map.Entry<String, POJOPropertyBuilder> entry = it.next();
@@ -871,10 +896,10 @@ public class POJOPropertiesCollector
                 continue;
             }
             PropertyName wrapperName = _annotationIntrospector.findWrapperName(member);
-            // One trickier part (wrt [Issue#24] of JAXB annotations: wrapper that
+            // One trickier part (wrt [#24] of JAXB annotations: wrapper that
             // indicates use of actual property... But hopefully has been taken care
             // of previously
-            if ((wrapperName == null) || !wrapperName.hasSimpleName()) {
+            if (wrapperName == null || !wrapperName.hasSimpleName()) {
                 continue;
             }
             if (!wrapperName.equals(prop.getFullName())) {
@@ -890,47 +915,149 @@ public class POJOPropertiesCollector
         if (renamed != null) {
             for (POJOPropertyBuilder prop : renamed) {
                 String name = prop.getName();
-                POJOPropertyBuilder old = _properties.get(name);
+                POJOPropertyBuilder old = props.get(name);
                 if (old == null) {
-                    _properties.put(name, prop);
+                    props.put(name, prop);
                 } else {
                     old.addAll(prop);
                 }
             }
         }
     }
+
+    /*
+    /**********************************************************
+    /* Overridable internal methods, sorting, other stuff
+    /**********************************************************
+     */
     
-    
+    /* First, order by [JACKSON-90] (explicit ordering and/or alphabetic)
+     * and then for [JACKSON-170] (implicitly order creator properties before others)
+     */
+    protected void _sortProperties(Map<String, POJOPropertyBuilder> props)
+    {
+        // Then how about explicit ordering?
+        AnnotationIntrospector intr = _annotationIntrospector;
+        Boolean alpha = intr.findSerializationSortAlphabetically((Annotated) _classDef);
+        boolean sort;
+        
+        if (alpha == null) {
+            sort = _config.shouldSortPropertiesAlphabetically();
+        } else {
+            sort = alpha.booleanValue();
+        }
+        String[] propertyOrder = intr.findSerializationPropertyOrder(_classDef);
+        
+        // no sorting? no need to shuffle, then
+        if (!sort && (_creatorProperties == null) && (propertyOrder == null)) {
+            return;
+        }
+        int size = props.size();
+        Map<String, POJOPropertyBuilder> all;
+        // Need to (re)sort alphabetically?
+        if (sort) {
+            all = new TreeMap<String,POJOPropertyBuilder>();
+        } else {
+            all = new LinkedHashMap<String,POJOPropertyBuilder>(size+size);
+        }
+
+        for (POJOPropertyBuilder prop : props.values()) {
+            all.put(prop.getName(), prop);
+        }
+        Map<String,POJOPropertyBuilder> ordered = new LinkedHashMap<String,POJOPropertyBuilder>(size+size);
+        // Ok: primarily by explicit order
+        if (propertyOrder != null) {
+            for (String name : propertyOrder) {
+                POJOPropertyBuilder w = all.get(name);
+                if (w == null) { // will also allow use of "implicit" names for sorting
+                    for (POJOPropertyBuilder prop : props.values()) {
+                        if (name.equals(prop.getInternalName())) {
+                            w = prop;
+                            // plus re-map to external name, to avoid dups:
+                            name = prop.getName();
+                            break;
+                        }
+                    }
+                }
+                if (w != null) {
+                    ordered.put(name, w);
+                }
+            }
+        }
+        // And secondly by sorting Creator properties before other unordered properties
+        if (_creatorProperties != null) {
+            /* As per [databind#311], this is bit delicate; but if alphabetic ordering
+             * is mandated, at least ensure creator properties are in alphabetic
+             * order. Related question of creator vs non-creator is punted for now,
+             * so creator properties still fully predate non-creator ones.
+             */
+            Collection<POJOPropertyBuilder> cr;
+            if (sort) {
+                TreeMap<String, POJOPropertyBuilder> sorted =
+                        new TreeMap<String,POJOPropertyBuilder>();
+                for (POJOPropertyBuilder prop : _creatorProperties) {
+                    sorted.put(prop.getName(), prop);
+                }
+                cr = sorted.values();
+            } else {
+                cr = _creatorProperties;
+            }
+            for (POJOPropertyBuilder prop : cr) {
+                // 16-Jan-2016, tatu: Related to [databind#1317], make sure not to accidentally
+                //    add back pruned creator properties!
+                String name = prop.getName();
+                if (all.containsKey(name)) {
+                    ordered.put(name, prop);
+                }
+            }
+        }
+        // And finally whatever is left (trying to put again will not change ordering)
+        ordered.putAll(all);
+        props.clear();
+        props.putAll(ordered);
+    }        
+
     /*
     /**********************************************************
     /* Internal methods; helpers
     /**********************************************************
      */
 
-    protected void reportProblem(String msg) {
+    protected void reportProblem(String msg, Object... args) {
+        if (args.length > 0) {
+            msg = String.format(msg, args);
+        }
         throw new IllegalArgumentException("Problem with definition of "+_classDef+": "+msg);
     }
 
-    protected POJOPropertyBuilder _property(PropertyName name) {
-        return _property(name.getSimpleName());
+    protected POJOPropertyBuilder _property(Map<String, POJOPropertyBuilder> props,
+            PropertyName name) {
+        String simpleName = name.getSimpleName();
+        POJOPropertyBuilder prop = props.get(simpleName);
+        if (prop == null) {
+            prop = new POJOPropertyBuilder(_config, _annotationIntrospector,
+                    _forSerialization, name);
+            props.put(simpleName, prop);
+        }
+        return prop;
     }
     
-    // !!! aTODO: deprecate, require use of PropertyName
-    protected POJOPropertyBuilder _property(String implName)
+    // !!! TODO: deprecate, require use of PropertyName
+    protected POJOPropertyBuilder _property(Map<String, POJOPropertyBuilder> props,
+            String implName)
     {
-        POJOPropertyBuilder prop = _properties.get(implName);
+        POJOPropertyBuilder prop = props.get(implName);
         if (prop == null) {
-            prop = new POJOPropertyBuilder(new PropertyName(implName),
-                    _annotationIntrospector, _forSerialization);
-            _properties.put(implName, prop);
+            prop = new POJOPropertyBuilder(_config, _annotationIntrospector, _forSerialization,
+                    PropertyName.construct(implName));
+            props.put(implName, prop);
         }
         return prop;
     }
 
     private PropertyNamingStrategy _findNamingStrategy()
     {
-        Object namingDef = (_annotationIntrospector == null)? null
-                : _annotationIntrospector.findNamingStrategy(_classDef);
+        Object namingDef = _annotationIntrospector.findNamingStrategy(_classDef);
         if (namingDef == null) {
             return _config.getPropertyNamingStrategy();
         }
@@ -945,6 +1072,11 @@ public class POJOPropertiesCollector
                     +namingDef.getClass().getName()+"; expected type PropertyNamingStrategy or Class<PropertyNamingStrategy> instead");
         }
         Class<?> namingClass = (Class<?>)namingDef;
+        // 09-Nov-2015, tatu: Need to consider pseudo-value of STD, which means "use default"
+        if (namingClass == PropertyNamingStrategy.class) {
+            return null;
+        }
+        
         if (!PropertyNamingStrategy.class.isAssignableFrom(namingClass)) {
             throw new IllegalStateException("AnnotationIntrospector returned Class "
                     +namingClass.getName()+"; expected Class<PropertyNamingStrategy>");
@@ -961,9 +1093,11 @@ public class POJOPropertiesCollector
     }
 
     protected void _updateCreatorProperty(POJOPropertyBuilder prop, List<POJOPropertyBuilder> creatorProperties) {
+
         if (creatorProperties != null) {
+            final String intName = prop.getInternalName();
             for (int i = 0, len = creatorProperties.size(); i < len; ++i) {
-                if (creatorProperties.get(i).getInternalName().equals(prop.getInternalName())) {
+                if (creatorProperties.get(i).getInternalName().equals(intName)) {
                     creatorProperties.set(i, prop);
                     break;
                 }

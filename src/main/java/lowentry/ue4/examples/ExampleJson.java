@@ -19,12 +19,12 @@ public class ExampleJson
 		{// example data to JSON >>
 			System.out.println("##### example data to JSON #####");
 			
-			HashMap<String,Object> root = new HashMap<String,Object>();
+			HashMap<String,Object> root = new HashMap<>();
 			root.put("version", "1.0.0");
 			root.put("version_array", new int[]{1, 0, 0});
 			root.put("action", "LOGIN");
 			
-			HashMap<String,Object> data = new HashMap<String,Object>();
+			HashMap<String,Object> data = new HashMap<>();
 			data.put("username", "myusername");
 			data.put("password", "mytopsecretpassword");
 			
@@ -32,7 +32,7 @@ public class ExampleJson
 			
 			jsonString = LowEntry.toJsonString(root, true);
 			System.out.println(jsonString);
-		}// example data to JSON <<
+		} // example data to JSON <<
 		
 		
 		System.out.print("\n\n");
@@ -105,7 +105,7 @@ public class ExampleJson
 					}
 				}
 			}
-		}// example parse and data retrieval <<
+		} // example parse and data retrieval <<
 		
 		
 		System.out.print("\n\n");
@@ -171,6 +171,6 @@ public class ExampleJson
 			{
 				System.out.println(root);
 			}
-		}// example parse and iterate <<
+		} // example parse and iterate <<
 	}
 }

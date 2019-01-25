@@ -15,9 +15,9 @@ import lowentry.ue4.libs.jackson.databind.jsontype.TypeSerializer;
  * so -- if class is a bean, it can be serialized without
  * implementing this interface.
  *<p>
- * NOTE: Jackson 2.0 added another method (from former "JsonSerializableWithType"),
- * which is required for proper handling of case where additional type information
- * is needed.
+ * Note that while it is possible to just directly implement {@link JsonSerializable},
+ * actual implementations are strongly recommended to instead extend
+ * {@link JsonSerializable.Base}.
  */
 public interface JsonSerializable
 {
@@ -31,12 +31,10 @@ public interface JsonSerializable
      * Serialization method called when additional type information is
      * expected to be included in serialization, for deserialization to use.
      *<p>
-     * Usually implementation consists of a call to one of methods
-     * in {@link TypeSerializer} (such as {@link TypeSerializer#writeTypePrefixForObject(Object, JsonGenerator)})
+     * Usually implementation consists of a call to {@link TypeSerializer#writeTypePrefix}
      * followed by serialization of contents,
-     * followed by another call to {@link TypeSerializer}
-     * (such as {@link TypeSerializer#writeTypeSuffixForObject(Object, JsonGenerator)}).
-     * Exact methods to call in {@link TypeSerializer} depend on shape of JSON Object used
+     * followed by a call to {@link TypeSerializer#writeTypeSuffix}).
+     * Details of the type id argument to pass depend on shape of JSON Object used
      * (Array, Object or scalar like String/Number/Boolean).
      *<p>
      * Note that some types (most notably, "natural" types: String, Integer,
@@ -44,4 +42,23 @@ public interface JsonSerializable
      */
     public void serializeWithType(JsonGenerator gen, SerializerProvider serializers,
             TypeSerializer typeSer) throws IOException;
+
+    /**
+     * Base class with minimal implementation, as well as couple of extension methods
+     * that core Jackson databinding makes use of.
+     * Use of this base class is strongly recommended over directly implementing
+     * {@link JsonSerializable}.
+     *
+     * @since 2.6
+     */
+    public abstract static class Base implements JsonSerializable
+    {
+        /**
+         * Method that may be called on instance to determine if it is considered
+         * "empty" for purposes of serialization filtering or not.
+         */
+        public boolean isEmpty(SerializerProvider serializers) {
+            return false;
+        }
+    }
 }

@@ -1,8 +1,10 @@
 package lowentry.ue4.libs.jackson.databind;
 
 import java.lang.reflect.Modifier;
+import java.util.List;
 
 import lowentry.ue4.libs.jackson.core.type.ResolvedType;
+import lowentry.ue4.libs.jackson.databind.type.TypeBindings;
 import lowentry.ue4.libs.jackson.databind.type.TypeFactory;
 
 /**
@@ -10,7 +12,7 @@ import lowentry.ue4.libs.jackson.databind.type.TypeFactory;
  * and as keys for deserializers.
  *<p>
  * Instances can (only) be constructed by
- * <code>lowentry.jackson.databind.type.TypeFactory</code>.
+ * <code>com.fasterxml.jackson.databind.type.TypeFactory</code>.
  *<p>
  * Since 2.2 this implements {@link java.lang.reflect.Type} to allow
  * it to be pushed through interfaces that only expose that type.
@@ -80,7 +82,21 @@ public abstract class JavaType
         _typeHandler = typeHandler;
         _asStatic = asStatic;
     }
-    
+
+    /**
+     * Copy-constructor used when refining/upgrading type instances.
+     *
+     * @since 2.7
+     */
+    protected JavaType(JavaType base) 
+    {
+        _class = base._class;
+        _hash = base._hash;
+        _valueHandler = base._valueHandler;
+        _typeHandler = base._typeHandler;
+        _asStatic = base._asStatic;
+    }
+
     /**
      * "Copy method" that will construct a new instance that is identical to
      * this instance, except that it will have specified type handler assigned.
@@ -90,16 +106,16 @@ public abstract class JavaType
     public abstract JavaType withTypeHandler(Object h);
 
     /**
-     * "Copy method" that will construct a new instance that is identical to
-     * this instance, except that its content type will have specified
-     * type handler assigned.
+     * Mutant factory method that will construct a new instance that is identical to
+     * this instance, except that it will have specified content type (element type
+     * for arrays, value type for Maps and so forth) handler assigned.
      * 
-     * @return Newly created type instance
+     * @return Newly created type instance, with given 
      */
     public abstract JavaType withContentTypeHandler(Object h);
 
     /**
-     * "Copy method" that will construct a new instance that is identical to
+     * Mutant factory method that will construct a new instance that is identical to
      * this instance, except that it will have specified value handler assigned.
      * 
      * @return Newly created type instance
@@ -107,12 +123,49 @@ public abstract class JavaType
     public abstract JavaType withValueHandler(Object h);
 
     /**
-     * "Copy method" that will construct a new instance that is identical to
+     * Mutant factory method that will construct a new instance that is identical to
      * this instance, except that it will have specified content value handler assigned.
      * 
      * @return Newly created type instance
      */
     public abstract JavaType withContentValueHandler(Object h);
+
+    /**
+     * Mutant factory method that will try to copy handlers that the specified
+     * source type instance had, if any; this must be done recursively where
+     * necessary (as content types may be structured).
+     *
+     * @since 2.8.4
+     */
+    public JavaType withHandlersFrom(JavaType src) {
+        JavaType type = this;
+        Object h = src.getTypeHandler();
+        if (h != _typeHandler) {
+            type = type.withTypeHandler(h);
+        }
+        h = src.getValueHandler();
+        if (h != _valueHandler) {
+            type = type.withValueHandler(h);
+        }
+        return type;
+    }
+
+    /**
+     * Mutant factory method that may be called on structured types
+     * that have a so-called content type (element of arrays, value type
+     * of Maps, referenced type of referential types),
+     * and will construct a new instance that is identical to
+     * this instance, except that it has specified content type, instead of current
+     * one. If content type is already set to given type, <code>this</code> is returned.
+     * If type does not have a content type (which is the case with
+     * <code>SimpleType</code>), {@link IllegalArgumentException}
+     * will be thrown.
+     * 
+     * @return Newly created type instance
+     *
+     * @since 2.7
+     */
+    public abstract JavaType withContentType(JavaType contentType);
 
     /**
      * Method that can be called to get a type instance that indicates
@@ -132,84 +185,38 @@ public abstract class JavaType
     /* Type coercion fluent factory methods
     /**********************************************************
      */
+
+    /**
+     * Mutant factory method that will try to create and return a sub-type instance
+     * for known parameterized types; for other types will return `null` to indicate
+     * that no just refinement makes necessary sense, without trying to detect
+     * special status through implemented interfaces.
+     *
+     * @since 2.7
+     */
+    public abstract JavaType refine(Class<?> rawType, TypeBindings bindings,
+            JavaType superClass, JavaType[] superInterfaces);
     
     /**
-     * Method that can be called to do a "narrowing" conversions; that is,
-     * to return a type with a raw class that is assignable to the raw
-     * class of this type. If this is not possible, an
-     * {@link IllegalArgumentException} is thrown.
-     * If class is same as the current raw class, instance itself is
-     * returned.
+     * Legacy method used for forcing sub-typing of this type into
+     * type specified by specific type erasure.
+     * Deprecated as of 2.7 as such specializations really ought to
+     * go through {@link TypeFactory}, not directly via {@link JavaType}.
+     *
+     * @since 2.7
      */
-    public JavaType narrowBy(Class<?> subclass)
-    {
-        // First: if same raw class, just return this instance
-        if (subclass == _class) { return this; }
-        // Otherwise, ensure compatibility
-        _assertSubclass(subclass, _class);
-        JavaType result = _narrow(subclass);
-
-        // aTODO: these checks should NOT actually be needed; above should suffice:
-        if (_valueHandler != result.<Object>getValueHandler()) {
-            result = result.withValueHandler(_valueHandler);
-        }
-        if (_typeHandler != result.<Object>getTypeHandler()) {
-            result = result.withTypeHandler(_typeHandler);
-        }
-        return result;
-    }
-
-    /**
-     * More efficient version of {@link #narrowBy}, called by
-     * internal framework in cases where compatibility checks
-     * are to be skipped.
-     */
+    @Deprecated
     public JavaType forcedNarrowBy(Class<?> subclass)
     {
         if (subclass == _class) { // can still optimize for simple case
             return this;
         }
-        JavaType result = _narrow(subclass);
-        // aTODO: these checks should NOT actually be needed; above should suffice:
-        if (_valueHandler != result.<Object>getValueHandler()) {
-            result = result.withValueHandler(_valueHandler);
-        }
-        if (_typeHandler != result.<Object>getTypeHandler()) {
-            result = result.withTypeHandler(_typeHandler);
-        }
-        return result;
+        return  _narrow(subclass);
     }
 
-    /**
-     * Method that can be called to do a "widening" conversions; that is,
-     * to return a type with a raw class that could be assigned from this
-     * type.
-     * If such conversion is not possible, an
-     * {@link IllegalArgumentException} is thrown.
-     * If class is same as the current raw class, instance itself is
-     * returned.
-     */
-    public JavaType widenBy(Class<?> superclass) {
-        // First: if same raw class, just return this instance
-        if (superclass == _class) { return this; }
-        // Otherwise, ensure compatibility
-        _assertSubclass(_class, superclass);
-        return _widen(superclass);
-    }
-
+    @Deprecated // since 2.7
     protected abstract JavaType _narrow(Class<?> subclass);
 
-    /**
-     *<p>
-     * Default implementation is just to call {@link #_narrow}, since
-     * underlying type construction is usually identical
-     */
-    protected JavaType _widen(Class<?> superclass) { return _narrow(superclass); }
-
-    public abstract JavaType narrowContentsBy(Class<?> contentClass);
-
-    public abstract JavaType widenContentsBy(Class<?> contentClass);
-    
     /*
     /**********************************************************
     /* Implementation of ResolvedType API
@@ -226,6 +233,31 @@ public abstract class JavaType
      */
     @Override
     public final boolean hasRawClass(Class<?> clz) { return _class == clz; }
+
+    /**
+     * Accessor that allows determining whether {@link #getContentType()} should
+     * return a non-null value (that is, there is a "content type") or not.
+     * True if {@link #isContainerType()} or {@link #isReferenceType()} return true.
+     *
+     * @since 2.8
+     */
+    public boolean hasContentType() {
+        return true;
+    }
+
+    /**
+     * @since 2.6
+     */
+    public final boolean isTypeOrSubTypeOf(Class<?> clz) {
+        return (_class == clz) || clz.isAssignableFrom(_class);
+    }
+
+    /**
+     * @since 2.9
+     */
+    public final boolean isTypeOrSuperTypeOf(Class<?> clz) {
+        return (_class == clz) || _class.isAssignableFrom(clz);
+    }
 
     @Override
     public boolean isAbstract() {
@@ -326,18 +358,25 @@ public abstract class JavaType
     @Override
     public JavaType getContentType() { return null; }
 
-    @Override
-    public int containedTypeCount() { return 0; }
+    @Override // since 2.6
+    public JavaType getReferencedType() { return null; }
 
     @Override
-    public JavaType containedType(int index) { return null; }
+    public abstract int containedTypeCount();
+
+    @Override
+    public abstract JavaType containedType(int index);
        
+    @Deprecated // since 2.7
     @Override
-    public String containedTypeName(int index) { return null; }
+    public abstract String containedTypeName(int index);
 
+    @Deprecated // since 2.7
     @Override
-    public abstract Class<?> getParameterSource();
-    
+    public Class<?> getParameterSource() {
+        return null;
+    }
+
     /*
     /**********************************************************
     /* Extended API beyond ResolvedType
@@ -365,6 +404,46 @@ public abstract class JavaType
         return (t == null)  ? TypeFactory.unknownType() : t;
     }
 
+    /**
+     * @since 2.7
+     */
+    public abstract TypeBindings getBindings();
+
+    /**
+     * Method that may be called to find representation of given type
+     * within type hierarchy of this type: either this type (if this
+     * type has given erased type), one of its supertypes that has the
+     * erased types, or null if target is neither this type or any of its
+     * supertypes.
+     *
+     * @since 2.7
+     */
+    public abstract JavaType findSuperType(Class<?> erasedTarget);
+
+    /**
+     * Accessor for finding fully resolved parent class of this type,
+     * if it has one; null if not.
+     *
+     * @since 2.7
+     */
+    public abstract JavaType getSuperClass();
+
+    /**
+     * Accessor for finding fully resolved interfaces this type implements,
+     * if any; empty array if none.
+     *
+     * @since 2.7
+     */
+    public abstract List<JavaType> getInterfaces();
+
+    /**
+     * Method that may be used to find paramaterization this type has for
+     * given type-erased generic target type.
+     *
+     * @since 2.7
+     */
+    public abstract JavaType[] findTypeParameters(Class<?> expType);
+
     /*
     /**********************************************************
     /* Semi-public API, accessing handlers
@@ -383,6 +462,33 @@ public abstract class JavaType
     @SuppressWarnings("unchecked")
     public <T> T getTypeHandler() { return (T) _typeHandler; }
 
+    /**
+     * @since 2.7
+     */
+    public Object getContentValueHandler() { return null; }
+
+    /**
+     * @since 2.7
+     */
+    public Object getContentTypeHandler() { return null; }    
+
+    /**
+     * @since 2.6
+     */
+    public boolean hasValueHandler() { return _valueHandler != null; }
+
+    /**
+     * Helper method that checks whether this type, or its (optional) key
+     * or content type has {@link #getValueHandler} or {@link #getTypeHandler()};
+     * that is, are there any non-standard handlers associated with this
+     * type object.
+     *
+     * @since 2.8
+     */
+    public boolean hasHandlers() {
+        return (_typeHandler != null) || (_valueHandler != null);
+    }
+    
     /*
     /**********************************************************
     /* Support for producing signatures
@@ -438,18 +544,6 @@ public abstract class JavaType
      * call chaining
      */
     public abstract StringBuilder getErasedSignature(StringBuilder sb);
-    
-    /*
-    /**********************************************************
-    /* Helper methods
-    /**********************************************************
-     */
-
-    protected void _assertSubclass(Class<?> subclass, Class<?> superClass) {
-        if (!_class.isAssignableFrom(subclass)) {
-            throw new IllegalArgumentException("Class "+subclass.getName()+" is not assignable to "+_class.getName());
-        }
-    }
 
     /*
     /**********************************************************

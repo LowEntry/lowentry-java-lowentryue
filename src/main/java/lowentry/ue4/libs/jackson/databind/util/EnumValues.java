@@ -11,19 +11,22 @@ import lowentry.ue4.libs.jackson.databind.cfg.MapperConfig;
  * enumerations.
  */
 public final class EnumValues
+    implements java.io.Serializable
 {
-    private final Class<Enum<?>> _enumClass;
-    
-    /**
-     * Use a more optimized String value here, to possibly speed up
-     * serialization.
-     */
-    private final EnumMap<?,SerializableString> _values;
+    private static final long serialVersionUID = 1;
 
-    @SuppressWarnings({ "unchecked", "rawtypes" })
-    private EnumValues(Class<Enum<?>> enumClass, Map<Enum<?>,SerializableString> v) {
+    private final Class<Enum<?>> _enumClass;
+
+    private final Enum<?>[] _values;
+    private final SerializableString[] _textual;
+
+    private transient EnumMap<?,SerializableString> _asMap;
+
+    private EnumValues(Class<Enum<?>> enumClass, SerializableString[] textual)
+    {
         _enumClass = enumClass;
-        _values = new EnumMap(v);
+        _values = enumClass.getEnumConstants();
+        _textual = textual;
     }
 
     /**
@@ -40,18 +43,22 @@ public final class EnumValues
     public static EnumValues constructFromName(MapperConfig<?> config, Class<Enum<?>> enumClass)
     {
         // Enum types with per-instance sub-classes need special handling
-        Class<? extends Enum<?>> cls = ClassUtil.findEnumType(enumClass);
-        Enum<?>[] values = cls.getEnumConstants();
-        if (values != null) {
-            // Type juggling... unfortunate
-            Map<Enum<?>,SerializableString> map = new HashMap<Enum<?>,SerializableString>();
-            for (Enum<?> en : values) {
-                String value = config.getAnnotationIntrospector().findEnumValue(en);
-                map.put(en, config.compileString(value));
-            }
-            return new EnumValues(enumClass, map);
+        Class<? extends Enum<?>> enumCls = ClassUtil.findEnumType(enumClass);
+        Enum<?>[] enumValues = enumCls.getEnumConstants();
+        if (enumValues == null) {
+            throw new IllegalArgumentException("Cannot determine enum constants for Class "+enumClass.getName());
         }
-        throw new IllegalArgumentException("Can not determine enum constants for Class "+enumClass.getName());
+        String[] names = config.getAnnotationIntrospector().findEnumValues(enumCls, enumValues, new String[enumValues.length]);
+        SerializableString[] textual = new SerializableString[enumValues.length];
+        for (int i = 0, len = enumValues.length; i < len; ++i) {
+            Enum<?> en = enumValues[i];
+            String name = names[i];
+            if (name == null) {
+                name = en.name();
+            }
+            textual[en.ordinal()] = config.compileString(name);
+        }
+        return new EnumValues(enumClass, textual);
     }
 
     public static EnumValues constructFromToString(MapperConfig<?> config, Class<Enum<?>> enumClass)
@@ -59,23 +66,48 @@ public final class EnumValues
         Class<? extends Enum<?>> cls = ClassUtil.findEnumType(enumClass);
         Enum<?>[] values = cls.getEnumConstants();
         if (values != null) {
-            // Type juggling... unfortunate
-            Map<Enum<?>,SerializableString> map = new HashMap<Enum<?>,SerializableString>();
+            SerializableString[] textual = new SerializableString[values.length];
             for (Enum<?> en : values) {
-                map.put(en, config.compileString(en.toString()));
+                textual[en.ordinal()] = config.compileString(en.toString());
             }
-            return new EnumValues(enumClass, map);
+            return new EnumValues(enumClass, textual);
         }
-        throw new IllegalArgumentException("Can not determine enum constants for Class "+enumClass.getName());
+        throw new IllegalArgumentException("Cannot determine enum constants for Class "+enumClass.getName());
     }
 
-    public SerializableString serializedValueFor(Enum<?> key) { return _values.get(key); }
-    public Collection<SerializableString> values() { return _values.values(); }
+    public SerializableString serializedValueFor(Enum<?> key) {
+        return _textual[key.ordinal()];
+    }
+
+    public Collection<SerializableString> values() {
+        return Arrays.asList(_textual);
+    }
+
+    /**
+     * Convenience accessor for getting raw Enum instances.
+     * 
+     * @since 2.6
+     */
+    public List<Enum<?>> enums() {
+        return Arrays.asList(_values);
+    }
 
     /**
      * Method used for serialization and introspection by core Jackson code.
      */
-    public EnumMap<?,SerializableString> internalMap() { return _values; }
+    @SuppressWarnings({ "unchecked", "rawtypes" })
+    public EnumMap<?,SerializableString> internalMap() {
+        EnumMap<?,SerializableString> result = _asMap;
+        if (result == null) {
+            // Alas, need to create it in a round-about way, due to typing constraints...
+            Map<Enum<?>,SerializableString> map = new LinkedHashMap<Enum<?>,SerializableString>();
+            for (Enum<?> en : _values) {
+                map.put(en, _textual[en.ordinal()]);
+            }
+            result = new EnumMap(map);
+        }
+        return result;
+    }
 
     /**
      * @since 2.2

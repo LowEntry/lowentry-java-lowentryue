@@ -1,85 +1,71 @@
 package lowentry.ue4.libs.jackson.databind.deser.std;
 
-import java.io.IOException;
 import java.util.concurrent.atomic.AtomicReference;
 
-import lowentry.ue4.libs.jackson.core.*;
 import lowentry.ue4.libs.jackson.databind.*;
-import lowentry.ue4.libs.jackson.databind.deser.ContextualDeserializer;
+import lowentry.ue4.libs.jackson.databind.deser.ValueInstantiator;
 import lowentry.ue4.libs.jackson.databind.jsontype.TypeDeserializer;
 
 public class AtomicReferenceDeserializer
-    extends StdDeserializer<AtomicReference<?>>
-    implements ContextualDeserializer
+    extends ReferenceTypeDeserializer<AtomicReference<Object>>
 {
     private static final long serialVersionUID = 1L;
 
-    /**
-     * Type of value that we reference
+    /*
+    /**********************************************************
+    /* Life-cycle
+    /**********************************************************
      */
-    protected final JavaType _referencedType;
-    
-    protected final TypeDeserializer _valueTypeDeserializer;
 
-    protected final JsonDeserializer<?> _valueDeserializer;
-    
     /**
-     * @param referencedType Parameterization of this reference
+     * @since 2.9
      */
-    public AtomicReferenceDeserializer(JavaType referencedType) {
-        this(referencedType, null, null);
-    }
-    
-    public AtomicReferenceDeserializer(JavaType referencedType, TypeDeserializer typeDeser, JsonDeserializer<?> deser)
+    public AtomicReferenceDeserializer(JavaType fullType, ValueInstantiator inst,
+            TypeDeserializer typeDeser, JsonDeserializer<?> deser)
     {
-        super(AtomicReference.class);
-        _referencedType = referencedType;
-        _valueDeserializer = deser;
-        _valueTypeDeserializer = typeDeser;
+        super(fullType, inst, typeDeser, deser);
     }
 
-    public AtomicReferenceDeserializer withResolved(TypeDeserializer typeDeser, JsonDeserializer<?> valueDeser) {
-        return new AtomicReferenceDeserializer(_referencedType, typeDeser, valueDeser);
-    }
-    
-    // Added in 2.3
+    /*
+    /**********************************************************
+    /* Abstract method implementations
+    /**********************************************************
+     */
+
     @Override
-    public AtomicReference<?> getNullValue() {
+    public AtomicReferenceDeserializer withResolved(TypeDeserializer typeDeser, JsonDeserializer<?> valueDeser) {
+        return new AtomicReferenceDeserializer(_fullType, _valueInstantiator,
+                typeDeser, valueDeser);
+    }
+    @Override
+    public AtomicReference<Object> getNullValue(DeserializationContext ctxt) {
         return new AtomicReference<Object>();
     }
 
     @Override
-    public JsonDeserializer<?> createContextual(DeserializationContext ctxt, BeanProperty property) throws JsonMappingException
-    {
-        JsonDeserializer<?> deser = _valueDeserializer;
-        TypeDeserializer typeDeser = _valueTypeDeserializer;
-        if (deser == null) {
-            deser = ctxt.findContextualValueDeserializer(_referencedType, property);
-        }
-        if (typeDeser != null) {
-            typeDeser = typeDeser.forProperty(property);
-        }
-        if (deser == _valueDeserializer && typeDeser == _valueTypeDeserializer) {
-            return this;
-        }
-        return withResolved(typeDeser, deser);
+    public Object getEmptyValue(DeserializationContext ctxt) {
+        return new AtomicReference<Object>();
+    }
+    
+    @Override
+    public AtomicReference<Object> referenceValue(Object contents) {
+        return new AtomicReference<Object>(contents);
     }
 
     @Override
-    public AtomicReference<?> deserialize(JsonParser jp, DeserializationContext ctxt) throws IOException {
-        /* 06-Nov-2013, tatu: Looks like the only way to make polymorphic deser to work
-         *   correctly is to add support here; problem being that handler is not available
-         *   for nominal type of AtomicReference but only "contained" type...
-         */
-        if (_valueTypeDeserializer != null) {
-            return new AtomicReference<Object>(_valueDeserializer.deserializeWithType(jp, ctxt, _valueTypeDeserializer));
-        }
-        return new AtomicReference<Object>(_valueDeserializer.deserialize(jp, ctxt));
+    public Object getReferenced(AtomicReference<Object> reference) {
+        return reference.get();
     }
 
-    @Override
-    public Object[] deserializeWithType(JsonParser jp, DeserializationContext ctxt,
-            TypeDeserializer typeDeserializer) throws IOException {
-        return (Object[]) typeDeserializer.deserializeTypedFromAny(jp, ctxt);
+    @Override // since 2.9
+    public AtomicReference<Object> updateReference(AtomicReference<Object> reference, Object contents) {
+        reference.set(contents);
+        return reference;
+    }
+
+    @Override // since 2.9
+    public Boolean supportsUpdate(DeserializationConfig config) {
+        // yes; regardless of value deserializer reference itself may be updated
+        return Boolean.TRUE;
     }
 }

@@ -1,9 +1,6 @@
 package lowentry.ue4.libs.jackson.annotation;
 
-import java.lang.annotation.ElementType;
-import java.lang.annotation.Retention;
-import java.lang.annotation.RetentionPolicy;
-import java.lang.annotation.Target;
+import java.lang.annotation.*;
 import java.util.Locale;
 import java.util.TimeZone;
 
@@ -20,15 +17,12 @@ import java.util.TimeZone;
  * or String (such as ISO-8601 compatible time value) -- as well as configuring
  * exact details with {@link #pattern} property.
  *<p>
- * As of Jackson 2.1, known special handling include:
+ * As of Jackson 2.6, known special handling includes:
  *<ul>
  * <li>{@link java.util.Date}: Shape can  be {@link Shape#STRING} or {@link Shape#NUMBER};
  *    pattern may contain {@link java.text.SimpleDateFormat}-compatible pattern definition.
  *   </li>
- *</ul>
- * Jackson 2.1 added following new features:
- *<ul>
- * <li>Can now be used on Classes (types) as well, for modified default behavior, possibly
+ * <li>Can be used on Classes (types) as well, for modified default behavior, possibly
  *   overridden by per-property annotation
  *   </li>
  * <li>{@link java.lang.Enum}s: Shapes {@link Shape#STRING} and {@link Shape#NUMBER} can be
@@ -42,9 +36,6 @@ import java.util.TimeZone;
  *    if {@link Shape#OBJECT} is used. NOTE: can ONLY be used as class annotation;
  *    will not work as per-property annotation.
  *   </li>
- *</ul>
- * In Jackson 2.4:
- * <ul>
  * <li>{@link java.lang.Number} subclasses can be serialized as full objects if
  *    {@link Shape#OBJECT} is used. Otherwise the default behavior of serializing to a
  *    scalar number value will be preferred. NOTE: can ONLY be used as class annotation;
@@ -71,6 +62,9 @@ public @interface JsonFormat
      * Value that indicates that default {@link java.util.TimeZone}
      * (from deserialization or serialization context) should be used:
      * annotation does not define value to use.
+     *<p>
+     * NOTE: default here does NOT mean JVM defaults but Jackson databindings
+     * default, usually UTC, but may be changed on <code>ObjectMapper</code>.
      */
     public final static String DEFAULT_TIMEZONE = "##default";
     
@@ -105,11 +99,41 @@ public @interface JsonFormat
      * Special value of {@link #DEFAULT_TIMEZONE}
      * can be used to mean "just use the default", where default is specified
      * by the serialization context, which in turn defaults to system
-     * defaults ({@link java.util.TimeZone#getDefault()}) unless explicitly
-     * set to another locale.
+     * default (UTC) unless explicitly set to another timezone.
      */
     public String timezone() default DEFAULT_TIMEZONE;
-    
+
+    /**
+     * Property that indicates whether "lenient" handling should be enabled or
+     * disabled. This is relevant mostly for deserialization of some textual
+     * datatypes, especially date/time types.
+     *<p>
+     * Note that underlying default setting depends on datatype (or more precisely
+     * deserializer for it): for most date/time types, default is for leniency
+     * to be enabled.
+     * 
+     * @since 2.9
+     */
+    public OptBoolean lenient() default OptBoolean.DEFAULT;
+
+    /**
+     * Set of {@link JsonFormat.Feature}s to explicitly enable with respect
+     * to handling of annotated property. This will have precedence over possible
+     * global configuration.
+     *
+     * @since 2.6
+     */
+    public JsonFormat.Feature[] with() default { };
+
+    /**
+     * Set of {@link JsonFormat.Feature}s to explicitly disable with respect
+     * to handling of annotated property. This will have precedence over possible
+     * global configuration.
+     *
+     * @since 2.6
+     */
+    public JsonFormat.Feature[] without() default { };
+
     /*
     /**********************************************************
     /* Value enumeration(s), value class(es)
@@ -124,11 +148,24 @@ public @interface JsonFormat
     public enum Shape
     {
         /**
-         * Marker enum value that indicates "default" (or "whatever") choice; needed
-         * since Annotations can not have null values for enums.
+         * Marker enum value that indicates "whatever" choice, meaning that annotation
+         * does NOT specify shape to use.
+         * Note that this is different from {@link Shape#NATURAL}, which
+         * specifically instructs use of the "natural" shape for datatype.
          */
         ANY,
 
+        /**
+         * Marker enum value that indicates the "default" choice for given datatype;
+         * for example, JSON String for {@link java.lang.String}, or JSON Number
+         * for Java numbers.
+         * Note that this is different from {@link Shape#ANY} in that this is actual
+         * explicit choice that overrides possible default settings.
+         *
+         * @since 2.8
+         */
+        NATURAL,
+        
         /**
          * Value that indicates shape should not be structural (that is, not
          * {@link #ARRAY} or {@link #OBJECT}, but can be any other shape.
@@ -185,94 +222,490 @@ public @interface JsonFormat
     }
 
     /**
+     * Set of features that can be enabled/disabled for property annotated.
+     * These often relate to specific <code>SerializationFeature</code>
+     * or <code>DeserializationFeature</code>, as noted by entries.
+     *<p>
+     * Note that whether specific setting has an effect depends on whether
+     * <code>JsonSerializer</code> / <code>JsonDeserializer</code> being used
+     * takes the format setting into account. If not, please file an issue
+     * for adding support via issue tracker for package that has handlers
+     * (if you know which one; if not, just use `jackson-databind`).
+     *
+     * @since 2.6
+     */
+    public enum Feature {
+        /**
+         * Override for <code>DeserializationFeature.ACCEPT_SINGLE_VALUE_AS_ARRAY</code>
+         * which will allow deserialization of JSON non-array values into single-element
+         * Java arrays and {@link java.util.Collection}s.
+         */
+        ACCEPT_SINGLE_VALUE_AS_ARRAY,
+
+        /**
+         * Override for <code>MapperFeature.ACCEPT_CASE_INSENSITIVE_PROPERTIES</code>.
+         * Only affects deserialization, has no effect on serialization.
+         *<p>
+         * NOTE: starting with 2.9 can also effect Enum handling (and potentially other
+         * places where case-insensitive property values are accepted).
+         * 
+         * @since 2.8
+         */
+        ACCEPT_CASE_INSENSITIVE_PROPERTIES,
+
+        /**
+         * Override for <code>SerializationFeature.WRITE_DATE_TIMESTAMPS_AS_NANOSECONDS</code>,
+         * similar constraints apply.
+         */
+        WRITE_DATE_TIMESTAMPS_AS_NANOSECONDS,
+
+        /**
+         * Override for <code>SerializationFeature.WRITE_DATES_WITH_ZONE_ID</code>,
+         * similar constraints apply.
+         */
+        WRITE_DATES_WITH_ZONE_ID,
+
+        /**
+         * Override for <code>SerializationFeature.WRITE_SINGLE_ELEM_ARRAYS_UNWRAPPED</code>
+         * which will force serialization of single-element arrays and {@link java.util.Collection}s
+         * as that single element and excluding array wrapper.
+         */
+        WRITE_SINGLE_ELEM_ARRAYS_UNWRAPPED,
+
+        /**
+         * Override for <code>SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS</code>,
+         * enabling of which will force sorting of {@link java.util.Map} keys before
+         * serialization.
+         */
+        WRITE_SORTED_MAP_ENTRIES,
+
+        /**
+         * Override for <code>DeserializationFeature.ADJUST_DATES_TO_CONTEXT_TIMEZONE</code>
+         * that specifies whether context provided timezone
+         * <code>DeserializationContext.getTimeZone()</code> should be used to adjust Date/Time
+         * values on deserialization, even if value itself contains timezone informatio
+         *<p>
+         * NOTE: due to limitations of "old" JDK date/time types (that is,
+         * {@link java.util.Date} and {@link java.util.Calendar}), this setting is only
+         * applicable to <code>Joda</code> and <code>Java 8 date/time</code> values,
+         * but not to <code>java.util.Date</code> or <code>java.util.Calendar</code>.
+         *
+         * @since 2.8
+         */
+        ADJUST_DATES_TO_CONTEXT_TIME_ZONE
+    }
+
+    /**
+     * Helper class that encapsulates information equivalent to {@link java.lang.Boolean}
+     * valued {@link java.util.EnumMap}.
+     *
+     * @since 2.6
+     */
+    public static class Features
+    {
+        private final int _enabled, _disabled;
+
+        private final static Features EMPTY = new Features(0, 0);
+        
+        private Features(int e, int d) {
+            _enabled = e;
+            _disabled = d;
+        }
+
+        public static Features empty() {
+            return EMPTY;
+        }
+        
+        public static Features construct(JsonFormat f) {
+            return construct(f.with(), f.without());
+        }
+        
+        public static Features construct(Feature[] enabled, Feature[] disabled)
+        {
+            int e = 0;
+            for (Feature f : enabled) {
+                e |= (1 << f.ordinal());
+            }
+            int d = 0;
+            for (Feature f : disabled) {
+                d |= (1 << f.ordinal());
+            }
+            return new Features(e, d);
+        }
+
+        public Features withOverrides(Features overrides) {
+            // Cheap checks first: maybe one is empty?
+            if (overrides == null) {
+                return this;
+            }
+            int overrideD = overrides._disabled;
+            int overrideE = overrides._enabled;
+            if ((overrideD == 0) && (overrideE == 0)) {
+                return this;
+            }
+            if ((_enabled == 0) && (_disabled == 0)) {
+                return overrides;
+            }
+            // If not, calculate combination with overrides
+            int newE = (_enabled & ~overrideD) | overrideE;
+            int newD = (_disabled & ~overrideE) | overrideD;
+            
+            // one more thing; no point in creating new instance if there's no change
+            if ((newE == _enabled) && (newD == _disabled)) {
+                return this;
+            }
+            
+            return new Features(newE, newD);
+        }
+
+        public Features with(Feature...features) {
+            int e = _enabled;
+            for (Feature f : features) {
+                e |= (1 << f.ordinal());
+            }
+            return (e == _enabled) ? this : new Features(e, _disabled);
+        }
+
+        public Features without(Feature...features) {
+            int d = _disabled;
+            for (Feature f : features) {
+                d |= (1 << f.ordinal());
+            }
+            return (d == _disabled) ? this : new Features(_enabled, d);
+        }
+
+        public Boolean get(Feature f) {
+            int mask = (1 << f.ordinal());
+            if ((_disabled & mask) != 0) {
+                return Boolean.FALSE;
+            }
+            if ((_enabled & mask) != 0) {
+                return Boolean.TRUE;
+            }
+            return null;
+        }
+
+        @Override
+        public String toString() {
+            if (this == EMPTY) {
+                return "EMPTY";
+            }
+            return String.format("(enabled=0x%x,disabled=0x%x)", _enabled, _disabled);
+        }
+
+        @Override
+        public int hashCode() {
+            return _disabled + _enabled;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            if (o == this) return true;
+            if (o == null) return false;
+            if (o.getClass() != getClass()) return false;
+            Features other = (Features) o;
+            return (other._enabled == _enabled) && (other._disabled == _disabled);
+        }
+    }
+
+    /**
      * Helper class used to contain information from a single {@link JsonFormat}
      * annotation.
      */
     public static class Value
+        implements JacksonAnnotationValue<JsonFormat>, // since 2.6
+            java.io.Serializable
     {
-        private final String pattern;
-        private final Shape shape;
-        private final Locale locale;
+        private static final long serialVersionUID = 1L;
 
-        private final String timezoneStr;
+        private final static Value EMPTY = new Value();
+
+        private final String _pattern;
+        private final Shape _shape;
+        private final Locale _locale;
+
+        private final String _timezoneStr;
+
+        /**
+         * @since 2.9
+         */
+        private final Boolean _lenient;
+
+        /**
+         * @since 2.6
+         */
+        private final Features _features;
 
         // lazily constructed when created from annotations
-        private TimeZone _timezone;
-
+        private transient TimeZone _timezone;
+        
         public Value() {
-            this("", Shape.ANY, "", "");
+            this("", Shape.ANY, "", "", Features.empty(), null);
         }
         
         public Value(JsonFormat ann) {
-            this(ann.pattern(), ann.shape(), ann.locale(), ann.timezone());
+            this(ann.pattern(), ann.shape(), ann.locale(), ann.timezone(),
+                    Features.construct(ann), ann.lenient().asBoolean());
         }
 
-        public Value(String p, Shape sh, String localeStr, String tzStr)
+        /**
+         * @since 2.9
+         */
+        public Value(String p, Shape sh, String localeStr, String tzStr, Features f,
+                Boolean lenient)
         {
             this(p, sh,
                     (localeStr == null || localeStr.length() == 0 || DEFAULT_LOCALE.equals(localeStr)) ?
                             null : new Locale(localeStr),
                     (tzStr == null || tzStr.length() == 0 || DEFAULT_TIMEZONE.equals(tzStr)) ?
                             null : tzStr,
-                    null
-            );
+                    null, f, lenient);
         }
 
         /**
-         * @since 2.1
+         * @since 2.9
          */
-        public Value(String p, Shape sh, Locale l, TimeZone tz)
+        public Value(String p, Shape sh, Locale l, TimeZone tz, Features f,
+                Boolean lenient)
         {
-            pattern = p;
-            shape = (sh == null) ? Shape.ANY : sh;
-            locale = l;
+            _pattern = p;
+            _shape = (sh == null) ? Shape.ANY : sh;
+            _locale = l;
             _timezone = tz;
-            timezoneStr = null;
+            _timezoneStr = null;
+            _features = (f == null) ? Features.empty() : f;
+            _lenient = lenient;
         }
 
         /**
-         * @since 2.4
+         * @since 2.9
          */
-        public Value(String p, Shape sh, Locale l, String tzStr, TimeZone tz)
+        public Value(String p, Shape sh, Locale l, String tzStr, TimeZone tz, Features f,
+                Boolean lenient)
         {
-            pattern = p;
-            shape = (sh == null) ? Shape.ANY : sh;
-            locale = l;
+            _pattern = p;
+            _shape = (sh == null) ? Shape.ANY : sh;
+            _locale = l;
             _timezone = tz;
-            timezoneStr = tzStr;
+            _timezoneStr = tzStr;
+            _features = (f == null) ? Features.empty() : f;
+            _lenient = lenient;
         }
 
+        @Deprecated // since 2.9
+        public Value(String p, Shape sh, Locale l, String tzStr, TimeZone tz, Features f) {
+            this(p, sh, l, tzStr, tz, f, null);
+        }
+        
+        @Deprecated // since 2.9
+        public Value(String p, Shape sh, String localeStr, String tzStr, Features f) {
+            this(p, sh, localeStr, tzStr, f, null);
+        }
+        @Deprecated // since 2.9
+        public Value(String p, Shape sh, Locale l, TimeZone tz, Features f) {
+            this(p, sh, l, tz, f, null);
+        }
+        
+        /**
+         * @since 2.7
+         */
+        public final static Value empty() {
+            return EMPTY;
+        }
+
+        /**
+         * Helper method that will try to combine values from two {@link Value}
+         * instances, using one as base settings, and the other as overrides
+         * to use instead of base values when defined; base values are only
+         * use if override does not specify a value (matching value is null
+         * or logically missing).
+         * Note that one or both of value instances may be `null`, directly;
+         * if both are `null`, result will also be `null`; otherwise never null.
+         *
+         * @since 2.8
+         */
+        public static Value merge(Value base, Value overrides)
+        {
+            return (base == null) ? overrides
+                    : base.withOverrides(overrides);
+        }
+
+        /**
+         * @since 2.8
+         */
+        public static Value mergeAll(Value... values)
+        {
+            Value result = null;
+            for (Value curr : values) {
+                if (curr != null) {
+                    result = (result == null)  ? curr : result.withOverrides(curr);
+                }
+            }
+            return result;
+        }
+        
+        /**
+         * @since 2.7
+         */
+        public final static Value from(JsonFormat ann) {
+            return (ann == null) ? EMPTY : new Value(ann);
+        }
+
+        /**
+         * @since 2.7
+         */
+        public final Value withOverrides(Value overrides) {
+            if ((overrides == null) || (overrides == EMPTY) || (overrides == this)) {
+                return this;
+            }
+            if (this == EMPTY) { // cheesy, but probably common enough
+                return overrides;
+            }
+            String p = overrides._pattern;
+            if ((p == null) || p.isEmpty()) {
+                p = _pattern;
+            }
+            Shape sh = overrides._shape;
+            if (sh == Shape.ANY) {
+                sh = _shape;
+            }
+            Locale l = overrides._locale;
+            if (l == null) {
+                l = _locale;
+            }
+            Features f = _features;
+            if (f == null) {
+                f = overrides._features;
+            } else {
+                f = f.withOverrides(overrides._features);
+            }
+            Boolean lenient = overrides._lenient;
+            if (lenient == null) {
+                lenient = _lenient;
+            }
+
+            // timezone not merged, just choose one
+            String tzStr = overrides._timezoneStr;
+            TimeZone tz;
+            
+            if ((tzStr == null) || tzStr.isEmpty()) { // no overrides, use space
+                tzStr = _timezoneStr;
+                tz = _timezone;
+            } else {
+                tz = overrides._timezone;
+            }
+            return new Value(p, sh, l, tzStr, tz, f, lenient);
+        }
+
+        /**
+         * @since 2.6
+         */
+        public static Value forPattern(String p) {
+            return new Value(p, null, null, null, null, Features.empty(), null);
+        }
+
+        /**
+         * @since 2.7
+         */
+        public static Value forShape(Shape sh) {
+            return new Value(null, sh, null, null, null, Features.empty(), null);
+        }
+
+        /**
+         * @since 2.9
+         */
+        public static Value forLeniency(boolean lenient) {
+            return new Value(null, null, null, null, null, Features.empty(),
+                    Boolean.valueOf(lenient));
+        }
+        
         /**
          * @since 2.1
          */
         public Value withPattern(String p) {
-            return new Value(p, shape, locale, timezoneStr, _timezone);
+            return new Value(p, _shape, _locale, _timezoneStr, _timezone,
+                    _features, _lenient);
         }
 
         /**
          * @since 2.1
          */
         public Value withShape(Shape s) {
-            return new Value(pattern, s, locale, timezoneStr, _timezone);
+            if (s == _shape) {
+                return this;
+            }
+            return new Value(_pattern, s, _locale, _timezoneStr, _timezone,
+                    _features, _lenient);
         }
 
         /**
          * @since 2.1
          */
         public Value withLocale(Locale l) {
-            return new Value(pattern, shape, l, timezoneStr, _timezone);
+            return new Value(_pattern, _shape, l, _timezoneStr, _timezone,
+                    _features, _lenient);
         }
 
         /**
          * @since 2.1
          */
         public Value withTimeZone(TimeZone tz) {
-            return new Value(pattern, shape, locale, null, tz);
+            return new Value(_pattern, _shape, _locale, null, tz,
+                    _features, _lenient);
+        }
+
+        /**
+         * @since 2.9
+         */
+        public Value withLenient(Boolean lenient) {
+            if (lenient == _lenient) {
+                return this;
+            }
+            return new Value(_pattern, _shape, _locale, _timezoneStr, _timezone,
+                    _features, lenient);
+        }
+
+        /**
+         * @since 2.6
+         */
+        public Value withFeature(JsonFormat.Feature f) {
+            Features newFeats = _features.with(f);
+            return (newFeats == _features) ? this :
+                new Value(_pattern, _shape, _locale, _timezoneStr, _timezone,
+                        newFeats, _lenient);
+        }
+
+        /**
+         * @since 2.6
+         */
+        public Value withoutFeature(JsonFormat.Feature f) {
+            Features newFeats = _features.without(f);
+            return (newFeats == _features) ? this :
+                new Value(_pattern, _shape, _locale, _timezoneStr, _timezone,
+                        newFeats, _lenient);
+        }
+
+        @Override
+        public Class<JsonFormat> valueFor() {
+            return JsonFormat.class;
         }
         
-        public String getPattern() { return pattern; }
-        public Shape getShape() { return shape; }
-        public Locale getLocale() { return locale; }
+        public String getPattern() { return _pattern; }
+        public Shape getShape() { return _shape; }
+        public Locale getLocale() { return _locale; }
+
+        /**
+         * @since 2.9
+         */
+        public Boolean getLenient() {
+            return _lenient;
+        }
+        /**
+         * @since 2.9
+         */
+        public boolean isLenient() {
+            return Boolean.TRUE.equals(_lenient);
+        }
 
         /**
          * Alternate access (compared to {@link #getTimeZone()}) which is useful
@@ -285,16 +718,16 @@ public @interface JsonFormat
             if (_timezone != null) {
                 return _timezone.getID();
             }
-            return timezoneStr;
+            return _timezoneStr;
         }
         
         public TimeZone getTimeZone() {
             TimeZone tz = _timezone;
             if (tz == null) {
-                if (timezoneStr == null) {
+                if (_timezoneStr == null) {
                     return null;
                 }
-                tz = TimeZone.getTimeZone(timezoneStr);
+                tz = TimeZone.getTimeZone(_timezoneStr);
                 _timezone = tz;
             }
             return tz;
@@ -303,25 +736,110 @@ public @interface JsonFormat
         /**
          * @since 2.4
          */
-        public boolean hasShape() { return shape != Shape.ANY; }
+        public boolean hasShape() { return _shape != Shape.ANY; }
         
         /**
          * @since 2.4
          */
         public boolean hasPattern() {
-            return (pattern != null) && (pattern.length() > 0);
+            return (_pattern != null) && (_pattern.length() > 0);
         }
         
         /**
          * @since 2.4
          */
-        public boolean hasLocale() { return locale != null; }
+        public boolean hasLocale() { return _locale != null; }
 
         /**
          * @since 2.4
          */
         public boolean hasTimeZone() {
-            return (_timezone != null) || (timezoneStr != null && !timezoneStr.isEmpty());
+            return (_timezone != null) || (_timezoneStr != null && !_timezoneStr.isEmpty());
+        }
+
+        /**
+         * Accessor for checking whether there is a setting for leniency.
+         * NOTE: does NOT mean that `lenient` is `true` necessarily; just that
+         * it has been set.
+         *
+         * @since 2.9
+         */
+        public boolean hasLenient() {
+            return _lenient != null;
+        }
+
+        /**
+         * Accessor for checking whether this format value has specific setting for
+         * given feature. Result is 3-valued with either `null`, {@link Boolean#TRUE} or
+         * {@link Boolean#FALSE}, indicating 'yes/no/dunno' choices, where `null` ("dunno")
+         * indicates that the default handling should be used based on global defaults,
+         * and there is no format override.
+         *
+         * @since 2.6
+         */
+        public Boolean getFeature(JsonFormat.Feature f) {
+            return _features.get(f);
+        }
+
+        /**
+         * Accessor for getting full set of features enabled/disabled.
+         *
+         * @since 2.8
+         */
+        public Features getFeatures() {
+            return _features;
+        }
+
+        @Override
+        public String toString() {
+            return String.format("JsonFormat.Value(pattern=%s,shape=%s,lenient=%s,locale=%s,timezone=%s,features=%s)",
+                    _pattern, _shape, _lenient, _locale, _timezoneStr, _features);
+        }
+
+        @Override
+        public int hashCode() {
+             int hash = (_timezoneStr == null) ? 1 : _timezoneStr.hashCode();
+             if (_pattern != null) {
+                 hash ^= _pattern.hashCode();
+             }
+             hash += _shape.hashCode();
+             if (_lenient != null) {
+                 hash ^= _lenient.hashCode();
+             }
+             if (_locale != null) {
+                 hash += _locale.hashCode();
+             }
+             hash ^= _features.hashCode();
+             return hash;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            if (o == this) return true;
+            if (o == null) return false;
+            if (o.getClass() != getClass()) return false;
+            Value other = (Value) o;
+
+            if ((_shape != other._shape) 
+                    || !_features.equals(other._features)) {
+                return false;
+            }
+            return _equal(_lenient, other._lenient)
+                    && _equal(_timezoneStr, other._timezoneStr)
+                    && _equal(_pattern, other._pattern)
+                    && _equal(_timezone, other._timezone)
+                    && _equal(_locale, other._locale);
+        }
+
+        private static <T> boolean _equal(T value1, T value2)
+        {
+            if (value1 == null) {
+                return (value2 == null);
+            }
+            if (value2 == null) {
+                return false;
+            }
+            return value1.equals(value2);
         }
     }
 }

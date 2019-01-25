@@ -13,14 +13,26 @@ import lowentry.ue4.libs.jackson.databind.util.Annotations;
  */
 public final class AnnotationMap implements Annotations
 {
-    protected HashMap<Class<? extends Annotation>,Annotation> _annotations;
+    protected HashMap<Class<?>,Annotation> _annotations;
 
     public AnnotationMap() { }
-    
-    private AnnotationMap(HashMap<Class<? extends Annotation>,Annotation> a) {
+
+    public static AnnotationMap of(Class<?> type, Annotation value) {
+        HashMap<Class<?>,Annotation> ann = new HashMap<>(4);
+        ann.put(type, value);
+        return new AnnotationMap(ann);
+    }
+
+    AnnotationMap(HashMap<Class<?>,Annotation> a) {
         _annotations = a;
     }
 
+    /*
+    /**********************************************************
+    /* Annotations impl
+    /**********************************************************
+     */
+    
     @SuppressWarnings("unchecked")
     @Override
     public <A extends Annotation> A get(Class<A> cls)
@@ -31,6 +43,39 @@ public final class AnnotationMap implements Annotations
         return (A) _annotations.get(cls);
     }
 
+    @Override
+    public boolean has(Class<?> cls)
+    {
+        if (_annotations == null) {
+            return false;
+        }
+        return _annotations.containsKey(cls);
+    }
+
+    /**
+     * Helper method that can be used for a "bulk" check to see if at least
+     * one of given annotation types is included within this map.
+     *
+     * @since 2.7
+     */
+    @Override
+    public boolean hasOneOf(Class<? extends Annotation>[] annoClasses) {
+        if (_annotations != null) {
+            for (int i = 0, end = annoClasses.length; i < end; ++i) {
+                if (_annotations.containsKey(annoClasses[i])) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /*
+    /**********************************************************
+    /* Other API
+    /**********************************************************
+     */
+    
     /**
      * @since 2.3
      */
@@ -49,8 +94,7 @@ public final class AnnotationMap implements Annotations
         if (secondary == null || secondary._annotations == null || secondary._annotations.isEmpty()) {
             return primary;
         }
-        HashMap<Class<? extends Annotation>,Annotation> annotations
-            = new HashMap<Class<? extends Annotation>,Annotation>();
+        HashMap<Class<?>,Annotation> annotations = new HashMap<Class<?>,Annotation>();
         // add secondary ones first
         for (Annotation ann : secondary._annotations.values()) {
             annotations.put(ann.annotationType(), ann);
@@ -82,6 +126,9 @@ public final class AnnotationMap implements Annotations
 
     /**
      * Method called to add specified annotation in the Map.
+     * 
+     * @return True if the addition changed the contents, that is, this map did not
+     *   already have specified annotation
      */
     public boolean add(Annotation ann) {
         return _add(ann);
@@ -103,11 +150,9 @@ public final class AnnotationMap implements Annotations
 
     protected final boolean _add(Annotation ann) {
         if (_annotations == null) {
-            _annotations = new HashMap<Class<? extends Annotation>,Annotation>();
+            _annotations = new HashMap<Class<?>,Annotation>();
         }
         Annotation previous = _annotations.put(ann.annotationType(), ann);
-        return (previous != null) && previous.equals(ann);
+        return (previous == null) || !previous.equals(ann);
     }
 }
-
-

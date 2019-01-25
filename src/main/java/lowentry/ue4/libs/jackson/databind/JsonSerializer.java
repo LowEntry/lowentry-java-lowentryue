@@ -1,11 +1,14 @@
 package lowentry.ue4.libs.jackson.databind;
 
 import java.io.IOException;
+import java.util.Iterator;
 
 import lowentry.ue4.libs.jackson.core.*;
 import lowentry.ue4.libs.jackson.databind.jsonFormatVisitors.JsonFormatVisitable;
 import lowentry.ue4.libs.jackson.databind.jsonFormatVisitors.JsonFormatVisitorWrapper;
 import lowentry.ue4.libs.jackson.databind.jsontype.TypeSerializer;
+import lowentry.ue4.libs.jackson.databind.ser.PropertyWriter;
+import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
 import lowentry.ue4.libs.jackson.databind.util.NameTransformer;
 
 /**
@@ -20,7 +23,7 @@ import lowentry.ue4.libs.jackson.databind.util.NameTransformer;
  * with null values -- caller <b>must</b> handle null values, usually
  * by calling {@link SerializerProvider#findNullValueSerializer} to obtain
  * serializer to use.
- * This also means that custom serializers can not be directly used to change
+ * This also means that custom serializers cannot be directly used to change
  * the output to produce when serializing null values.
  *<p>
  * If serializer is an aggregate one -- meaning it delegates handling of some
@@ -86,6 +89,20 @@ public abstract class JsonSerializer<T>
         throw new UnsupportedOperationException();
     }
 
+    /**
+     * Mutant factory method that is called if contextual configuration indicates that
+     * a specific filter (as specified by <code>filterId</code>) is to be used for
+     * serialization.
+     *<p>
+     * Default implementation simply returns <code>this</code>; sub-classes that do support
+     * filtering will need to create and return new instance if filter changes.
+     *
+     * @since 2.6
+     */
+    public JsonSerializer<?> withFilterId(Object filterId) {
+        return this;
+    }
+
     /*
     /**********************************************************
     /* Serialization methods
@@ -102,7 +119,7 @@ public abstract class JsonSerializer<T>
      *   serializing Objects value contains, if any.
      */
     public abstract void serialize(T value, JsonGenerator gen, SerializerProvider serializers)
-        throws IOException, JsonProcessingException;
+        throws IOException;
 
     /**
      * Method that can be called to ask implementation to serialize
@@ -121,8 +138,8 @@ public abstract class JsonSerializer<T>
      *  typeSer.writeTypeSuffixForScalar(value, gen);
      *</pre>
      * and implementations for type serialized as JSON Arrays or Objects would differ slightly,
-     * as <code>START-ARRAY>/<code>END-ARRAY</code> and
-     * <code>START-OBJECT>/<code>END-OBJECT</code> pairs
+     * as <code>START-ARRAY</code>/<code>END-ARRAY</code> and
+     * <code>START-OBJECT</code>/<code>END-OBJECT</code> pairs
      * need to be properly handled with respect to serializing of contents.
      *
      * @param value Value to serialize; can <b>not</b> be null.
@@ -139,16 +156,17 @@ public abstract class JsonSerializer<T>
         if (clz == null) {
             clz = value.getClass();
         }
-        throw serializers.mappingException("Type id handling not implemented for type %s (by serializer of type %s)",
-                clz.getName(), getClass().getName());
+        serializers.reportBadDefinition(clz, String.format(
+                "Type id handling not implemented for type %s (by serializer of type %s)",
+                clz.getName(), getClass().getName()));
     }
-    
+
     /*
     /**********************************************************
     /* Other accessors
     /**********************************************************
      */
-    
+
     /**
      * Method for accessing type of Objects this serializer can handle.
      * Note that this information is not guaranteed to be exact -- it
@@ -169,13 +187,12 @@ public abstract class JsonSerializer<T>
      *<p>
      * Default implementation will consider only null values to be empty.
      * 
-     * @since 2.0
-     * 
-     * @deprecated Since 2.5 Use {@link #isEmpty(SerializerProvider, Object)} instead
+     * @deprecated Since 2.5 Use {@link #isEmpty(SerializerProvider, Object)} instead;
+     *   will be removed from 3.0
      */
     @Deprecated
     public boolean isEmpty(T value) {
-        return (value == null);
+        return isEmpty(null, value);
     }
 
     /**
@@ -185,13 +202,12 @@ public abstract class JsonSerializer<T>
      *<p>
      * Default implementation will consider only null values to be empty.
      *<p>
-     * NOTE: replaces {@link #isEmpty(Object)}, deprecated in 2.5
+     * NOTE: replaces {@link #isEmpty(Object)}, which was deprecated in 2.5
      * 
      * @since 2.5
      */
     public boolean isEmpty(SerializerProvider provider, T value) {
-        // replace with implementation in 2.6 or later
-        return isEmpty(value);
+        return (value == null);
     }
     
     /**
@@ -227,6 +243,20 @@ public abstract class JsonSerializer<T>
         return null;
     }
 
+    /**
+     * Accessor for iterating over logical properties that the type
+     * handled by this serializer has, from serialization perspective.
+     * Actual type of properties, if any, will be
+     * {@link lowentry.ue4.libs.jackson.databind.ser.BeanPropertyWriter}.
+     * Of standard Jackson serializers, only {@link lowentry.ue4.libs.jackson.databind.ser.BeanSerializer}
+     * exposes properties.
+     *
+     * @since 2.6
+     */
+    public Iterator<PropertyWriter> properties() {
+        return ClassUtil.emptyIterator();
+    }
+
     /*
     /**********************************************************
     /* Default JsonFormatVisitable implementation
@@ -242,7 +272,7 @@ public abstract class JsonSerializer<T>
     public void acceptJsonFormatVisitor(JsonFormatVisitorWrapper visitor, JavaType type)
         throws JsonMappingException
     {
-        if (visitor != null) visitor.expectAnyFormat(type);
+        visitor.expectAnyFormat(type);
     }
 
     /*

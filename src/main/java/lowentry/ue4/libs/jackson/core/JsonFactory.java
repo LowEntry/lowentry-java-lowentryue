@@ -4,36 +4,19 @@
  */
 package lowentry.ue4.libs.jackson.core;
 
-import java.io.CharArrayReader;
-import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
-import java.io.OutputStreamWriter;
-import java.io.Reader;
-import java.io.StringReader;
-import java.io.Writer;
+import java.io.*;
 import java.lang.ref.SoftReference;
 import java.net.URL;
 
 import lowentry.ue4.libs.jackson.core.format.InputAccessor;
 import lowentry.ue4.libs.jackson.core.format.MatchStrength;
-import lowentry.ue4.libs.jackson.core.io.CharacterEscapes;
-import lowentry.ue4.libs.jackson.core.io.IOContext;
-import lowentry.ue4.libs.jackson.core.io.InputDecorator;
-import lowentry.ue4.libs.jackson.core.io.OutputDecorator;
-import lowentry.ue4.libs.jackson.core.io.SerializedString;
-import lowentry.ue4.libs.jackson.core.io.UTF8Writer;
-import lowentry.ue4.libs.jackson.core.json.ByteSourceJsonBootstrapper;
-import lowentry.ue4.libs.jackson.core.json.PackageVersion;
-import lowentry.ue4.libs.jackson.core.json.ReaderBasedJsonParser;
-import lowentry.ue4.libs.jackson.core.json.UTF8JsonGenerator;
-import lowentry.ue4.libs.jackson.core.json.WriterBasedJsonGenerator;
-import lowentry.ue4.libs.jackson.core.sym.BytesToNameCanonicalizer;
+import lowentry.ue4.libs.jackson.core.io.*;
+import lowentry.ue4.libs.jackson.core.json.*;
+import lowentry.ue4.libs.jackson.core.json.async.NonBlockingJsonParser;
+import lowentry.ue4.libs.jackson.core.sym.ByteQuadsCanonicalizer;
 import lowentry.ue4.libs.jackson.core.sym.CharsToNameCanonicalizer;
 import lowentry.ue4.libs.jackson.core.util.BufferRecycler;
+import lowentry.ue4.libs.jackson.core.util.BufferRecyclers;
 import lowentry.ue4.libs.jackson.core.util.DefaultPrettyPrinter;
 
 /**
@@ -56,14 +39,12 @@ import lowentry.ue4.libs.jackson.core.util.DefaultPrettyPrinter;
  *
  * @author Tatu Saloranta
  */
+@SuppressWarnings("resource")
 public class JsonFactory
     implements Versioned,
         java.io.Serializable // since 2.1 (for Android, mostly)
 {
-    /**
-     * Computed for Jackson 2.4.0 release
-     */
-    private static final long serialVersionUID = 3306684576057132431L;
+    private static final long serialVersionUID = 1; // since 2.6.0
 
     /*
     /**********************************************************
@@ -122,13 +103,30 @@ public class JsonFactory
          */
         FAIL_ON_SYMBOL_HASH_OVERFLOW(true),
 
+        /**
+         * Feature that determines whether we will use {@link BufferRecycler} with
+         * {@link ThreadLocal} and {@link SoftReference}, for efficient reuse of
+         * underlying input/output buffers.
+         * This usually makes sense on normal J2SE/J2EE server-side processing;
+         * but may not make sense on platforms where {@link SoftReference} handling
+         * is broken (like Android), or if there are retention issues due to
+         * {@link ThreadLocal} (see
+         * <a href="https://github.com/FasterXML/jackson-core/issues/189">Issue #189</a>
+         * for a possible case)
+         *<p>
+         * This setting is enabled by default.
+         *
+         * @since 2.6
+         */
+        USE_THREAD_LOCAL_FOR_BUFFER_RECYCLING(true)
+
         ;
 
         /**
          * Whether feature is enabled or disabled by default.
          */
         private final boolean _defaultState;
-        
+
         /**
          * Method that calculates bit set (flags) of all features that
          * are enabled by default.
@@ -186,14 +184,6 @@ public class JsonFactory
      */
 
     /**
-     * This <code>ThreadLocal</code> contains a {@link java.lang.ref.SoftReference}
-     * to a {@link BufferRecycler} used to provide a low-cost
-     * buffer recycling between reader and writer instances.
-     */
-    final protected static ThreadLocal<SoftReference<BufferRecycler>> _recyclerRef
-        = new ThreadLocal<SoftReference<BufferRecycler>>();
-
-    /**
      * Each factory comes equipped with a shared root symbol table.
      * It should not be linked back to the original blueprint, to
      * avoid contents from leaking between factories.
@@ -204,10 +194,12 @@ public class JsonFactory
      * Alternative to the basic symbol table, some stream-based
      * parsers use different name canonicalization method.
      *<p>
-     * aTODO: should clean up this; looks messy having 2 alternatives
+     * TODO: should clean up this; looks messy having 2 alternatives
      * with not very clear differences.
+     * 
+     * @since 2.6.0
      */
-    protected final transient BytesToNameCanonicalizer _rootByteSymbols = BytesToNameCanonicalizer.createRoot();
+    protected final transient ByteQuadsCanonicalizer _byteSymbolCanonicalizer = ByteQuadsCanonicalizer.createRoot();
 
     /*
     /**********************************************************
@@ -294,7 +286,7 @@ public class JsonFactory
      */
     protected JsonFactory(JsonFactory src, ObjectCodec codec)
     {
-        _objectCodec = null;
+        _objectCodec = codec;
         _factoryFeatures = src._factoryFeatures;
         _parserFeatures = src._parserFeatures;
         _generatorFeatures = src._generatorFeatures;
@@ -407,10 +399,45 @@ public class JsonFactory
      * @since 2.4
      */
     public boolean canUseCharArrays() { return true; }
-    
+
+    /**
+     * Introspection method that can be used to check whether this
+     * factory can create non-blocking parsers: parsers that do not
+     * use blocking I/O abstractions but instead use a
+     * {@link lowentry.ue4.libs.jackson.core.async.NonBlockingInputFeeder}.
+     *
+     * @since 2.9
+     */
+    public boolean canParseAsync() {
+        // 31-May-2017, tatu: Jackson 2.9 does support async parsing for JSON,
+        //   but not all other formats, so need to do this:
+        return _isJSONFactory();
+    }
+
+    /**
+     * Method for accessing kind of {@link FormatFeature} that a parser
+     * {@link JsonParser} produced by this factory would accept, if any;
+     * <code>null</code> returned if none.
+     *
+     * @since 2.6
+     */
+    public Class<? extends FormatFeature> getFormatReadFeatureType() {
+        return null;
+    }
+
+    /**
+     * Method for accessing kind of {@link FormatFeature} that a parser
+     * {@link JsonGenerator} produced by this factory would accept, if any;
+     * <code>null</code> returned if none.
+     *
+     * @since 2.6
+     */
+    public Class<? extends FormatFeature> getFormatWriteFeatureType() {
+        return null;
+    }
     /*
     /**********************************************************
-    /* Format detection functionality (since 1.8)
+    /* Format detection functionality
     /**********************************************************
      */
 
@@ -425,6 +452,9 @@ public class JsonFactory
      * @since 2.1
      */
     public boolean canUseSchema(FormatSchema schema) {
+        if (schema == null){
+            return false;
+        }
         String ourFormat = getFormatName();
         return (ourFormat != null) && ourFormat.equals(schema.getSchemaType());
     }
@@ -448,6 +478,10 @@ public class JsonFactory
         return null;
     }
 
+    /**
+     * Convenience method for trying to determine whether input via given accessor
+     * is of format type supported by this factory.
+     */
     public MatchStrength hasFormat(InputAccessor acc) throws IOException
     {
         // since we can't keep this abstract, only implement for "vanilla" instance
@@ -688,7 +722,7 @@ public class JsonFactory
 
     /**
      * Method for associating a {@link ObjectCodec} (typically
-     * a <code>lowentry.jackson.databind.ObjectMapper</code>)
+     * a <code>com.fasterxml.jackson.databind.ObjectMapper</code>)
      * with this factory (and more importantly, parsers and generators
      * it constructs). This is needed to use data-binding methods
      * of {@link JsonParser} and {@link JsonGenerator} instances.
@@ -702,15 +736,21 @@ public class JsonFactory
 
     /*
     /**********************************************************
-    /* Parser factories (new ones, as per [Issue-25])
+    /* Parser factories, traditional (blocking) I/O sources
     /**********************************************************
      */
 
     /**
      * Method for constructing JSON parser instance to parse
-     * contents of specified file. Encoding is auto-detected
-     * from contents according to JSON specification recommended
-     * mechanism.
+     * contents of specified file.
+     *
+     *<p>
+     * Encoding is auto-detected from contents according to JSON
+     * specification recommended mechanism. Json specification
+     * supports only UTF-8, UTF-16 and UTF-32 as valid encodings,
+     * so auto-detection implemented only for this charsets.
+     * For other charsets use {@link #createParser(java.io.Reader)}.
+     *
      *<p>
      * Underlying input stream (needed for reading contents)
      * will be <b>owned</b> (and managed, i.e. closed as need be) by
@@ -730,9 +770,14 @@ public class JsonFactory
     /**
      * Method for constructing JSON parser instance to parse
      * contents of resource reference by given URL.
-     * Encoding is auto-detected
-     * from contents according to JSON specification recommended
-     * mechanism.
+     *
+     *<p>
+     * Encoding is auto-detected from contents according to JSON
+     * specification recommended mechanism. Json specification
+     * supports only UTF-8, UTF-16 and UTF-32 as valid encodings,
+     * so auto-detection implemented only for this charsets.
+     * For other charsets use {@link #createParser(java.io.Reader)}.
+     *
      *<p>
      * Underlying input stream (needed for reading contents)
      * will be <b>owned</b> (and managed, i.e. closed as need be) by
@@ -759,8 +804,12 @@ public class JsonFactory
      * if (and only if) {@link lowentry.ue4.libs.jackson.core.JsonParser.Feature#AUTO_CLOSE_SOURCE}
      * is enabled.
      *<p>
+     *
      * Note: no encoding argument is taken since it can always be
-     * auto-detected as suggested by JSON RFC.
+     * auto-detected as suggested by JSON RFC. Json specification
+     * supports only UTF-8, UTF-16 and UTF-32 as valid encodings,
+     * so auto-detection implemented only for this charsets.
+     * For other charsets use {@link #createParser(java.io.Reader)}.
      *
      * @param in InputStream to use for reading JSON content to parse
      * 
@@ -874,17 +923,64 @@ public class JsonFactory
                 false);
     }
 
+    /**
+     * Optional method for constructing parser for reading contents from specified {@link DataInput}
+     * instance.
+     *<p>
+     * If this factory does not support {@link DataInput} as source,
+     * will throw {@link UnsupportedOperationException}
+     *
+     * @since 2.8
+     */
+    public JsonParser createParser(DataInput in) throws IOException {
+        IOContext ctxt = _createContext(in, false);
+        return _createParser(_decorate(in, ctxt), ctxt);
+    }
+
     /*
     /**********************************************************
-    /* Parser factories (old ones, as per [Issue-25])
+    /* Parser factories, non-blocking (async) sources
+    /**********************************************************
+     */
+
+    /**
+     * Optional method for constructing parser for non-blocking parsing
+     * via {@link lowentry.ue4.libs.jackson.core.async.ByteArrayFeeder}
+     * interface (accessed using {@link JsonParser#getNonBlockingInputFeeder()}
+     * from constructed instance).
+     *<p>
+     * If this factory does not support non-blocking parsing (either at all,
+     * or from byte array),
+     * will throw {@link UnsupportedOperationException}
+     *
+     * @since 2.9
+     */
+    public JsonParser createNonBlockingByteArrayParser() throws IOException
+    {
+        // 17-May-2017, tatu: Need to take care not to accidentally create JSON parser
+        //   for non-JSON input:
+        _requireJSONFactory("Non-blocking source not (yet?) support for this format (%s)");
+        IOContext ctxt = _createNonBlockingContext(null);
+        ByteQuadsCanonicalizer can = _byteSymbolCanonicalizer.makeChild(_factoryFeatures);
+        return new NonBlockingJsonParser(ctxt, _parserFeatures, can);
+    }
+
+    /*
+    /**********************************************************
+    /* Parser factories (old ones, pre-2.2)
     /**********************************************************
      */
 
     /**
      * Method for constructing JSON parser instance to parse
-     * contents of specified file. Encoding is auto-detected
-     * from contents according to JSON specification recommended
-     * mechanism.
+     * contents of specified file.
+     *<p>
+     * Encoding is auto-detected from contents according to JSON
+     * specification recommended mechanism. Json specification
+     * supports only UTF-8, UTF-16 and UTF-32 as valid encodings,
+     * so auto-detection implemented only for this charsets.
+     * For other charsets use {@link #createParser(java.io.Reader)}.
+     *
      *<p>
      * Underlying input stream (needed for reading contents)
      * will be <b>owned</b> (and managed, i.e. closed as need be) by
@@ -902,9 +998,14 @@ public class JsonFactory
     /**
      * Method for constructing JSON parser instance to parse
      * contents of resource reference by given URL.
-     * Encoding is auto-detected
-     * from contents according to JSON specification recommended
-     * mechanism.
+     *
+     *<p>
+     * Encoding is auto-detected from contents according to JSON
+     * specification recommended mechanism. Json specification
+     * supports only UTF-8, UTF-16 and UTF-32 as valid encodings,
+     * so auto-detection implemented only for this charsets.
+     * For other charsets use {@link #createParser(java.io.Reader)}.
+     *
      *<p>
      * Underlying input stream (needed for reading contents)
      * will be <b>owned</b> (and managed, i.e. closed as need be) by
@@ -929,8 +1030,12 @@ public class JsonFactory
      * if (and only if) {@link lowentry.ue4.libs.jackson.core.JsonParser.Feature#AUTO_CLOSE_SOURCE}
      * is enabled.
      *<p>
+     *
      * Note: no encoding argument is taken since it can always be
-     * auto-detected as suggested by JSON RFC.
+     * auto-detected as suggested by JSON RFC. Json specification
+     * supports only UTF-8, UTF-16 and UTF-32 as valid encodings,
+     * so auto-detection implemented only for this charsets.
+     * For other charsets use {@link #createParser(java.io.Reader)}.
      *
      * @param in InputStream to use for reading JSON content to parse
      * 
@@ -1098,9 +1203,31 @@ public class JsonFactory
         return _createGenerator(_decorate(w, ctxt), ctxt);
     }    
 
+    /**
+     * Method for constructing generator for writing content using specified
+     * {@link DataOutput} instance.
+     * 
+     * @since 2.8
+     */
+    public JsonGenerator createGenerator(DataOutput out, JsonEncoding enc) throws IOException {
+        return createGenerator(_createDataOutputWrapper(out), enc);
+    }
+
+    /**
+     * Convenience method for constructing generator that uses default
+     * encoding of the format (UTF-8 for JSON and most other data formats).
+     *<p>
+     * Note: there are formats that use fixed encoding (like most binary data formats).
+     * 
+     * @since 2.8
+     */
+    public JsonGenerator createGenerator(DataOutput out) throws IOException {
+        return createGenerator(_createDataOutputWrapper(out), JsonEncoding.UTF8);
+    }
+
     /*
     /**********************************************************
-    /* Generator factories, old (as per [Issue-25]
+    /* Generator factories, old (pre-2.2)
     /**********************************************************
      */
 
@@ -1163,27 +1290,6 @@ public class JsonFactory
     public JsonGenerator createJsonGenerator(OutputStream out) throws IOException {
         return createGenerator(out, JsonEncoding.UTF8);
     }
-    
-    /**
-     * Method for constructing JSON generator for writing JSON content
-     * to specified file, overwriting contents it might have (or creating
-     * it if such file does not yet exist).
-     * Encoding to use must be specified, and needs to be one of available
-     * types (as per JSON specification).
-     *<p>
-     * Underlying stream <b>is owned</b> by the generator constructed,
-     * i.e. generator will handle closing of file when
-     * {@link JsonGenerator#close} is called.
-     *
-     * @param f File to write contents to
-     * @param enc Character encoding to use
-     * 
-     * @deprecated Since 2.2, use {@link #createGenerator(File,JsonEncoding)} instead.
-     */
-    @Deprecated
-    public JsonGenerator createJsonGenerator(File f, JsonEncoding enc) throws IOException {
-        return createGenerator(f, enc);
-    }
 
     /*
     /**********************************************************
@@ -1207,7 +1313,7 @@ public class JsonFactory
     protected JsonParser _createParser(InputStream in, IOContext ctxt) throws IOException {
         // As per [JACKSON-259], may want to fully disable canonicalization:
         return new ByteSourceJsonBootstrapper(ctxt, in).constructParser(_parserFeatures,
-                _objectCodec, _rootByteSymbols, _rootCharSymbols, _factoryFeatures);
+                _objectCodec, _byteSymbolCanonicalizer, _rootCharSymbols, _factoryFeatures);
     }
 
     /**
@@ -1254,7 +1360,25 @@ public class JsonFactory
     protected JsonParser _createParser(byte[] data, int offset, int len, IOContext ctxt) throws IOException
     {
         return new ByteSourceJsonBootstrapper(ctxt, data, offset, len).constructParser(_parserFeatures,
-                _objectCodec, _rootByteSymbols, _rootCharSymbols, _factoryFeatures);
+                _objectCodec, _byteSymbolCanonicalizer, _rootCharSymbols, _factoryFeatures);
+    }
+
+    /**
+     * Optional factory method, expected to be overridden
+     *
+     * @since 2.8
+     */
+    protected JsonParser _createParser(DataInput input, IOContext ctxt) throws IOException
+    {
+        // 13-May-2016, tatu: Need to take care not to accidentally create JSON parser for
+        //   non-JSON input.
+        _requireJSONFactory("InputData source not (yet?) support for this format (%s)");
+        // Also: while we can't do full bootstrapping (due to read-ahead limitations), should
+        // at least handle possible UTF-8 BOM
+        int firstByte = ByteSourceJsonBootstrapper.skipUTF8BOM(input);
+        ByteQuadsCanonicalizer can = _byteSymbolCanonicalizer.makeChild(_factoryFeatures);
+        return new UTF8DataInputJsonParser(ctxt, _parserFeatures, input,
+                _objectCodec, can, firstByte);
     }
 
     /*
@@ -1339,7 +1463,7 @@ public class JsonFactory
         }
         return in;
     }
-    
+
     /**
      * @since 2.4
      */
@@ -1353,6 +1477,19 @@ public class JsonFactory
         return in;
     }
 
+    /**
+     * @since 2.8
+     */
+    protected final DataInput _decorate(DataInput in, IOContext ctxt) throws IOException {
+        if (_inputDecorator != null) {
+            DataInput in2 = _inputDecorator.decorate(ctxt, in);
+            if (in2 != null) {
+                return in2;
+            }
+        }
+        return in;
+    }
+    
     /**
      * @since 2.4
      */
@@ -1393,16 +1530,16 @@ public class JsonFactory
      */
     public BufferRecycler _getBufferRecycler()
     {
-        SoftReference<BufferRecycler> ref = _recyclerRef.get();
-        BufferRecycler br = (ref == null) ? null : ref.get();
-
-        if (br == null) {
-            br = new BufferRecycler();
-            _recyclerRef.set(new SoftReference<BufferRecycler>(br));
+        /* 23-Apr-2015, tatu: Let's allow disabling of buffer recycling
+         *   scheme, for cases where it is considered harmful (possibly
+         *   on Android, for example)
+         */
+        if (Feature.USE_THREAD_LOCAL_FOR_BUFFER_RECYCLING.enabledIn(_factoryFeatures)) {
+            return BufferRecyclers.getBufferRecycler();
         }
-        return br;
+        return new BufferRecycler();
     }
-    
+
     /**
      * Overridable factory method that actually instantiates desired
      * context object.
@@ -1410,7 +1547,27 @@ public class JsonFactory
     protected IOContext _createContext(Object srcRef, boolean resourceManaged) {
         return new IOContext(_getBufferRecycler(), srcRef, resourceManaged);
     }
-    
+
+    /**
+     * Overridable factory method that actually instantiates desired
+     * context object for async (non-blocking) parsing
+     *
+     * @since 2.9.7
+     */
+    protected IOContext _createNonBlockingContext(Object srcRef) {
+        // [jackson-core#476]: disable buffer recycling for 2.9 to avoid concurrency issues;
+        // easiest done by just constructing private "recycler":
+        BufferRecycler recycler = new BufferRecycler();
+        return new IOContext(recycler, srcRef, false);
+    }
+
+    /**
+     * @since 2.8
+     */
+    protected OutputStream _createDataOutputWrapper(DataOutput out) {
+        return new DataOutputAsStream(out);
+    }
+
     /**
      * Helper methods used for constructing an optimal stream for
      * parsers to use, when input is to be read from an URL.
@@ -1425,8 +1582,8 @@ public class JsonFactory
              * relevant when accessing local file system.
              */
             String host = url.getHost();
-            if ((host == null) || (host.length() == 0)) {
-                // [Issue#48]: Let's try to avoid probs with URL encoded stuff
+            if (host == null || host.length() == 0) {
+                // [core#48]: Let's try to avoid probs with URL encoded stuff
                 String path = url.getPath();
                 if (path.indexOf('%') < 0) {
                     return new FileInputStream(url.getPath());
@@ -1436,5 +1593,35 @@ public class JsonFactory
             }
         }
         return url.openStream();
+    }
+
+    /*
+    /**********************************************************
+    /* Internal helper methods
+    /**********************************************************
+     */
+
+    /**
+     * Helper method called to work around the problem of this class both defining
+     * general API for constructing parsers+generators AND implementing the API
+     * for JSON handling. Problem here is that when adding new functionality
+     * via factory methods, it is not possible to leave these methods abstract
+     * (because we are implementing them for JSON); but there is risk that
+     * sub-classes do not override them all (plus older version can not implement).
+     * So a work-around is to add a check to ensure that factory is still one
+     * used for JSON; and if not, make base implementation of a factory method fail.
+     *
+     * @since 2.9
+     */
+    private final void _requireJSONFactory(String msg) {
+        if (!_isJSONFactory()) {
+            throw new UnsupportedOperationException(String.format(msg, getFormatName()));
+        }
+    }
+
+    private final boolean _isJSONFactory() {
+        // NOTE: since we only really care about whether this is standard JSON-backed factory,
+        // or its sub-class / delegated to one, no need to check for equality, identity is enough
+        return getFormatName() == FORMAT_NAME_JSON;
     }
 }

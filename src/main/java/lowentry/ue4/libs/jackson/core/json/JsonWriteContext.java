@@ -1,8 +1,6 @@
 package lowentry.ue4.libs.jackson.core.json;
 
-import lowentry.ue4.libs.jackson.core.JsonGenerationException;
-import lowentry.ue4.libs.jackson.core.JsonProcessingException;
-import lowentry.ue4.libs.jackson.core.JsonStreamContext;
+import lowentry.ue4.libs.jackson.core.*;
 
 /**
  * Extension of {@link JsonStreamContext}, which implements
@@ -37,16 +35,16 @@ public class JsonWriteContext extends JsonStreamContext
     /**********************************************************
      */
 
-    protected JsonWriteContext _child = null;
+    protected JsonWriteContext _child;
 
     /*
     /**********************************************************
     /* Location/state information (minus source reference)
     /**********************************************************
      */
-    
+
     /**
-     * Name of the field of which value is to be parsed; only
+     * Name of the field of which value is to be written; only
      * used for OBJECT contexts
      */
     protected String _currentName;
@@ -55,10 +53,10 @@ public class JsonWriteContext extends JsonStreamContext
      * @since 2.5
      */
     protected Object _currentValue;
-    
+
     /**
-     * Marker used to indicate that we just received a name, and
-     * now expect a value
+     * Marker used to indicate that we just wrote a name, and
+     * now expect a value to write
      */
     protected boolean _gotName;
 
@@ -135,16 +133,30 @@ public class JsonWriteContext extends JsonStreamContext
         return ctxt.reset(TYPE_OBJECT);
     }
 
-    // // // Shared API
-
     @Override public final JsonWriteContext getParent() { return _parent; }
     @Override public final String getCurrentName() { return _currentName; }
+    // @since 2.9
+    @Override public boolean hasCurrentName() { return _currentName != null; }
 
+    /**
+     * Method that can be used to both clear the accumulated references
+     * (specifically value set with {@link #setCurrentValue(Object)})
+     * that should not be retained, and returns parent (as would
+     * {@link #getParent()} do). Typically called when closing the active
+     * context when encountering {@link JsonToken#END_ARRAY} or
+     * {@link JsonToken#END_OBJECT}.
+     *
+     * @since 2.7
+     */
+    public JsonWriteContext clearAndGetParent() {
+        _currentValue = null;
+        // could also clear the current name, but seems cheap enough to leave?
+        return _parent;
+    }
+    
     public DupDetector getDupDetector() {
         return _dups;
     }
-    
-    // // // API sub-classes are to implement
 
     /**
      * Method that writer is to call before it writes a field name.
@@ -152,8 +164,8 @@ public class JsonWriteContext extends JsonStreamContext
      * @return Index of the field entry (0-based)
      */
     public int writeFieldName(String name) throws JsonProcessingException {
-        if (_gotName) {
-            return JsonWriteContext.STATUS_EXPECT_VALUE;
+        if ((_type != TYPE_OBJECT) || _gotName) {
+            return STATUS_EXPECT_VALUE;
         }
         _gotName = true;
         _currentName = name;
@@ -162,12 +174,19 @@ public class JsonWriteContext extends JsonStreamContext
     }
 
     private final void _checkDup(DupDetector dd, String name) throws JsonProcessingException {
-        if (dd.isDup(name)) { throw new JsonGenerationException("Duplicate field '"+name+"'"); }
+        if (dd.isDup(name)) {
+            Object src = dd.getSource();
+            throw new JsonGenerationException("Duplicate field '"+name+"'",
+                    ((src instanceof JsonGenerator) ? ((JsonGenerator) src) : null));
+        }
     }
     
     public int writeValue() {
         // Most likely, object:
         if (_type == TYPE_OBJECT) {
+            if (!_gotName) {
+                return STATUS_EXPECT_NAME;
+            }
             _gotName = false;
             ++_index;
             return STATUS_OK_AFTER_COLON;
@@ -184,41 +203,5 @@ public class JsonWriteContext extends JsonStreamContext
         // No commas within root context, but need space
         ++_index;
         return (_index == 0) ? STATUS_OK_AS_IS : STATUS_OK_AFTER_SPACE;
-    }
-
-    // // // Internally used abstract methods
-
-    protected void appendDesc(StringBuilder sb) {
-        if (_type == TYPE_OBJECT) {
-            sb.append('{');
-            if (_currentName != null) {
-                sb.append('"');
-                // !!! aTODO: Name chars should be escaped?
-                sb.append(_currentName);
-                sb.append('"');
-            } else {
-                sb.append('?');
-            }
-            sb.append('}');
-        } else if (_type == TYPE_ARRAY) {
-            sb.append('[');
-            sb.append(getCurrentIndex());
-            sb.append(']');
-        } else {
-            // nah, ROOT:
-            sb.append("/");
-        }
-    }
-
-    // // // Overridden standard methods
-
-    /**
-     * Overridden to provide developer writeable "JsonPath" representation
-     * of the context.
-     */
-    @Override public String toString() {
-        StringBuilder sb = new StringBuilder(64);
-        appendDesc(sb);
-        return sb.toString();
     }
 }

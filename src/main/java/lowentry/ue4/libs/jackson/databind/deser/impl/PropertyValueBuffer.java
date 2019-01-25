@@ -1,9 +1,13 @@
 package lowentry.ue4.libs.jackson.databind.deser.impl;
 
 import java.io.IOException;
+import java.util.BitSet;
 
 import lowentry.ue4.libs.jackson.core.JsonParser;
 import lowentry.ue4.libs.jackson.databind.DeserializationContext;
+import lowentry.ue4.libs.jackson.databind.DeserializationFeature;
+import lowentry.ue4.libs.jackson.databind.JsonDeserializer;
+import lowentry.ue4.libs.jackson.databind.JsonMappingException;
 import lowentry.ue4.libs.jackson.databind.deser.SettableAnyProperty;
 import lowentry.ue4.libs.jackson.databind.deser.SettableBeanProperty;
 
@@ -14,81 +18,196 @@ import lowentry.ue4.libs.jackson.databind.deser.SettableBeanProperty;
  * and hence need buffering before instance (that will have properties
  * to assign values to) is constructed.
  */
-public final class PropertyValueBuffer
+public class PropertyValueBuffer
 {
+    /*
+    /**********************************************************
+    /* Configuration
+    /**********************************************************
+     */
+
     protected final JsonParser _parser;
     protected final DeserializationContext _context;
-    
-    /**
-     * Buffer used for storing creator parameters for constructing
-     * instance
-     */
-    protected final Object[] _creatorParameters;
 
     protected final ObjectIdReader _objectIdReader;
     
-    /**
-     * Number of creator parameters we are still missing.
-     *<p>
-     * NOTE: assumes there are no duplicates, for now.
+    /*
+    /**********************************************************
+    /* Accumulated properties, other stuff
+    /**********************************************************
      */
-    private int _paramsNeeded;
+
+    /**
+     * Buffer used for storing creator parameters for constructing
+     * instance.
+     */
+    protected final Object[] _creatorParameters;
     
+    /**
+     * Number of creator parameters for which we have not yet received
+     * values.
+     */
+    protected int _paramsNeeded;
+
+    /**
+     * Bitflag used to track parameters found from incoming data
+     * when number of parameters is
+     * less than 32 (fits in int).
+     */
+    protected int _paramsSeen;
+
+    /**
+     * Bitflag used to track parameters found from incoming data
+     * when number of parameters is
+     * 32 or higher.
+     */
+    protected final BitSet _paramsSeenBig;
+
     /**
      * If we get non-creator parameters before or between
      * creator parameters, those need to be buffered. Buffer
      * is just a simple linked list
      */
-    private PropertyValue _buffered;
+    protected PropertyValue _buffered;
 
     /**
      * In case there is an Object Id property to handle, this is the value
      * we have for it.
      */
-    private Object _idValue;
+    protected Object _idValue;
+
+    /*
+    /**********************************************************
+    /* Life-cycle
+    /**********************************************************
+     */
     
-    public PropertyValueBuffer(JsonParser jp, DeserializationContext ctxt, int paramCount,
+    public PropertyValueBuffer(JsonParser p, DeserializationContext ctxt, int paramCount,
             ObjectIdReader oir)
     {
-        _parser = jp;
+        _parser = p;
         _context = ctxt;
         _paramsNeeded = paramCount;
         _objectIdReader = oir;
         _creatorParameters = new Object[paramCount];
-    }
-
-    public void inject(SettableBeanProperty[] injectableProperties)
-    {
-        for (int i = 0, len = injectableProperties.length; i < len; ++i) {
-            SettableBeanProperty prop = injectableProperties[i];
-            if (prop != null) {
-                // null since there is no POJO yet
-                _creatorParameters[i] = _context.findInjectableValue(prop.getInjectableValueId(),
-                        prop, null);
-            }
+        if (paramCount < 32) {
+            _paramsSeenBig = null;
+        } else {
+            _paramsSeenBig = new BitSet();
         }
     }
-    
+
     /**
-     * @param defaults If any of parameters requires nulls to be replaced with a non-null
-     *    object (usually primitive types), this is a non-null array that has such replacement
-     *    values (and nulls for cases where nulls are ok)
+     * Returns {@code true} if the given property was seen in the JSON source by
+     * this buffer.
+     *
+     * @since 2.8
      */
-    protected final Object[] getParameters(Object[] defaults)
+    public final boolean hasParameter(SettableBeanProperty prop)
     {
-        if (defaults != null) {
-            for (int i = 0, len = _creatorParameters.length; i < len; ++i) {
-                if (_creatorParameters[i] == null) {
-                    Object value = defaults[i];
-                    if (value != null) {
-                        _creatorParameters[i] = value;
+        if (_paramsSeenBig == null) {
+            return ((_paramsSeen >> prop.getCreatorIndex()) & 1) == 1;
+        }
+        return _paramsSeenBig.get(prop.getCreatorIndex());
+    }
+
+    /**
+     * A variation of {@link #getParameters(SettableBeanProperty[])} that
+     * accepts a single property.  Whereas the plural form eagerly fetches and
+     * validates all properties, this method may be used (along with
+     * {@link #hasParameter(SettableBeanProperty)}) to let applications only
+     * fetch the properties defined in the JSON source itself, and to have some
+     * other customized behavior for missing properties.
+     *
+     * @since 2.8
+     */
+    public Object getParameter(SettableBeanProperty prop)
+        throws JsonMappingException
+    {
+        Object value;
+        if (hasParameter(prop)) {
+            value = _creatorParameters[prop.getCreatorIndex()];
+        } else {
+            value = _creatorParameters[prop.getCreatorIndex()] = _findMissing(prop);
+        }
+        if (value == null && _context.isEnabled(DeserializationFeature.FAIL_ON_NULL_CREATOR_PROPERTIES)) {
+            return _context.reportInputMismatch(prop,
+                "Null value for creator property '%s' (index %d); `DeserializationFeature.FAIL_ON_NULL_FOR_CREATOR_PARAMETERS` enabled",
+                prop.getName(), prop.getCreatorIndex());
+        }
+        return value;
+    }
+
+    /**
+     * Method called to do necessary post-processing such as injection of values
+     * and verification of values for required properties,
+     * after either {@link #assignParameter(SettableBeanProperty, Object)}
+     * returns <code>true</code> (to indicate all creator properties are found), or when
+     * then whole JSON Object has been processed,
+     */
+    public Object[] getParameters(SettableBeanProperty[] props)
+        throws JsonMappingException
+    {
+        // quick check to see if anything else is needed
+        if (_paramsNeeded > 0) {
+            if (_paramsSeenBig == null) {
+                int mask = _paramsSeen;
+                // not optimal, could use `Integer.trailingZeroes()`, but for now should not
+                // really matter for common cases
+                for (int ix = 0, len = _creatorParameters.length; ix < len; ++ix, mask >>= 1) {
+                    if ((mask & 1) == 0) {
+                        _creatorParameters[ix] = _findMissing(props[ix]);
                     }
+                }
+            } else {
+                final int len = _creatorParameters.length;
+                for (int ix = 0; (ix = _paramsSeenBig.nextClearBit(ix)) < len; ++ix) {
+                    _creatorParameters[ix] = _findMissing(props[ix]);
+                }
+            }
+        }
+
+        if (_context.isEnabled(DeserializationFeature.FAIL_ON_NULL_CREATOR_PROPERTIES)) {
+            for (int ix = 0; ix < props.length; ++ix) {
+                if (_creatorParameters[ix] == null) {
+                    SettableBeanProperty prop = props[ix];
+                    _context.reportInputMismatch(prop.getType(),
+                            "Null value for creator property '%s' (index %d); `DeserializationFeature.FAIL_ON_NULL_FOR_CREATOR_PARAMETERS` enabled",
+                            prop.getName(), props[ix].getCreatorIndex());
                 }
             }
         }
         return _creatorParameters;
     }
 
+    protected Object _findMissing(SettableBeanProperty prop) throws JsonMappingException
+    {
+        // First: do we have injectable value?
+        Object injectableValueId = prop.getInjectableValueId();
+        if (injectableValueId != null) {
+            return _context.findInjectableValue(prop.getInjectableValueId(),
+                    prop, null);
+        }
+        // Second: required?
+        if (prop.isRequired()) {
+            _context.reportInputMismatch(prop, "Missing required creator property '%s' (index %d)",
+                    prop.getName(), prop.getCreatorIndex());
+        }
+        if (_context.isEnabled(DeserializationFeature.FAIL_ON_MISSING_CREATOR_PROPERTIES)) {
+            _context.reportInputMismatch(prop,
+                    "Missing creator property '%s' (index %d); `DeserializationFeature.FAIL_ON_MISSING_CREATOR_PROPERTIES` enabled",
+                    prop.getName(), prop.getCreatorIndex());
+        }
+        // Third: default value
+        JsonDeserializer<Object> deser = prop.getValueDeserializer();
+        return deser.getNullValue(_context);
+    }
+
+    /*
+    /**********************************************************
+    /* Other methods
+    /**********************************************************
+     */
 
     /**
      * Helper method called to see if given non-creator property is the "id property";
@@ -120,9 +239,8 @@ public final class PropertyValueBuffer
                     return idProp.setAndReturn(bean, _idValue);
                 }
             } else {
-                // aTODO: is this an error case?
-                throw ctxt.mappingException("No _idValue when handleIdValue called, on instance of "
-                        +bean.getClass().getName());
+                // 07-Jun-2016, tatu: Trying to improve error messaging here...
+                ctxt.reportUnresolvedObjectId(_objectIdReader, bean);
             }
         }
         return bean;
@@ -131,15 +249,40 @@ public final class PropertyValueBuffer
     protected PropertyValue buffered() { return _buffered; }
 
     public boolean isComplete() { return _paramsNeeded <= 0; }
-    
+
     /**
+     * Method called to buffer value for given property, as well as check whether
+     * we now have values for all (creator) properties that we expect to get values for.
+     *
      * @return True if we have received all creator parameters
+     * 
+     * @since 2.6
      */
-    public boolean assignParameter(int index, Object value) {
-        _creatorParameters[index] = value;
-        return --_paramsNeeded <= 0;
+    public boolean assignParameter(SettableBeanProperty prop, Object value)
+    {
+        final int ix = prop.getCreatorIndex();
+        _creatorParameters[ix] = value;
+        if (_paramsSeenBig == null) {
+            int old = _paramsSeen;
+            int newValue = (old | (1 << ix));
+            if (old != newValue) {
+                _paramsSeen = newValue;
+                if (--_paramsNeeded <= 0) {
+                    // 29-Nov-2016, tatu: But! May still require Object Id value
+                    return (_objectIdReader == null) || (_idValue != null);
+                }
+            }
+        } else {
+            if (!_paramsSeenBig.get(ix)) {
+                _paramsSeenBig.set(ix);
+                if (--_paramsNeeded <= 0) {
+                    // 29-Nov-2016, tatu: But! May still require Object Id value
+                }
+            }
+        }
+        return false;
     }
-    
+
     public void bufferProperty(SettableBeanProperty prop, Object value) {
         _buffered = new PropertyValue.Regular(_buffered, value, prop);
     }
@@ -152,4 +295,3 @@ public final class PropertyValueBuffer
         _buffered = new PropertyValue.Map(_buffered, value, key);
     }
 }
-

@@ -1,8 +1,6 @@
 package lowentry.ue4.libs.jackson.core.io;
 
-import java.lang.ref.SoftReference;
-
-import lowentry.ue4.libs.jackson.core.util.BufferRecycler;
+import lowentry.ue4.libs.jackson.core.util.BufferRecyclers;
 import lowentry.ue4.libs.jackson.core.util.ByteArrayBuilder;
 import lowentry.ue4.libs.jackson.core.util.TextBuffer;
 
@@ -13,6 +11,9 @@ import lowentry.ue4.libs.jackson.core.util.TextBuffer;
  * Note that methods in here are somewhat optimized, but not ridiculously so.
  * Reason is that conversion method results are expected to be cached so that
  * these methods will not be hot spots during normal operation.
+ *<p>
+ * NOTE: starting with 2.9.3, access to most functionality should go through
+ * {@link BufferRecyclers} and NOT directly through this class.
  */
 public final class JsonStringEncoder
 {
@@ -28,14 +29,6 @@ public final class JsonStringEncoder
 //    private final static int INT_BACKSLASH = '\\';
 //    private final static int INT_U = 'u';
 //    private final static int INT_0 = '0';
-    
-    /**
-     * This <code>ThreadLocal</code> contains a {@link java.lang.ref.SoftReference}
-     * to a {@link BufferRecycler} used to provide a low-cost
-     * buffer recycling between reader and writer instances.
-     */
-    final protected static ThreadLocal<SoftReference<JsonStringEncoder>> _threadEncoder
-        = new ThreadLocal<SoftReference<JsonStringEncoder>>();
 
     /**
      * Lazily constructed text buffer used to produce JSON encoded Strings
@@ -70,16 +63,12 @@ public final class JsonStringEncoder
     /**
      * Factory method for getting an instance; this is either recycled per-thread instance,
      * or a newly constructed one.
+     *
+     * @deprecated Since 2.9.2 use {@link BufferRecyclers#getJsonStringEncoder()} instead
      */
+    @Deprecated
     public static JsonStringEncoder getInstance() {
-        SoftReference<JsonStringEncoder> ref = _threadEncoder.get();
-        JsonStringEncoder enc = (ref == null) ? null : ref.get();
-
-        if (enc == null) {
-            enc = new JsonStringEncoder();
-            _threadEncoder.set(new SoftReference<JsonStringEncoder>(enc));
-        }
-        return enc;
+        return BufferRecyclers.getJsonStringEncoder();
     }
 
     /*
@@ -111,7 +100,7 @@ public final class JsonStringEncoder
             tight_loop:
             while (true) {
                 char c = input.charAt(inPtr);
-                if ((c < escCodeCount) && (escCodes[c] != 0)) {
+                if (c < escCodeCount && escCodes[c] != 0) {
                     break tight_loop;
                 }
                 if (outPtr >= outputBuffer.length) {
@@ -149,9 +138,48 @@ public final class JsonStringEncoder
     }
 
     /**
+     * Method that will quote text contents using JSON standard quoting,
+     * and append results to a supplied {@link StringBuilder}.
+     * Use this variant if you have e.g. a {@link StringBuilder} and want to avoid superfluous copying of it.
+     *
+     * @since 2.8
+     */
+    public void quoteAsString(CharSequence input, StringBuilder output)
+    {
+        final int[] escCodes = CharTypes.get7BitOutputEscapes();
+        final int escCodeCount = escCodes.length;
+        int inPtr = 0;
+        final int inputLen = input.length();
+
+        outer:
+        while (inPtr < inputLen) {
+            tight_loop:
+            while (true) {
+                char c = input.charAt(inPtr);
+                if (c < escCodeCount && escCodes[c] != 0) {
+                    break tight_loop;
+                }
+                output.append(c);
+                if (++inPtr >= inputLen) {
+                    break outer;
+                }
+            }
+            // something to escape; 2 or 6-char variant?
+            char d = input.charAt(inPtr++);
+            int escCode = escCodes[d];
+            int length = (escCode < 0)
+                    ? _appendNumeric(d, _qbuf)
+                    : _appendNamed(escCode, _qbuf);
+                    ;
+            output.append(_qbuf, 0, length);
+        }
+    }
+
+    /**
      * Will quote given JSON String value using standard quoting, encode
      * results as UTF-8, and return result as a byte array.
      */
+    @SuppressWarnings("resource")
     public byte[] quoteAsUTF8(String text)
     {
         ByteArrayBuilder bb = _bytes;
@@ -171,7 +199,7 @@ public final class JsonStringEncoder
             inner_loop: // ASCII and escapes
             while (true) {
                 int ch = text.charAt(inputPtr);
-                if ((ch > 0x7F) || (escCodes[ch] != 0)) {
+                if (ch > 0x7F || escCodes[ch] != 0) {
                     break inner_loop;
                 }
                 if (outputPtr >= outputBuffer.length) {
@@ -188,7 +216,7 @@ public final class JsonStringEncoder
                 outputPtr = 0;
             }
             // Ok, so what did we hit?
-            int ch = text.charAt(inputPtr++);
+            int ch = (int) text.charAt(inputPtr++);
             if (ch <= 0x7F) { // needs quoting
                 int escape = escCodes[ch];
                 // ctrl-char, 6-byte escape...
@@ -201,7 +229,7 @@ public final class JsonStringEncoder
                 ch = (0x80 | (ch & 0x3f));
             } else { // 3 or 4 bytes
                 // Surrogates?
-                if ((ch < SURR1_FIRST) || (ch > SURR2_LAST)) { // nope
+                if (ch < SURR1_FIRST || ch > SURR2_LAST) { // nope
                     outputBuffer[outputPtr++] = (byte) (0xe0 | (ch >> 12));
                     if (outputPtr >= outputBuffer.length) {
                         outputBuffer = bb.finishCurrentSegment();
@@ -290,7 +318,7 @@ public final class JsonStringEncoder
                 outputBuffer[outputPtr++] = (byte) (0xc0 | (c >> 6));
             } else { // 3 or 4 bytes
                 // Surrogates?
-                if ((c < SURR1_FIRST) || (c > SURR2_LAST)) { // nope
+                if (c < SURR1_FIRST || c > SURR2_LAST) { // nope
                     outputBuffer[outputPtr++] = (byte) (0xe0 | (c >> 12));
                     if (outputPtr >= outputEnd) {
                         outputBuffer = byteBuilder.finishCurrentSegment();
@@ -379,7 +407,7 @@ public final class JsonStringEncoder
 
     private static int _convert(int p1, int p2) {
         // Ok, then, is the second part valid?
-        if ((p2 < SURR2_FIRST) || (p2 > SURR2_LAST)) {
+        if (p2 < SURR2_FIRST || p2 > SURR2_LAST) {
             throw new IllegalArgumentException("Broken surrogate pair: first char 0x"+Integer.toHexString(p1)+", second 0x"+Integer.toHexString(p2)+"; illegal combination");
         }
         return 0x10000 + ((p1 - SURR1_FIRST) << 10) + (p2 - SURR2_FIRST);

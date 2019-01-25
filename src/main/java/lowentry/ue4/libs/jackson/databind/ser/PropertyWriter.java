@@ -4,6 +4,8 @@ import java.lang.annotation.Annotation;
 
 import lowentry.ue4.libs.jackson.core.JsonGenerator;
 import lowentry.ue4.libs.jackson.databind.*;
+import lowentry.ue4.libs.jackson.databind.introspect.BeanPropertyDefinition;
+import lowentry.ue4.libs.jackson.databind.introspect.ConcreteBeanPropertyBase;
 import lowentry.ue4.libs.jackson.databind.jsonFormatVisitors.JsonObjectFormatVisitor;
 import lowentry.ue4.libs.jackson.databind.node.ObjectNode;
 
@@ -16,15 +18,33 @@ import lowentry.ue4.libs.jackson.databind.node.ObjectNode;
  * @since 2.3
  */
 public abstract class PropertyWriter
+    extends ConcreteBeanPropertyBase // since 2.7
+    implements java.io.Serializable
 {
+    private static final long serialVersionUID = 1L;
+
+    protected PropertyWriter(PropertyMetadata md) {
+        super(md);
+    }
+
+    protected PropertyWriter(BeanPropertyDefinition propDef) {
+        super(propDef.getMetadata());
+    }
+
+    protected PropertyWriter(PropertyWriter base) {
+        super(base);
+    }
+
     /*
     /**********************************************************
     /* Metadata access
     /**********************************************************
      */
 
+    @Override
     public abstract String getName();
 
+    @Override
     public abstract PropertyName getFullName();
 
     /**
@@ -61,6 +81,7 @@ public abstract class PropertyWriter
      * 
      * @since 2.5
      */
+    @Override
     public abstract <A extends Annotation> A getAnnotation(Class<A> acls);
 
     /**
@@ -70,6 +91,7 @@ public abstract class PropertyWriter
      * 
      * @since 2.5
      */
+    @Override
     public abstract <A extends Annotation> A getContextAnnotation(Class<A> acls);
 
     /*
@@ -129,9 +151,10 @@ public abstract class PropertyWriter
      * Traversal method used for things like JSON Schema generation, or
      * POJO introspection.
      */
-    public abstract void depositSchemaProperty(JsonObjectFormatVisitor objectVisitor)
+    @Override
+    public abstract void depositSchemaProperty(JsonObjectFormatVisitor objectVisitor,
+            SerializerProvider provider)
         throws JsonMappingException;
-
 
     /**
      * Legacy method called for JSON Schema generation; should not be called by new code

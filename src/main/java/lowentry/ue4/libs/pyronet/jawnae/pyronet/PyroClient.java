@@ -68,6 +68,7 @@ public class PyroClient
 	/**
 	 * Returns the local socket address (host+port)
 	 */
+	@SuppressWarnings("resource")
 	public InetSocketAddress getLocalAddress()
 	{
 		Socket s = ((SocketChannel) key.channel()).socket();
@@ -77,6 +78,7 @@ public class PyroClient
 	/**
 	 * Returns the remote socket address (host+port)
 	 */
+	@SuppressWarnings("resource")
 	public InetSocketAddress getRemoteAddress()
 	{
 		Socket s = ((SocketChannel) key.channel()).socket();
@@ -86,6 +88,7 @@ public class PyroClient
 	/**
 	 * Returns the ip address
 	 */
+	@SuppressWarnings("resource")
 	public InetAddress getInetAddress()
 	{
 		Socket s = ((SocketChannel) key.channel()).socket();
@@ -297,7 +300,6 @@ public class PyroClient
 		Runnable drop = new Runnable()
 		{
 			@Override
-			@SuppressWarnings("synthetic-access")
 			public void run()
 			{
 				try
@@ -372,6 +374,7 @@ public class PyroClient
 		listener.connectedClient(this);
 	}
 	
+	@SuppressWarnings("resource")
 	private void onReadyToRead() throws IOException
 	{
 		this.selector.checkThread();
@@ -407,6 +410,7 @@ public class PyroClient
 		// write to channel
 		if(buffer.hasRemaining())
 		{
+			@SuppressWarnings("resource")
 			SocketChannel channel = (SocketChannel) key.channel();
 			sent = channel.write(buffer);
 		}

@@ -4,24 +4,10 @@ import java.util.HashMap;
 import java.util.concurrent.ConcurrentHashMap;
 
 import lowentry.ue4.libs.jackson.annotation.JsonFormat;
-import lowentry.ue4.libs.jackson.databind.AnnotationIntrospector;
-import lowentry.ue4.libs.jackson.databind.BeanDescription;
-import lowentry.ue4.libs.jackson.databind.DeserializationConfig;
-import lowentry.ue4.libs.jackson.databind.DeserializationContext;
-import lowentry.ue4.libs.jackson.databind.JavaType;
-import lowentry.ue4.libs.jackson.databind.JsonDeserializer;
-import lowentry.ue4.libs.jackson.databind.JsonMappingException;
-import lowentry.ue4.libs.jackson.databind.JsonNode;
-import lowentry.ue4.libs.jackson.databind.KeyDeserializer;
-import lowentry.ue4.libs.jackson.databind.ObjectMapper;
-import lowentry.ue4.libs.jackson.databind.deser.impl.NoClassDefFoundDeserializer;
+import lowentry.ue4.libs.jackson.databind.*;
 import lowentry.ue4.libs.jackson.databind.deser.std.StdDelegatingDeserializer;
 import lowentry.ue4.libs.jackson.databind.introspect.Annotated;
-import lowentry.ue4.libs.jackson.databind.type.ArrayType;
-import lowentry.ue4.libs.jackson.databind.type.CollectionLikeType;
-import lowentry.ue4.libs.jackson.databind.type.CollectionType;
-import lowentry.ue4.libs.jackson.databind.type.MapLikeType;
-import lowentry.ue4.libs.jackson.databind.type.MapType;
+import lowentry.ue4.libs.jackson.databind.type.*;
 import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
 import lowentry.ue4.libs.jackson.databind.util.Converter;
 
@@ -81,7 +67,7 @@ public final class DeserializerCache
     Object writeReplace() {
         // instead of making this transient, just clear it:
         _incompleteDeserializers.clear();
-        // aTODO: clear out "cheap" cached deserializers?
+        // TODO: clear out "cheap" cached deserializers?
         return this;
     }
     
@@ -159,7 +145,7 @@ public final class DeserializerCache
                  * decide it; can throw an exception, or return a valid
                  * deserializer
                  */
-                deser = _handleUnknownValueDeserializer(propertyType);
+                deser = _handleUnknownValueDeserializer(ctxt, propertyType);
             }
         }
         return deser;
@@ -179,7 +165,7 @@ public final class DeserializerCache
     {
         KeyDeserializer kd = factory.createKeyDeserializer(ctxt, type);
         if (kd == null) { // if none found, need to use a placeholder that'll fail
-            return _handleUnknownKeyDeserializer(type);
+            return _handleUnknownKeyDeserializer(ctxt, type);
         }
         // First: need to resolve?
         if (kd instanceof ResolvableDeserializer) {
@@ -218,7 +204,7 @@ public final class DeserializerCache
         if (type == null) {
             throw new IllegalArgumentException("Null JavaType passed");
         }
-        if (_hasCustomValueHandler(type)) {
+        if (_hasCustomHandlers(type)) {
             return null;
         }
         return _cachedDeserializers.get(type);
@@ -258,7 +244,7 @@ public final class DeserializerCache
                 return _createAndCache2(ctxt, factory, type);
             } finally {
                 // also: any deserializers that have been created are complete by now
-                if ((count == 0) && (_incompleteDeserializers.size() > 0)) {
+                if (count == 0 && _incompleteDeserializers.size() > 0) {
                     _incompleteDeserializers.clear();
                 }
             }
@@ -277,10 +263,9 @@ public final class DeserializerCache
         try {
             deser = _createDeserializer(ctxt, factory, type);
         } catch (IllegalArgumentException iae) {
-            /* We better only expose checked exceptions, since those
-             * are what caller is expected to handle
-             */
-            throw new JsonMappingException(iae.getMessage(), null, iae);
+            // We better only expose checked exceptions, since those
+            // are what caller is expected to handle
+            throw JsonMappingException.from(ctxt, ClassUtil.exceptionMessage(iae), iae);
         }
         if (deser == null) {
             return null;
@@ -288,10 +273,8 @@ public final class DeserializerCache
         /* cache resulting deserializer? always true for "plain" BeanDeserializer
          * (but can be re-defined for sub-classes by using @JsonCachable!)
          */
-        // 08-Jun-2010, tatu: Related to [JACKSON-296], need to avoid caching MapSerializers... so:
-        boolean isResolvable = (deser instanceof ResolvableDeserializer);
         // 27-Mar-2015, tatu: As per [databind#735], avoid caching types with custom value desers
-        boolean addToCache = !_hasCustomValueHandler(type) && deser.isCachable();
+        boolean addToCache = !_hasCustomHandlers(type) && deser.isCachable();
 
         /* we will temporarily hold on to all created deserializers (to
          * handle cyclic references, and possibly reuse non-cached
@@ -305,7 +288,7 @@ public final class DeserializerCache
         /* Need to resolve? Mostly done for bean deserializers; required for
          * resolving cyclic references.
          */
-        if (isResolvable) {
+        if (deser instanceof ResolvableDeserializer) {
             _incompleteDeserializers.put(type, deser);
             ((ResolvableDeserializer)deser).resolve(ctxt);
             _incompleteDeserializers.remove(type);
@@ -338,12 +321,7 @@ public final class DeserializerCache
         if (type.isAbstract() || type.isMapLikeType() || type.isCollectionLikeType()) {
             type = factory.mapAbstractType(config, type);
         }
-        BeanDescription beanDesc;
-        try {
-            beanDesc = config.introspect(type);
-        } catch (NoClassDefFoundError error) {
-            return new NoClassDefFoundDeserializer<Object>(error);
-        }
+        BeanDescription beanDesc = config.introspect(type);
         // Then: does type define explicit deserializer to use, with annotation(s)?
         JsonDeserializer<Object> deser = findDeserializerFromAnnotation(ctxt,
                 beanDesc.getClassInfo());
@@ -361,7 +339,7 @@ public final class DeserializerCache
         // We may also have a Builder type to consider...
         Class<?> builder = beanDesc.findPOJOBuilder();
         if (builder != null) {
-            return factory.createBuilderBasedDeserializer(
+            return (JsonDeserializer<Object>) factory.createBuilderBasedDeserializer(
             		ctxt, type, beanDesc, builder);
         }
 
@@ -372,7 +350,7 @@ public final class DeserializerCache
         }
         // otherwise need to do bit of introspection
         JavaType delegateType = conv.getInputType(ctxt.getTypeFactory());
-        // One more twist, as per [Issue#288]; probably need to get new BeanDesc
+        // One more twist, as per [databind#288]; probably need to get new BeanDesc
         if (!delegateType.hasRawClass(type.getRawClass())) {
             beanDesc = config.introspect(delegateType);
         }
@@ -394,20 +372,28 @@ public final class DeserializerCache
                 return factory.createArrayDeserializer(ctxt, (ArrayType) type, beanDesc);
             }
             if (type.isMapLikeType()) {
-                MapLikeType mlt = (MapLikeType) type;
-                if (mlt.isTrueMapType()) {
-                    return factory.createMapDeserializer(ctxt,(MapType) mlt, beanDesc);
+                // 11-Mar-2017, tatu: As per [databind#1554], also need to block
+                //    handling as Map if overriden with "as POJO" option.
+                // Ideally we'd determine it bit later on (to allow custom handler checks)
+                // but that won't work for other reasons. So do it here.
+                // (read: rewrite for 3.0)
+                JsonFormat.Value format = beanDesc.findExpectedFormat(null);
+                if ((format == null) || format.getShape() != JsonFormat.Shape.OBJECT) {
+                    MapLikeType mlt = (MapLikeType) type;
+                    if (mlt.isTrueMapType()) {
+                        return factory.createMapDeserializer(ctxt,(MapType) mlt, beanDesc);
+                    }
+                    return factory.createMapLikeDeserializer(ctxt, mlt, beanDesc);
                 }
-                return factory.createMapLikeDeserializer(ctxt, mlt, beanDesc);
             }
             if (type.isCollectionLikeType()) {
-                /* 03-Aug-2012, tatu: As per [Issue#40], one exception is if shape
+                /* 03-Aug-2012, tatu: As per [databind#40], one exception is if shape
                  *   is to be Shape.OBJECT. Ideally we'd determine it bit later on
                  *   (to allow custom handler checks), but that won't work for other
                  *   reasons. So do it here.
                  */
                 JsonFormat.Value format = beanDesc.findExpectedFormat(null);
-                if ((format == null) || (format.getShape() != JsonFormat.Shape.OBJECT)) {
+                if ((format == null) || format.getShape() != JsonFormat.Shape.OBJECT) {
                     CollectionLikeType clt = (CollectionLikeType) type;
                     if (clt.isTrueCollectionType()) {
                         return factory.createCollectionDeserializer(ctxt, (CollectionType) clt, beanDesc);
@@ -415,6 +401,9 @@ public final class DeserializerCache
                     return factory.createCollectionLikeDeserializer(ctxt, clt, beanDesc);
                 }
             }
+        }
+        if (type.isReferenceType()) {
+            return factory.createReferenceDeserializer(ctxt, (ReferenceType) type, beanDesc);
         }
         if (JsonNode.class.isAssignableFrom(type.getRawClass())) {
             return factory.createTreeDeserializer(config, type, beanDesc);
@@ -455,7 +444,7 @@ public final class DeserializerCache
             return deser;
         }
         JavaType delegateType = conv.getInputType(ctxt.getTypeFactory());
-        return new StdDelegatingDeserializer<Object>(conv, delegateType, deser);
+        return (JsonDeserializer<Object>) new StdDelegatingDeserializer<Object>(conv, delegateType, deser);
     }
 
     protected Converter<Object,Object> findConverter(DeserializationContext ctxt,
@@ -488,37 +477,20 @@ public final class DeserializerCache
             Annotated a, JavaType type)
         throws JsonMappingException
     {
-        // first: let's check class for the instance itself:
         AnnotationIntrospector intr = ctxt.getAnnotationIntrospector();
-        Class<?> subclass = intr.findDeserializationType(a, type);
-        if (subclass != null) {
-            try {
-                type = type.narrowBy(subclass);
-            } catch (IllegalArgumentException iae) {
-                throw new JsonMappingException("Failed to narrow type "+type+" with concrete-type annotation (value "+subclass.getName()+"), method '"+a.getName()+"': "+iae.getMessage(), null, iae);
-            }
+        if (intr == null) {
+            return type;
         }
 
-        // then key class
-        if (type.isContainerType()) {
-            Class<?> keyClass = intr.findDeserializationKeyType(a, type.getKeyType());
-            if (keyClass != null) {
-                // illegal to use on non-Maps
-                if (!(type instanceof MapLikeType)) {
-                    throw new JsonMappingException("Illegal key-type annotation: type "+type+" is not a Map(-like) type");
-                }
-                try {
-                    type = ((MapLikeType) type).narrowKey(keyClass);
-                } catch (IllegalArgumentException iae) {
-                    throw new JsonMappingException("Failed to narrow key type "+type+" with key-type annotation ("+keyClass.getName()+"): "+iae.getMessage(), null, iae);
-                }
-            }
+        // First things first: find explicitly annotated deserializer(s)
+
+        // then key/value handlers  (annotated deserializers)?
+        if (type.isMapLikeType()) {
             JavaType keyType = type.getKeyType();
-            /* 21-Mar-2011, tatu: ... and associated deserializer too (unless already assigned)
-             *   (not 100% why or how, but this does seem to get called more than once, which
-             *   is not good: for now, let's just avoid errors)
-             */
-            if ((keyType != null) && (keyType.getValueHandler() == null)) {
+            // 21-Mar-2011, tatu: ... and associated deserializer too (unless already assigned)
+            //   (not 100% why or how, but this does seem to get called more than once, which
+            //   is not good: for now, let's just avoid errors)
+            if (keyType != null && keyType.getValueHandler() == null) {
                 Object kdDef = intr.findKeyDeserializer(a);
                 if (kdDef != null) {
                     KeyDeserializer kd = ctxt.keyDeserializerInstance(a, kdDef);
@@ -528,24 +500,15 @@ public final class DeserializerCache
                     }
                 }
             }            
-            
-            // and finally content class; only applicable to structured types
-            Class<?> cc = intr.findDeserializationContentType(a, type.getContentType());
-            if (cc != null) {
-                try {
-                    type = type.narrowContentsBy(cc);
-                } catch (IllegalArgumentException iae) {
-                    throw new JsonMappingException("Failed to narrow content type "+type+" with content-type annotation ("+cc.getName()+"): "+iae.getMessage(), null, iae);
-                }
-            }
-            // ... as well as deserializer for contents:
-            JavaType contentType = type.getContentType();
+        }
+        JavaType contentType = type.getContentType();
+        if (contentType != null) {
             if (contentType.getValueHandler() == null) { // as with above, avoid resetting (which would trigger exception)
                 Object cdDef = intr.findContentDeserializer(a);
                 if (cdDef != null) {
                     JsonDeserializer<?> cd = null;
                     if (cdDef instanceof JsonDeserializer<?>) {
-                        //cdDef = cdDef;
+                        cdDef = (JsonDeserializer<?>) cdDef;
                     } else {
                         Class<?> cdClass = _verifyAsClass(cdDef, "findContentDeserializer", JsonDeserializer.None.class);
                         if (cdClass != null) {
@@ -558,6 +521,11 @@ public final class DeserializerCache
                 }
             }
         }
+
+        // And after handlers, possible type refinements
+        // (note: could possibly avoid this if explicit deserializer was invoked?)
+        type = intr.refineDeserializationType(ctxt.getConfig(), a, type);
+        
         return type;
     }
 
@@ -571,12 +539,24 @@ public final class DeserializerCache
      * Helper method used to prevent both caching and cache lookups for structured
      * types that have custom value handlers
      *
-     * @since 2.4.6
+     * @since 2.8.11
      */
-    private boolean _hasCustomValueHandler(JavaType t) {
+    private boolean _hasCustomHandlers(JavaType t) {
         if (t.isContainerType()) {
+            // First: value types may have both value and type handlers
             JavaType ct = t.getContentType();
-            return (ct != null) && (ct.getValueHandler() != null);
+            if (ct != null) {
+                if ((ct.getValueHandler() != null) || (ct.getTypeHandler() != null)) {
+                    return true;
+                }
+            }
+            // Second: map(-like) types may have value handler for key (but not type; keys are untyped)
+            if (t.isMapLikeType()) {
+                JavaType kt = t.getKeyType();
+                if (kt.getValueHandler() != null) {
+                    return true;
+                }
+            }
         }
         return false;
     }
@@ -590,7 +570,7 @@ public final class DeserializerCache
             throw new IllegalStateException("AnnotationIntrospector."+methodName+"() returned value of type "+src.getClass().getName()+": expected type JsonSerializer or Class<JsonSerializer> instead");
         }
         Class<?> cls = (Class<?>) src;
-        if ((cls == noneClass) || ClassUtil.isBogusClass(cls)) {
+        if (cls == noneClass || ClassUtil.isBogusClass(cls)) {
             return null;
         }
         return cls;
@@ -602,23 +582,20 @@ public final class DeserializerCache
     /**********************************************************
      */
 
-    protected JsonDeserializer<Object> _handleUnknownValueDeserializer(JavaType type)
+    protected JsonDeserializer<Object> _handleUnknownValueDeserializer(DeserializationContext ctxt, JavaType type)
         throws JsonMappingException
     {
-        /* Let's try to figure out the reason, to give better error
-         * messages
-         */
+        // Let's try to figure out the reason, to give better error messages
         Class<?> rawClass = type.getRawClass();
         if (!ClassUtil.isConcrete(rawClass)) {
-            throw new JsonMappingException("Can not find a Value deserializer for abstract type "+type);
+            return ctxt.reportBadDefinition(type, "Cannot find a Value deserializer for abstract type "+type);
         }
-        throw new JsonMappingException("Can not find a Value deserializer for type "+type);
+        return ctxt.reportBadDefinition(type, "Cannot find a Value deserializer for type "+type);
     }
 
-    protected KeyDeserializer _handleUnknownKeyDeserializer(JavaType type)
+    protected KeyDeserializer _handleUnknownKeyDeserializer(DeserializationContext ctxt, JavaType type)
         throws JsonMappingException
     {
-        throw new JsonMappingException("Can not find a (Map) Key deserializer for type "+type);
+        return ctxt.reportBadDefinition(type, "Cannot find a (Map) Key deserializer for type "+type);
     }
-
 }

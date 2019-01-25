@@ -9,7 +9,7 @@ import lowentry.ue4.library.LowEntry;
  */
 public abstract class ByteDataReader
 {
-	protected int	position	= 0;
+	protected int position = 0;
 	
 	
 	/**
@@ -19,7 +19,7 @@ public abstract class ByteDataReader
 	 */
 	public abstract ByteDataReader getClone();
 	
-
+	
 	protected abstract int getTotalCountImplementation();
 	protected abstract byte getByteImplementation(int index);
 	

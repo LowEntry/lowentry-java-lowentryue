@@ -4,11 +4,8 @@ import java.io.IOException;
 import java.lang.annotation.Annotation;
 
 import lowentry.ue4.libs.jackson.core.JsonGenerator;
-import lowentry.ue4.libs.jackson.databind.BeanProperty;
-import lowentry.ue4.libs.jackson.databind.JsonMappingException;
-import lowentry.ue4.libs.jackson.databind.JsonSerializer;
-import lowentry.ue4.libs.jackson.databind.PropertyName;
-import lowentry.ue4.libs.jackson.databind.SerializerProvider;
+import lowentry.ue4.libs.jackson.databind.*;
+import lowentry.ue4.libs.jackson.databind.introspect.AnnotatedMember;
 import lowentry.ue4.libs.jackson.databind.jsonFormatVisitors.JsonObjectFormatVisitor;
 import lowentry.ue4.libs.jackson.databind.jsontype.TypeSerializer;
 import lowentry.ue4.libs.jackson.databind.node.ObjectNode;
@@ -22,58 +19,67 @@ import lowentry.ue4.libs.jackson.databind.ser.PropertyWriter;
  */
 public class MapProperty extends PropertyWriter
 {
+    private static final long serialVersionUID = 1L;
+
+    private final static BeanProperty BOGUS_PROP = new BeanProperty.Bogus();
+    
     protected final TypeSerializer _typeSerializer;
 
     protected final BeanProperty _property;
 
-    protected Object _key;
+    protected Object _key, _value;
 
     protected JsonSerializer<Object> _keySerializer, _valueSerializer;
 
-    /**
-     * @deprecated since 2.4
-     */
-    @Deprecated // since 2.4
-    public MapProperty(TypeSerializer typeSer) {
-        this(typeSer, null);
-    }
-    
     public MapProperty(TypeSerializer typeSer, BeanProperty prop)
     {
+        super((prop == null) ? PropertyMetadata.STD_REQUIRED_OR_OPTIONAL : prop.getMetadata());
         _typeSerializer = typeSer;
-        _property = prop;
+        _property = (prop == null) ? BOGUS_PROP : prop;
     }
 
     /**
-     * Deprecated method with wrong signature; value should not be assigned
-     * to property, should be passed via proper call-through methods.
-     * 
-     * @deprecated Since 2.5, remove in 2.6
-     */
-    @Deprecated // since 2.5
-    public void reset(Object key, Object value,
-            JsonSerializer<Object> keySer, JsonSerializer<Object> valueSer) {
-        reset(key, keySer, valueSer);
-    }
-    
-    /**
      * Initialization method that needs to be called before passing
      * property to filter.
+     *
+     * @since 2.9
      */
-    public void reset(Object key,
+    public void reset(Object key, Object value,
             JsonSerializer<Object> keySer, JsonSerializer<Object> valueSer)
     {
         _key = key;
+        _value = value;
         _keySerializer = keySer;
         _valueSerializer = valueSer;
     }
-    
+
+    @Deprecated // since 2.9
+    public void reset(Object key,
+            JsonSerializer<Object> keySer, JsonSerializer<Object> valueSer)
+    {
+        reset(key, _value, keySer, valueSer);
+    }
+
     @Override
     public String getName() {
         if (_key instanceof String) {
             return (String) _key;
         }
         return String.valueOf(_key);
+    }
+
+    /**
+     * @since 2.9
+     */
+    public Object getValue() {
+        return _value;
+    }
+
+    /**
+     * @since 2.9
+     */
+    public void setValue(Object v) {
+        _value = v;
     }
 
     @Override
@@ -83,64 +89,86 @@ public class MapProperty extends PropertyWriter
 
     @Override
     public <A extends Annotation> A getAnnotation(Class<A> acls) {
-        return (_property == null) ? null : _property.getAnnotation(acls);
+        return _property.getAnnotation(acls);
     }
 
     @Override
     public <A extends Annotation> A getContextAnnotation(Class<A> acls) {
-        return (_property == null) ? null : _property.getContextAnnotation(acls);
+        return _property.getContextAnnotation(acls);
     }
     
     @Override
-    public void serializeAsField(Object value, JsonGenerator jgen,
+    public void serializeAsField(Object map, JsonGenerator gen,
             SerializerProvider provider) throws IOException
     {
-        _keySerializer.serialize(_key, jgen, provider);
+        _keySerializer.serialize(_key, gen, provider);
         if (_typeSerializer == null) {
-            _valueSerializer.serialize(value, jgen, provider);
+            _valueSerializer.serialize(_value, gen, provider);
         } else {
-            _valueSerializer.serializeWithType(value, jgen, provider, _typeSerializer);
+            _valueSerializer.serializeWithType(_value, gen, provider, _typeSerializer);
         }
     }
 
     @Override
-    public void serializeAsOmittedField(Object value, JsonGenerator jgen,
+    public void serializeAsOmittedField(Object map, JsonGenerator gen,
             SerializerProvider provider) throws Exception
     {
-        if (!jgen.canOmitFields()) {
-            jgen.writeOmittedField(getName());
+        if (!gen.canOmitFields()) {
+            gen.writeOmittedField(getName());
         }
     }
 
     @Override
-    public void serializeAsElement(Object value, JsonGenerator jgen,
+    public void serializeAsElement(Object map, JsonGenerator gen,
             SerializerProvider provider) throws Exception
     {
         if (_typeSerializer == null) {
-            _valueSerializer.serialize(value, jgen, provider);
+            _valueSerializer.serialize(_value, gen, provider);
         } else {
-            _valueSerializer.serializeWithType(value, jgen, provider, _typeSerializer);
+            _valueSerializer.serializeWithType(_value, gen, provider, _typeSerializer);
         }
     }
     
     @Override
-    public void serializeAsPlaceholder(Object value, JsonGenerator jgen,
+    public void serializeAsPlaceholder(Object value, JsonGenerator gen,
             SerializerProvider provider) throws Exception
     {
-        jgen.writeNull();
+        gen.writeNull();
     }
 
+    /*
+    /**********************************************************
+    /* Rest of BeanProperty, nop
+    /**********************************************************
+     */
+    
     @Override
-    public void depositSchemaProperty(JsonObjectFormatVisitor objectVisitor)
+    public void depositSchemaProperty(JsonObjectFormatVisitor objectVisitor,
+            SerializerProvider provider)
         throws JsonMappingException
     {
-        // !!! aTODO
+        _property.depositSchemaProperty(objectVisitor, provider);
     }
 
     @Override
     @Deprecated
     public void depositSchemaProperty(ObjectNode propertiesNode,
             SerializerProvider provider) throws JsonMappingException {
-        // !!! aTODO
+        // nothing to do here
+    }
+
+    @Override
+    public JavaType getType() {
+        return _property.getType();
+    }
+
+    @Override
+    public PropertyName getWrapperName() {
+        return _property.getWrapperName();
+    }
+
+    @Override
+    public AnnotatedMember getMember() {
+        return _property.getMember();
     }
 }

@@ -5,7 +5,6 @@ import java.util.Map.Entry;
 
 import lowentry.ue4.libs.jackson.annotation.ObjectIdGenerator;
 import lowentry.ue4.libs.jackson.annotation.ObjectIdResolver;
-import lowentry.ue4.libs.jackson.annotation.SimpleObjectIdResolver;
 import lowentry.ue4.libs.jackson.annotation.ObjectIdGenerator.IdKey;
 import lowentry.ue4.libs.jackson.core.JsonParser;
 import lowentry.ue4.libs.jackson.databind.*;
@@ -37,7 +36,7 @@ public abstract class DefaultDeserializationContext
     /**
      * Constructor that will pass specified deserializer factory and
      * cache: cache may be null (in which case default implementation
-     * will be used), factory can not be null
+     * will be used), factory cannot be null
      */
     protected DefaultDeserializationContext(DeserializerFactory df, DeserializerCache cache) {
         super(df, cache);
@@ -115,28 +114,29 @@ public abstract class DefaultDeserializationContext
 
         if (resolver == null) {
             resolver = resolverType.newForDeserialization(this);
-            // 19-Dec-2014, tatu: For final 2.5.0, remove temporary (2.4.x) work-around
-            //   needed to clear state between calls.
-            // !!! 18-Jun-2014, pgelinas: Temporary fix for [#490] until real
-            //    fix (for jackson-annotations, SimpleObjectIdResolver) can be added.
-            /*
-            if (resolverType.getClass() == SimpleObjectIdResolver.class) {
-                resolver = new SimpleObjectIdResolver();
-            }
-            */
             _objectIdResolvers.add(resolver);
         }
 
-        ReadableObjectId entry = new ReadableObjectId(key);
+        ReadableObjectId entry = createReadableObjectId(key);
         entry.setResolver(resolver);
         _objectIds.put(key, entry);
         return entry;
     }
-    
-    @Deprecated // since 2.4
-    @Override
-    public ReadableObjectId findObjectId(Object id, ObjectIdGenerator<?> gen) {
-        return findObjectId(id, gen, new SimpleObjectIdResolver());
+
+    /**
+     * Overridable factory method to create a new instance of ReadableObjectId or its
+     * subclass. It is meant to be overridden when custom ReadableObjectId is
+     * needed for {@link #tryToResolveUnresolvedObjectId}.
+     * Default implementation simply constructs default {@link ReadableObjectId} with
+     * given <code>key</code>.
+     * 
+     * @param key The key to associate with the new ReadableObjectId
+     * @return New ReadableObjectId instance
+     *
+     * @since 2.7
+     */
+    protected ReadableObjectId createReadableObjectId(IdKey key) {
+        return new ReadableObjectId(key);
     }
 
     @Override
@@ -152,14 +152,20 @@ public abstract class DefaultDeserializationContext
         UnresolvedForwardReference exception = null;
         for (Entry<IdKey,ReadableObjectId> entry : _objectIds.entrySet()) {
             ReadableObjectId roid = entry.getValue();
-            if (roid.hasReferringProperties()) {
-                if (exception == null) {
-                    exception = new UnresolvedForwardReference("Unresolved forward references for: ");
-                }
-                for (Iterator<Referring> iterator = roid.referringProperties(); iterator.hasNext(); ) {
-                    Referring referring = iterator.next();
-                    exception.addUnresolvedId(roid.getKey().key, referring.getBeanType(), referring.getLocation());
-                }
+            if (!roid.hasReferringProperties()) {
+                continue;
+            }
+            // as per [databind#675], allow resolution at this point
+            if (tryToResolveUnresolvedObjectId(roid)) {
+                continue;
+            }
+            if (exception == null) {
+                exception = new UnresolvedForwardReference(getParser(), "Unresolved forward references for: ");
+            }
+            Object key = roid.getKey().key;
+            for (Iterator<Referring> iterator = roid.referringProperties(); iterator.hasNext(); ) {
+                Referring referring = iterator.next();
+                exception.addUnresolvedId(key, referring.getBeanType(), referring.getLocation());
             }
         }
         if (exception != null) {
@@ -167,6 +173,21 @@ public abstract class DefaultDeserializationContext
         }
     }
 
+    /**
+     * Overridable helper method called to try to resolve otherwise unresolvable {@link ReadableObjectId};
+     * and if this succeeds, return <code>true</code> to indicate problem has been resolved in
+     * some way, so that caller can avoid reporting it as an error.
+     *<p>
+     * Default implementation simply calls {@link ReadableObjectId#tryToResolveUnresolved} and
+     * returns whatever it returns.
+     *
+     * @since 2.6
+     */
+    protected boolean tryToResolveUnresolvedObjectId(ReadableObjectId roid)
+    {
+        return roid.tryToResolveUnresolved(this);
+    }
+    
     /*
     /**********************************************************
     /* Abstract methods impls, other factory methods
@@ -308,16 +329,14 @@ public abstract class DefaultDeserializationContext
 
         @Override
         public DefaultDeserializationContext copy() {
-            if (getClass() != Impl.class) {
-                return super.copy();
-            }
+            ClassUtil.verifyMustOverride(Impl.class, this, "copy");
            return new Impl(this);
         }
         
         @Override
         public DefaultDeserializationContext createInstance(DeserializationConfig config,
-                JsonParser jp, InjectableValues values) {
-            return new Impl(this, config, jp, values);
+                JsonParser p, InjectableValues values) {
+            return new Impl(this, config, p, values);
         }
 
         @Override

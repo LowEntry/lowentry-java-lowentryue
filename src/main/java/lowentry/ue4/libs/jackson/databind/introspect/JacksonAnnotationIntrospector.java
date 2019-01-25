@@ -1,6 +1,7 @@
 package lowentry.ue4.libs.jackson.databind.introspect;
 
 import java.lang.annotation.Annotation;
+import java.lang.reflect.Field;
 import java.util.*;
 
 import lowentry.ue4.libs.jackson.annotation.*;
@@ -9,6 +10,7 @@ import lowentry.ue4.libs.jackson.databind.*;
 import lowentry.ue4.libs.jackson.databind.annotation.*;
 import lowentry.ue4.libs.jackson.databind.cfg.HandlerInstantiator;
 import lowentry.ue4.libs.jackson.databind.cfg.MapperConfig;
+import lowentry.ue4.libs.jackson.databind.ext.Java7Support;
 import lowentry.ue4.libs.jackson.databind.jsontype.NamedType;
 import lowentry.ue4.libs.jackson.databind.jsontype.TypeIdResolver;
 import lowentry.ue4.libs.jackson.databind.jsontype.TypeResolverBuilder;
@@ -17,6 +19,8 @@ import lowentry.ue4.libs.jackson.databind.ser.BeanPropertyWriter;
 import lowentry.ue4.libs.jackson.databind.ser.VirtualBeanPropertyWriter;
 import lowentry.ue4.libs.jackson.databind.ser.impl.AttributePropertyWriter;
 import lowentry.ue4.libs.jackson.databind.ser.std.RawSerializer;
+import lowentry.ue4.libs.jackson.databind.type.MapLikeType;
+import lowentry.ue4.libs.jackson.databind.type.TypeFactory;
 import lowentry.ue4.libs.jackson.databind.util.*;
 
 /**
@@ -29,6 +33,76 @@ public class JacksonAnnotationIntrospector
 {
     private static final long serialVersionUID = 1L;
 
+    @SuppressWarnings("unchecked")
+    private final static Class<? extends Annotation>[] ANNOTATIONS_TO_INFER_SER = (Class<? extends Annotation>[])
+            new Class<?>[] {
+        JsonSerialize.class,
+        JsonView.class,
+        JsonFormat.class,
+        JsonTypeInfo.class,
+        JsonRawValue.class,
+        JsonUnwrapped.class,
+        JsonBackReference.class,
+        JsonManagedReference.class
+    };
+
+    @SuppressWarnings("unchecked")
+    private final static Class<? extends Annotation>[] ANNOTATIONS_TO_INFER_DESER = (Class<? extends Annotation>[])
+            new Class<?>[] {
+        JsonDeserialize.class,
+        JsonView.class,
+        JsonFormat.class,
+        JsonTypeInfo.class,
+        JsonUnwrapped.class,
+        JsonBackReference.class,
+        JsonManagedReference.class,
+        JsonMerge.class // since 2.9
+    };
+
+    // NOTE: loading of Java7 dependencies is encapsulated by handlers in Java7Support,
+    //  here we do not really need any handling; but for extra-safety use try-catch
+    private static final Java7Support _java7Helper;
+    static {
+        Java7Support x = null;
+        try {
+            x = Java7Support.instance();
+        } catch (Throwable t) { }
+        _java7Helper = x;
+    }
+    
+    /**
+     * Since introspection of annotation types is a performance issue in some
+     * use cases (rare, but do exist), let's try a simple cache to reduce
+     * need for actual meta-annotation introspection.
+     *<p>
+     * Non-final only because it needs to be re-created after deserialization.
+     *
+     * @since 2.7
+     */
+    protected transient LRUMap<Class<?>,Boolean> _annotationsInside = new LRUMap<Class<?>,Boolean>(48, 48);
+
+    /*
+    /**********************************************************
+    /* Local configuration settings
+    /**********************************************************
+     */
+
+    /**
+     * See {@link #setConstructorPropertiesImpliesCreator(boolean)} for
+     * explanation.
+     *<p>
+     * Defaults to true.
+     * 
+     * @since 2.7.4
+     */
+    protected boolean _cfgConstructorPropertiesImpliesCreator = true;
+
+    /*
+    /**********************************************************
+    /* Life-cycle
+    /**********************************************************
+     */
+
     public JacksonAnnotationIntrospector() { }
 
     @Override
@@ -36,6 +110,35 @@ public class JacksonAnnotationIntrospector
         return lowentry.ue4.libs.jackson.databind.cfg.PackageVersion.VERSION;
     }
 
+    protected Object readResolve() {
+        if (_annotationsInside == null) {
+            _annotationsInside = new LRUMap<Class<?>,Boolean>(48, 48);
+        }
+        return this;
+    }
+
+    /*
+    /**********************************************************
+    /* Configuration
+    /**********************************************************
+     */
+
+    /**
+     * Method for changing behavior of {@link java.beans.ConstructorProperties}:
+     * if set to `true`, existence DOES indicate that the given constructor should
+     * be considered a creator; `false` that it should NOT be considered a creator
+     * without explicit use of <code>JsonCreator</code> annotation.
+     *<p>
+     * Default setting is `true`
+     *
+     * @since 2.7.4
+     */
+    public JacksonAnnotationIntrospector setConstructorPropertiesImpliesCreator(boolean b)
+    {
+        _cfgConstructorPropertiesImpliesCreator = b;
+        return this;
+    }
+    
     /*
     /**********************************************************
     /* General annotation properties
@@ -48,7 +151,17 @@ public class JacksonAnnotationIntrospector
      */
     @Override
     public boolean isAnnotationBundle(Annotation ann) {
-        return ann.annotationType().getAnnotation(JacksonAnnotationsInside.class) != null;
+        // 22-Sep-2015, tatu: Caching here has modest effect on JavaSE, and only
+        //   mostly in degenerate cases where introspection used more often than
+        //   it should (like recreating ObjectMapper once per read/write).
+        //   But it may be more beneficial on platforms like Android (should verify)
+        Class<?> type = ann.annotationType();
+        Boolean b = _annotationsInside.get(type);
+        if (b == null) {
+            b = type.getAnnotation(JacksonAnnotationsInside.class) != null;
+            _annotationsInside.putIfAbsent(type, b);
+        }
+        return b.booleanValue();
     }
 
     /*
@@ -57,8 +170,83 @@ public class JacksonAnnotationIntrospector
     /**********************************************************
      */
 
-    // default impl is fine:
-    //public String findEnumValue(Enum<?> value) { return value.name(); }
+    /**
+     * Since 2.6, we have supported use of {@link JsonProperty} for specifying
+     * explicit serialized name
+     */
+    @Override
+    @Deprecated // since 2.8
+    public String findEnumValue(Enum<?> value)
+    {
+        // 11-Jun-2015, tatu: As per [databind#677], need to allow explicit naming.
+        //   Unfortunately cannot quite use standard AnnotatedClass here (due to various
+        //   reasons, including odd representation JVM uses); has to do for now
+        try {
+            // We know that values are actually static fields with matching name so:
+            Field f = value.getClass().getField(value.name());
+            if (f != null) {
+                JsonProperty prop = f.getAnnotation(JsonProperty.class);
+                if (prop != null) {
+                    String n = prop.value();
+                    if (n != null && !n.isEmpty()) {
+                        return n;
+                    }
+                }
+            }
+        } catch (SecurityException e) {
+            // 17-Sep-2015, tatu: Anything we could/should do here?
+        } catch (NoSuchFieldException e) {
+            // 17-Sep-2015, tatu: should not really happen. But... can we do anything?
+        }
+        return value.name();
+    }
+
+    @Override // since 2.7
+    public String[] findEnumValues(Class<?> enumType, Enum<?>[] enumValues, String[] names) {
+        HashMap<String,String> expl = null;
+        for (Field f : ClassUtil.getDeclaredFields(enumType)) {
+            if (!f.isEnumConstant()) {
+                continue;
+            }
+            JsonProperty prop = f.getAnnotation(JsonProperty.class);
+            if (prop == null) {
+                continue;
+            }
+            String n = prop.value();
+            if (n.isEmpty()) {
+                continue;
+            }
+            if (expl == null) {
+                expl = new HashMap<String,String>();
+            }
+            expl.put(f.getName(), n);
+        }
+        // and then stitch them together if and as necessary
+        if (expl != null) {
+            for (int i = 0, end = enumValues.length; i < end; ++i) {
+                String defName = enumValues[i].name();
+                String explValue = expl.get(defName);
+                if (explValue != null) {
+                    names[i] = explValue;
+                }
+            }
+        }
+        return names;
+    }
+
+    /**
+     * Finds the Enum value that should be considered the default value, if possible.
+     * <p>
+     * This implementation relies on {@link JsonEnumDefaultValue} annotation to determine the default value if present.
+     *
+     * @param enumCls The Enum class to scan for the default value.
+     * @return null if none found or it's not possible to determine one.
+     * @since 2.8
+     */
+    @Override
+    public Enum<?> findDefaultEnumValue(Class<Enum<?>> enumCls) {
+        return ClassUtil.findFirstAnnotatedEnumValue(enumCls, JsonEnumDefaultValue.class);
+    }
 
     /*
     /**********************************************************
@@ -80,16 +268,14 @@ public class JacksonAnnotationIntrospector
         return PropertyName.construct(ann.value(), ns);
     }
 
-    @Override
-    public String[] findPropertiesToIgnore(Annotated ac) {
-        JsonIgnoreProperties ignore = _findAnnotation(ac, JsonIgnoreProperties.class);
-        return (ignore == null) ? null : ignore.value();
-    }
-
-    @Override
-    public Boolean findIgnoreUnknownProperties(AnnotatedClass ac) {
-        JsonIgnoreProperties ignore = _findAnnotation(ac, JsonIgnoreProperties.class);
-        return (ignore == null) ? null : ignore.ignoreUnknown();
+    @Override // since 2.8
+    public JsonIgnoreProperties.Value findPropertyIgnorals(Annotated a)
+    {
+        JsonIgnoreProperties v = _findAnnotation(a, JsonIgnoreProperties.class);
+        if (v == null) {
+            return JsonIgnoreProperties.Value.empty();
+        }
+        return JsonIgnoreProperties.Value.from(v);
     }
 
     @Override
@@ -97,23 +283,9 @@ public class JacksonAnnotationIntrospector
         JsonIgnoreType ignore = _findAnnotation(ac, JsonIgnoreType.class);
         return (ignore == null) ? null : ignore.value();
     }
-
-    /**
-     * @deprecated (since 2.3) Use {@link #findFilterId(Annotated)} instead
-     */
-    @Deprecated
-    @Override
-    public Object findFilterId(AnnotatedClass ac) {
-        return _findFilterId(ac);
-    }
-    
+ 
     @Override
     public Object findFilterId(Annotated a) {
-        return _findFilterId(a);
-    }
-
-    protected final Object _findFilterId(Annotated a)
-    {
         JsonFilter ann = _findAnnotation(a, JsonFilter.class);
         if (ann != null) {
             String id = ann.value();
@@ -130,14 +302,20 @@ public class JacksonAnnotationIntrospector
     {
         JsonNaming ann = _findAnnotation(ac, JsonNaming.class);
         return (ann == null) ? null : ann.value();
-    } 
+    }
+
+    @Override
+    public String findClassDescription(AnnotatedClass ac) {
+        JsonClassDescription ann = _findAnnotation(ac, JsonClassDescription.class);
+        return (ann == null) ? null : ann.value();
+    }
 
     /*
     /**********************************************************
     /* Property auto-detection
     /**********************************************************
      */
-    
+
     @Override
     public VisibilityChecker<?> findAutoDetectVisibility(AnnotatedClass ac,
         VisibilityChecker<?> checker)
@@ -151,6 +329,89 @@ public class JacksonAnnotationIntrospector
     /* General member (field, method/constructor) annotations
     /**********************************************************
      */
+
+    @Override
+    public String findImplicitPropertyName(AnnotatedMember m) {
+        PropertyName n = _findConstructorName(m);
+        return (n == null) ? null : n.getSimpleName();
+    }
+
+    @Override
+    public List<PropertyName> findPropertyAliases(Annotated m) {
+        JsonAlias ann = _findAnnotation(m, JsonAlias.class);
+        if (ann == null) {
+            return null;
+        }
+        String[] strs = ann.value();
+        final int len = strs.length;
+        if (len == 0) {
+            return Collections.emptyList();
+        }
+        List<PropertyName> result = new ArrayList<>(len);
+        for (int i = 0; i < len; ++i) {
+            result.add(PropertyName.construct(strs[i]));
+        }
+        return result;
+    }
+
+    @Override
+    public boolean hasIgnoreMarker(AnnotatedMember m) {
+        return _isIgnorable(m);
+    }
+
+    @Override
+    public Boolean hasRequiredMarker(AnnotatedMember m)
+    {
+        JsonProperty ann = _findAnnotation(m, JsonProperty.class);
+        if (ann != null) {
+            return ann.required();
+        }
+        return null;
+    }
+
+    @Override
+    public JsonProperty.Access findPropertyAccess(Annotated m) {
+        JsonProperty ann = _findAnnotation(m, JsonProperty.class);
+        if (ann != null) {
+            return ann.access();
+        }
+        return null;
+    }
+
+    @Override
+    public String findPropertyDescription(Annotated ann) {
+        JsonPropertyDescription desc = _findAnnotation(ann, JsonPropertyDescription.class);
+        return (desc == null) ? null : desc.value();
+    }
+
+    @Override
+    public Integer findPropertyIndex(Annotated ann) {
+        JsonProperty prop = _findAnnotation(ann, JsonProperty.class);
+        if (prop != null) {
+          int ix = prop.index();
+          if (ix != JsonProperty.INDEX_UNKNOWN) {
+               return Integer.valueOf(ix);
+          }
+        }
+        return null;
+    }
+    
+    @Override
+    public String findPropertyDefaultValue(Annotated ann) {
+        JsonProperty prop = _findAnnotation(ann, JsonProperty.class);
+        if (prop == null) {
+            return null;
+        }
+        String str = prop.defaultValue();
+        // Since annotations do not allow nulls, need to assume empty means "none"
+        return str.isEmpty() ? null : str;
+    }
+    
+    @Override
+    public JsonFormat.Value findFormat(Annotated ann) {
+        JsonFormat f = _findAnnotation(ann, JsonFormat.class);
+        return (f == null)  ? null : new JsonFormat.Value(f);
+    }
 
     @Override        
     public ReferenceProperty findReferenceType(AnnotatedMember member)
@@ -180,49 +441,77 @@ public class JacksonAnnotationIntrospector
         return NameTransformer.simpleTransformer(prefix, suffix);
     }
 
-    @Override
-    public boolean hasIgnoreMarker(AnnotatedMember m) {
-        return _isIgnorable(m);
-    }
-
-    @Override
-    public Boolean hasRequiredMarker(AnnotatedMember m)
-    {
-        JsonProperty ann = _findAnnotation(m, JsonProperty.class);
-        if (ann != null) {
-            return ann.required();
-        }
-        return null;
-    }
-    
-    @Override
-    public Object findInjectableValueId(AnnotatedMember m)
-    {
+    @Override // since 2.9
+    public JacksonInject.Value findInjectableValue(AnnotatedMember m) {
         JacksonInject ann = _findAnnotation(m, JacksonInject.class);
         if (ann == null) {
             return null;
         }
-        /* Empty String means that we should use name of declared
-         * value class.
-         */
-        String id = ann.value();
-        if (id.length() == 0) {
+        // Empty String means that we should use name of declared value class.
+        JacksonInject.Value v = JacksonInject.Value.from(ann);
+        if (!v.hasId()) {
+            Object id;
             // slight complication; for setters, type 
             if (!(m instanceof AnnotatedMethod)) {
-                return m.getRawType().getName();
+                id = m.getRawType().getName();
+            } else {
+                AnnotatedMethod am = (AnnotatedMethod) m;
+                if (am.getParameterCount() == 0) { // getter
+                    id = m.getRawType().getName();
+                } else { // setter
+                    id = am.getRawParameterType(0).getName();
+                }
             }
-            AnnotatedMethod am = (AnnotatedMethod) m;
-            if (am.getParameterCount() == 0) {
-                return m.getRawType().getName();
-            }
-            return am.getRawParameterType(0).getName();
+            v = v.withId(id);
         }
-        return id;
+        return v;
     }
-    
+
+    @Override
+    @Deprecated // since 2.9
+    public Object findInjectableValueId(AnnotatedMember m) {
+        JacksonInject.Value v = findInjectableValue(m);
+        return (v == null) ? null : v.getId();
+    }
+
+    @Override
+    public Class<?>[] findViews(Annotated a)
+    {
+        JsonView ann = _findAnnotation(a, JsonView.class);
+        return (ann == null) ? null : ann.value();
+    }
+
+    @Override // since 2.7
+    public AnnotatedMethod resolveSetterConflict(MapperConfig<?> config,
+            AnnotatedMethod setter1, AnnotatedMethod setter2)
+    {
+        Class<?> cls1 = setter1.getRawParameterType(0);
+        Class<?> cls2 = setter2.getRawParameterType(0);
+        
+        // First: prefer primitives over non-primitives
+        // 11-Dec-2015, tatu: TODO, perhaps consider wrappers for primitives too?
+        if (cls1.isPrimitive()) {
+            if (!cls2.isPrimitive()) {
+                return setter1;
+            }
+        } else if (cls2.isPrimitive()) {
+            return setter2;
+        }
+        
+        if (cls1 == String.class) {
+            if (cls2 != String.class) {
+                return setter1;
+            }
+        } else if (cls2 == String.class) {
+            return setter2;
+        }
+
+        return null;
+    }
+
     /*
     /**********************************************************
-    /* Class annotations for PM type handling (1.5+)
+    /* Annotations for Polymorphic Type handling
     /**********************************************************
      */
 
@@ -240,7 +529,10 @@ public class JacksonAnnotationIntrospector
         /* As per definition of @JsonTypeInfo, should only apply to contents of container
          * (collection, map) types, not container types themselves:
          */
-        if (baseType.isContainerType()) return null;
+        // 17-Apr-2016, tatu: For 2.7.4 make sure ReferenceType also included
+        if (baseType.isContainerType() || baseType.isReferenceType()) {
+            return null;
+        }
         // No per-member type overrides (yet)
         return _findTypeResolver(config, am, baseType);
     }
@@ -252,8 +544,8 @@ public class JacksonAnnotationIntrospector
         /* First: let's ensure property is a container type: caller should have
          * verified but just to be sure
          */
-        if (!containerType.isContainerType()) {
-            throw new IllegalArgumentException("Must call method with a container type (got "+containerType+")");
+        if (containerType.getContentType() == null) {
+            throw new IllegalArgumentException("Must call method with a container or reference type (got "+containerType+")");
         }
         return _findTypeResolver(config, am, containerType);
     }
@@ -278,6 +570,40 @@ public class JacksonAnnotationIntrospector
         return (tn == null) ? null : tn.value();
     }
 
+    @Override
+    public Boolean isTypeId(AnnotatedMember member) {
+        return _hasAnnotation(member, JsonTypeId.class);
+    }
+
+    /*
+    /**********************************************************
+    /* Annotations for Object Id handling
+    /**********************************************************
+     */
+
+    @Override
+    public ObjectIdInfo findObjectIdInfo(Annotated ann) {
+        JsonIdentityInfo info = _findAnnotation(ann, JsonIdentityInfo.class);
+        if (info == null || info.generator() == ObjectIdGenerators.None.class) {
+            return null;
+        }
+        // In future may need to allow passing namespace?
+        PropertyName name = PropertyName.construct(info.property());
+        return new ObjectIdInfo(name, info.scope(), info.generator(), info.resolver());
+    }
+
+    @Override
+    public ObjectIdInfo findObjectReferenceInfo(Annotated ann, ObjectIdInfo objectIdInfo) {
+        JsonIdentityReference ref = _findAnnotation(ann, JsonIdentityReference.class);
+        if (ref == null) {
+            return objectIdInfo;
+        }
+        if (objectIdInfo == null) {
+            objectIdInfo = ObjectIdInfo.empty();
+        }
+        return objectIdInfo.withAlwaysAsId(ref.alwaysAsId());
+    }
+
     /*
     /**********************************************************
     /* Serialization: general annotations
@@ -289,7 +615,8 @@ public class JacksonAnnotationIntrospector
     {
         JsonSerialize ann = _findAnnotation(a, JsonSerialize.class);
         if (ann != null) {
-            Class<? extends JsonSerializer<?>> serClass = ann.using();
+            @SuppressWarnings("rawtypes")
+            Class<? extends JsonSerializer> serClass = ann.using();
             if (serClass != JsonSerializer.None.class) {
                 return serClass;
             }
@@ -309,11 +636,12 @@ public class JacksonAnnotationIntrospector
     }
 
     @Override
-    public Class<? extends JsonSerializer<?>> findKeySerializer(Annotated a)
+    public Object findKeySerializer(Annotated a)
     {
         JsonSerialize ann = _findAnnotation(a, JsonSerialize.class);
         if (ann != null) {
-            Class<? extends JsonSerializer<?>> serClass = ann.keyUsing();
+            @SuppressWarnings("rawtypes")
+            Class<? extends JsonSerializer> serClass = ann.keyUsing();
             if (serClass != JsonSerializer.None.class) {
                 return serClass;
             }
@@ -322,11 +650,12 @@ public class JacksonAnnotationIntrospector
     }
 
     @Override
-    public Class<? extends JsonSerializer<?>> findContentSerializer(Annotated a)
+    public Object findContentSerializer(Annotated a)
     {
         JsonSerialize ann = _findAnnotation(a, JsonSerialize.class);
         if (ann != null) {
-            Class<? extends JsonSerializer<?>> serClass = ann.contentUsing();
+            @SuppressWarnings("rawtypes")
+            Class<? extends JsonSerializer> serClass = ann.contentUsing();
             if (serClass != JsonSerializer.None.class) {
                 return serClass;
             }
@@ -339,7 +668,8 @@ public class JacksonAnnotationIntrospector
     {
         JsonSerialize ann = _findAnnotation(a, JsonSerialize.class);
         if (ann != null) {
-            Class<? extends JsonSerializer<?>> serClass = ann.nullsUsing();
+            @SuppressWarnings("rawtypes")
+            Class<? extends JsonSerializer> serClass = ann.nullsUsing();
             if (serClass != JsonSerializer.None.class) {
                 return serClass;
             }
@@ -348,60 +678,38 @@ public class JacksonAnnotationIntrospector
     }
 
     @Override
-    public JsonInclude.Include findSerializationInclusion(Annotated a, JsonInclude.Include defValue)
+    public JsonInclude.Value findPropertyInclusion(Annotated a)
     {
         JsonInclude inc = _findAnnotation(a, JsonInclude.class);
-        if (inc != null) {
-            return inc.value();
+        JsonInclude.Value value = (inc == null) ? JsonInclude.Value.empty() : JsonInclude.Value.from(inc);
+
+        // only consider deprecated variant if we didn't have non-deprecated one:
+        if (value.getValueInclusion() == JsonInclude.Include.USE_DEFAULTS) {
+            value = _refinePropertyInclusion(a, value);
         }
+        return value;
+    }
+
+    @SuppressWarnings("deprecation")
+    private JsonInclude.Value _refinePropertyInclusion(Annotated a, JsonInclude.Value value) {
         JsonSerialize ann = _findAnnotation(a, JsonSerialize.class);
         if (ann != null) {
-            @SuppressWarnings("deprecation")
-            JsonSerialize.Inclusion i2 = ann.include();
-            switch (i2) {
+            switch (ann.include()) {
             case ALWAYS:
-                return JsonInclude.Include.ALWAYS;
+                return value.withValueInclusion(JsonInclude.Include.ALWAYS);
             case NON_NULL:
-                return JsonInclude.Include.NON_NULL;
+                return value.withValueInclusion(JsonInclude.Include.NON_NULL);
             case NON_DEFAULT:
-                return JsonInclude.Include.NON_DEFAULT;
+                return value.withValueInclusion(JsonInclude.Include.NON_DEFAULT);
             case NON_EMPTY:
-                return JsonInclude.Include.NON_EMPTY;
-            case DEFAULT_INCLUSION: // since 2.3 -- fall through, use default
-                break;
+                return value.withValueInclusion(JsonInclude.Include.NON_EMPTY);
+            case DEFAULT_INCLUSION:
+            default:
             }
         }
-        return defValue;
+        return value;
     }
 
-    @Override
-    public JsonInclude.Include findSerializationInclusionForContent(Annotated a, JsonInclude.Include defValue)
-    {
-        JsonInclude inc = _findAnnotation(a, JsonInclude.class);
-        return (inc == null) ? defValue : inc.content();
-    }
-
-    @Override
-    public Class<?> findSerializationType(Annotated am)
-    {
-        JsonSerialize ann = _findAnnotation(am, JsonSerialize.class);
-        return (ann == null) ? null : _classIfExplicit(ann.as());
-    }
-    
-    @Override
-    public Class<?> findSerializationKeyType(Annotated am, JavaType baseType)
-    {
-        JsonSerialize ann = _findAnnotation(am, JsonSerialize.class);
-        return (ann == null) ? null : _classIfExplicit(ann.keyAs());
-    }
-
-    @Override
-    public Class<?> findSerializationContentType(Annotated am, JavaType baseType)
-    {
-        JsonSerialize ann = _findAnnotation(am, JsonSerialize.class);
-        return (ann == null) ? null : _classIfExplicit(ann.contentAs());
-    }
-    
     @Override
     public JsonSerialize.Typing findSerializationTyping(Annotated a)
     {
@@ -420,81 +728,149 @@ public class JacksonAnnotationIntrospector
         JsonSerialize ann = _findAnnotation(a, JsonSerialize.class);
         return (ann == null) ? null : _classIfExplicit(ann.contentConverter(), Converter.None.class);
     }
+
+    /*
+    /**********************************************************
+    /* Serialization: type refinements
+    /**********************************************************
+     */
     
     @Override
-    public Class<?>[] findViews(Annotated a)
+    public JavaType refineSerializationType(final MapperConfig<?> config,
+            final Annotated a, final JavaType baseType) throws JsonMappingException
     {
-        JsonView ann = _findAnnotation(a, JsonView.class);
-        return (ann == null) ? null : ann.value();
-    }
+        JavaType type = baseType;
+        final TypeFactory tf = config.getTypeFactory();
 
-    @Override
-    public Boolean isTypeId(AnnotatedMember member) {
-        return _hasAnnotation(member, JsonTypeId.class);
-    }
+        final JsonSerialize jsonSer = _findAnnotation(a, JsonSerialize.class);
+        
+        // Ok: start by refining the main type itself; common to all types
 
-    @Override
-    public ObjectIdInfo findObjectIdInfo(Annotated ann) {
-        JsonIdentityInfo info = _findAnnotation(ann, JsonIdentityInfo.class);
-        if (info == null || info.generator() == ObjectIdGenerators.None.class) {
-            return null;
+        final Class<?> serClass = (jsonSer == null) ? null : _classIfExplicit(jsonSer.as());
+        if (serClass != null) {
+            if (type.hasRawClass(serClass)) {
+                // 30-Nov-2015, tatu: As per [databind#1023], need to allow forcing of
+                //    static typing this way
+                type = type.withStaticTyping();
+            } else {
+                Class<?> currRaw = type.getRawClass();
+                try {
+                    // 11-Oct-2015, tatu: For deser, we call `TypeFactory.constructSpecializedType()`,
+                    //   may be needed here too in future?
+                    if (serClass.isAssignableFrom(currRaw)) { // common case
+                        type = tf.constructGeneralizedType(type, serClass);
+                    } else if (currRaw.isAssignableFrom(serClass)) { // specialization, ok as well
+                        type = tf.constructSpecializedType(type, serClass);
+                    } else if (_primitiveAndWrapper(currRaw, serClass)) {
+                        // 27-Apr-2017, tatu: [databind#1592] ignore primitive<->wrapper refinements
+                        type = type.withStaticTyping();
+                    } else {
+                        throw new JsonMappingException(null,
+                                String.format("Cannot refine serialization type %s into %s; types not related",
+                                        type, serClass.getName()));
+                    }
+                } catch (IllegalArgumentException iae) {
+                    throw new JsonMappingException(null,
+                            String.format("Failed to widen type %s with annotation (value %s), from '%s': %s",
+                                    type, serClass.getName(), a.getName(), iae.getMessage()),
+                                    iae);
+                }
+            }
         }
-        // In future may need to allow passing namespace?
-        PropertyName name = new PropertyName(info.property());
-        return new ObjectIdInfo(name, info.scope(), info.generator(), info.resolver());
-    }
+        // Then further processing for container types
 
-    @Override
-    public ObjectIdInfo findObjectReferenceInfo(Annotated ann, ObjectIdInfo objectIdInfo) {
-        JsonIdentityReference ref = _findAnnotation(ann, JsonIdentityReference.class);
-        if (ref != null) {
-            objectIdInfo = objectIdInfo.withAlwaysAsId(ref.alwaysAsId());
+        // First, key type (for Maps, Map-like types):
+        if (type.isMapLikeType()) {
+            JavaType keyType = type.getKeyType();
+            final Class<?> keyClass = (jsonSer == null) ? null : _classIfExplicit(jsonSer.keyAs());
+            if (keyClass != null) {
+                if (keyType.hasRawClass(keyClass)) {
+                    keyType = keyType.withStaticTyping();
+                } else {
+                    Class<?> currRaw = keyType.getRawClass();
+                    try {
+                        // 19-May-2016, tatu: As per [databind#1231], [databind#1178] may need to actually
+                        //   specialize (narrow) type sometimes, even if more commonly opposite
+                        //   is needed.
+                        if (keyClass.isAssignableFrom(currRaw)) { // common case
+                            keyType = tf.constructGeneralizedType(keyType, keyClass);
+                        } else if (currRaw.isAssignableFrom(keyClass)) { // specialization, ok as well
+                            keyType = tf.constructSpecializedType(keyType, keyClass);
+                        } else if (_primitiveAndWrapper(currRaw, keyClass)) {
+                            // 27-Apr-2017, tatu: [databind#1592] ignore primitive<->wrapper refinements
+                            keyType = keyType.withStaticTyping();
+                        } else {
+                            throw new JsonMappingException(null,
+                                    String.format("Cannot refine serialization key type %s into %s; types not related",
+                                            keyType, keyClass.getName()));
+                        }
+                    } catch (IllegalArgumentException iae) {
+                        throw new JsonMappingException(null,
+                                String.format("Failed to widen key type of %s with concrete-type annotation (value %s), from '%s': %s",
+                                        type, keyClass.getName(), a.getName(), iae.getMessage()),
+                                        iae);
+                    }
+                }
+                type = ((MapLikeType) type).withKeyType(keyType);
+            }
         }
-        return objectIdInfo;
-    }
-    
-    @Override
-    public JsonFormat.Value findFormat(Annotated ann) {
-        JsonFormat f = _findAnnotation(ann, JsonFormat.class);
-        return (f == null)  ? null : new JsonFormat.Value(f);
-    }
 
-    @Override
-    public String findPropertyDefaultValue(Annotated ann) {
-        JsonProperty prop = _findAnnotation(ann, JsonProperty.class);
-        if (prop == null) {
-            return null;
+        JavaType contentType = type.getContentType();
+        if (contentType != null) { // collection[like], map[like], array, reference
+            // And then value types for all containers:
+           final Class<?> contentClass = (jsonSer == null) ? null : _classIfExplicit(jsonSer.contentAs());
+           if (contentClass != null) {
+               if (contentType.hasRawClass(contentClass)) {
+                   contentType = contentType.withStaticTyping();
+               } else {
+                   // 03-Apr-2016, tatu: As per [databind#1178], may need to actually
+                   //   specialize (narrow) type sometimes, even if more commonly opposite
+                   //   is needed.
+                   Class<?> currRaw = contentType.getRawClass();
+                   try {
+                       if (contentClass.isAssignableFrom(currRaw)) { // common case
+                           contentType = tf.constructGeneralizedType(contentType, contentClass);
+                       } else if (currRaw.isAssignableFrom(contentClass)) { // specialization, ok as well
+                           contentType = tf.constructSpecializedType(contentType, contentClass);
+                       } else if (_primitiveAndWrapper(currRaw, contentClass)) {
+                           // 27-Apr-2017, tatu: [databind#1592] ignore primitive<->wrapper refinements
+                           contentType = contentType.withStaticTyping();
+                       } else {
+                           throw new JsonMappingException(null,
+                                   String.format("Cannot refine serialization content type %s into %s; types not related",
+                                           contentType, contentClass.getName()));
+                       }
+                   } catch (IllegalArgumentException iae) { // shouldn't really happen
+                       throw new JsonMappingException(null,
+                               String.format("Internal error: failed to refine value type of %s with concrete-type annotation (value %s), from '%s': %s",
+                                       type, contentClass.getName(), a.getName(), iae.getMessage()),
+                                       iae);
+                   }
+               }
+               type = type.withContentType(contentType);
+           }
         }
-        String str = prop.defaultValue();
-        // Since annotations do not allow nulls, need to assume empty means "none"
-        return str.isEmpty() ? null : str;
+        return type;
     }
 
     @Override
-    public String findPropertyDescription(Annotated ann) {
-        JsonPropertyDescription desc = _findAnnotation(ann, JsonPropertyDescription.class);
-        return (desc == null) ? null : desc.value();
-    }
-
-    @Override
-    public Integer findPropertyIndex(Annotated ann) {
-        JsonProperty prop = _findAnnotation(ann, JsonProperty.class);
-        if (prop != null) {
-        	int ix = prop.index();
-        	if (ix != JsonProperty.INDEX_UNKNOWN) {
-        		return Integer.valueOf(ix);
-        	}
-        }
+    @Deprecated // since 2.7
+    public Class<?> findSerializationType(Annotated am) {
         return null;
     }
 
     @Override
-    public String findImplicitPropertyName(AnnotatedMember param) {
-        // not known by default (until JDK8) for creators; default 
-        //
+    @Deprecated // since 2.7
+    public Class<?> findSerializationKeyType(Annotated am, JavaType baseType) {
         return null;
     }
-    
+
+    @Override
+    @Deprecated // since 2.7
+    public Class<?> findSerializationContentType(Annotated am, JavaType baseType) {
+        return null;
+    }
+
     /*
     /**********************************************************
     /* Serialization: class annotations
@@ -512,15 +888,14 @@ public class JacksonAnnotationIntrospector
         return _findSortAlpha(ann);
     }
 
-    @Override
-    @Deprecated
-    public Boolean findSerializationSortAlphabetically(AnnotatedClass ac) {
-        return _findSortAlpha(ac);
-    }
-
     private final Boolean _findSortAlpha(Annotated ann) {
         JsonPropertyOrder order = _findAnnotation(ann, JsonPropertyOrder.class);
-        return (order == null) ? null : order.alphabetic();
+        // 23-Jun-2015, tatu: as per [databind#840], let's only consider
+        //  `true` to have any significance.
+        if ((order != null) && order.alphabetic()) {
+            return Boolean.TRUE;
+        }
+        return null;
     }
 
     @Override
@@ -572,11 +947,11 @@ public class JacksonAnnotationIntrospector
         // allow explicit renaming; if none, default to attribute name
         PropertyName propName = _propertyName(attr.propName(), attr.propNamespace());
         if (!propName.hasSimpleName()) {
-            propName = new PropertyName(attrName);
+            propName = PropertyName.construct(attrName);
         }
         // now, then, we need a placeholder for member (no real Field/Method):
         AnnotatedMember member = new VirtualAnnotatedMember(ac, ac.getRawType(),
-                attrName, type.getRawClass());
+                attrName, type);
         // and with that and property definition
         SimpleBeanPropertyDefinition propDef = SimpleBeanPropertyDefinition.construct(config,
                 member, propName, metadata, attr.include());
@@ -594,7 +969,7 @@ public class JacksonAnnotationIntrospector
         JavaType type = config.constructType(prop.type());
         // now, then, we need a placeholder for member (no real Field/Method):
         AnnotatedMember member = new VirtualAnnotatedMember(ac, ac.getRawType(),
-                propName.getSimpleName(), type.getRawClass());
+                propName.getSimpleName(), type);
         // and with that and property definition
         SimpleBeanPropertyDefinition propDef = SimpleBeanPropertyDefinition.construct(config,
                 member, propName, metadata, prop.include());
@@ -622,32 +997,57 @@ public class JacksonAnnotationIntrospector
     @Override
     public PropertyName findNameForSerialization(Annotated a)
     {
-        String name = null;
-
+        boolean useDefault = false;
         JsonGetter jg = _findAnnotation(a, JsonGetter.class);
         if (jg != null) {
-            name = jg.value();
-        } else {
-            JsonProperty pann = _findAnnotation(a, JsonProperty.class);
-            if (pann != null) {
-                name = pann.value();
-            } else if (_hasAnnotation(a, JsonSerialize.class) || _hasAnnotation(a, JsonView.class)) {
-                name = "";
-            } else {
-                return null;
+            String s = jg.value();
+            // 04-May-2018, tatu: Should allow for "nameless" `@JsonGetter` too
+            if (!s.isEmpty()) {
+                return PropertyName.construct(s);
             }
+            useDefault = true;
         }
-        if (name.length() == 0) { // empty String means 'default'
+        JsonProperty pann = _findAnnotation(a, JsonProperty.class);
+        if (pann != null) {
+            return PropertyName.construct(pann.value());
+        }
+        if (useDefault || _hasOneOf(a, ANNOTATIONS_TO_INFER_SER)) {
             return PropertyName.USE_DEFAULT;
         }
-        return new PropertyName(name);
+        return null;
+    }
+
+    @Override // since 2.9
+    public Boolean hasAsValue(Annotated a) {
+        JsonValue ann = _findAnnotation(a, JsonValue.class);
+        if (ann == null) {
+            return null;
+        }
+        return ann.value();
+    }
+
+    @Override // since 2.9
+    public Boolean hasAnyGetter(Annotated a) {
+        JsonAnyGetter ann = _findAnnotation(a, JsonAnyGetter.class);
+        if (ann == null) {
+            return null;
+        }
+        return ann.enabled();
     }
 
     @Override
+    @Deprecated // since 2.9
+    public boolean hasAnyGetterAnnotation(AnnotatedMethod am) {
+        // No dedicated disabling; regular @JsonIgnore used if needs to be ignored (handled separately)
+        return _hasAnnotation(am, JsonAnyGetter.class);
+    }
+
+    @Override
+    @Deprecated // since 2.9
     public boolean hasAsValueAnnotation(AnnotatedMethod am) {
         JsonValue ann = _findAnnotation(am, JsonValue.class);
         // value of 'false' means disabled...
-        return (ann != null && ann.value());
+        return (ann != null) && ann.value();
     }
 
     /*
@@ -657,11 +1057,12 @@ public class JacksonAnnotationIntrospector
      */
 
     @Override
-    public Class<? extends JsonDeserializer<?>> findDeserializer(Annotated a)
+    public Object findDeserializer(Annotated a)
     {
         JsonDeserialize ann = _findAnnotation(a, JsonDeserialize.class);
         if (ann != null) {
-            Class<? extends JsonDeserializer<?>> deserClass = ann.using();
+            @SuppressWarnings("rawtypes")
+            Class<? extends JsonDeserializer> deserClass = ann.using();
             if (deserClass != JsonDeserializer.None.class) {
                 return deserClass;
             }
@@ -670,7 +1071,7 @@ public class JacksonAnnotationIntrospector
     }
 
     @Override
-    public Class<? extends KeyDeserializer> findKeyDeserializer(Annotated a)
+    public Object findKeyDeserializer(Annotated a)
     {
         JsonDeserialize ann = _findAnnotation(a, JsonDeserialize.class);
         if (ann != null) {
@@ -683,35 +1084,17 @@ public class JacksonAnnotationIntrospector
     }
 
     @Override
-    public Class<? extends JsonDeserializer<?>> findContentDeserializer(Annotated a)
+    public Object findContentDeserializer(Annotated a)
     {
         JsonDeserialize ann = _findAnnotation(a, JsonDeserialize.class);
         if (ann != null) {
-            Class<? extends JsonDeserializer<?>> deserClass = ann.contentUsing();
+            @SuppressWarnings("rawtypes")
+            Class<? extends JsonDeserializer> deserClass = ann.contentUsing();
             if (deserClass != JsonDeserializer.None.class) {
                 return deserClass;
             }
         }
         return null;
-    }
-
-    @Override
-    public Class<?> findDeserializationType(Annotated am, JavaType baseType) {
-        JsonDeserialize ann = _findAnnotation(am, JsonDeserialize.class);
-        return (ann == null) ? null : _classIfExplicit(ann.as());
-    }
-
-    @Override
-    public Class<?> findDeserializationKeyType(Annotated am, JavaType baseKeyType) {
-        JsonDeserialize ann = _findAnnotation(am, JsonDeserialize.class);
-        return (ann == null) ? null : _classIfExplicit(ann.keyAs());
-    }
-
-    @Override
-    public Class<?> findDeserializationContentType(Annotated am, JavaType baseContentType)
-    {
-        JsonDeserialize ann = _findAnnotation(am, JsonDeserialize.class);
-        return (ann == null) ? null : _classIfExplicit(ann.contentAs());
     }
 
     @Override
@@ -730,10 +1113,95 @@ public class JacksonAnnotationIntrospector
 
     /*
     /**********************************************************
+    /* Deserialization: type modifications
+    /**********************************************************
+     */
+
+    @Override
+    public JavaType refineDeserializationType(final MapperConfig<?> config,
+            final Annotated a, final JavaType baseType) throws JsonMappingException
+    {
+        JavaType type = baseType;
+        final TypeFactory tf = config.getTypeFactory();
+
+        final JsonDeserialize jsonDeser = _findAnnotation(a, JsonDeserialize.class);
+        
+        // Ok: start by refining the main type itself; common to all types
+        final Class<?> valueClass = (jsonDeser == null) ? null : _classIfExplicit(jsonDeser.as());
+        if ((valueClass != null) && !type.hasRawClass(valueClass)
+                && !_primitiveAndWrapper(type, valueClass)) {
+            try {
+                type = tf.constructSpecializedType(type, valueClass);
+            } catch (IllegalArgumentException iae) {
+                throw new JsonMappingException(null,
+                        String.format("Failed to narrow type %s with annotation (value %s), from '%s': %s",
+                                type, valueClass.getName(), a.getName(), iae.getMessage()),
+                                iae);
+            }
+        }
+        // Then further processing for container types
+
+        // First, key type (for Maps, Map-like types):
+        if (type.isMapLikeType()) {
+            JavaType keyType = type.getKeyType();
+            final Class<?> keyClass = (jsonDeser == null) ? null : _classIfExplicit(jsonDeser.keyAs());
+            if ((keyClass != null)
+                    && !_primitiveAndWrapper(keyType, keyClass)) {
+                try {
+                    keyType = tf.constructSpecializedType(keyType, keyClass);
+                    type = ((MapLikeType) type).withKeyType(keyType);
+                } catch (IllegalArgumentException iae) {
+                    throw new JsonMappingException(null,
+                            String.format("Failed to narrow key type of %s with concrete-type annotation (value %s), from '%s': %s",
+                                    type, keyClass.getName(), a.getName(), iae.getMessage()),
+                                    iae);
+                }
+            }
+        }
+        JavaType contentType = type.getContentType();
+        if (contentType != null) { // collection[like], map[like], array, reference
+            // And then value types for all containers:
+            final Class<?> contentClass = (jsonDeser == null) ? null : _classIfExplicit(jsonDeser.contentAs());
+            if ((contentClass != null)
+                    && !_primitiveAndWrapper(contentType, contentClass)) {
+                try {
+                    contentType = tf.constructSpecializedType(contentType, contentClass);
+                    type = type.withContentType(contentType);
+                } catch (IllegalArgumentException iae) {
+                    throw new JsonMappingException(null,
+                            String.format("Failed to narrow value type of %s with concrete-type annotation (value %s), from '%s': %s",
+                                    type, contentClass.getName(), a.getName(), iae.getMessage()),
+                            iae);
+                }
+            }
+        }
+        return type;
+    }
+
+    @Override
+    @Deprecated // since 2.7
+    public Class<?> findDeserializationContentType(Annotated am, JavaType baseContentType) {
+        return null;
+    }
+
+    @Override
+    @Deprecated // since 2.7
+    public Class<?> findDeserializationType(Annotated am, JavaType baseType) {
+        return null;
+    }
+
+    @Override
+    @Deprecated // since 2.7
+    public Class<?> findDeserializationKeyType(Annotated am, JavaType baseKeyType) {
+        return null;
+    }
+
+    /*
+    /**********************************************************
     /* Deserialization: Class annotations
     /**********************************************************
      */
-    
+
     @Override
     public Object findValueInstantiator(AnnotatedClass ac)
     {
@@ -765,71 +1233,106 @@ public class JacksonAnnotationIntrospector
     @Override
     public PropertyName findNameForDeserialization(Annotated a)
     {
-        String name;
-
         // @JsonSetter has precedence over @JsonProperty, being more specific
-        // @JsonDeserialize implies that there is a property, but no name
+
+        boolean useDefault = false;
         JsonSetter js = _findAnnotation(a, JsonSetter.class);
         if (js != null) {
-            name = js.value();
-        } else {
-            JsonProperty pann = _findAnnotation(a, JsonProperty.class);
-            if (pann != null) {
-                name = pann.value();
-                /* 22-Apr-2014, tatu: Should figure out a better way to do this, but
-                 *   it's actually bit tricky to do it more efficiently (meta-annotations
-                 *   add more lookups; AnnotationMap costs etc)
-                 */
-            } else if (_hasAnnotation(a, JsonDeserialize.class)
-                    || _hasAnnotation(a, JsonView.class)
-                    || _hasAnnotation(a, JsonUnwrapped.class) // [#442]
-                    || _hasAnnotation(a, JsonBackReference.class)
-                    || _hasAnnotation(a, JsonManagedReference.class)) {
-                    name = "";
+            String s = js.value();
+            // 04-May-2018, tatu: Need to allow for "nameless" `@JsonSetter` too
+            if (s.isEmpty()) {
+                useDefault = true;
             } else {
-                return null;
+                return PropertyName.construct(s);
             }
         }
-        if (name.length() == 0) { // empty String means 'default'
+        JsonProperty pann = _findAnnotation(a, JsonProperty.class);
+        if (pann != null) {
+            return PropertyName.construct(pann.value());
+        }
+        if (useDefault || _hasOneOf(a, ANNOTATIONS_TO_INFER_DESER)) {
             return PropertyName.USE_DEFAULT;
         }
-        return new PropertyName(name);
+        return null;
     }
-    
+
     @Override
-    public boolean hasAnySetterAnnotation(AnnotatedMethod am)
-    {
-        /* No dedicated disabling; regular @JsonIgnore used
-         * if needs to be ignored (and if so, is handled prior
-         * to this method getting called)
-         */
+    public Boolean hasAnySetter(Annotated a) {
+        JsonAnySetter ann = _findAnnotation(a, JsonAnySetter.class);
+        return (ann == null) ? null : ann.enabled();
+    }
+
+    @Override
+    public JsonSetter.Value findSetterInfo(Annotated a) {
+        return JsonSetter.Value.from(_findAnnotation(a, JsonSetter.class));
+    }
+
+    @Override // since 2.9
+    public Boolean findMergeInfo(Annotated a) {
+        JsonMerge ann = _findAnnotation(a, JsonMerge.class);
+        return (ann == null) ? null : ann.value().asBoolean();
+    }
+
+    @Override
+    @Deprecated // since 2.9
+    public boolean hasAnySetterAnnotation(AnnotatedMethod am) {
         return _hasAnnotation(am, JsonAnySetter.class);
     }
 
     @Override
-    public boolean hasAnyGetterAnnotation(AnnotatedMethod am)
-    {
-        /* No dedicated disabling; regular @JsonIgnore used
-         * if needs to be ignored (handled separately
-         */
-        return _hasAnnotation(am, JsonAnyGetter.class);
-    }
-
-    @Override
+    @Deprecated // since 2.9
     public boolean hasCreatorAnnotation(Annotated a)
     {
-        /* No dedicated disabling; regular @JsonIgnore used
-         * if needs to be ignored (and if so, is handled prior
-         * to this method getting called)
+        /* No dedicated disabling; regular @JsonIgnore used if needs to be
+         * ignored (and if so, is handled prior to this method getting called)
          */
          JsonCreator ann = _findAnnotation(a, JsonCreator.class);
-         return (ann != null && ann.mode() != JsonCreator.Mode.DISABLED);
+         if (ann != null) {
+             return (ann.mode() != JsonCreator.Mode.DISABLED);
+         }
+         // 19-Apr-2016, tatu: As per [databind#1197], [databind#1122] (and some related),
+         //    may or may not consider it a creator
+         if (_cfgConstructorPropertiesImpliesCreator ) {
+             if (a instanceof AnnotatedConstructor) {
+                 if (_java7Helper != null) {
+                     Boolean b = _java7Helper.hasCreatorAnnotation(a);
+                     if (b != null) {
+                         return b.booleanValue();
+                     }
+                 }
+             }
+         }
+         return false;
     }
 
     @Override
+    @Deprecated // since 2.9
     public JsonCreator.Mode findCreatorBinding(Annotated a) {
         JsonCreator ann = _findAnnotation(a, JsonCreator.class);
         return (ann == null) ? null : ann.mode();
+    }
+
+    @Override
+    public JsonCreator.Mode findCreatorAnnotation(MapperConfig<?> config, Annotated a) {
+        JsonCreator ann = _findAnnotation(a, JsonCreator.class);
+        if (ann != null) {
+            return ann.mode();
+        }
+        if (_cfgConstructorPropertiesImpliesCreator
+                && config.isEnabled(MapperFeature.INFER_CREATOR_FROM_CONSTRUCTOR_PROPERTIES)
+            ) {
+            if (a instanceof AnnotatedConstructor) {
+                if (_java7Helper != null) {
+                    Boolean b = _java7Helper.hasCreatorAnnotation(a);
+                    if ((b != null) && b.booleanValue()) {
+                        // 13-Sep-2016, tatu: Judgment call, but I don't think JDK ever implies
+                        //    use of delegate; assumes as-properties implicitly
+                        return JsonCreator.Mode.PROPERTIES;
+                    }
+                }
+            }
+        }
+        return null;
     }
 
     /*
@@ -841,7 +1344,16 @@ public class JacksonAnnotationIntrospector
     protected boolean _isIgnorable(Annotated a)
     {
         JsonIgnore ann = _findAnnotation(a, JsonIgnore.class);
-        return (ann != null && ann.value());
+        if (ann != null) {
+            return ann.value();
+        }
+        if (_java7Helper != null) {
+            Boolean b = _java7Helper.findTransient(a);
+            if (b != null) {
+                return b.booleanValue();
+            }
+        }
+        return false;
     }
 
     protected Class<?> _classIfExplicit(Class<?> cls) {
@@ -861,9 +1373,27 @@ public class JacksonAnnotationIntrospector
             return PropertyName.USE_DEFAULT;
         }
         if (namespace == null || namespace.isEmpty()) {
-            return new PropertyName(localName);
+            return PropertyName.construct(localName);
         }
-        return new PropertyName(localName, namespace);
+        return PropertyName.construct(localName, namespace);
+    }
+
+    protected PropertyName _findConstructorName(Annotated a)
+    {
+        if (a instanceof AnnotatedParameter) {
+            AnnotatedParameter p = (AnnotatedParameter) a;
+            AnnotatedWithParams ctor = p.getOwner();
+
+            if (ctor != null) {
+                if (_java7Helper != null) {
+                    PropertyName name = _java7Helper.findConstructorName(p);
+                    if (name != null) {
+                        return name;
+                    }
+                }
+            }
+        }
+        return null;
     }
 
     /**
@@ -902,11 +1432,11 @@ public class JacksonAnnotationIntrospector
         JsonTypeIdResolver idResInfo = _findAnnotation(ann, JsonTypeIdResolver.class);
         TypeIdResolver idRes = (idResInfo == null) ? null
                 : config.typeIdResolverInstance(ann, idResInfo.value());
-        if (idRes != null) { // [JACKSON-359]
+        if (idRes != null) {
             idRes.init(baseType);
         }
         b = b.init(info.use(), idRes);
-        /* 13-Aug-2011, tatu: One complication wrt [JACKSON-453]; external id
+        /* 13-Aug-2011, tatu: One complication; external id
          *   only works for properties; so if declared for a Class, we will need
          *   to map it to "PROPERTY" instead of "EXTERNAL_PROPERTY"
          */
@@ -918,10 +1448,10 @@ public class JacksonAnnotationIntrospector
         b = b.typeProperty(info.property());
         Class<?> defaultImpl = info.defaultImpl();
 
-        // 08-Dec-2014, tatu: To deprecated `JsonTypeInfo.None` we need to use other placeholder(s);
+        // 08-Dec-2014, tatu: To deprecate `JsonTypeInfo.None` we need to use other placeholder(s);
         //   and since `java.util.Void` has other purpose (to indicate "deser as null"), we'll instead
         //   use `JsonTypeInfo.class` itself. But any annotation type will actually do, as they have no
-        //   valid use (can not instantiate as default)
+        //   valid use (cannot instantiate as default)
         if (defaultImpl != JsonTypeInfo.None.class && !defaultImpl.isAnnotation()) {
             b = b.defaultImpl(defaultImpl);
         }
@@ -943,5 +1473,27 @@ public class JacksonAnnotationIntrospector
      */
     protected StdTypeResolverBuilder _constructNoTypeResolverBuilder() {
         return StdTypeResolverBuilder.noTypeInfoBuilder();
+    }
+
+    private boolean _primitiveAndWrapper(Class<?> baseType, Class<?> refinement)
+    {
+        if (baseType.isPrimitive()) {
+            return baseType == ClassUtil.primitiveType(refinement);
+        }
+        if (refinement.isPrimitive()) {
+            return refinement == ClassUtil.primitiveType(baseType);
+        }
+        return false;
+    }
+
+    private boolean _primitiveAndWrapper(JavaType baseType, Class<?> refinement)
+    {
+        if (baseType.isPrimitive()) {
+            return baseType.hasRawClass(ClassUtil.primitiveType(refinement));
+        }
+        if (refinement.isPrimitive()) {
+            return refinement == ClassUtil.primitiveType(baseType.getRawClass());
+        }
+        return false;
     }
 }

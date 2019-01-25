@@ -15,7 +15,7 @@ public class ExampleEncryptionRsa
 		
 		
 		{// A sends something to B >>
-		
+			
 			// B sends the public key
 			byte[] publicKeyBytesB = LowEntry.rsaPublicKeyToBytes(keysB.publicKey);
 			
@@ -31,11 +31,11 @@ public class ExampleEncryptionRsa
 			
 			// test if successful
 			System.out.println(LowEntry.areBytesEqual(dataForB, dataForMe));
-		}// A sends something to B <<
+		} // A sends something to B <<
 		
 		
 		{// B sends something to A >>
-		
+			
 			// A sends the public key
 			byte[] publicKeyBytesA = LowEntry.rsaPublicKeyToBytes(keysA.publicKey);
 			
@@ -51,14 +51,14 @@ public class ExampleEncryptionRsa
 			
 			// test if successful
 			System.out.println(LowEntry.areBytesEqual(dataForA, dataForMe));
-		}// B sends something to A <<
+		} // B sends something to A <<
 		
 		
 		System.out.println();
 		
 		
 		{// print out test data for A >>
-		
+			
 			System.out.println("Keys A:");
 			
 			byte[] data = LowEntry.stringToBytesUtf8("test 12345");
@@ -73,14 +73,14 @@ public class ExampleEncryptionRsa
 			System.out.println("public key:  " + LowEntry.bytesToHex(LowEntry.rsaPublicKeyToBytes(keysA.publicKey)));
 			System.out.println("private key: " + LowEntry.bytesToHex(LowEntry.rsaPrivateKeyToBytes(keysA.privateKey)));
 			
-		}// print out test data for A <<
+		} // print out test data for A <<
 		
 		
 		System.out.println();
 		
 		
 		{// print out test data for B >>
-		
+			
 			System.out.println("Keys B:");
 			
 			byte[] data = LowEntry.stringToBytesUtf8("test 12345");
@@ -95,6 +95,6 @@ public class ExampleEncryptionRsa
 			System.out.println("public key:  " + LowEntry.bytesToHex(LowEntry.rsaPublicKeyToBytes(keysB.publicKey)));
 			System.out.println("private key: " + LowEntry.bytesToHex(LowEntry.rsaPrivateKeyToBytes(keysB.privateKey)));
 			
-		}// print out test data for B <<
+		} // print out test data for B <<
 	}
 }

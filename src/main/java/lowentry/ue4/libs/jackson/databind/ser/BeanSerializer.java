@@ -1,6 +1,7 @@
 package lowentry.ue4.libs.jackson.databind.ser;
 
 import java.io.IOException;
+import java.util.Set;
 
 import lowentry.ue4.libs.jackson.core.JsonGenerator;
 import lowentry.ue4.libs.jackson.databind.*;
@@ -25,7 +26,7 @@ import lowentry.ue4.libs.jackson.databind.util.NameTransformer;
 public class BeanSerializer
     extends BeanSerializerBase
 {
-    private static final long serialVersionUID = -4536893235025590367L;
+    private static final long serialVersionUID = 29; // as per jackson 2.9
 
     /*
     /**********************************************************
@@ -63,7 +64,7 @@ public class BeanSerializer
         super(src, objectIdWriter, filterId);
     }
     
-    protected BeanSerializer(BeanSerializerBase src, String[] toIgnore) {
+    protected BeanSerializer(BeanSerializerBase src, Set<String> toIgnore) {
         super(src, toIgnore);
     }
 
@@ -93,12 +94,12 @@ public class BeanSerializer
     }
 
     @Override
-    protected BeanSerializerBase withFilterId(Object filterId) {
+    public BeanSerializerBase withFilterId(Object filterId) {
         return new BeanSerializer(this, _objectIdWriter, filterId);
     }
 
     @Override
-    protected BeanSerializerBase withIgnorals(String[] toIgnore) {
+    protected BeanSerializerBase withIgnorals(Set<String> toIgnore) {
         return new BeanSerializer(this, toIgnore);
     }
 
@@ -111,7 +112,7 @@ public class BeanSerializer
     @Override
     protected BeanSerializerBase asArraySerializer()
     {
-        /* Can not:
+        /* Cannot:
          * 
          * - have Object Id (may be allowed in future)
          * - have "any getter"
@@ -143,12 +144,11 @@ public class BeanSerializer
         throws IOException
     {
         if (_objectIdWriter != null) {
+            gen.setCurrentValue(bean); // [databind#631]
             _serializeWithObjectId(bean, gen, provider, true);
             return;
         }
-        gen.writeStartObject();
-        // [databind#631]: Assign current value, to be accessible by custom serializers
-        gen.setCurrentValue(bean);
+        gen.writeStartObject(bean);
         if (_propertyFilterId != null) {
             serializeFieldsFiltered(bean, gen, provider);
         } else {
@@ -156,7 +156,7 @@ public class BeanSerializer
         }
         gen.writeEndObject();
     }
-    
+
     /*
     /**********************************************************
     /* Standard methods

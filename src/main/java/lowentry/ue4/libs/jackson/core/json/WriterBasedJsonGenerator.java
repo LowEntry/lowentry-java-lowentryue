@@ -5,26 +5,43 @@ import java.math.BigDecimal;
 import java.math.BigInteger;
 
 import lowentry.ue4.libs.jackson.core.*;
-import lowentry.ue4.libs.jackson.core.io.*;
+import lowentry.ue4.libs.jackson.core.io.CharTypes;
+import lowentry.ue4.libs.jackson.core.io.CharacterEscapes;
+import lowentry.ue4.libs.jackson.core.io.IOContext;
+import lowentry.ue4.libs.jackson.core.io.NumberOutput;
 
 /**
  * {@link JsonGenerator} that outputs JSON content using a {@link java.io.Writer}
  * which handles character encoding.
  */
-public final class WriterBasedJsonGenerator
+public class WriterBasedJsonGenerator
     extends JsonGeneratorImpl
 {
     final protected static int SHORT_WRITE = 32;
 
     final protected static char[] HEX_CHARS = CharTypes.copyHexChars();
-    
+
+    /*
+    /**********************************************************
+    /* Configuration
+    /**********************************************************
+     */
+
+    final protected Writer _writer;
+
+    /**
+     * Character used for quoting JSON Object property names
+     * and String values.
+     *
+     * @since 2.8
+     */
+    protected char _quoteChar = '"'; // TODO: make configurable
+
     /*
     /**********************************************************
     /* Output buffering
     /**********************************************************
      */
-
-    final protected Writer _writer;
     
     /**
      * Intermediate buffer in which contents are buffered before
@@ -35,13 +52,13 @@ public final class WriterBasedJsonGenerator
     /**
      * Pointer to the first buffered character to output
      */
-    protected int _outputHead = 0;
+    protected int _outputHead;
 
     /**
      * Pointer to the position right beyond the last character to output
      * (end marker; may point to position right beyond the end of the buffer)
      */
-    protected int _outputTail = 0;
+    protected int _outputTail;
 
     /**
      * End marker of the output buffer; one past the last valid position
@@ -60,8 +77,15 @@ public final class WriterBasedJsonGenerator
      * internally to hold a reference to currently used escape
      */
     protected SerializableString _currentEscape;
-    
-    
+
+    /**
+     * Intermediate buffer in which characters of a String are copied
+     * before being encoded.
+     *
+     * @since 2.9
+     */
+    protected char[] _charBuffer;
+
     /*
     /**********************************************************
     /* Life-cycle
@@ -76,18 +100,29 @@ public final class WriterBasedJsonGenerator
         _outputBuffer = ctxt.allocConcatBuffer();
         _outputEnd = _outputBuffer.length;
     }
-    
+
     /*
     /**********************************************************
-    /* Overridden configuration methods
+    /* Overridden configuration, introspection methods
     /**********************************************************
      */
-    
+
     @Override
     public Object getOutputTarget() {
         return _writer;
     }
-    
+
+    @Override
+    public int getOutputBuffered() {
+        // Assuming tail and head are kept but... trust and verify:
+        int len = _outputTail - _outputHead;
+        return Math.max(0, len);
+    }
+
+    // json does allow this so
+    @Override
+    public boolean canWriteFormattedNumbers() { return true; }
+
     /*
     /**********************************************************
     /* Overridden methods
@@ -114,6 +149,72 @@ public final class WriterBasedJsonGenerator
         }
         _writeFieldName(name, (status == JsonWriteContext.STATUS_OK_AFTER_COMMA));
     }
+
+    protected final void _writeFieldName(String name, boolean commaBefore) throws IOException
+    {
+        if (_cfgPrettyPrinter != null) {
+            _writePPFieldName(name, commaBefore);
+            return;
+        }
+        // for fast+std case, need to output up to 2 chars, comma, dquote
+        if ((_outputTail + 1) >= _outputEnd) {
+            _flushBuffer();
+        }
+        if (commaBefore) {
+            _outputBuffer[_outputTail++] = ',';
+        }
+        // Alternate mode, in which quoting of field names disabled?
+        if (_cfgUnqNames) {
+            _writeString(name);
+            return;
+        }
+        // we know there's room for at least one more char
+        _outputBuffer[_outputTail++] = _quoteChar;
+        // The beef:
+        _writeString(name);
+        // and closing quotes; need room for one more char:
+        if (_outputTail >= _outputEnd) {
+            _flushBuffer();
+        }
+        _outputBuffer[_outputTail++] = _quoteChar;
+    }
+
+    protected final void _writeFieldName(SerializableString name, boolean commaBefore) throws IOException
+    {
+        if (_cfgPrettyPrinter != null) {
+            _writePPFieldName(name, commaBefore);
+            return;
+        }
+        // for fast+std case, need to output up to 2 chars, comma, dquote
+        if ((_outputTail + 1) >= _outputEnd) {
+            _flushBuffer();
+        }
+        if (commaBefore) {
+            _outputBuffer[_outputTail++] = ',';
+        }
+        // Alternate mode, in which quoting of field names disabled?
+        final char[] quoted = name.asQuotedChars();
+        if (_cfgUnqNames) {
+            writeRaw(quoted, 0, quoted.length);
+            return;
+        }
+        // we know there's room for at least one more char
+        _outputBuffer[_outputTail++] = _quoteChar;
+        // The beef:
+        final int qlen = quoted.length;
+        if ((_outputTail + qlen + 1) >= _outputEnd) {
+            writeRaw(quoted, 0, qlen);
+            // and closing quotes; need room for one more char:
+            if (_outputTail >= _outputEnd) {
+                _flushBuffer();
+            }
+            _outputBuffer[_outputTail++] = _quoteChar;
+        } else {
+            System.arraycopy(quoted, 0, _outputBuffer, _outputTail, qlen);
+            _outputTail += qlen;
+            _outputBuffer[_outputTail++] = _quoteChar;
+        }
+    }
     
     /*
     /**********************************************************
@@ -122,7 +223,7 @@ public final class WriterBasedJsonGenerator
      */
 
     @Override
-    public void writeStartArray() throws IOException, JsonGenerationException
+    public void writeStartArray() throws IOException
     {
         _verifyValueWrite("start an array");
         _writeContext = _writeContext.createChildArrayContext();
@@ -137,10 +238,10 @@ public final class WriterBasedJsonGenerator
     }
 
     @Override
-    public void writeEndArray() throws IOException, JsonGenerationException
+    public void writeEndArray() throws IOException
     {
         if (!_writeContext.inArray()) {
-            _reportError("Current context not an ARRAY but "+_writeContext.getTypeDesc());
+            _reportError("Current context not Array but "+_writeContext.typeDesc());
         }
         if (_cfgPrettyPrinter != null) {
             _cfgPrettyPrinter.writeEndArray(this, _writeContext.getEntryCount());
@@ -150,11 +251,30 @@ public final class WriterBasedJsonGenerator
             }
             _outputBuffer[_outputTail++] = ']';
         }
-        _writeContext = _writeContext.getParent();
+        _writeContext = _writeContext.clearAndGetParent();
     }
 
+    @Override // since 2.8
+    public void writeStartObject(Object forValue) throws IOException
+    {
+        _verifyValueWrite("start an object");
+        JsonWriteContext ctxt = _writeContext.createChildObjectContext();
+        _writeContext = ctxt;
+        if (forValue != null) {
+            ctxt.setCurrentValue(forValue);
+        }
+        if (_cfgPrettyPrinter != null) {
+            _cfgPrettyPrinter.writeStartObject(this);
+        } else {
+            if (_outputTail >= _outputEnd) {
+                _flushBuffer();
+            }
+            _outputBuffer[_outputTail++] = '{';
+        }
+    }
+    
     @Override
-    public void writeStartObject() throws IOException, JsonGenerationException
+    public void writeStartObject() throws IOException
     {
         _verifyValueWrite("start an object");
         _writeContext = _writeContext.createChildObjectContext();
@@ -169,10 +289,10 @@ public final class WriterBasedJsonGenerator
     }
 
     @Override
-    public void writeEndObject() throws IOException, JsonGenerationException
+    public void writeEndObject() throws IOException
     {
         if (!_writeContext.inObject()) {
-            _reportError("Current context not an object but "+_writeContext.getTypeDesc());
+            _reportError("Current context not Object but "+_writeContext.typeDesc());
         }
         if (_cfgPrettyPrinter != null) {
             _cfgPrettyPrinter.writeEndObject(this, _writeContext.getEntryCount());
@@ -182,87 +302,14 @@ public final class WriterBasedJsonGenerator
             }
             _outputBuffer[_outputTail++] = '}';
         }
-        _writeContext = _writeContext.getParent();
+        _writeContext = _writeContext.clearAndGetParent();
     }
 
-    protected void _writeFieldName(String name, boolean commaBefore) throws IOException
-    {
-        if (_cfgPrettyPrinter != null) {
-            _writePPFieldName(name, commaBefore);
-            return;
-        }
-        // for fast+std case, need to output up to 2 chars, comma, dquote
-        if ((_outputTail + 1) >= _outputEnd) {
-            _flushBuffer();
-        }
-        if (commaBefore) {
-            _outputBuffer[_outputTail++] = ',';
-        }
-
-        /* To support [JACKSON-46], we'll do this:
-         * (Question: should quoting of spaces (etc) still be enabled?)
-         */
-        if (!isEnabled(Feature.QUOTE_FIELD_NAMES)) {
-            _writeString(name);
-            return;
-        }
-
-        // we know there's room for at least one more char
-        _outputBuffer[_outputTail++] = '"';
-        // The beef:
-        _writeString(name);
-        // and closing quotes; need room for one more char:
-        if (_outputTail >= _outputEnd) {
-            _flushBuffer();
-        }
-        _outputBuffer[_outputTail++] = '"';
-    }
-
-    protected void _writeFieldName(SerializableString name, boolean commaBefore) throws IOException
-    {
-        if (_cfgPrettyPrinter != null) {
-            _writePPFieldName(name, commaBefore);
-            return;
-        }
-        // for fast+std case, need to output up to 2 chars, comma, dquote
-        if ((_outputTail + 1) >= _outputEnd) {
-            _flushBuffer();
-        }
-        if (commaBefore) {
-            _outputBuffer[_outputTail++] = ',';
-        }
-        /* To support [JACKSON-46], we'll do this:
-         * (Question: should quoting of spaces (etc) still be enabled?)
-         */
-        final char[] quoted = name.asQuotedChars();
-        if (!isEnabled(Feature.QUOTE_FIELD_NAMES)) {
-            writeRaw(quoted, 0, quoted.length);
-            return;
-        }
-        // we know there's room for at least one more char
-        _outputBuffer[_outputTail++] = '"';
-        // The beef:
-        final int qlen = quoted.length;
-        if ((_outputTail + qlen + 1) >= _outputEnd) {
-            writeRaw(quoted, 0, qlen);
-            // and closing quotes; need room for one more char:
-            if (_outputTail >= _outputEnd) {
-                _flushBuffer();
-            }
-            _outputBuffer[_outputTail++] = '"';
-        } else {
-            System.arraycopy(quoted, 0, _outputBuffer, _outputTail, qlen);
-            _outputTail += qlen;
-            _outputBuffer[_outputTail++] = '"';
-        }
-    }
-    
     /**
      * Specialized version of <code>_writeFieldName</code>, off-lined
      * to keep the "fast path" as simple (and hopefully fast) as possible.
      */
-    protected void _writePPFieldName(String name, boolean commaBefore)
-        throws IOException, JsonGenerationException
+    protected final void _writePPFieldName(String name, boolean commaBefore) throws IOException
     {
         if (commaBefore) {
             _cfgPrettyPrinter.writeObjectEntrySeparator(this);
@@ -270,23 +317,22 @@ public final class WriterBasedJsonGenerator
             _cfgPrettyPrinter.beforeObjectEntries(this);
         }
 
-        if (isEnabled(Feature.QUOTE_FIELD_NAMES)) { // standard
+        if (_cfgUnqNames) {// non-standard, omit quotes
+            _writeString(name);
+        } else { 
             if (_outputTail >= _outputEnd) {
                 _flushBuffer();
             }
-            _outputBuffer[_outputTail++] = '"';
+            _outputBuffer[_outputTail++] = _quoteChar;
             _writeString(name);
             if (_outputTail >= _outputEnd) {
                 _flushBuffer();
             }
-            _outputBuffer[_outputTail++] = '"';
-        } else { // non-standard, omit quotes
-            _writeString(name);
+            _outputBuffer[_outputTail++] = _quoteChar;
         }
     }
 
-    protected void _writePPFieldName(SerializableString name, boolean commaBefore)
-        throws IOException, JsonGenerationException
+    protected final void _writePPFieldName(SerializableString name, boolean commaBefore) throws IOException
     {
         if (commaBefore) {
             _cfgPrettyPrinter.writeObjectEntrySeparator(this);
@@ -295,18 +341,18 @@ public final class WriterBasedJsonGenerator
         }
     
         final char[] quoted = name.asQuotedChars();
-        if (isEnabled(Feature.QUOTE_FIELD_NAMES)) { // standard
+        if (_cfgUnqNames) {// non-standard, omit quotes
+            writeRaw(quoted, 0, quoted.length);
+        } else {
             if (_outputTail >= _outputEnd) {
                 _flushBuffer();
             }
-            _outputBuffer[_outputTail++] = '"';
+            _outputBuffer[_outputTail++] = _quoteChar;
             writeRaw(quoted, 0, quoted.length);
             if (_outputTail >= _outputEnd) {
                 _flushBuffer();
             }
-            _outputBuffer[_outputTail++] = '"';
-        } else { // non-standard, omit quotes
-            writeRaw(quoted, 0, quoted.length);
+            _outputBuffer[_outputTail++] = _quoteChar;
         }
     }
 
@@ -319,7 +365,7 @@ public final class WriterBasedJsonGenerator
     @Override
     public void writeString(String text) throws IOException
     {
-        _verifyValueWrite("write text value");
+        _verifyValueWrite(WRITE_STRING);
         if (text == null) {
             _writeNull();
             return;
@@ -327,39 +373,79 @@ public final class WriterBasedJsonGenerator
         if (_outputTail >= _outputEnd) {
             _flushBuffer();
         }
-        _outputBuffer[_outputTail++] = '"';
+        _outputBuffer[_outputTail++] = _quoteChar;
         _writeString(text);
         // And finally, closing quotes
         if (_outputTail >= _outputEnd) {
             _flushBuffer();
         }
-        _outputBuffer[_outputTail++] = '"';
+        _outputBuffer[_outputTail++] = _quoteChar;
+    }
+
+    @Override
+    public void writeString(Reader reader, int len) throws IOException {
+        _verifyValueWrite(WRITE_STRING);
+        if (reader == null) {
+            _reportError("null reader");
+        }
+        int toRead = (len >= 0) ? len : Integer.MAX_VALUE;
+        final char[] buf = _allocateCopyBuffer();
+        //Add leading quote
+        if ((_outputTail + len) >= _outputEnd) {
+            _flushBuffer();
+        }
+        _outputBuffer[_outputTail++] = _quoteChar;
+
+        //read
+        while (toRead > 0) {
+            int toReadNow = Math.min(toRead, buf.length);
+            int numRead = reader.read(buf, 0, toReadNow);
+            if (numRead <= 0) {
+                break;
+            }
+            if ((_outputTail + len) >= _outputEnd) {
+                _flushBuffer();
+            }
+            _writeString(buf, 0, numRead);
+
+            //decrease tracker
+            toRead -= numRead;
+        }
+        //Add trailing quote
+        if ((_outputTail + len) >= _outputEnd) {
+            _flushBuffer();
+        }
+        _outputBuffer[_outputTail++] = _quoteChar;
+
+        if (toRead > 0 && len >= 0) {
+            _reportError("Didn't read enough from reader");
+        }
     }
 
     @Override
     public void writeString(char[] text, int offset, int len) throws IOException
     {
-        _verifyValueWrite("write text value");
+        _verifyValueWrite(WRITE_STRING);
         if (_outputTail >= _outputEnd) {
             _flushBuffer();
         }
-        _outputBuffer[_outputTail++] = '"';
+        _outputBuffer[_outputTail++] = _quoteChar;
         _writeString(text, offset, len);
         // And finally, closing quotes
         if (_outputTail >= _outputEnd) {
             _flushBuffer();
         }
-        _outputBuffer[_outputTail++] = '"';
+        _outputBuffer[_outputTail++] = _quoteChar;
     }
 
     @Override
     public void writeString(SerializableString sstr) throws IOException
     {
-        _verifyValueWrite("write text value");
+        _verifyValueWrite(WRITE_STRING);
         if (_outputTail >= _outputEnd) {
             _flushBuffer();
         }
-        _outputBuffer[_outputTail++] = '"';
+        _outputBuffer[_outputTail++] = _quoteChar;
         // Note: copied from writeRaw:
         char[] text = sstr.asQuotedChars();
         final int len = text.length;
@@ -379,7 +465,7 @@ public final class WriterBasedJsonGenerator
         if (_outputTail >= _outputEnd) {
             _flushBuffer();
         }
-        _outputBuffer[_outputTail++] = '"';
+        _outputBuffer[_outputTail++] = _quoteChar;
     }
 
     @Override
@@ -507,18 +593,18 @@ public final class WriterBasedJsonGenerator
     public void writeBinary(Base64Variant b64variant, byte[] data, int offset, int len)
         throws IOException, JsonGenerationException
     {
-        _verifyValueWrite("write binary value");
+        _verifyValueWrite(WRITE_BINARY);
         // Starting quotes
         if (_outputTail >= _outputEnd) {
             _flushBuffer();
         }
-        _outputBuffer[_outputTail++] = '"';
+        _outputBuffer[_outputTail++] = _quoteChar;
         _writeBinary(b64variant, data, offset, offset+len);
         // and closing quotes
         if (_outputTail >= _outputEnd) {
             _flushBuffer();
         }
-        _outputBuffer[_outputTail++] = '"';
+        _outputBuffer[_outputTail++] = _quoteChar;
     }
 
     @Override
@@ -526,12 +612,12 @@ public final class WriterBasedJsonGenerator
             InputStream data, int dataLength)
         throws IOException, JsonGenerationException
     {
-        _verifyValueWrite("write binary value");
+        _verifyValueWrite(WRITE_BINARY);
         // Starting quotes
         if (_outputTail >= _outputEnd) {
             _flushBuffer();
         }
-        _outputBuffer[_outputTail++] = '"';
+        _outputBuffer[_outputTail++] = _quoteChar;
         byte[] encodingBuffer = _ioContext.allocBase64Buffer();
         int bytes;
         try {
@@ -551,7 +637,7 @@ public final class WriterBasedJsonGenerator
         if (_outputTail >= _outputEnd) {
             _flushBuffer();
         }
-        _outputBuffer[_outputTail++] = '"';
+        _outputBuffer[_outputTail++] = _quoteChar;
         return bytes;
     }
     
@@ -564,7 +650,7 @@ public final class WriterBasedJsonGenerator
     @Override
     public void writeNumber(short s) throws IOException
     {
-        _verifyValueWrite("write number");
+        _verifyValueWrite(WRITE_NUMBER);
         if (_cfgNumbersAsStrings) {
             _writeQuotedShort(s);
             return;
@@ -580,15 +666,15 @@ public final class WriterBasedJsonGenerator
         if ((_outputTail + 8) >= _outputEnd) {
             _flushBuffer();
         }
-        _outputBuffer[_outputTail++] = '"';
+        _outputBuffer[_outputTail++] = _quoteChar;
         _outputTail = NumberOutput.outputInt(s, _outputBuffer, _outputTail);
-        _outputBuffer[_outputTail++] = '"';
+        _outputBuffer[_outputTail++] = _quoteChar;
     }    
 
     @Override
     public void writeNumber(int i) throws IOException
     {
-        _verifyValueWrite("write number");
+        _verifyValueWrite(WRITE_NUMBER);
         if (_cfgNumbersAsStrings) {
             _writeQuotedInt(i);
             return;
@@ -604,15 +690,15 @@ public final class WriterBasedJsonGenerator
         if ((_outputTail + 13) >= _outputEnd) {
             _flushBuffer();
         }
-        _outputBuffer[_outputTail++] = '"';
+        _outputBuffer[_outputTail++] = _quoteChar;
         _outputTail = NumberOutput.outputInt(i, _outputBuffer, _outputTail);
-        _outputBuffer[_outputTail++] = '"';
+        _outputBuffer[_outputTail++] = _quoteChar;
     }    
 
     @Override
     public void writeNumber(long l) throws IOException
     {
-        _verifyValueWrite("write number");
+        _verifyValueWrite(WRITE_NUMBER);
         if (_cfgNumbersAsStrings) {
             _writeQuotedLong(l);
             return;
@@ -628,9 +714,9 @@ public final class WriterBasedJsonGenerator
         if ((_outputTail + 23) >= _outputEnd) {
             _flushBuffer();
         }
-        _outputBuffer[_outputTail++] = '"';
+        _outputBuffer[_outputTail++] = _quoteChar;
         _outputTail = NumberOutput.outputLong(l, _outputBuffer, _outputTail);
-        _outputBuffer[_outputTail++] = '"';
+        _outputBuffer[_outputTail++] = _quoteChar;
     }
 
     // !!! 05-Aug-2008, tatus: Any ways to optimize these?
@@ -638,7 +724,7 @@ public final class WriterBasedJsonGenerator
     @Override
     public void writeNumber(BigInteger value) throws IOException
     {
-        _verifyValueWrite("write number");
+        _verifyValueWrite(WRITE_NUMBER);
         if (value == null) {
             _writeNull();
         } else if (_cfgNumbersAsStrings) {
@@ -659,7 +745,7 @@ public final class WriterBasedJsonGenerator
             return;
         }
         // What is the max length for doubles? 40 chars?
-        _verifyValueWrite("write number");
+        _verifyValueWrite(WRITE_NUMBER);
         writeRaw(String.valueOf(d));
     }
 
@@ -673,7 +759,7 @@ public final class WriterBasedJsonGenerator
             return;
         }
         // What is the max length for floats?
-        _verifyValueWrite("write number");
+        _verifyValueWrite(WRITE_NUMBER);
         writeRaw(String.valueOf(f));
     }
 
@@ -681,25 +767,22 @@ public final class WriterBasedJsonGenerator
     public void writeNumber(BigDecimal value) throws IOException
     {
         // Don't really know max length for big decimal, no point checking
-        _verifyValueWrite("write number");
+        _verifyValueWrite(WRITE_NUMBER);
         if (value == null) {
             _writeNull();
-        } else if (_cfgNumbersAsStrings) {
-            String raw = isEnabled(Feature.WRITE_BIGDECIMAL_AS_PLAIN) ? value.toPlainString() : value.toString();
-            _writeQuotedRaw(raw);
-        } else if (isEnabled(Feature.WRITE_BIGDECIMAL_AS_PLAIN)) {
-            writeRaw(value.toPlainString());
+        } else  if (_cfgNumbersAsStrings) {
+            _writeQuotedRaw(_asString(value));
         } else {
-            writeRaw(value.toString());
+            writeRaw(_asString(value));
         }
     }
 
     @Override
     public void writeNumber(String encodedValue) throws IOException
     {
-        _verifyValueWrite("write number");
+        _verifyValueWrite(WRITE_NUMBER);
         if (_cfgNumbersAsStrings) {
-            _writeQuotedRaw(encodedValue);            
+            _writeQuotedRaw(encodedValue);
         } else {
             writeRaw(encodedValue);
         }
@@ -710,18 +793,18 @@ public final class WriterBasedJsonGenerator
         if (_outputTail >= _outputEnd) {
             _flushBuffer();
         }
-        _outputBuffer[_outputTail++] = '"';
+        _outputBuffer[_outputTail++] = _quoteChar;
         writeRaw(value);
         if (_outputTail >= _outputEnd) {
             _flushBuffer();
         }
-        _outputBuffer[_outputTail++] = '"';
+        _outputBuffer[_outputTail++] = _quoteChar;
     }
-    
+
     @Override
     public void writeBoolean(boolean state) throws IOException
     {
-        _verifyValueWrite("write boolean value");
+        _verifyValueWrite(WRITE_BOOLEAN);
         if ((_outputTail + 5) >= _outputEnd) {
             _flushBuffer();
         }
@@ -744,7 +827,7 @@ public final class WriterBasedJsonGenerator
 
     @Override
     public void writeNull() throws IOException {
-        _verifyValueWrite("write null value");
+        _verifyValueWrite(WRITE_NULL);
         _writeNull();
     }
 
@@ -755,19 +838,19 @@ public final class WriterBasedJsonGenerator
      */
 
     @Override
-    protected void _verifyValueWrite(String typeMsg) throws IOException
+    protected final void _verifyValueWrite(String typeMsg) throws IOException
     {
+        final int status = _writeContext.writeValue();
         if (_cfgPrettyPrinter != null) {
             // Otherwise, pretty printer knows what to do...
-            _verifyPrettyValueWrite(typeMsg);
+            _verifyPrettyValueWrite(typeMsg, status);
             return;
         }
         char c;
-        final int status = _writeContext.writeValue();
-        if (status == JsonWriteContext.STATUS_EXPECT_NAME) {
-            _reportError("Can not "+typeMsg+", expecting field name");
-        }
         switch (status) {
+        case JsonWriteContext.STATUS_OK_AS_IS:
+        default:
+            return;
         case JsonWriteContext.STATUS_OK_AFTER_COMMA:
             c = ',';
             break;
@@ -779,47 +862,14 @@ public final class WriterBasedJsonGenerator
                 writeRaw(_rootValueSeparator.getValue());
             }
             return;
-        case JsonWriteContext.STATUS_OK_AS_IS:
-        default:
+        case JsonWriteContext.STATUS_EXPECT_NAME:
+            _reportCantWriteValueExpectName(typeMsg);
             return;
         }
         if (_outputTail >= _outputEnd) {
             _flushBuffer();
         }
-        _outputBuffer[_outputTail] = c;
-        ++_outputTail;
-    }
-
-    protected void _verifyPrettyValueWrite(String typeMsg) throws IOException
-    {
-        final int status = _writeContext.writeValue();
-        if (status == JsonWriteContext.STATUS_EXPECT_NAME) {
-            _reportError("Can not "+typeMsg+", expecting field name");
-        }
-
-        // If we have a pretty printer, it knows what to do:
-        switch (status) {
-        case JsonWriteContext.STATUS_OK_AFTER_COMMA: // array
-            _cfgPrettyPrinter.writeArrayValueSeparator(this);
-            break;
-        case JsonWriteContext.STATUS_OK_AFTER_COLON:
-            _cfgPrettyPrinter.writeObjectFieldValueSeparator(this);
-            break;
-        case JsonWriteContext.STATUS_OK_AFTER_SPACE:
-            _cfgPrettyPrinter.writeRootValueSeparator(this);
-            break;
-        case JsonWriteContext.STATUS_OK_AS_IS:
-            // First entry, but of which context?
-            if (_writeContext.inArray()) {
-                _cfgPrettyPrinter.beforeArrayValues(this);
-            } else if (_writeContext.inObject()) {
-                _cfgPrettyPrinter.beforeObjectEntries(this);
-            }
-            break;
-        default:
-            _throwInternal();
-            break;
-        }
+        _outputBuffer[_outputTail++] = c;
     }
 
     /*
@@ -840,8 +890,7 @@ public final class WriterBasedJsonGenerator
     }
 
     @Override
-    public void close()
-        throws IOException
+    public void close() throws IOException
     {
         super.close();
 
@@ -863,6 +912,8 @@ public final class WriterBasedJsonGenerator
             }
         }
         _flushBuffer();
+        _outputHead = 0;
+        _outputTail = 0;
 
         /* 25-Nov-2008, tatus: As per [JACKSON-16] we are not to call close()
          *   on the underlying Reader, unless we "own" it, or auto-closing
@@ -889,6 +940,11 @@ public final class WriterBasedJsonGenerator
         if (buf != null) {
             _outputBuffer = null;
             _ioContext.releaseConcatBuffer(buf);
+        }
+        buf = _charBuffer;
+        if (buf != null) {
+            _charBuffer = null;
+            _ioContext.releaseNameCopyBuffer(buf);
         }
     }
 
@@ -1414,7 +1470,7 @@ public final class WriterBasedJsonGenerator
     /**********************************************************
      */
     
-    protected void _writeBinary(Base64Variant b64variant, byte[] input, int inputPtr, final int inputEnd)
+    protected final void _writeBinary(Base64Variant b64variant, byte[] input, int inputPtr, final int inputEnd)
         throws IOException, JsonGenerationException
     {
         // Encoding is by chunks of 3 input, 4 output chars, so:
@@ -1456,7 +1512,7 @@ public final class WriterBasedJsonGenerator
     }
 
     // write-method called when length is definitely known
-    protected int _writeBinary(Base64Variant b64variant,
+    protected final int _writeBinary(Base64Variant b64variant,
             InputStream data, byte[] readBuffer, int bytesLeft)
         throws IOException, JsonGenerationException
     {
@@ -1516,7 +1572,7 @@ public final class WriterBasedJsonGenerator
     }
     
     // write method when length is unknown
-    protected int _writeBinary(Base64Variant b64variant,
+    protected final int _writeBinary(Base64Variant b64variant,
             InputStream data, byte[] readBuffer)
         throws IOException, JsonGenerationException
     {
@@ -1813,7 +1869,7 @@ public final class WriterBasedJsonGenerator
             return;
         }
         if (escCode != CharacterEscapes.ESCAPE_CUSTOM) { // std, \\uXXXX
-            if ((_outputTail + 2) > _outputEnd) {
+            if ((_outputTail + 5) >= _outputEnd) {
                 _flushBuffer();
             }
             int ptr = _outputTail;
@@ -1870,7 +1926,17 @@ public final class WriterBasedJsonGenerator
         _entityBuffer = buf;
         return buf;
     }
-    
+
+    /**
+     * @since 2.9
+     */
+    private char[] _allocateCopyBuffer() {
+        if (_charBuffer == null) {
+            _charBuffer = _ioContext.allocNameCopyBuffer(2000);
+        }
+        return _charBuffer;
+    }
+
     protected void _flushBuffer() throws IOException
     {
         int len = _outputTail - _outputHead;

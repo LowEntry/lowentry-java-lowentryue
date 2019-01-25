@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.lang.reflect.Type;
 
 import lowentry.ue4.libs.jackson.core.*;
+import lowentry.ue4.libs.jackson.core.type.WritableTypeId;
 import lowentry.ue4.libs.jackson.databind.JavaType;
 import lowentry.ue4.libs.jackson.databind.JsonMappingException;
 import lowentry.ue4.libs.jackson.databind.JsonNode;
@@ -36,12 +37,14 @@ public abstract class StdScalarSerializer<T>
      * change this behavior.
      */
     @Override
-    public void serializeWithType(T value, JsonGenerator jgen, SerializerProvider provider,
+    public void serializeWithType(T value, JsonGenerator g, SerializerProvider provider,
             TypeSerializer typeSer) throws IOException
     {
-        typeSer.writeTypePrefixForScalar(value, jgen);
-        serialize(value, jgen, provider);
-        typeSer.writeTypeSuffixForScalar(value, jgen);
+        // NOTE: need not really be string; just indicates "scalar of some kind"
+        WritableTypeId typeIdDef = typeSer.writeTypePrefix(g,
+                typeSer.typeId(value, JsonToken.VALUE_STRING));
+        serialize(value, g, provider);
+        typeSer.writeTypeSuffix(g, typeIdDef);
     }
 
     @Override
@@ -55,10 +58,7 @@ public abstract class StdScalarSerializer<T>
     public void acceptJsonFormatVisitor(JsonFormatVisitorWrapper visitor, JavaType typeHint)
         throws JsonMappingException
     {
-        if (visitor != null) {
-            // 13-Sep-2013, tatu: Let's assume it's usually a String, right?
-//            visitor.expectAnyFormat(typeHint);
-            visitor.expectStringFormat(typeHint);
-        }
+        // 13-Sep-2013, tatu: Let's assume it's usually a String, right?
+        visitStringFormat(visitor, typeHint);
     }
 }

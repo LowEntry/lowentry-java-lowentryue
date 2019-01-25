@@ -1,12 +1,14 @@
 package lowentry.ue4.libs.jackson.databind.ser.std;
 
 import java.lang.reflect.Type;
-import java.io.IOException;
 
 import lowentry.ue4.libs.jackson.core.*;
+import lowentry.ue4.libs.jackson.core.type.WritableTypeId;
 import lowentry.ue4.libs.jackson.databind.*;
 import lowentry.ue4.libs.jackson.databind.jsonFormatVisitors.JsonFormatVisitorWrapper;
 import lowentry.ue4.libs.jackson.databind.jsontype.TypeSerializer;
+
+import java.io.IOException;
 
 /**
  * This is a simple dummy serializer that will just output raw values by calling
@@ -18,7 +20,7 @@ public class RawSerializer<T>
 {
     /**
      * Constructor takes in expected type of values; but since caller
-     * typically can not really provide actual type parameter, we will
+     * typically cannot really provide actual type parameter, we will
      * just take wild card and coerce type.
      */
     public RawSerializer(Class<?> cls) {
@@ -31,13 +33,14 @@ public class RawSerializer<T>
     }
 
     @Override
-    public void serializeWithType(T value, JsonGenerator jgen, SerializerProvider provider,
+    public void serializeWithType(T value, JsonGenerator g, SerializerProvider provider,
             TypeSerializer typeSer)
         throws IOException
     {
-        typeSer.writeTypePrefixForScalar(value, jgen);
-        serialize(value, jgen, provider);
-        typeSer.writeTypeSuffixForScalar(value, jgen);
+        WritableTypeId typeIdDef = typeSer.writeTypePrefix(g,
+                typeSer.typeId(value, JsonToken.VALUE_EMBEDDED_OBJECT));
+        serialize(value, g, provider);
+        typeSer.writeTypeSuffix(g, typeIdDef);
     }
     
     @Override
@@ -50,6 +53,7 @@ public class RawSerializer<T>
     @Override
     public void acceptJsonFormatVisitor(JsonFormatVisitorWrapper visitor, JavaType typeHint) throws JsonMappingException
     {
-        visitor.expectStringFormat(typeHint);
+        // type not really known, but since it is a JSON string:
+        visitStringFormat(visitor, typeHint);
     }
 }

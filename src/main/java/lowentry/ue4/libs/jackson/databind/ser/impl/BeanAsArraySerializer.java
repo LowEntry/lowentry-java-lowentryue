@@ -1,8 +1,11 @@
 package lowentry.ue4.libs.jackson.databind.ser.impl;
 
 import java.io.IOException;
+import java.util.Set;
 
 import lowentry.ue4.libs.jackson.core.JsonGenerator;
+import lowentry.ue4.libs.jackson.core.JsonToken;
+import lowentry.ue4.libs.jackson.core.type.WritableTypeId;
 import lowentry.ue4.libs.jackson.databind.*;
 import lowentry.ue4.libs.jackson.databind.jsontype.TypeSerializer;
 import lowentry.ue4.libs.jackson.databind.ser.BeanPropertyWriter;
@@ -43,11 +46,11 @@ import lowentry.ue4.libs.jackson.databind.util.NameTransformer;
 public class BeanAsArraySerializer
     extends BeanSerializerBase
 {
-    private static final long serialVersionUID = -893701886577615846L;
+    private static final long serialVersionUID = 1L; // since 2.6
 
     /**
      * Serializer that would produce JSON Object version; used in
-     * cases where array output can not be used.
+     * cases where array output cannot be used.
      */
     protected final BeanSerializerBase _defaultSerializer;
     
@@ -62,7 +65,7 @@ public class BeanAsArraySerializer
         _defaultSerializer = src;
     }
 
-    protected BeanAsArraySerializer(BeanSerializerBase src, String[] toIgnore) {
+    protected BeanAsArraySerializer(BeanSerializerBase src, Set<String> toIgnore) {
         super(src, toIgnore);
         _defaultSerializer = src;
     }
@@ -99,12 +102,12 @@ public class BeanAsArraySerializer
     }
 
     @Override
-    protected BeanSerializerBase withFilterId(Object filterId) {
+    public BeanSerializerBase withFilterId(Object filterId) {
         return new BeanAsArraySerializer(this, _objectIdWriter, filterId);
     }
-    
+
     @Override
-    protected BeanAsArraySerializer withIgnorals(String[] toIgnore) {
+    protected BeanAsArraySerializer withIgnorals(Set<String> toIgnore) {
         return new BeanAsArraySerializer(this, toIgnore);
     }
 
@@ -133,18 +136,11 @@ public class BeanAsArraySerializer
             _serializeWithObjectId(bean, gen, provider, typeSer);
             return;
         }
-        String typeStr = (_typeId == null) ? null : _customTypeId(bean);
-        if (typeStr == null) {
-            typeSer.writeTypePrefixForArray(bean, gen);
-        } else {
-            typeSer.writeCustomTypePrefixForArray(bean, gen, typeStr);
-        }
+        gen.setCurrentValue(bean);
+        WritableTypeId typeIdDef = _typeIdDef(typeSer, bean, JsonToken.START_ARRAY);
+        typeSer.writeTypePrefix(gen, typeIdDef);
         serializeAsArray(bean, gen, provider);
-        if (typeStr == null) {
-            typeSer.writeTypeSuffixForArray(bean, gen);
-        } else {
-            typeSer.writeCustomTypeSuffixForArray(bean, gen, typeStr);
-        }
+        typeSer.writeTypeSuffix(gen, typeIdDef);
     }
 
     /**
@@ -156,7 +152,6 @@ public class BeanAsArraySerializer
     public final void serialize(Object bean, JsonGenerator gen, SerializerProvider provider)
         throws IOException
     {
-        // [JACKSON-805]
         if (provider.isEnabled(SerializationFeature.WRITE_SINGLE_ELEM_ARRAYS_UNWRAPPED)
                 && hasSingleElement(provider)) {
             serializeAsArray(bean, gen, provider);
@@ -209,7 +204,7 @@ public class BeanAsArraySerializer
                     prop.serializeAsElement(bean, gen, provider);
                 }
             }
-            // NOTE: any getters can not be supported either
+            // NOTE: any getters cannot be supported either
             //if (_anyGetterWriter != null) {
             //    _anyGetterWriter.getAndSerialize(bean, gen, provider);
             //}
@@ -217,7 +212,7 @@ public class BeanAsArraySerializer
             String name = (i == props.length) ? "[anySetter]" : props[i].getName();
             wrapAndThrow(provider, e, bean, name);
         } catch (StackOverflowError e) {
-            JsonMappingException mapE = new JsonMappingException("Infinite recursion (StackOverflowError)", e);
+            JsonMappingException mapE = JsonMappingException.from(gen, "Infinite recursion (StackOverflowError)", e);
             String name = (i == props.length) ? "[anySetter]" : props[i].getName();
             mapE.prependPath(new JsonMappingException.Reference(bean, name));
             throw mapE;

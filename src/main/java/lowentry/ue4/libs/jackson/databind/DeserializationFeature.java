@@ -21,7 +21,7 @@ public enum DeserializationFeature implements ConfigFeature
 {
     /*
     /******************************************************
-    /* Type conversion features
+    /* Value (mostly scalar) conversion features
     /******************************************************
      */
 
@@ -53,13 +53,35 @@ public enum DeserializationFeature implements ConfigFeature
      * which is either {@link Integer}, {@link Long} or
      * {@link java.math.BigInteger}, depending on number of digits.
      * <p>
-     * Feature is disabled by default, meaning that "untyped" floating
-     * point numbers will by default be deserialized using whatever
+     * Feature is disabled by default, meaning that "untyped" integral
+     * numbers will by default be deserialized using whatever
      * is the most compact integral type, to optimize efficiency.
      */
     USE_BIG_INTEGER_FOR_INTS(false),
 
-    // [JACKSON-652]
+    /**
+     * Feature that determines how "small" JSON integral (non-floating-point)
+     * numbers -- ones that fit in 32-bit signed integer (`int`) -- are bound
+     * when target type is loosely typed as {@link Object} or {@link Number}
+     * (or within untyped {@link java.util.Map} or {@link java.util.Collection} context).
+     * If enabled, such values will be deserialized as {@link java.lang.Long};
+     * if disabled, they will be deserialized as "smallest" available type,
+     * {@link Integer}.
+     * In addition, if enabled, trying to bind values that do not fit in {@link java.lang.Long}
+     * will throw a {@link com.fasterxml.jackson.core.JsonProcessingException}.
+     *<p>
+     * Note: if {@link #USE_BIG_INTEGER_FOR_INTS} is enabled, it has precedence
+     * over this setting, forcing use of {@link java.math.BigInteger} for all
+     * integral values.
+     *<p>
+     * Feature is disabled by default, meaning that "untyped" integral
+     * numbers will by default be deserialized using {@link java.lang.Integer}
+     * if value fits.
+     * 
+     * @since 2.6
+     */
+    USE_LONG_FOR_INTS(false),
+    
     /**
      * Feature that determines whether JSON Array is mapped to
      * <code>Object[]</code> or <code>List&lt;Object></code> when binding
@@ -70,23 +92,10 @@ public enum DeserializationFeature implements ConfigFeature
      * {@link java.util.List}s.
      */
     USE_JAVA_ARRAY_FOR_JSON_ARRAY(false),
-    
-    /**
-     * Feature that determines standard deserialization mechanism used for
-     * Enum values: if enabled, Enums are assumed to have been serialized  using
-     * return value of <code>Enum.toString()</code>;
-     * if disabled, return value of <code>Enum.name()</code> is assumed to have been used.
-     *<p>
-     * Note: this feature should usually have same value
-     * as {@link SerializationFeature#WRITE_ENUMS_USING_TO_STRING}.
-     *<p>
-     * Feature is disabled by default.
-     */
-    READ_ENUMS_USING_TO_STRING(false),
-    
+
     /*
     /******************************************************
-     *  Error handling features
+    /* Error handling features
     /******************************************************
      */
 
@@ -133,8 +142,8 @@ public enum DeserializationFeature implements ConfigFeature
 
     /**
      * Feature that determines what happens when type of a polymorphic
-     * value (indicated for example by {@link lowentry.ue4.libs.jackson.annotation.JsonTypeInfo})
-     * can not be found (missing) or resolved (invalid class name, unmappable id);
+     * value (indicated for example by {@link com.fasterxml.jackson.annotation.JsonTypeInfo})
+     * cannot be found (missing) or resolved (invalid class name, unmappable id);
      * if enabled, an exception ir thrown; if false, null value is used instead.
      *<p>
      * Feature is enabled by default so that exception is thrown for missing or invalid
@@ -146,7 +155,7 @@ public enum DeserializationFeature implements ConfigFeature
 
     /**
      * Feature that determines what happens when reading JSON content into tree
-     * ({@link lowentry.ue4.libs.jackson.core.TreeNode}) and a duplicate key
+     * ({@link com.fasterxml.jackson.core.TreeNode}) and a duplicate key
      * is encountered (property name that was already seen for the JSON Object).
      * If enabled, {@link JsonMappingException} will be thrown; if disabled, no exception
      * is thrown and the new (later) value overwrites the earlier value.
@@ -188,6 +197,74 @@ public enum DeserializationFeature implements ConfigFeature
      */
     FAIL_ON_UNRESOLVED_OBJECT_IDS(true),
 
+    /**
+     * Feature that determines what happens if one or more Creator properties (properties
+     * bound to parameters of Creator method (constructor or static factory method))
+     * are missing value to bind to from content.
+     * If enabled, such missing values result in a {@link JsonMappingException} being
+     * thrown with information on the first one (by index) of missing properties.
+     * If disabled, and if property is NOT marked as required,
+     * missing Creator properties are filled
+     * with <code>null values</code> provided by deserializer for the type of parameter
+     * (usually null for Object types, and default value for primitives; but redefinable
+     * via custom deserializers).
+     *<p>
+     * Note that having an injectable value counts as "not missing".
+     *<p>
+     * Feature is disabled by default, so that no exception is thrown for missing creator
+     * property values, unless they are explicitly marked as `required`.
+     * 
+     * @since 2.6
+     */
+    FAIL_ON_MISSING_CREATOR_PROPERTIES(false),
+
+    /**
+      * Feature that determines what happens if one or more Creator properties (properties
+      * bound to parameters of Creator method (constructor or static factory method))
+      * are bound to null values - either from the JSON or as a default value. This
+      * is useful if you want to avoid nulls in your codebase, and particularly useful
+      * if you are using Java or Scala optionals for non-mandatory fields.
+      * Feature is disabled by default, so that no exception is thrown for missing creator
+      * property values, unless they are explicitly marked as `required`.
+      *
+      * @since 2.8
+      */
+    FAIL_ON_NULL_CREATOR_PROPERTIES(false),
+
+    /**
+     * Feature that determines what happens when a property annotated with
+     * {@link com.fasterxml.jackson.annotation.JsonTypeInfo.As#EXTERNAL_PROPERTY} is missing,
+     * but associated type id is available. If enabled, {@link JsonMappingException} is always
+     * thrown when property value is missing (if type id does exist);
+     * if disabled, exception is only thrown if property is marked as `required`.
+     *<p>
+     * Feature is enabled by default, so that exception is thrown when a subtype property is
+     * missing.
+     *
+     * @since 2.9
+     */
+    FAIL_ON_MISSING_EXTERNAL_TYPE_ID_PROPERTY(true),
+
+    /**
+     * Feature that determines behaviour for data-binding after binding the root value.
+     * If feature is enabled, one more call to
+     * {@link com.fasterxml.jackson.core.JsonParser#nextToken} is made to ensure that
+     * no more tokens are found (and if any is found,
+     * {@link com.fasterxml.jackson.databind.exc.MismatchedInputException} is thrown); if
+     * disabled, no further checks are made.
+     *<p>
+     * Feature could alternatively be called <code>READ_FULL_STREAM</code>, since it
+     * effectively verifies that input stream contains only as much data as is needed
+     * for binding the full value, and nothing more (except for possible ignorable
+     * white space or comments, if supported by data format).
+     *<p>
+     * Feature is disabled by default (so that no check is made for possible trailing
+     * token(s)) for backwards compatibility reasons.
+     *
+     * @since 2.9
+     */
+    FAIL_ON_TRAILING_TOKENS(false),
+    
     /**
      * Feature that determines whether Jackson code should catch
      * and wrap {@link Exception}s (but never {@link Error}s!)
@@ -255,12 +332,17 @@ public enum DeserializationFeature implements ConfigFeature
     
     /**
      * Feature that can be enabled to allow JSON empty String
-     * value ("") to be bound to POJOs as null.
-     * If disabled, standard POJOs can only be bound from JSON null or
+     * value ("") to be bound as `null` for POJOs and other structured
+     * values ({@link java.util.Map}s, {@link java.util.Collection}s).
+     * If disabled, standard POJOs can only be bound from JSON `null` or
      * JSON Object (standard meaning that no custom deserializers or
      * constructors are defined; both of which can add support for other
      * kinds of JSON values); if enabled, empty JSON String can be taken
      * to be equivalent of JSON null.
+     *<p>
+     * NOTE: this does NOT apply to scalar values such as booleans and numbers;
+     * whether they can be coerced depends on
+     * {@link MapperFeature#ALLOW_COERCION_OF_SCALARS}.
      *<p>
      * Feature is disabled by default.
      */
@@ -268,8 +350,9 @@ public enum DeserializationFeature implements ConfigFeature
 
     /**
      * Feature that can be enabled to allow empty JSON Array
-     * value (that is, <code>[ ]</code>) to be bound to POJOs as null.
-     * If disabled, standard POJOs can only be bound from JSON null or
+     * value (that is, <code>[ ]</code>) to be bound to POJOs (and
+     * with 2.9, other values too) as `null`.
+     * If disabled, standard POJOs can only be bound from JSON `null` or
      * JSON Object (standard meaning that no custom deserializers or
      * constructors are defined; both of which can add support for other
      * kinds of JSON values); if enabled, empty JSON Array will be taken
@@ -280,7 +363,34 @@ public enum DeserializationFeature implements ConfigFeature
      * @since 2.5
      */
     ACCEPT_EMPTY_ARRAY_AS_NULL_OBJECT(false),
-    
+
+    /**
+     * Feature that determines whether coercion from JSON floating point
+     * number (anything with command (`.`) or exponent portion (`e` / `E'))
+     * to an expected integral number (`int`, `long`, `java.lang.Integer`, `java.lang.Long`,
+     * `java.math.BigDecimal`) is allowed or not.
+     * If enabled, coercion truncates value; if disabled, a {@link JsonMappingException}
+     * will be thrown.
+     *<p>
+     * Feature is enabled by default.
+     * 
+     * @since 2.6
+     */
+    ACCEPT_FLOAT_AS_INT(true),
+
+    /**
+     * Feature that determines standard deserialization mechanism used for
+     * Enum values: if enabled, Enums are assumed to have been serialized  using
+     * return value of <code>Enum.toString()</code>;
+     * if disabled, return value of <code>Enum.name()</code> is assumed to have been used.
+     *<p>
+     * Note: this feature should usually have same value
+     * as {@link SerializationFeature#WRITE_ENUMS_USING_TO_STRING}.
+     *<p>
+     * Feature is disabled by default.
+     */
+    READ_ENUMS_USING_TO_STRING(false),
+
     /**
      * Feature that allows unknown Enum values to be parsed as null values. 
      * If disabled, unknown Enum values will throw exceptions.
@@ -295,6 +405,18 @@ public enum DeserializationFeature implements ConfigFeature
      * @since 2.0
      */
     READ_UNKNOWN_ENUM_VALUES_AS_NULL(false),
+
+    /**
+     * Feature that allows unknown Enum values to be ignored and a predefined value specified through
+     * {@link com.fasterxml.jackson.annotation.JsonEnumDefaultValue @JsonEnumDefaultValue} annotation.
+     * If disabled, unknown Enum values will throw exceptions.
+     * If enabled, but no predefined default Enum value is specified, an exception will be thrown as well.
+     *<p>
+     * Feature is disabled by default.
+     *
+     * @since 2.8
+     */
+    READ_UNKNOWN_ENUM_VALUES_USING_DEFAULT_VALUE(false),
 
     /**
      * Feature that controls whether numeric timestamp values are expected
@@ -320,6 +442,18 @@ public enum DeserializationFeature implements ConfigFeature
      * If enabled, contextual <code>TimeZone</code> will essentially override any other
      * TimeZone information; if disabled, it will only be used if value itself does not
      * contain any TimeZone information.
+     *<p>
+     * Note that exact behavior depends on date/time types in question; and specifically
+     * JDK type of {@link java.util.Date} does NOT have in-built timezone information
+     * so this setting has no effect.
+     * Further, while {@link java.util.Calendar} does have this information basic
+     * JDK {@link java.text.SimpleDateFormat} is unable to retain parsed zone information,
+     * and as a result, {@link java.util.Calendar} will always get context timezone
+     * adjustment regardless of this setting.
+     *<p>
+     *<p>
+     * Taking above into account, this feature is supported only by extension modules for
+     * Joda and Java 8 date/tyime datatypes.
      * 
      * @since 2.2
      */
@@ -363,8 +497,6 @@ public enum DeserializationFeature implements ConfigFeature
     @Override
     public int getMask() { return _mask; }
 
-    /**
-     * @since 2.5
-     */
+    @Override
     public boolean enabledIn(int flags) { return (flags & _mask) != 0; }
 }

@@ -1,6 +1,7 @@
 package lowentry.ue4.libs.jackson.databind.deser;
 
 import lowentry.ue4.libs.jackson.core.JsonLocation;
+import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
 
 /**
  * Helper class for {@link UnresolvedForwardReference}, to contain information about unresolved ids.
@@ -31,6 +32,7 @@ public class UnresolvedId {
 
     @Override
     public String toString() {
-        return String.format("Object id [%s] (for %s) at %s", _id, _type, _location);
+        return String.format("Object id [%s] (for %s) at %s", _id,
+                ClassUtil.nameOf(_type), _location);
     }
 }

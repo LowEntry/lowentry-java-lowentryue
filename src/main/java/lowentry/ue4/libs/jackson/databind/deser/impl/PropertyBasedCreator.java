@@ -1,16 +1,12 @@
 package lowentry.ue4.libs.jackson.databind.deser.impl;
 
 import java.io.IOException;
-import java.util.Collection;
-import java.util.HashMap;
+import java.util.*;
 
 import lowentry.ue4.libs.jackson.core.JsonParser;
-import lowentry.ue4.libs.jackson.databind.DeserializationContext;
-import lowentry.ue4.libs.jackson.databind.JsonDeserializer;
-import lowentry.ue4.libs.jackson.databind.JsonMappingException;
+import lowentry.ue4.libs.jackson.databind.*;
 import lowentry.ue4.libs.jackson.databind.deser.SettableBeanProperty;
 import lowentry.ue4.libs.jackson.databind.deser.ValueInstantiator;
-import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
 
 /**
  * Object that is used to collect arguments for non-default creator
@@ -22,124 +18,161 @@ import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
  */
 public final class PropertyBasedCreator
 {
+    /**
+     * Number of properties: usually same as size of {@link #_propertyLookup},
+     * but not necessarily, when we have unnamed injectable properties.
+     */
+    protected final int _propertyCount;
+
+    /**
+     * Helper object that knows how to actually construct the instance by
+     * invoking creator method with buffered arguments.
+     */
     protected final ValueInstantiator _valueInstantiator;
-    
+
     /**
      * Map that contains property objects for either constructor or factory
      * method (whichever one is null: one property for each
      * parameter for that one), keyed by logical property name
      */
-    protected final HashMap<String, SettableBeanProperty> _properties;
-
-    /**
-     * Number of properties: usually same as size of {@link #_properties},
-     * but not necessarily, when we have unnamed injectable properties.
-     */
-    protected final int _propertyCount;
-    
-    /**
-     * If some property values must always have a non-null value (like
-     * primitive types do), this array contains such default values.
-     */
-    protected final Object[]  _defaultValues;
+    protected final HashMap<String, SettableBeanProperty> _propertyLookup;
 
     /**
      * Array that contains properties that expect value to inject, if any;
      * null if no injectable values are expected.
      */
-    protected final SettableBeanProperty[] _propertiesWithInjectables;
-    
+    protected final SettableBeanProperty[] _allProperties;
+
     /*
     /**********************************************************
     /* Construction, initialization
     /**********************************************************
      */
-    
-    protected PropertyBasedCreator(ValueInstantiator valueInstantiator,
-            SettableBeanProperty[] creatorProps, Object[] defaultValues)
+
+    protected PropertyBasedCreator(DeserializationContext ctxt,
+            ValueInstantiator valueInstantiator,
+            SettableBeanProperty[] creatorProps,
+            boolean caseInsensitive,
+            boolean addAliases)
     {
         _valueInstantiator = valueInstantiator;
-        _properties = new HashMap<String, SettableBeanProperty>();
-        SettableBeanProperty[] propertiesWithInjectables = null;
+        if (caseInsensitive) {
+            _propertyLookup = new CaseInsensitiveMap();
+        } else {
+            _propertyLookup = new HashMap<String, SettableBeanProperty>();
+        }
         final int len = creatorProps.length;
         _propertyCount = len;
-        for (int i = 0; i < len; ++i) {
-            SettableBeanProperty prop = creatorProps[i];
-            _properties.put(prop.getName(), prop);
-            Object injectableValueId = prop.getInjectableValueId();
-            if (injectableValueId != null) {
-                if (propertiesWithInjectables == null) {
-                    propertiesWithInjectables = new SettableBeanProperty[len];
+        _allProperties = new SettableBeanProperty[len];
+
+        // 26-Feb-2017, tatu: Let's start by aliases, so that there is no
+        //    possibility of accidental override of primary names
+        if (addAliases) {
+            final DeserializationConfig config = ctxt.getConfig();
+            for (SettableBeanProperty prop : creatorProps) {
+                // 22-Jan-2018, tatu: ignorable entries should be ignored, even if got aliases
+                if (!prop.isIgnorable()) {
+                    List<PropertyName> aliases = prop.findAliases(config);
+                    if (!aliases.isEmpty()) {
+                        for (PropertyName pn : aliases) {
+                            _propertyLookup.put(pn.getSimpleName(), prop);
+                        }
+                    }
                 }
-                propertiesWithInjectables[i] = prop;
             }
         }
-        _defaultValues = defaultValues;
-        _propertiesWithInjectables = propertiesWithInjectables;
+        for (int i = 0; i < len; ++i) {
+            SettableBeanProperty prop = creatorProps[i];
+            _allProperties[i] = prop;
+            // 22-Jan-2018, tatu: ignorable entries should be skipped
+            if (!prop.isIgnorable()) {
+                _propertyLookup.put(prop.getName(), prop);
+            }
+        }
     }
 
     /**
-     * Factory method used for building actual instances: resolves deserializers
-     * and checks for "null values".
+     * Factory method used for building actual instances to be used with POJOS:
+     * resolves deserializers, checks for "null values".
+     *
+     * @since 2.9
      */
     public static PropertyBasedCreator construct(DeserializationContext ctxt,
-            ValueInstantiator valueInstantiator, SettableBeanProperty[] srcProps)
+            ValueInstantiator valueInstantiator, SettableBeanProperty[] srcCreatorProps,
+            BeanPropertyMap allProperties)
         throws JsonMappingException
     {
-        final int len = srcProps.length;
+        final int len = srcCreatorProps.length;
         SettableBeanProperty[] creatorProps = new SettableBeanProperty[len];
-        Object[] defaultValues = null;
         for (int i = 0; i < len; ++i) {
-            SettableBeanProperty prop = srcProps[i];
+            SettableBeanProperty prop = srcCreatorProps[i];
             if (!prop.hasValueDeserializer()) {
                 prop = prop.withValueDeserializer(ctxt.findContextualValueDeserializer(prop.getType(), prop));
             }
             creatorProps[i] = prop;
-            // [JACKSON-372]: primitive types need extra care
-            // [JACKSON-774]: as do non-default nulls...
-            JsonDeserializer<?> deser = prop.getValueDeserializer();
-            Object nullValue = (deser == null) ? null : deser.getNullValue();
-            if ((nullValue == null) && prop.getType().isPrimitive()) {
-                nullValue = ClassUtil.defaultValue(prop.getType().getRawClass());
-            }
-            if (nullValue != null) {
-                if (defaultValues == null) {
-                    defaultValues = new Object[len];
-                }
-                defaultValues[i] = nullValue;
-            }
         }
-        return new PropertyBasedCreator(valueInstantiator, creatorProps, defaultValues);
+        return new PropertyBasedCreator(ctxt, valueInstantiator, creatorProps,
+                allProperties.isCaseInsensitive(),
+                allProperties.hasAliases());
     }
-    
-    public void assignDeserializer(SettableBeanProperty prop, JsonDeserializer<Object> deser) {
-        prop = prop.withValueDeserializer(deser);
-        _properties.put(prop.getName(), prop);
+
+    /**
+     * Factory method used for building actual instances to be used with types
+     * OTHER than POJOs.
+     * resolves deserializers and checks for "null values".
+     *
+     * @since 2.9
+     */
+    public static PropertyBasedCreator construct(DeserializationContext ctxt,
+            ValueInstantiator valueInstantiator, SettableBeanProperty[] srcCreatorProps,
+            boolean caseInsensitive)
+        throws JsonMappingException
+    {
+        final int len = srcCreatorProps.length;
+        SettableBeanProperty[] creatorProps = new SettableBeanProperty[len];
+        for (int i = 0; i < len; ++i) {
+            SettableBeanProperty prop = srcCreatorProps[i];
+            if (!prop.hasValueDeserializer()) {
+                prop = prop.withValueDeserializer(ctxt.findContextualValueDeserializer(prop.getType(), prop));
+            }
+            creatorProps[i] = prop;
+        }
+        return new PropertyBasedCreator(ctxt, valueInstantiator, creatorProps, 
+                caseInsensitive, false);
     }
-    
+
+    @Deprecated // since 2.9
+    public static PropertyBasedCreator construct(DeserializationContext ctxt,
+            ValueInstantiator valueInstantiator, SettableBeanProperty[] srcCreatorProps)
+        throws JsonMappingException
+    {
+        return construct(ctxt, valueInstantiator, srcCreatorProps,
+                ctxt.isEnabled(MapperFeature.ACCEPT_CASE_INSENSITIVE_PROPERTIES));
+    }
+
     /*
     /**********************************************************
     /* Accessors
     /**********************************************************
      */
-    
+
     public Collection<SettableBeanProperty> properties() {
-        return _properties.values();
+        return _propertyLookup.values();
     }
 
     public SettableBeanProperty findCreatorProperty(String name) {
-        return _properties.get(name);
+        return _propertyLookup.get(name);
     }
 
     public SettableBeanProperty findCreatorProperty(int propertyIndex) {
-        for (SettableBeanProperty prop : _properties.values()) {
+        for (SettableBeanProperty prop : _propertyLookup.values()) {
             if (prop.getPropertyIndex() == propertyIndex) {
                 return prop;
             }
         }
         return null;
     }
-    
+
     /*
     /**********************************************************
     /* Building process
@@ -151,26 +184,53 @@ public final class PropertyBasedCreator
      * 
      * @since 2.1 (added ObjectIdReader parameter -- existed in previous versions without)
      */
-    public PropertyValueBuffer startBuilding(JsonParser jp, DeserializationContext ctxt,
-            ObjectIdReader oir)
-    {
-        PropertyValueBuffer buffer = new PropertyValueBuffer(jp, ctxt, _propertyCount, oir);
-        if (_propertiesWithInjectables != null) {
-            buffer.inject(_propertiesWithInjectables);
-        }
-        return buffer;
+    public PropertyValueBuffer startBuilding(JsonParser p, DeserializationContext ctxt,
+            ObjectIdReader oir) {
+        return new PropertyValueBuffer(p, ctxt, _propertyCount, oir);
     }
 
     public Object build(DeserializationContext ctxt, PropertyValueBuffer buffer) throws IOException
     {
-        Object bean = _valueInstantiator.createFromObjectWith(ctxt, buffer.getParameters(_defaultValues));
-        // Object Id to handle?
-        bean = buffer.handleIdValue(ctxt, bean);
-        
-        // Anything buffered?
-        for (PropertyValue pv = buffer.buffered(); pv != null; pv = pv.next) {
-            pv.assign(bean);
+        Object bean = _valueInstantiator.createFromObjectWith(ctxt,
+                _allProperties, buffer);
+        // returning null isn't quite legal, but let's let caller deal with that
+        if (bean != null) {
+            // Object Id to handle?
+            bean = buffer.handleIdValue(ctxt, bean);
+            
+            // Anything buffered?
+            for (PropertyValue pv = buffer.buffered(); pv != null; pv = pv.next) {
+                pv.assign(bean);
+            }
         }
         return bean;
+    }
+
+    /*
+    /**********************************************************
+    /* Helper classes
+    /**********************************************************
+     */
+
+    /**
+     * Simple override of standard {@link java.util.HashMap} to support
+     * case-insensitive access to creator properties
+     *
+     * @since 2.8.5
+     */
+    static class CaseInsensitiveMap extends HashMap<String, SettableBeanProperty>
+    {
+        private static final long serialVersionUID = 1L;
+
+        @Override
+        public SettableBeanProperty get(Object key0) {
+            return super.get(((String) key0).toLowerCase());
+        }
+
+        @Override
+        public SettableBeanProperty put(String key, SettableBeanProperty value) {
+            key = key.toLowerCase();
+            return super.put(key, value);
+        }
     }
 }

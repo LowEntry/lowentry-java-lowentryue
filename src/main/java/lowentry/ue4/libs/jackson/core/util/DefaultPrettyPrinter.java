@@ -1,11 +1,8 @@
 package lowentry.ue4.libs.jackson.core.util;
 
-import java.io.IOException;
+import java.io.*;
 
-import lowentry.ue4.libs.jackson.core.JsonGenerationException;
-import lowentry.ue4.libs.jackson.core.JsonGenerator;
-import lowentry.ue4.libs.jackson.core.PrettyPrinter;
-import lowentry.ue4.libs.jackson.core.SerializableString;
+import lowentry.ue4.libs.jackson.core.*;
 import lowentry.ue4.libs.jackson.core.io.SerializedString;
 
 /**
@@ -29,7 +26,7 @@ public class DefaultPrettyPrinter
      * @since 2.1
      */
     public final static SerializedString DEFAULT_ROOT_VALUE_SEPARATOR = new SerializedString(" ");
-    
+
     /**
      * Interface that defines objects that can produce indentation used
      * to separate object entries and array values. Indentation in this
@@ -38,7 +35,7 @@ public class DefaultPrettyPrinter
      */
     public interface Indenter
     {
-        void writeIndentation(JsonGenerator jg, int level) throws IOException;
+        void writeIndentation(JsonGenerator g, int level) throws IOException;
 
         /**
          * @return True if indenter is considered inline (does not add linefeeds),
@@ -46,7 +43,7 @@ public class DefaultPrettyPrinter
          */
         boolean isInline();
     }
-    
+
     // // // Config, indentation
 
     /**
@@ -66,7 +63,7 @@ public class DefaultPrettyPrinter
      * String printed between root-level values, if any.
      */
     protected final SerializableString _rootSeparator;
-    
+
     // // // Config, other white space configuration
 
     /**
@@ -82,7 +79,17 @@ public class DefaultPrettyPrinter
      * Number of open levels of nesting. Used to determine amount of
      * indentation to use.
      */
-    protected transient int _nesting = 0;
+    protected transient int _nesting;
+
+    /**
+     * @since 2.9
+     */
+    protected Separators _separators;
+
+    /**
+     * @since 2.9
+     */
+    protected String _objectFieldValueSeparatorWithSpaces;
 
     /*
     /**********************************************************
@@ -119,6 +126,7 @@ public class DefaultPrettyPrinter
      */
     public DefaultPrettyPrinter(SerializableString rootSeparator) {
         _rootSeparator = rootSeparator;
+        withSeparators(DEFAULT_SEPARATORS);
     }
     
     public DefaultPrettyPrinter(DefaultPrettyPrinter base) {
@@ -133,13 +141,16 @@ public class DefaultPrettyPrinter
         _spacesInObjectEntries = base._spacesInObjectEntries;
         _nesting = base._nesting;
 
+        _separators = base._separators;
+        _objectFieldValueSeparatorWithSpaces = base._objectFieldValueSeparatorWithSpaces;
+
         _rootSeparator = rootSeparator;
     }
 
     public DefaultPrettyPrinter withRootSeparator(SerializableString rootSeparator)
     {
-        if ((_rootSeparator == rootSeparator) ||
-                ((rootSeparator != null) && rootSeparator.equals(_rootSeparator))) {
+        if (_rootSeparator == rootSeparator ||
+                (rootSeparator != null && rootSeparator.equals(_rootSeparator))) {
             return this;
         }
         return new DefaultPrettyPrinter(this, rootSeparator);
@@ -149,9 +160,9 @@ public class DefaultPrettyPrinter
      * @since 2.6.0
      */
     public DefaultPrettyPrinter withRootSeparator(String rootSeparator) {
-        return withRootSeparator(new SerializedString(rootSeparator));
+        return withRootSeparator((rootSeparator == null) ? null : new SerializedString(rootSeparator));
     }
-    
+
     public void indentArraysWith(Indenter i) {
         _arrayIndenter = (i == null) ? NopIndenter.instance : i;
     }
@@ -159,12 +170,6 @@ public class DefaultPrettyPrinter
     public void indentObjectsWith(Indenter i) {
         _objectIndenter = (i == null) ? NopIndenter.instance : i;
     }
-
-    /**
-     * @deprecated Since 2.3 use {@link #withSpacesInObjectEntries} and {@link #withoutSpacesInObjectEntries()}
-     */
-    @Deprecated
-    public void spacesInObjectEntries(boolean b) { _spacesInObjectEntries = b; }
 
     /**
      * @since 2.3
@@ -213,7 +218,7 @@ public class DefaultPrettyPrinter
      * that does not use spaces inside object entries; if 'this' instance already
      * does this, it is returned; if not, a new instance will be constructed
      * and returned.
-     * 
+     *
      * @since 2.3
      */
     public DefaultPrettyPrinter withoutSpacesInObjectEntries() {
@@ -229,18 +234,27 @@ public class DefaultPrettyPrinter
         pp._spacesInObjectEntries = state;
         return pp;
     }
-    
+
+    /**
+     * @since 2.9
+     */
+    public DefaultPrettyPrinter withSeparators(Separators separators) {
+        _separators = separators;
+        _objectFieldValueSeparatorWithSpaces = " " + separators.getObjectFieldValueSeparator() + " ";
+        return this;
+    }
+
     /*
     /**********************************************************
     /* Instantiatable impl
     /**********************************************************
      */
-    
+
     @Override
     public DefaultPrettyPrinter createInstance() {
         return new DefaultPrettyPrinter(this);
     }
-    
+
     /*
     /**********************************************************
     /* PrettyPrinter impl
@@ -248,29 +262,26 @@ public class DefaultPrettyPrinter
      */
 
     @Override
-    public void writeRootValueSeparator(JsonGenerator jg)
-        throws IOException, JsonGenerationException
+    public void writeRootValueSeparator(JsonGenerator g) throws IOException
     {
         if (_rootSeparator != null) {
-            jg.writeRaw(_rootSeparator);
+            g.writeRaw(_rootSeparator);
         }
     }
 
     @Override
-    public void writeStartObject(JsonGenerator jg)
-        throws IOException, JsonGenerationException
+    public void writeStartObject(JsonGenerator g) throws IOException
     {
-        jg.writeRaw('{');
+        g.writeRaw('{');
         if (!_objectIndenter.isInline()) {
             ++_nesting;
         }
     }
 
     @Override
-    public void beforeObjectEntries(JsonGenerator jg)
-        throws IOException, JsonGenerationException
+    public void beforeObjectEntries(JsonGenerator g) throws IOException
     {
-        _objectIndenter.writeIndentation(jg, _nesting);
+        _objectIndenter.writeIndentation(g, _nesting);
     }
 
     /**
@@ -283,13 +294,12 @@ public class DefaultPrettyPrinter
      * (white-space) decoration.
      */
     @Override
-    public void writeObjectFieldValueSeparator(JsonGenerator jg)
-        throws IOException, JsonGenerationException
+    public void writeObjectFieldValueSeparator(JsonGenerator g) throws IOException
     {
         if (_spacesInObjectEntries) {
-            jg.writeRaw(" : ");
+            g.writeRaw(_objectFieldValueSeparatorWithSpaces);
         } else {
-            jg.writeRaw(':');
+            g.writeRaw(_separators.getObjectFieldValueSeparator());
         }
     }
 
@@ -303,43 +313,38 @@ public class DefaultPrettyPrinter
      * (white-space) decoration.
      */
     @Override
-    public void writeObjectEntrySeparator(JsonGenerator jg)
-        throws IOException, JsonGenerationException
+    public void writeObjectEntrySeparator(JsonGenerator g) throws IOException
     {
-        jg.writeRaw(',');
-        _objectIndenter.writeIndentation(jg, _nesting);
+        g.writeRaw(_separators.getObjectEntrySeparator());
+        _objectIndenter.writeIndentation(g, _nesting);
     }
 
     @Override
-    public void writeEndObject(JsonGenerator jg, int nrOfEntries)
-        throws IOException, JsonGenerationException
+    public void writeEndObject(JsonGenerator g, int nrOfEntries) throws IOException
     {
         if (!_objectIndenter.isInline()) {
             --_nesting;
         }
         if (nrOfEntries > 0) {
-            _objectIndenter.writeIndentation(jg, _nesting);
+            _objectIndenter.writeIndentation(g, _nesting);
         } else {
-            jg.writeRaw(' ');
+            g.writeRaw(' ');
         }
-        jg.writeRaw('}');
+        g.writeRaw('}');
     }
 
     @Override
-    public void writeStartArray(JsonGenerator jg)
-        throws IOException, JsonGenerationException
+    public void writeStartArray(JsonGenerator g) throws IOException
     {
         if (!_arrayIndenter.isInline()) {
             ++_nesting;
         }
-        jg.writeRaw('[');
+        g.writeRaw('[');
     }
 
     @Override
-    public void beforeArrayValues(JsonGenerator jg)
-        throws IOException, JsonGenerationException
-    {
-        _arrayIndenter.writeIndentation(jg, _nesting);
+    public void beforeArrayValues(JsonGenerator g) throws IOException {
+        _arrayIndenter.writeIndentation(g, _nesting);
     }
 
     /**
@@ -352,26 +357,24 @@ public class DefaultPrettyPrinter
      * (white-space) decoration.
      */
     @Override
-    public void writeArrayValueSeparator(JsonGenerator jg)
-        throws IOException, JsonGenerationException
+    public void writeArrayValueSeparator(JsonGenerator g) throws IOException
     {
-        jg.writeRaw(',');
-        _arrayIndenter.writeIndentation(jg, _nesting);
+        g.writeRaw(_separators.getArrayValueSeparator());
+        _arrayIndenter.writeIndentation(g, _nesting);
     }
 
     @Override
-    public void writeEndArray(JsonGenerator jg, int nrOfValues)
-        throws IOException, JsonGenerationException
+    public void writeEndArray(JsonGenerator g, int nrOfValues) throws IOException
     {
         if (!_arrayIndenter.isInline()) {
             --_nesting;
         }
         if (nrOfValues > 0) {
-            _arrayIndenter.writeIndentation(jg, _nesting);
+            _arrayIndenter.writeIndentation(g, _nesting);
         } else {
-            jg.writeRaw(' ');
+            g.writeRaw(' ');
         }
-        jg.writeRaw(']');
+        g.writeRaw(']');
     }
 
     /*
@@ -389,14 +392,14 @@ public class DefaultPrettyPrinter
         public static final NopIndenter instance = new NopIndenter();
 
         @Override
-        public void writeIndentation(JsonGenerator jg, int level) throws IOException { }
+        public void writeIndentation(JsonGenerator g, int level) throws IOException { }
 
         @Override
         public boolean isInline() { return true; }
     }
 
     /**
-     * This is a very simple indenter that only every adds a
+     * This is a very simple indenter that only adds a
      * single space for indentation. It is used as the default
      * indenter for array values.
      */
@@ -405,51 +408,12 @@ public class DefaultPrettyPrinter
         public static final FixedSpaceIndenter instance = new FixedSpaceIndenter();
 
         @Override
-        public void writeIndentation(JsonGenerator jg, int level)
-            throws IOException, JsonGenerationException
+        public void writeIndentation(JsonGenerator g, int level) throws IOException
         {
-            jg.writeRaw(' ');
+            g.writeRaw(' ');
         }
 
         @Override
         public boolean isInline() { return true; }
-    }
-    
-    /**
-     * @deprecated Since 2.5 use {@link DefaultIndenter} instead
-     */
-    @Deprecated
-    public static class Lf2SpacesIndenter extends DefaultIndenter
-    {
-        /** @deprecated Use {@link DefaultIndenter#SYSTEM_LINEFEED_INSTANCE} instead.
-         */
-        @Deprecated
-        public static final Lf2SpacesIndenter instance = new Lf2SpacesIndenter();
-
-        /** @deprecated Use {@code new DefaultIndenter("  ", DefaultIndenter.SYS_LF)} instead
-         */
-        @Deprecated
-        public Lf2SpacesIndenter() {
-            super("  ", DefaultIndenter.SYS_LF);
-        }
-        
-        /** @deprecated Use {@code new DefaultIndenter("  ", lf)} instead
-         */
-        @Deprecated
-        public Lf2SpacesIndenter(String lf) {
-            super("  ", lf);
-        }
-
-        /**
-         * Note: method was accidentally missing from 2.5.0; put back for 2.5.1 and
-         * later 2.5.x versions.
-         */
-        @Override
-        public Lf2SpacesIndenter withLinefeed(String lf) {
-            if (lf.equals(getEol())) {
-                return this;
-            }
-            return new Lf2SpacesIndenter(lf);
-        }
     }
 }

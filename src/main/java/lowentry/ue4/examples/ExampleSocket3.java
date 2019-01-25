@@ -53,7 +53,7 @@ public class ExampleSocket3
 			System.exit(1);
 		}
 		
-
+		
 		connection.sendMessage(LowEntry.stringToBytesUtf8("test message"));
 		connection.sendUnreliableMessage(LowEntry.stringToBytesUtf8("test udp message"));
 		

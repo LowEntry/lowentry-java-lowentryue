@@ -1,10 +1,8 @@
 package lowentry.ue4.libs.jackson.databind.introspect;
 
-import java.lang.annotation.Annotation;
-import java.lang.reflect.Field;
-import java.lang.reflect.Member;
-import java.lang.reflect.Type;
+import java.lang.reflect.*;
 
+import lowentry.ue4.libs.jackson.databind.JavaType;
 import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
 
 /**
@@ -20,7 +18,7 @@ public final class AnnotatedField
     /**
      * Actual {@link Field} used for access.
      *<p>
-     * Transient since it can not be persisted directly using
+     * Transient since it cannot be persisted directly using
      * JDK serialization
      */
     protected final transient Field _field;
@@ -36,7 +34,7 @@ public final class AnnotatedField
     /**********************************************************
      */
 
-    public AnnotatedField(AnnotatedClass contextClass, Field field, AnnotationMap annMap)
+    public AnnotatedField(TypeResolutionContext contextClass, Field field, AnnotationMap annMap)
     {
         super(contextClass, annMap);
         _field = field;
@@ -44,7 +42,7 @@ public final class AnnotatedField
     
     @Override
     public AnnotatedField withAnnotations(AnnotationMap ann) {
-        return new AnnotatedField(_context, _field, ann);
+        return new AnnotatedField(_typeContext, _field, ann);
     }
 
     /**
@@ -73,20 +71,21 @@ public final class AnnotatedField
     public String getName() { return _field.getName(); }
 
     @Override
-    public <A extends Annotation> A getAnnotation(Class<A> acls) {
-        return (_annotations == null) ? null : _annotations.get(acls);
+    public Class<?> getRawType() {
+        return _field.getType();
     }
 
+    @Deprecated
     @Override
     public Type getGenericType() {
         return _field.getGenericType();
     }
-
-    @Override
-    public Class<?> getRawType() {
-        return _field.getType();
-    }
     
+    @Override
+    public JavaType getType() {
+        return _typeContext.resolveType(_field.getGenericType());
+    }
+
     /*
     /**********************************************************
     /* AnnotatedMember impl
@@ -127,12 +126,13 @@ public final class AnnotatedField
     /**********************************************************
      */
 
-    public String getFullName() {
-        return getDeclaringClass().getName() + "#" + getName();
-    }
-
     public int getAnnotationCount() { return _annotations.size(); }
 
+    /**
+     * @since 2.6
+     */
+    public boolean isTransient() { return Modifier.isTransient(getModifiers()); }
+    
     @Override
     public int hashCode() {
         return _field.getName().hashCode();
@@ -141,8 +141,8 @@ public final class AnnotatedField
     @Override
     public boolean equals(Object o) {
         if (o == this) return true;
-        if (o == null || o.getClass() != getClass()) return false;
-        return ((AnnotatedField) o)._field == _field;
+        return ClassUtil.hasClass(o, getClass())
+                && (((AnnotatedField) o)._field == _field);
     }
 
     @Override
@@ -160,13 +160,14 @@ public final class AnnotatedField
         return new AnnotatedField(new Serialization(_field));
     }
 
-    Object readResolve() {
+    @SuppressWarnings("deprecation")
+	Object readResolve() {
         Class<?> clazz = _serialization.clazz;
         try {
             Field f = clazz.getDeclaredField(_serialization.name);
             // 06-Oct-2012, tatu: Has "lost" its security override, may need to force back
             if (!f.isAccessible()) {
-                ClassUtil.checkAndFixAccess(f);
+                ClassUtil.checkAndFixAccess(f, false);
             }
             return new AnnotatedField(null, f, null);
         } catch (Exception e) {

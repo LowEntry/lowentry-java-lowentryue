@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.lang.reflect.Type;
 
 import lowentry.ue4.libs.jackson.core.*;
+import lowentry.ue4.libs.jackson.core.type.WritableTypeId;
 import lowentry.ue4.libs.jackson.databind.JavaType;
 import lowentry.ue4.libs.jackson.databind.JsonMappingException;
 import lowentry.ue4.libs.jackson.databind.JsonNode;
@@ -15,7 +16,7 @@ import lowentry.ue4.libs.jackson.databind.util.TokenBuffer;
 
 /**
  * We also want to directly support serialization of {@link TokenBuffer};
- * and since it is part of core package, it can not implement
+ * and since it is part of core package, it cannot implement
  * {@link lowentry.ue4.libs.jackson.databind.JsonSerializable}
  * (which is only included in the mapper package)
  */
@@ -28,7 +29,7 @@ public class TokenBufferSerializer
 
     @Override
     public void serialize(TokenBuffer value, JsonGenerator jgen, SerializerProvider provider)
-        throws IOException, JsonGenerationException
+        throws IOException
     {
         value.serialize(jgen);
     }
@@ -39,29 +40,27 @@ public class TokenBufferSerializer
      * we do know when serializing, but not necessarily when deserializing!)
      * One possibility would be to check the current token, and use that to
      * determine if we would output JSON Array, Object or scalar value.
-     * Jackson 1.5 did NOT include any type information; but this seems wrong,
-     * and so 1.6 WILL include type information.
      *<p>
      * Note that we just claim it is scalar; this should work ok and is simpler
      * than doing introspection on both serialization and deserialization.
      */
     @Override
-    public final void serializeWithType(TokenBuffer value, JsonGenerator jgen, SerializerProvider provider,
-            TypeSerializer typeSer)
-        throws IOException, JsonGenerationException
+    public final void serializeWithType(TokenBuffer value, JsonGenerator g,
+            SerializerProvider provider, TypeSerializer typeSer) throws IOException
     {
-        typeSer.writeTypePrefixForScalar(value, jgen);
-        serialize(value, jgen, provider);
-        typeSer.writeTypeSuffixForScalar(value, jgen);
+        // 28-Jun-2017, tatu: As per javadoc, not sure what to report as likely shape. Could
+        //    even look into first actual token inside... but, for now let's keep it simple
+        WritableTypeId typeIdDef = typeSer.writeTypePrefix(g,
+                typeSer.typeId(value, JsonToken.VALUE_EMBEDDED_OBJECT));
+        serialize(value, g, provider);
+        typeSer.writeTypeSuffix(g, typeIdDef);
     }
-    
+
     @Override
     public JsonNode getSchema(SerializerProvider provider, Type typeHint)
     {
-        /* 01-Jan-2010, tatu: Not 100% sure what we should say here:
-         *   type is basically not known. This seems closest
-         *   approximation
-         */
+        // Not 100% sure what we should say here: type is basically not known.
+        // This seems like closest approximation
         return createSchemaNode("any", true);
     }
     
@@ -69,10 +68,8 @@ public class TokenBufferSerializer
     public void acceptJsonFormatVisitor(JsonFormatVisitorWrapper visitor, JavaType typeHint)
         throws JsonMappingException
     {
-        /* 01-Jan-2010, tatu: Not 100% sure what we should say here:
-         *   type is basically not known. This seems closest
-         *   approximation
-         */
+        // Not 100% sure what we should say here: type is basically not known.
+        // This seems like closest approximation
         visitor.expectAnyFormat(typeHint);
     }
 }    

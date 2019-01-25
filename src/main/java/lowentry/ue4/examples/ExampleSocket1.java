@@ -125,7 +125,7 @@ public class ExampleSocket1
 		
 		//SocketServer.setDebuggingEnabled(); // uncomment to enable debugging
 		
-		SocketServer server = new SocketServer(false, 7780, 7880, listener); // change the boolean to true if you want to accept external connections (true, 7780, 7880, listener), remove the second port to not listen to UDP (false, 7780, listener), combinations of these 2 switches are possible
+		SocketServer server = new SocketServer(false, 7780, listener); // change the boolean to true if you want to accept external connections (true, 7780, 7880, listener), remove the second port to not listen to UDP (false, 7780, listener), combinations of these 2 switches are possible
 		System.out.println("Listening: " + server);
 		
 		while(true)

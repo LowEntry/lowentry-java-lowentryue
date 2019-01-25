@@ -1,31 +1,14 @@
 package lowentry.ue4.libs.jackson.databind.ser;
 
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.Iterator;
-import java.util.List;
+import java.util.*;
 
+import lowentry.ue4.libs.jackson.annotation.JsonIgnoreProperties;
 import lowentry.ue4.libs.jackson.annotation.ObjectIdGenerator;
 import lowentry.ue4.libs.jackson.annotation.ObjectIdGenerators;
-import lowentry.ue4.libs.jackson.databind.AnnotationIntrospector;
-import lowentry.ue4.libs.jackson.databind.BeanDescription;
-import lowentry.ue4.libs.jackson.databind.BeanProperty;
-import lowentry.ue4.libs.jackson.databind.JavaType;
-import lowentry.ue4.libs.jackson.databind.JsonMappingException;
-import lowentry.ue4.libs.jackson.databind.JsonSerializer;
-import lowentry.ue4.libs.jackson.databind.MapperFeature;
-import lowentry.ue4.libs.jackson.databind.PropertyMetadata;
-import lowentry.ue4.libs.jackson.databind.PropertyName;
-import lowentry.ue4.libs.jackson.databind.SerializationConfig;
-import lowentry.ue4.libs.jackson.databind.SerializerProvider;
+import lowentry.ue4.libs.jackson.annotation.JsonTypeInfo.As;
+import lowentry.ue4.libs.jackson.databind.*;
 import lowentry.ue4.libs.jackson.databind.cfg.SerializerFactoryConfig;
-import lowentry.ue4.libs.jackson.databind.introspect.AnnotatedClass;
-import lowentry.ue4.libs.jackson.databind.introspect.AnnotatedMember;
-import lowentry.ue4.libs.jackson.databind.introspect.AnnotatedMethod;
-import lowentry.ue4.libs.jackson.databind.introspect.BeanPropertyDefinition;
-import lowentry.ue4.libs.jackson.databind.introspect.ObjectIdInfo;
+import lowentry.ue4.libs.jackson.databind.introspect.*;
 import lowentry.ue4.libs.jackson.databind.jsontype.NamedType;
 import lowentry.ue4.libs.jackson.databind.jsontype.TypeResolverBuilder;
 import lowentry.ue4.libs.jackson.databind.jsontype.TypeSerializer;
@@ -34,8 +17,7 @@ import lowentry.ue4.libs.jackson.databind.ser.impl.ObjectIdWriter;
 import lowentry.ue4.libs.jackson.databind.ser.impl.PropertyBasedObjectIdGenerator;
 import lowentry.ue4.libs.jackson.databind.ser.std.MapSerializer;
 import lowentry.ue4.libs.jackson.databind.ser.std.StdDelegatingSerializer;
-import lowentry.ue4.libs.jackson.databind.type.TypeBindings;
-import lowentry.ue4.libs.jackson.databind.util.ArrayBuilders;
+import lowentry.ue4.libs.jackson.databind.type.ReferenceType;
 import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
 import lowentry.ue4.libs.jackson.databind.util.Converter;
 
@@ -114,7 +96,7 @@ public class BeanSerializerFactory
          */
         if (getClass() != BeanSerializerFactory.class) {
             throw new IllegalStateException("Subtype of BeanSerializerFactory ("+getClass().getName()
-                    +") has not properly overridden method 'withAdditionalSerializers': can not instantiate subtype with "
+                    +") has not properly overridden method 'withAdditionalSerializers': cannot instantiate subtype with "
                     +"additional serializer definitions");
         }
         return new BeanSerializerFactory(config);
@@ -124,7 +106,7 @@ public class BeanSerializerFactory
     protected Iterable<Serializers> customSerializers() {
         return _factoryConfig.serializers();
     }
-    
+
     /*
     /**********************************************************
     /* SerializerFactory impl
@@ -155,8 +137,19 @@ public class BeanSerializerFactory
             return (JsonSerializer<Object>) ser;
         }
         boolean staticTyping;
-        // Next: we may have annotations that further define types to use...
-        JavaType type = modifyTypeByAnnotation(config, beanDesc.getClassInfo(), origType);
+        // Next: we may have annotations that further indicate actual type to use (a super type)
+        final AnnotationIntrospector intr = config.getAnnotationIntrospector();
+        JavaType type;
+
+        if (intr == null) {
+            type = origType;
+        } else {
+            try {
+                type = intr.refineSerializationType(config, beanDesc.getClassInfo(), origType);
+            } catch (JsonMappingException e) {
+                return prov.reportBadTypeDefinition(beanDesc, e.getMessage());
+            }
+        }
         if (type == origType) { // no changes, won't force static typing
             staticTyping = false;
         } else { // changes; assume static typing; plus, need to re-introspect if class differs
@@ -172,14 +165,14 @@ public class BeanSerializerFactory
         }
         JavaType delegateType = conv.getOutputType(prov.getTypeFactory());
         
-        // One more twist, as per [Issue#288]; probably need to get new BeanDesc
+        // One more twist, as per [databind#288]; probably need to get new BeanDesc
         if (!delegateType.hasRawClass(type.getRawClass())) {
             beanDesc = config.introspect(delegateType);
             // [#359]: explicitly check (again) for @JsonSerializer...
             ser = findSerializerFromAnnotation(prov, beanDesc.getClassInfo());
         }
         // [databind#731]: Should skip if nominally java.lang.Object
-        if ((ser == null) && !delegateType.isJavaLangObject()) {
+        if (ser == null && !delegateType.isJavaLangObject()) {
             ser = _createSerializer2(prov, delegateType, beanDesc, true);
         }
         return new StdDelegatingSerializer(conv, delegateType, ser);
@@ -189,11 +182,7 @@ public class BeanSerializerFactory
             JavaType type, BeanDescription beanDesc, boolean staticTyping)
         throws JsonMappingException
     {
-        // Then JsonSerializable, @JsonValue etc:
-        JsonSerializer<?> ser = findSerializerByAnnotations(prov, type, beanDesc);
-        if (ser != null) {
-            return ser;
-        }
+        JsonSerializer<?> ser = null;
         final SerializationConfig config = prov.getConfig();
         
         // Container types differ from non-container types
@@ -201,37 +190,36 @@ public class BeanSerializerFactory
         if (type.isContainerType()) {
             if (!staticTyping) {
                 staticTyping = usesStaticTyping(config, beanDesc, null);
-                // [Issue#23]: Need to figure out how to force passed parameterization
-                //  to stick...
-                /*
-                if (property == null) {
-                    JavaType t = origType.getContentType();
-                    if (t != null && !t.hasRawClass(Object.class)) {
-                        staticTyping = true;
-                    }
-                }
-                */
             }
-            // 03-Aug-2012, tatu: As per [Issue#40], may require POJO serializer...
+            // 03-Aug-2012, tatu: As per [databind#40], may require POJO serializer...
             ser =  buildContainerSerializer(prov, type, beanDesc, staticTyping);
             // Will return right away, since called method does post-processing:
             if (ser != null) {
                 return ser;
             }
         } else {
-            // Modules may provide serializers of POJO types:
-            for (Serializers serializers : customSerializers()) {
-                ser = serializers.findSerializer(config, type, beanDesc);
-                if (ser != null) {
-                    break;
+            if (type.isReferenceType()) {
+                ser = findReferenceSerializer(prov, (ReferenceType) type, beanDesc, staticTyping);
+            } else {
+                // Modules may provide serializers of POJO types:
+                for (Serializers serializers : customSerializers()) {
+                    ser = serializers.findSerializer(config, type, beanDesc);
+                    if (ser != null) {
+                        break;
+                    }
                 }
+            }
+            // 25-Jun-2015, tatu: Then JsonSerializable, @JsonValue etc. NOTE! Prior to 2.6,
+            //    this call was BEFORE custom serializer lookup, which was wrong.
+            if (ser == null) {
+                ser = findSerializerByAnnotations(prov, type, beanDesc);
             }
         }
         
-        // Otherwise, we will check "primary types"; both marker types that
-        // indicate specific handling (JsonSerializable), or main types that have
-        // precedence over container types
         if (ser == null) {
+            // Otherwise, we will check "primary types"; both marker types that
+            // indicate specific handling (JsonSerializable), or main types that have
+            // precedence over container types
             ser = findSerializerByLookup(type, config, beanDesc, staticTyping);
             if (ser == null) {
                 ser = findSerializerByPrimaryType(prov, type, beanDesc, staticTyping);
@@ -254,7 +242,7 @@ public class BeanSerializerFactory
             }
         }
         if (ser != null) {
-            // [Issue#120]: Allow post-processing
+            // [databind#120]: Allow post-processing
             if (_factoryConfig.hasSerializerModifiers()) {
                 for (BeanSerializerModifier mod : _factoryConfig.serializerModifiers()) {
                     ser = mod.modifySerializer(config, beanDesc, ser);
@@ -275,13 +263,14 @@ public class BeanSerializerFactory
      * Method that will try to construct a {@link BeanSerializer} for
      * given class. Returns null if no properties are found.
      */
-    public JsonSerializer<Object> findBeanSerializer(SerializerProvider prov, JavaType type, BeanDescription beanDesc)
+    public JsonSerializer<Object> findBeanSerializer(SerializerProvider prov, JavaType type,
+            BeanDescription beanDesc)
         throws JsonMappingException
     {
         // First things first: we know some types are not beans...
         if (!isPotentialBeanType(type.getRawClass())) {
             // 03-Aug-2012, tatu: Except we do need to allow serializers for Enums,
-            //   as per [Issue#24]
+            //   as per [databind#24]
             if (!type.isEnumType()) {
                 return null;
             }
@@ -305,13 +294,17 @@ public class BeanSerializerFactory
     {
         AnnotationIntrospector ai = config.getAnnotationIntrospector();
         TypeResolverBuilder<?> b = ai.findPropertyTypeResolver(config, accessor, baseType);        
+        TypeSerializer typeSer;
+
         // Defaulting: if no annotations on member, check value class
         if (b == null) {
-            return createTypeSerializer(config, baseType);
+            typeSer = createTypeSerializer(config, baseType);
+        } else {
+            Collection<NamedType> subtypes = config.getSubtypeResolver().collectAndResolveSubtypesByClass(
+                    config, accessor, baseType);
+            typeSer = b.buildTypeSerializer(config, baseType, subtypes);
         }
-        Collection<NamedType> subtypes = config.getSubtypeResolver().collectAndResolveSubtypes(
-                accessor, config, ai, baseType);
-        return b.buildTypeSerializer(config, baseType, subtypes);
+        return typeSer;
     }
 
     /**
@@ -331,15 +324,19 @@ public class BeanSerializerFactory
         JavaType contentType = containerType.getContentType();
         AnnotationIntrospector ai = config.getAnnotationIntrospector();
         TypeResolverBuilder<?> b = ai.findPropertyContentTypeResolver(config, accessor, containerType);        
+        TypeSerializer typeSer;
+
         // Defaulting: if no annotations on member, check value class
         if (b == null) {
-            return createTypeSerializer(config, contentType);
+            typeSer = createTypeSerializer(config, contentType);
+        } else {
+            Collection<NamedType> subtypes = config.getSubtypeResolver().collectAndResolveSubtypesByClass(config,
+                    accessor, contentType);
+            typeSer = b.buildTypeSerializer(config, contentType, subtypes);
         }
-        Collection<NamedType> subtypes = config.getSubtypeResolver().collectAndResolveSubtypes(accessor,
-                config, ai, contentType);
-        return b.buildTypeSerializer(config, contentType, subtypes);
+        return typeSer;
     }
-    
+
     /*
     /**********************************************************
     /* Overridable non-public factory methods
@@ -360,7 +357,7 @@ public class BeanSerializerFactory
         // 05-Jul-2012, tatu: ... but we should be able to just return "unknown type" serializer, right?
         if (beanDesc.getBeanClass() == Object.class) {
             return prov.getUnknownTypeSerializer(Object.class);
-//            throw new IllegalArgumentException("Can not create bean serializer for Object.class");
+//            throw new IllegalArgumentException("Cannot create bean serializer for Object.class");
         }
         final SerializationConfig config = prov.getConfig();
         BeanSerializerBuilder builder = constructBeanSerializerBuilder(beanDesc);
@@ -370,7 +367,10 @@ public class BeanSerializerFactory
         List<BeanPropertyWriter> props = findBeanProperties(prov, beanDesc, builder);
         if (props == null) {
             props = new ArrayList<BeanPropertyWriter>();
+        } else {
+            props = removeOverlappingTypeIds(prov, beanDesc, builder, props);
         }
+        
         // [databind#638]: Allow injection of "virtual" properties:
         prov.getAnnotationIntrospector().findAndAddVirtualProperties(config, beanDesc.getClassInfo(), props);
 
@@ -384,44 +384,40 @@ public class BeanSerializerFactory
         // Any properties to suppress?
         props = filterBeanProperties(config, beanDesc, props);
 
-        // [JACKSON-440] Need to allow reordering of properties to serialize
+        // Need to allow reordering of properties to serialize
         if (_factoryConfig.hasSerializerModifiers()) {
             for (BeanSerializerModifier mod : _factoryConfig.serializerModifiers()) {
                 props = mod.orderProperties(config, beanDesc, props);
             }
         }
 
-        /* And if Object Id is needed, some preparation for that as well: better
-         * do before view handling, mostly for the custom id case which needs
-         * access to a property
-         */
+        // And if Object Id is needed, some preparation for that as well: better
+        // do before view handling, mostly for the custom id case which needs
+        // access to a property
         builder.setObjectIdWriter(constructObjectIdHandler(prov, beanDesc, props));
         
         builder.setProperties(props);
         builder.setFilterId(findFilterId(config, beanDesc));
-        
+
         AnnotatedMember anyGetter = beanDesc.findAnyGetter();
         if (anyGetter != null) {
-            if (config.canOverrideAccessModifiers()) {
-                anyGetter.fixAccess();
-            }
-            JavaType type = anyGetter.getType(beanDesc.bindingsForBeanType());
+            JavaType type = anyGetter.getType();
             // copied from BasicSerializerFactory.buildMapSerializer():
             boolean staticTyping = config.isEnabled(MapperFeature.USE_STATIC_TYPING);
             JavaType valueType = type.getContentType();
             TypeSerializer typeSer = createTypeSerializer(config, valueType);
             // last 2 nulls; don't know key, value serializers (yet)
-            // 23-Feb-2015, tatu: As per [#705], need to support custom serializers
+            // 23-Feb-2015, tatu: As per [databind#705], need to support custom serializers
             JsonSerializer<?> anySer = findSerializerFromAnnotation(prov, anyGetter);
             if (anySer == null) {
-                // aTODO: support '@JsonIgnoreProperties' with any setter?
-                anySer = MapSerializer.construct(/* ignored props*/ null, type, staticTyping,
-                        typeSer, null, null, /*filterId*/ null);
+                // TODO: support '@JsonIgnoreProperties' with any setter?
+                anySer = MapSerializer.construct(/* ignored props*/ (Set<String>) null,
+                        type, staticTyping, typeSer, null, null, /*filterId*/ null);
             }
-            // aTODO: can we find full PropertyName?
-            PropertyName name = new PropertyName(anyGetter.getName());
+            // TODO: can we find full PropertyName?
+            PropertyName name = PropertyName.construct(anyGetter.getName());
             BeanProperty.Std anyProp = new BeanProperty.Std(name, valueType, null,
-                    beanDesc.getClassAnnotations(), anyGetter, PropertyMetadata.STD_OPTIONAL);
+                    anyGetter, PropertyMetadata.STD_OPTIONAL);
             builder.setAnyGetter(new AnyGetterWriter(anyProp, anyGetter, anySer));
         }
         // Next: need to gather view information, if any:
@@ -433,9 +429,14 @@ public class BeanSerializerFactory
                 builder = mod.updateBuilder(config, beanDesc, builder);
             }
         }
-        
-        JsonSerializer<Object> ser = (JsonSerializer<Object>) builder.build();
-        
+
+        JsonSerializer<Object> ser = null;
+        try {
+            ser = (JsonSerializer<Object>) builder.build();
+        } catch (RuntimeException e) {
+            prov.reportBadTypeDefinition(beanDesc, "Failed to construct BeanSerializer for %s: (%s) %s",
+                    beanDesc.getType(), e.getClass().getName(), e.getMessage());
+        }
         if (ser == null) {
             // If we get this far, there were no properties found, so no regular BeanSerializer
             // would be constructed. But, couple of exceptions.
@@ -466,14 +467,13 @@ public class BeanSerializerFactory
             for (int i = 0, len = props.size() ;; ++i) {
                 if (i == len) {
                     throw new IllegalArgumentException("Invalid Object Id definition for "+beanDesc.getBeanClass().getName()
-                            +": can not find property with name '"+propName+"'");
+                            +": cannot find property with name '"+propName+"'");
                 }
                 BeanPropertyWriter prop = props.get(i);
                 if (propName.equals(prop.getName())) {
                     idProp = prop;
-                    /* Let's force it to be the first property to output
-                     * (although it may still get rearranged etc)
-                     */
+                    // Let's force it to be the first property to output
+                    // (although it may still get rearranged etc)
                     if (i > 0) {
                         props.remove(i);
                         props.add(0, idProp);
@@ -525,7 +525,7 @@ public class BeanSerializerFactory
     
     /**
      * Helper method used to skip processing for types that we know
-     * can not be (i.e. are never consider to be) beans: 
+     * cannot be (i.e. are never consider to be) beans: 
      * things like primitives, Arrays, Enums, and proxy types.
      *<p>
      * Note that usually we shouldn't really be getting these sort of
@@ -547,7 +547,7 @@ public class BeanSerializerFactory
         List<BeanPropertyDefinition> properties = beanDesc.findProperties();
         final SerializationConfig config = prov.getConfig();
 
-        // [JACKSON-429]: ignore specified types
+        // ignore specified types
         removeIgnorableTypes(config, beanDesc, properties);
         
         // and possibly remove ones without matching mutator...
@@ -564,28 +564,24 @@ public class BeanSerializerFactory
         PropertyBuilder pb = constructPropertyBuilder(config, beanDesc);
         
         ArrayList<BeanPropertyWriter> result = new ArrayList<BeanPropertyWriter>(properties.size());
-        TypeBindings typeBind = beanDesc.bindingsForBeanType();
         for (BeanPropertyDefinition property : properties) {
             final AnnotatedMember accessor = property.getAccessor();
-            // [JACKSON-762]: type id? Requires special handling:
+            // Type id? Requires special handling:
             if (property.isTypeId()) {
-                if (accessor != null) { // only add if we can access... but otherwise?
-                    if (config.canOverrideAccessModifiers()) {
-                        accessor.fixAccess();
-                    }
+                if (accessor != null) {
                     builder.setTypeId(accessor);
                 }
                 continue;
             }
-            // [JACKSON-235]: suppress writing of back references
+            // suppress writing of back references
             AnnotationIntrospector.ReferenceProperty refType = property.findReferenceType();
-            if ((refType != null) && refType.isBackReference()) {
+            if (refType != null && refType.isBackReference()) {
                 continue;
             }
             if (accessor instanceof AnnotatedMethod) {
-                result.add(_constructWriter(prov, property, typeBind, pb, staticTyping, accessor));
+                result.add(_constructWriter(prov, property, pb, staticTyping, (AnnotatedMethod) accessor));
             } else {
-                result.add(_constructWriter(prov, property, typeBind, pb, staticTyping, accessor));
+                result.add(_constructWriter(prov, property, pb, staticTyping, (AnnotatedField) accessor));
             }
         }
         return result;
@@ -604,15 +600,20 @@ public class BeanSerializerFactory
     protected List<BeanPropertyWriter> filterBeanProperties(SerializationConfig config,
             BeanDescription beanDesc, List<BeanPropertyWriter> props)
     {
-        AnnotationIntrospector intr = config.getAnnotationIntrospector();
-        AnnotatedClass ac = beanDesc.getClassInfo();
-        String[] ignored = intr.findPropertiesToIgnore(ac);
-        if ((ignored != null) && (ignored.length > 0)) {
-            HashSet<String> ignoredSet = ArrayBuilders.arrayToSet(ignored);
-            Iterator<BeanPropertyWriter> it = props.iterator();
-            while (it.hasNext()) {
-                if (ignoredSet.contains(it.next().getName())) {
-                    it.remove();
+        // 01-May-2016, tatu: Which base type to use here gets tricky, since
+        //   it may often make most sense to use general type for overrides,
+        //   but what we have here may be more specific impl type. But for now
+        //   just use it as is.
+        JsonIgnoreProperties.Value ignorals = config.getDefaultPropertyIgnorals(beanDesc.getBeanClass(),
+                beanDesc.getClassInfo());
+        if (ignorals != null) {
+            Set<String> ignored = ignorals.findIgnoredForSerialization();
+            if (!ignored.isEmpty()) {
+                Iterator<BeanPropertyWriter> it = props.iterator();
+                while (it.hasNext()) {
+                    if (ignored.contains(it.next().getName())) {
+                        it.remove();
+                    }
                 }
             }
         }
@@ -630,7 +631,7 @@ public class BeanSerializerFactory
      */
     protected void processViews(SerializationConfig config, BeanSerializerBuilder builder)
     {
-        // [JACKSON-232]: whether non-annotated fields are included by default or not is configurable
+        // whether non-annotated fields are included by default or not is configurable
         List<BeanPropertyWriter> props = builder.getProperties();
         boolean includeByDefault = config.isEnabled(MapperFeature.DEFAULT_VIEW_INCLUSION);
         final int propCount = props.size();
@@ -650,7 +651,7 @@ public class BeanSerializerFactory
             }
         }
         // minor optimization: if no view info, include-by-default, can leave out filtering info altogether:
-        if (includeByDefault && (viewsFound == 0)) {
+        if (includeByDefault && viewsFound == 0) {
             return;
         }
         builder.setFilteredProperties(filtered);
@@ -660,6 +661,7 @@ public class BeanSerializerFactory
      * Method that will apply by-type limitations (as per [JACKSON-429]);
      * by default this is based on {@link lowentry.ue4.libs.jackson.annotation.JsonIgnoreType}
      * annotation but can be supplied by module-provided introspectors too.
+     * Starting with 2.8 there are also "Config overrides" to consider.
      */
     protected void removeIgnorableTypes(SerializationConfig config, BeanDescription beanDesc,
             List<BeanPropertyDefinition> properties)
@@ -670,19 +672,27 @@ public class BeanSerializerFactory
         while (it.hasNext()) {
             BeanPropertyDefinition property = it.next();
             AnnotatedMember accessor = property.getAccessor();
+            /* 22-Oct-2016, tatu: Looks like this removal is an important part of
+             *    processing, as taking it out will result in a few test failures...
+             *    But should probably be done somewhere else, not here?
+             */
             if (accessor == null) {
                 it.remove();
                 continue;
             }
-            Class<?> type = accessor.getRawType();
+            Class<?> type = property.getRawPrimaryType();
             Boolean result = ignores.get(type);
             if (result == null) {
-                BeanDescription desc = config.introspectClassAnnotations(type);
-                AnnotatedClass ac = desc.getClassInfo();
-                result = intr.isIgnorableType(ac);
-                // default to false, non-ignorable
+                // 21-Apr-2016, tatu: For 2.8, can specify config overrides
+                result = config.getConfigOverride(type).getIsIgnoredType();
                 if (result == null) {
-                    result = Boolean.FALSE;
+                    BeanDescription desc = config.introspectClassAnnotations(type);
+                    AnnotatedClass ac = desc.getClassInfo();
+                    result = intr.isIgnorableType(ac);
+                    // default to false, non-ignorable
+                    if (result == null) {
+                        result = Boolean.FALSE;
+                    }
                 }
                 ignores.put(type, result);
             }
@@ -702,12 +712,41 @@ public class BeanSerializerFactory
         Iterator<BeanPropertyDefinition> it = properties.iterator();
         while (it.hasNext()) {
             BeanPropertyDefinition property = it.next();
-            // one caveat: as per [JACKSON-806], only remove implicit properties;
+            // one caveat: only remove implicit properties;
             // explicitly annotated ones should remain
             if (!property.couldDeserialize() && !property.isExplicitlyIncluded()) {
                 it.remove();
             }
         }
+    }
+
+    /**
+     * Helper method called to ensure that we do not have "duplicate" type ids.
+     * Added to resolve [databind#222]
+     *
+     * @since 2.6
+     */
+    protected List<BeanPropertyWriter> removeOverlappingTypeIds(SerializerProvider prov,
+            BeanDescription beanDesc, BeanSerializerBuilder builder,
+            List<BeanPropertyWriter> props)
+    {
+        for (int i = 0, end = props.size(); i < end; ++i) {
+            BeanPropertyWriter bpw = props.get(i);
+            TypeSerializer td = bpw.getTypeSerializer();
+            if ((td == null) || (td.getTypeInclusion() != As.EXTERNAL_PROPERTY)) {
+                continue;
+            }
+            String n = td.getPropertyName();
+            PropertyName typePropName = PropertyName.construct(n);
+
+            for (BeanPropertyWriter w2 : props) {
+                if ((w2 != bpw) && w2.wouldConflictWithName(typePropName)) {
+                    bpw.assignTypeSerializer(null);
+                    break;
+                }
+            }
+        }
+        return props;
     }
     
     /*
@@ -721,24 +760,20 @@ public class BeanSerializerFactory
      * given member (field or method).
      */
     protected BeanPropertyWriter _constructWriter(SerializerProvider prov,
-            BeanPropertyDefinition propDef, TypeBindings typeContext,
+            BeanPropertyDefinition propDef,
             PropertyBuilder pb, boolean staticTyping, AnnotatedMember accessor)
         throws JsonMappingException
     {
         final PropertyName name = propDef.getFullName();
-        if (prov.canOverrideAccessModifiers()) {
-            accessor.fixAccess();
-        }
-        JavaType type = accessor.getType(typeContext);
+        JavaType type = accessor.getType();
         BeanProperty.Std property = new BeanProperty.Std(name, type, propDef.getWrapperName(),
-                pb.getClassAnnotations(), accessor, propDef.getMetadata());
+                accessor, propDef.getMetadata());
 
         // Does member specify a serializer? If so, let's use it.
         JsonSerializer<?> annotatedSerializer = findSerializerFromAnnotation(prov,
                 accessor);
-        /* 02-Feb-2012, tatu: Unlike most other code paths, serializer produced
-         *  here will NOT be resolved or contextualized, unless done here, so:
-         */
+        // Unlike most other code paths, serializer produced
+        // here will NOT be resolved or contextualized, unless done here, so:
         if (annotatedSerializer instanceof ResolvableSerializer) {
             ((ResolvableSerializer) annotatedSerializer).resolve(prov);
         }
@@ -747,13 +782,12 @@ public class BeanSerializerFactory
         // And how about polymorphic typing? First special to cover JAXB per-field settings:
         TypeSerializer contentTypeSer = null;
         // 16-Feb-2014, cgc: contentType serializers for collection-like and map-like types
-        if (ClassUtil.isCollectionMapOrArray(type.getRawClass()) || type.isCollectionLikeType() || type.isMapLikeType()) {
+        if (type.isContainerType() || type.isReferenceType()) {
             contentTypeSer = findPropertyContentTypeSerializer(type, prov.getConfig(), accessor);
         }
         // and if not JAXB collection/array with annotations, maybe regular type info?
         TypeSerializer typeSer = findPropertyTypeSerializer(type, prov.getConfig(), accessor);
-        BeanPropertyWriter pbw = pb.buildWriter(prov, propDef, type, annotatedSerializer,
+        return pb.buildWriter(prov, propDef, type, annotatedSerializer,
                         typeSer, contentTypeSer, accessor, staticTyping);
-        return pbw;
     }
 }

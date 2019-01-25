@@ -5,13 +5,15 @@ import java.lang.annotation.Annotation;
 
 import lowentry.ue4.libs.jackson.core.JsonParser;
 import lowentry.ue4.libs.jackson.databind.*;
+import lowentry.ue4.libs.jackson.databind.deser.NullValueProvider;
 import lowentry.ue4.libs.jackson.databind.deser.SettableBeanProperty;
 import lowentry.ue4.libs.jackson.databind.deser.UnresolvedForwardReference;
 import lowentry.ue4.libs.jackson.databind.deser.impl.ReadableObjectId.Referring;
 import lowentry.ue4.libs.jackson.databind.introspect.AnnotatedMember;
 import lowentry.ue4.libs.jackson.databind.introspect.ObjectIdInfo;
 
-public class ObjectIdReferenceProperty extends SettableBeanProperty {
+public class ObjectIdReferenceProperty extends SettableBeanProperty
+{
     private static final long serialVersionUID = 1L;
 
     private final SettableBeanProperty _forward;
@@ -23,9 +25,10 @@ public class ObjectIdReferenceProperty extends SettableBeanProperty {
         _objectIdInfo = objectIdInfo;
     }
 
-    public ObjectIdReferenceProperty(ObjectIdReferenceProperty src, JsonDeserializer<?> deser)
+    public ObjectIdReferenceProperty(ObjectIdReferenceProperty src, JsonDeserializer<?> deser,
+            NullValueProvider nva)
     {
-        super(src, deser);
+        super(src, deser, nva);
         _forward = src._forward;
         _objectIdInfo = src._objectIdInfo;
     }
@@ -38,13 +41,28 @@ public class ObjectIdReferenceProperty extends SettableBeanProperty {
     }
 
     @Override
-    public SettableBeanProperty withValueDeserializer(JsonDeserializer<?> deser) {
-        return new ObjectIdReferenceProperty(this, deser);
+    public SettableBeanProperty withName(PropertyName newName) {
+        return new ObjectIdReferenceProperty(this, newName);
     }
 
     @Override
-    public SettableBeanProperty withName(PropertyName newName) {
-        return new ObjectIdReferenceProperty(this, newName);
+    public SettableBeanProperty withValueDeserializer(JsonDeserializer<?> deser) {
+        if (_valueDeserializer == deser) {
+            return this;
+        }
+        return new ObjectIdReferenceProperty(this, deser, _nullProvider);
+    }
+
+    @Override
+    public SettableBeanProperty withNullProvider(NullValueProvider nva) {
+        return new ObjectIdReferenceProperty(this, _valueDeserializer, nva);
+    }
+    
+    @Override
+    public void fixAccess(DeserializationConfig config) {
+        if (_forward != null) {
+            _forward.fixAccess(config);
+        }
     }
 
     @Override
@@ -58,20 +76,24 @@ public class ObjectIdReferenceProperty extends SettableBeanProperty {
     }
 
     @Override
-    public void deserializeAndSet(JsonParser jp, DeserializationContext ctxt, Object instance) throws IOException {
-        deserializeSetAndReturn(jp, ctxt, instance);
+    public int getCreatorIndex() {
+        return _forward.getCreatorIndex();
     }
 
     @Override
-    public Object deserializeSetAndReturn(JsonParser jp, DeserializationContext ctxt, Object instance)
-        throws IOException
+    public void deserializeAndSet(JsonParser p, DeserializationContext ctxt, Object instance) throws IOException {
+        deserializeSetAndReturn(p, ctxt, instance);
+    }
+
+    @Override
+    public Object deserializeSetAndReturn(JsonParser p, DeserializationContext ctxt, Object instance) throws IOException
     {
         try {
-            return setAndReturn(instance, deserialize(jp, ctxt));
+            return setAndReturn(instance, deserialize(p, ctxt));
         } catch (UnresolvedForwardReference reference) {
             boolean usingIdentityInfo = (_objectIdInfo != null) || (_valueDeserializer.getObjectIdReader() != null);
             if (!usingIdentityInfo) {
-                throw JsonMappingException.from(jp, "Unresolved forward reference but no identity info.", reference);
+                throw JsonMappingException.from(p, "Unresolved forward reference but no identity info", reference);
             }
             reference.getRoid().appendReferring(new PropertyReferring(this, reference, _type.getRawClass(), instance));
             return null;

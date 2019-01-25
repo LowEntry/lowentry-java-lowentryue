@@ -5,9 +5,11 @@ import java.util.Collections;
 import java.util.Iterator;
 import java.util.LinkedList;
 
+import lowentry.ue4.libs.jackson.annotation.ObjectIdGenerator;
 import lowentry.ue4.libs.jackson.annotation.ObjectIdResolver;
-import lowentry.ue4.libs.jackson.annotation.ObjectIdGenerator.IdKey;
 import lowentry.ue4.libs.jackson.core.JsonLocation;
+import lowentry.ue4.libs.jackson.databind.DeserializationContext;
+import lowentry.ue4.libs.jackson.databind.JavaType;
 import lowentry.ue4.libs.jackson.databind.deser.UnresolvedForwardReference;
 
 /**
@@ -17,36 +19,25 @@ import lowentry.ue4.libs.jackson.databind.deser.UnresolvedForwardReference;
 public class ReadableObjectId
 {
     /**
-     * @deprecated Prefer using {@link #resolve()}, which is able to handle
-     *             external id resolving mechanism.
+     * @since 2.8 (with this name, formerly `public Object item`)
      */
-    @Deprecated
-    public Object item;
-    @Deprecated
-    public final Object id;
+    protected Object _item;
 
-    private final IdKey _key;
+    protected final ObjectIdGenerator.IdKey _key;
 
-    private LinkedList<Referring> _referringProperties;
+    protected LinkedList<Referring> _referringProperties;
 
-    private ObjectIdResolver _resolver;
+    protected ObjectIdResolver _resolver;
 
-    @Deprecated
-    public ReadableObjectId(Object id) {
-        this.id = id;
-        _key = null;
-    }
-
-    public ReadableObjectId(IdKey key) {
+    public ReadableObjectId(ObjectIdGenerator.IdKey key) {
         _key = key;
-        id = key.key;
     }
 
     public void setResolver(ObjectIdResolver resolver) {
         _resolver = resolver;
     }
 
-    public IdKey getKey() {
+    public ObjectIdGenerator.IdKey getKey() {
         return _key;
     }
 
@@ -64,7 +55,8 @@ public class ReadableObjectId
     public void bindItem(Object ob) throws IOException
     {
         _resolver.bindItem(_key, ob);
-        item = ob;
+        _item = ob;
+        Object id = _key.key;
         if (_referringProperties != null) {
             Iterator<Referring> it = _referringProperties.iterator();
             _referringProperties = null;
@@ -75,7 +67,7 @@ public class ReadableObjectId
     }
 
     public Object resolve(){
-         return (item = _resolver.resolveId(_key));
+         return (_item = _resolver.resolveId(_key));
     }
 
     public boolean hasReferringProperties() {
@@ -87,6 +79,44 @@ public class ReadableObjectId
             return Collections.<Referring> emptyList().iterator();
         }
         return _referringProperties.iterator();
+    }
+
+    /**
+     * Method called by {@link DeserializationContext} at the end of deserialization
+     * if this Object Id was not resolved during normal processing. Call is made to
+     * allow custom implementations to use alternative resolution strategies; currently
+     * the only way to make use of this functionality is by sub-classing
+     * {@link ReadableObjectId} and overriding this method.
+     *<p>
+     * Default implementation simply returns <code>false</code> to indicate that resolution
+     * attempt did not succeed. 
+     *
+     * @return True, if resolution succeeded (and no error needs to be reported); false to
+     *   indicate resolution did not succeed.
+     *
+     * @since 2.6
+     */
+    public boolean tryToResolveUnresolved(DeserializationContext ctxt)
+    {
+        return false;
+    }
+
+    /**
+     * Allow access to the resolver in case anybody wants to use it directly, for
+     * examples from 
+     * {@link lowentry.ue4.libs.jackson.databind.deser.DefaultDeserializationContext#tryToResolveUnresolvedObjectId}.
+     *
+     * @return The registered resolver
+     * 
+     * @since 2.7
+     */
+    public ObjectIdResolver getResolver() {
+        return _resolver;
+    }
+
+    @Override
+    public String toString() {
+        return String.valueOf(_key);
     }
 
     /*
@@ -102,6 +132,11 @@ public class ReadableObjectId
         public Referring(UnresolvedForwardReference ref, Class<?> beanType) {
             _reference = ref;
             _beanType = beanType;
+        }
+
+        public Referring(UnresolvedForwardReference ref, JavaType beanType) {
+            _reference = ref;
+            _beanType = beanType.getRawClass();
         }
 
         public JsonLocation getLocation() { return _reference.getLocation(); }

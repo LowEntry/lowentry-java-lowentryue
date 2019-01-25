@@ -1,11 +1,21 @@
 package lowentry.ue4.libs.jackson.databind.deser.std;
 
 import java.io.IOException;
+import java.lang.reflect.Array;
+import java.util.Arrays;
 
+import lowentry.ue4.libs.jackson.annotation.JsonFormat;
+import lowentry.ue4.libs.jackson.annotation.Nulls;
 import lowentry.ue4.libs.jackson.core.*;
 import lowentry.ue4.libs.jackson.databind.*;
 import lowentry.ue4.libs.jackson.databind.annotation.JacksonStdImpl;
+import lowentry.ue4.libs.jackson.databind.deser.ContextualDeserializer;
+import lowentry.ue4.libs.jackson.databind.deser.NullValueProvider;
+import lowentry.ue4.libs.jackson.databind.deser.impl.NullsConstantProvider;
+import lowentry.ue4.libs.jackson.databind.deser.impl.NullsFailProvider;
+import lowentry.ue4.libs.jackson.databind.exc.InvalidNullException;
 import lowentry.ue4.libs.jackson.databind.jsontype.TypeDeserializer;
+import lowentry.ue4.libs.jackson.databind.util.AccessPattern;
 import lowentry.ue4.libs.jackson.databind.util.ArrayBuilders;
 
 /**
@@ -14,11 +24,48 @@ import lowentry.ue4.libs.jackson.databind.util.ArrayBuilders;
  */
 @SuppressWarnings("serial")
 public abstract class PrimitiveArrayDeserializers<T> extends StdDeserializer<T>
+    implements ContextualDeserializer // since 2.7
 {
+    /**
+     * Specific override for this instance (from proper, or global per-type overrides)
+     * to indicate whether single value may be taken to mean an unwrapped one-element array
+     * or not. If null, left to global defaults.
+     *
+     * @since 2.7
+     */
+    protected final Boolean _unwrapSingle;
+
+    // since 2.9
+    private transient Object _emptyValue;
+
+    /**
+     * Flag that indicates need for special handling; either failing
+     * (throw exception) or skipping
+     */
+    protected final NullValueProvider _nuller;
+
+    /*
+    /********************************************************
+    /* Life-cycle
+    /********************************************************
+     */
+    
     protected PrimitiveArrayDeserializers(Class<T> cls) {
         super(cls);
+        _unwrapSingle = null;
+        _nuller = null;
     }
 
+    /**
+     * @since 2.7
+     */
+    protected PrimitiveArrayDeserializers(PrimitiveArrayDeserializers<?> base,
+            NullValueProvider nuller, Boolean unwrapSingle) {
+        super(base._valueClass);
+        _unwrapSingle = unwrapSingle;
+        _nuller = nuller;
+    }
+    
     public static JsonDeserializer<?> forType(Class<?> rawType)
     {
         // Start with more common types...
@@ -51,20 +98,158 @@ public abstract class PrimitiveArrayDeserializers<T> extends StdDeserializer<T>
     }
 
     @Override
-    public Object deserializeWithType(JsonParser jp, DeserializationContext ctxt,
-            TypeDeserializer typeDeserializer) throws IOException
+    public JsonDeserializer<?> createContextual(DeserializationContext ctxt,
+            BeanProperty property) throws JsonMappingException
     {
-        /* Should there be separate handling for base64 stuff?
-         * for now this should be enough:
-         */
-        return typeDeserializer.deserializeTypedFromArray(jp, ctxt);
+        Boolean unwrapSingle = findFormatFeature(ctxt, property, _valueClass,
+                JsonFormat.Feature.ACCEPT_SINGLE_VALUE_AS_ARRAY);
+        NullValueProvider nuller = null;
+
+        Nulls nullStyle = findContentNullStyle(ctxt, property);
+        if (nullStyle == Nulls.SKIP) {
+            nuller = NullsConstantProvider.skipper();
+        } else if (nullStyle == Nulls.FAIL) {
+            if (property == null) {
+                nuller = NullsFailProvider.constructForRootValue(ctxt.constructType(_valueClass));
+            } else {
+                nuller = NullsFailProvider.constructForProperty(property);
+            }
+        }
+        if ((unwrapSingle == _unwrapSingle) && (nuller == _nuller)) {
+            return this;
+        }
+        return withResolved(nuller, unwrapSingle);
+    }
+
+    /*
+    /********************************************************
+    /* Abstract methods for sub-classes to implement
+    /********************************************************
+     */
+
+    /**
+     * @since 2.9
+     */
+    protected abstract T _concat(T oldValue, T newValue);
+
+    protected abstract T handleSingleElementUnwrapped(JsonParser p,
+            DeserializationContext ctxt) throws IOException;
+
+    /**
+     * @since 2.9
+     */
+    protected abstract PrimitiveArrayDeserializers<?> withResolved(NullValueProvider nuller,
+            Boolean unwrapSingle);
+
+    // since 2.9
+    protected abstract T _constructEmpty();
+    
+    /*
+    /********************************************************
+    /* Default implementations
+    /********************************************************
+     */
+    
+    @Override // since 2.9
+    public Boolean supportsUpdate(DeserializationConfig config) {
+        return Boolean.TRUE;
+    }
+
+    @Override
+    public AccessPattern getEmptyAccessPattern() {
+        // Empty values shareable freely
+        return AccessPattern.CONSTANT;
     }
     
+    @Override // since 2.9
+    public Object getEmptyValue(DeserializationContext ctxt) throws JsonMappingException {
+        Object empty = _emptyValue;
+        if (empty == null) {
+            _emptyValue = empty = _constructEmpty();
+        }
+        return empty;
+    }
+
+    @Override
+    public Object deserializeWithType(JsonParser p, DeserializationContext ctxt,
+            TypeDeserializer typeDeserializer) throws IOException
+    {
+        // Should there be separate handling for base64 stuff?
+        // for now this should be enough:
+        return typeDeserializer.deserializeTypedFromArray(p, ctxt);
+    }
+
+    @Override
+    public T deserialize(JsonParser p, DeserializationContext ctxt, T existing) throws IOException
+    {
+        T newValue = deserialize(p, ctxt);
+        if (existing == null) {
+            return newValue;
+        }
+        int len = Array.getLength(existing);
+        if (len == 0) {
+            return newValue;
+        }
+        return _concat(existing, newValue);
+    }
+
+    /*
+    /********************************************************
+    /* Helper methods for sub-classes
+    /********************************************************
+     */
+    
+    /*
+     * Convenience method that constructs a concatenation of two arrays,
+     * with the type they have.
+     *
+     * @since 2.9
+    @SuppressWarnings("unchecked")
+    public static <T> T concatArrays(T array1, T array2)
+    {
+        int len1 = Array.getLength(array1);
+        if (len1 == 0) {
+            return array2;
+        }
+        int len2 = Array.getLength(array2);
+        if (len2 == 0) {
+            return array1;
+        }
+        Object result = Arrays.copyOf((Object[]) array1, len1 + len2);
+        System.arraycopy(array2, 0, result, len1, len2);
+        return (T) result;
+    }
+    */
+    
+    @SuppressWarnings("unchecked")
+    protected T handleNonArray(JsonParser p, DeserializationContext ctxt) throws IOException
+    {
+        // Empty String can become null...
+        if (p.hasToken(JsonToken.VALUE_STRING)
+                && ctxt.isEnabled(DeserializationFeature.ACCEPT_EMPTY_STRING_AS_NULL_OBJECT)) {
+            if (p.getText().length() == 0) {
+                return null;
+            }
+        }
+        boolean canWrap = (_unwrapSingle == Boolean.TRUE) ||
+                ((_unwrapSingle == null) &&
+                        ctxt.isEnabled(DeserializationFeature.ACCEPT_SINGLE_VALUE_AS_ARRAY));
+        if (canWrap) {
+            return handleSingleElementUnwrapped(p, ctxt);
+        }
+        return (T) ctxt.handleUnexpectedToken(_valueClass, p);
+    }
+
+    protected void _failOnNull(DeserializationContext ctxt) throws IOException
+    {
+        throw InvalidNullException.from(ctxt, null, ctxt.constructType(_valueClass));
+    }
+
     /*
     /********************************************************
     /* Actual deserializers: efficient String[], char[] deserializers
     /********************************************************
-    */
+     */
 
     @JacksonStdImpl
     final static class CharDeser
@@ -73,35 +258,61 @@ public abstract class PrimitiveArrayDeserializers<T> extends StdDeserializer<T>
         private static final long serialVersionUID = 1L;
 
         public CharDeser() { super(char[].class); }
+        protected CharDeser(CharDeser base, NullValueProvider nuller, Boolean unwrapSingle) {
+            super(base, nuller, unwrapSingle);
+        }
 
         @Override
-        public char[] deserialize(JsonParser jp, DeserializationContext ctxt) throws IOException
+        protected PrimitiveArrayDeserializers<?> withResolved(NullValueProvider nuller,
+                Boolean unwrapSingle) {
+            // 11-Dec-2015, tatu: Not sure how re-wrapping would work; omit
+            return this;
+        }
+
+        @Override
+        protected char[] _constructEmpty() {
+            return new char[0];
+        }
+
+        @Override
+        public char[] deserialize(JsonParser p, DeserializationContext ctxt) throws IOException
         {
             /* Won't take arrays, must get a String (could also
              * convert other tokens to Strings... but let's not bother
              * yet, doesn't seem to make sense)
              */
-            JsonToken t = jp.getCurrentToken();
+            JsonToken t = p.getCurrentToken();
             if (t == JsonToken.VALUE_STRING) {
                 // note: can NOT return shared internal buffer, must copy:
-                char[] buffer = jp.getTextCharacters();
-                int offset = jp.getTextOffset();
-                int len = jp.getTextLength();
+                char[] buffer = p.getTextCharacters();
+                int offset = p.getTextOffset();
+                int len = p.getTextLength();
     
                 char[] result = new char[len];
                 System.arraycopy(buffer, offset, result, 0, len);
                 return result;
             }
-            if (jp.isExpectedStartArrayToken()) {
+            if (p.isExpectedStartArrayToken()) {
                 // Let's actually build as a String, then get chars
                 StringBuilder sb = new StringBuilder(64);
-                while ((t = jp.nextToken()) != JsonToken.END_ARRAY) {
-                    if (t != JsonToken.VALUE_STRING) {
-                        throw ctxt.mappingException(Character.TYPE);
+                while ((t = p.nextToken()) != JsonToken.END_ARRAY) {
+                    String str;
+                    if (t == JsonToken.VALUE_STRING) {
+                        str = p.getText();
+                    } else if (t == JsonToken.VALUE_NULL) {
+                        if (_nuller != null) {
+                            _nuller.getNullValue(ctxt);
+                            continue;
+                        }
+                        _verifyNullForPrimitive(ctxt);
+                        str = "\0";
+                    } else {
+                        CharSequence cs = (CharSequence) ctxt.handleUnexpectedToken(Character.TYPE, p);
+                        str = cs.toString();
                     }
-                    String str = jp.getText();
                     if (str.length() != 1) {
-                        throw JsonMappingException.from(jp, "Can not convert a JSON String of length "+str.length()+" into a char element of char array");
+                        ctxt.reportInputMismatch(this,
+"Cannot convert a JSON String of length %d into a char element of char array", str.length());
                     }
                     sb.append(str.charAt(0));
                 }
@@ -109,7 +320,7 @@ public abstract class PrimitiveArrayDeserializers<T> extends StdDeserializer<T>
             }
             // or, maybe an embedded object?
             if (t == JsonToken.VALUE_EMBEDDED_OBJECT) {
-                Object ob = jp.getEmbeddedObject();
+                Object ob = p.getEmbeddedObject();
                 if (ob == null) return null;
                 if (ob instanceof char[]) {
                     return (char[]) ob;
@@ -123,7 +334,23 @@ public abstract class PrimitiveArrayDeserializers<T> extends StdDeserializer<T>
                 }
                 // not recognized, just fall through
             }
-            throw ctxt.mappingException(_valueClass);
+            return (char[]) ctxt.handleUnexpectedToken(_valueClass, p);
+        }
+
+        @Override
+        protected char[] handleSingleElementUnwrapped(JsonParser p,
+                DeserializationContext ctxt) throws IOException {
+            // not sure how this should work...
+            return (char[]) ctxt.handleUnexpectedToken(_valueClass, p);
+        }
+
+        @Override
+        protected char[] _concat(char[] oldValue, char[] newValue) {
+            int len1 = oldValue.length;
+            int len2 = newValue.length;
+            char[] result = Arrays.copyOf(oldValue, len1+len2);
+            System.arraycopy(newValue, 0, result, len1, len2);
+            return result;
         }
     }
 
@@ -140,22 +367,50 @@ public abstract class PrimitiveArrayDeserializers<T> extends StdDeserializer<T>
         private static final long serialVersionUID = 1L;
 
         public BooleanDeser() { super(boolean[].class); }
+        protected BooleanDeser(BooleanDeser base, NullValueProvider nuller, Boolean unwrapSingle) {
+            super(base, nuller, unwrapSingle);
+        }
 
         @Override
-        public boolean[] deserialize(JsonParser jp, DeserializationContext ctxt)
-            throws IOException, JsonProcessingException
+        protected PrimitiveArrayDeserializers<?> withResolved(NullValueProvider nuller,
+                Boolean unwrapSingle) {
+            return new BooleanDeser(this, nuller, unwrapSingle);
+        }
+
+        @Override
+        protected boolean[] _constructEmpty() {
+            return new boolean[0];
+        }
+
+        @Override
+        public boolean[] deserialize(JsonParser p, DeserializationContext ctxt)
+            throws IOException
         {
-            if (!jp.isExpectedStartArrayToken()) {
-                return handleNonArray(jp, ctxt);
+            if (!p.isExpectedStartArrayToken()) {
+                return handleNonArray(p, ctxt);
             }
             ArrayBuilders.BooleanBuilder builder = ctxt.getArrayBuilders().getBooleanBuilder();
             boolean[] chunk = builder.resetAndStart();
             int ix = 0;
 
             try {
-                while (jp.nextToken() != JsonToken.END_ARRAY) {
-                    // whether we should allow truncating conversions?
-                    boolean value = _parseBooleanPrimitive(jp, ctxt);
+                JsonToken t;
+                while ((t = p.nextToken()) != JsonToken.END_ARRAY) {
+                    boolean value;
+                    if (t == JsonToken.VALUE_TRUE) {
+                        value = true;
+                    } else if (t == JsonToken.VALUE_FALSE) {
+                        value = false;
+                    } else if (t == JsonToken.VALUE_NULL) {
+                        if (_nuller != null) {
+                            _nuller.getNullValue(ctxt);
+                            continue;
+                        }
+                        _verifyNullForPrimitive(ctxt);
+                        value = false;
+                    } else {
+                        value = _parseBooleanPrimitive(p, ctxt);
+                    }
                     if (ix >= chunk.length) {
                         chunk = builder.appendCompletedChunk(chunk, ix);
                         ix = 0;
@@ -168,19 +423,19 @@ public abstract class PrimitiveArrayDeserializers<T> extends StdDeserializer<T>
             return builder.completeAndClearBuffer(chunk, ix);
         }
 
-        private final boolean[] handleNonArray(JsonParser jp, DeserializationContext ctxt) throws IOException
-        {
-            // [JACKSON-620] Empty String can become null...
-            if ((jp.getCurrentToken() == JsonToken.VALUE_STRING)
-                    && ctxt.isEnabled(DeserializationFeature.ACCEPT_EMPTY_STRING_AS_NULL_OBJECT)) {
-                if (jp.getText().length() == 0) {
-                    return null;
-                }
-            }
-            if (!ctxt.isEnabled(DeserializationFeature.ACCEPT_SINGLE_VALUE_AS_ARRAY)) {
-                throw ctxt.mappingException(_valueClass);
-            }
-            return new boolean[] { _parseBooleanPrimitive(jp, ctxt) };
+        @Override
+        protected boolean[] handleSingleElementUnwrapped(JsonParser p,
+                DeserializationContext ctxt) throws IOException {
+            return new boolean[] { _parseBooleanPrimitive(p, ctxt) };
+        }
+
+        @Override
+        protected boolean[] _concat(boolean[] oldValue, boolean[] newValue) {
+            int len1 = oldValue.length;
+            int len2 = newValue.length;
+            boolean[] result = Arrays.copyOf(oldValue, len1+len2);
+            System.arraycopy(newValue, 0, result, len1, len2);
+            return result;
         }
     }
 
@@ -195,44 +450,76 @@ public abstract class PrimitiveArrayDeserializers<T> extends StdDeserializer<T>
         private static final long serialVersionUID = 1L;
 
         public ByteDeser() { super(byte[].class); }
+        protected ByteDeser(ByteDeser base, NullValueProvider nuller,Boolean unwrapSingle) {
+            super(base, nuller, unwrapSingle);
+        }
 
         @Override
-        public byte[] deserialize(JsonParser jp, DeserializationContext ctxt) throws IOException
+        protected PrimitiveArrayDeserializers<?> withResolved(NullValueProvider nuller,
+                Boolean unwrapSingle) {
+            return new ByteDeser(this, nuller, unwrapSingle);
+        }
+
+        @Override
+        protected byte[] _constructEmpty() {
+            return new byte[0];
+        }
+
+        @Override
+        public byte[] deserialize(JsonParser p, DeserializationContext ctxt) throws IOException
         {
-            JsonToken t = jp.getCurrentToken();
+            JsonToken t = p.getCurrentToken();
             
             // Most likely case: base64 encoded String?
             if (t == JsonToken.VALUE_STRING) {
-                return jp.getBinaryValue(ctxt.getBase64Variant());
+                try {
+                    return p.getBinaryValue(ctxt.getBase64Variant());
+                } catch (JsonParseException e) {
+                    // 25-Nov-2016, tatu: related to [databind#1425], try to convert
+                    //   to a more usable one, as it's not really a JSON-level parse
+                    //   exception, but rather binding from JSON String into base64 decoded
+                    //   binary data
+                    String msg = e.getOriginalMessage();
+                    if (msg.contains("base64")) {
+                        return (byte[]) ctxt.handleWeirdStringValue(byte[].class,
+                                p.getText(), msg);
+                    }
+                }
             }
             // 31-Dec-2009, tatu: Also may be hidden as embedded Object
             if (t == JsonToken.VALUE_EMBEDDED_OBJECT) {
-                Object ob = jp.getEmbeddedObject();
+                Object ob = p.getEmbeddedObject();
                 if (ob == null) return null;
                 if (ob instanceof byte[]) {
                     return (byte[]) ob;
                 }
             }
-            if (!jp.isExpectedStartArrayToken()) {
-                return handleNonArray(jp, ctxt);
+            if (!p.isExpectedStartArrayToken()) {
+                return handleNonArray(p, ctxt);
             }
             ArrayBuilders.ByteBuilder builder = ctxt.getArrayBuilders().getByteBuilder();
             byte[] chunk = builder.resetAndStart();
             int ix = 0;
 
             try {
-                while ((t = jp.nextToken()) != JsonToken.END_ARRAY) {
+                while ((t = p.nextToken()) != JsonToken.END_ARRAY) {
                     // whether we should allow truncating conversions?
                     byte value;
                     if (t == JsonToken.VALUE_NUMBER_INT || t == JsonToken.VALUE_NUMBER_FLOAT) {
                         // should we catch overflow exceptions?
-                        value = jp.getByteValue();
+                        value = p.getByteValue();
                     } else {
-                        // [JACKSON-79]: should probably accept nulls as 0
-                        if (t != JsonToken.VALUE_NULL) {
-                            throw ctxt.mappingException(_valueClass.getComponentType());
+                        // should probably accept nulls as 0
+                        if (t == JsonToken.VALUE_NULL) {
+                            if (_nuller != null) {
+                                _nuller.getNullValue(ctxt);
+                                continue;
+                            }
+                            _verifyNullForPrimitive(ctxt);
+                            value = (byte) 0;
+                        } else {
+                            value = _parseBytePrimitive(p, ctxt);
                         }
-                        value = (byte) 0;
                     }
                     if (ix >= chunk.length) {
                         chunk = builder.appendCompletedChunk(chunk, ix);
@@ -246,31 +533,38 @@ public abstract class PrimitiveArrayDeserializers<T> extends StdDeserializer<T>
             return builder.completeAndClearBuffer(chunk, ix);
         }
 
-        private final byte[] handleNonArray(JsonParser jp, DeserializationContext ctxt) throws IOException
+        @Override
+        protected byte[] handleSingleElementUnwrapped(JsonParser p,
+                DeserializationContext ctxt) throws IOException
         {
-            // [JACKSON-620] Empty String can become null...
-            if ((jp.getCurrentToken() == JsonToken.VALUE_STRING)
-                    && ctxt.isEnabled(DeserializationFeature.ACCEPT_EMPTY_STRING_AS_NULL_OBJECT)) {
-                if (jp.getText().length() == 0) {
-                    return null;
-                }
-            }
-            if (!ctxt.isEnabled(DeserializationFeature.ACCEPT_SINGLE_VALUE_AS_ARRAY)) {
-                throw ctxt.mappingException(_valueClass);
-            }
             byte value;
-            JsonToken t = jp.getCurrentToken();
+            JsonToken t = p.getCurrentToken();
             if (t == JsonToken.VALUE_NUMBER_INT || t == JsonToken.VALUE_NUMBER_FLOAT) {
                 // should we catch overflow exceptions?
-                value = jp.getByteValue();
+                value = p.getByteValue();
             } else {
-                // [JACKSON-79]: should probably accept nulls as 'false'
-                if (t != JsonToken.VALUE_NULL) {
-                    throw ctxt.mappingException(_valueClass.getComponentType());
+                // should probably accept nulls as 'false'
+                if (t == JsonToken.VALUE_NULL) {
+                    if (_nuller != null) {
+                        _nuller.getNullValue(ctxt);
+                        return (byte[]) getEmptyValue(ctxt);
+                    }
+                    _verifyNullForPrimitive(ctxt);
+                    return null;
                 }
-                value = (byte) 0;
+                Number n = (Number) ctxt.handleUnexpectedToken(_valueClass.getComponentType(), p);
+                value = n.byteValue();
             }
             return new byte[] { value };
+        }
+
+        @Override
+        protected byte[] _concat(byte[] oldValue, byte[] newValue) {
+            int len1 = oldValue.length;
+            int len2 = newValue.length;
+            byte[] result = Arrays.copyOf(oldValue, len1+len2);
+            System.arraycopy(newValue, 0, result, len1, len2);
+            return result;
         }
     }
 
@@ -281,20 +575,45 @@ public abstract class PrimitiveArrayDeserializers<T> extends StdDeserializer<T>
         private static final long serialVersionUID = 1L;
 
         public ShortDeser() { super(short[].class); }
+        protected ShortDeser(ShortDeser base, NullValueProvider nuller, Boolean unwrapSingle) {
+            super(base, nuller, unwrapSingle);
+        }
 
         @Override
-        public short[] deserialize(JsonParser jp, DeserializationContext ctxt) throws IOException
+        protected PrimitiveArrayDeserializers<?> withResolved(NullValueProvider nuller,
+                Boolean unwrapSingle) {
+            return new ShortDeser(this, nuller, unwrapSingle);
+        }
+
+        @Override
+        protected short[] _constructEmpty() {
+            return new short[0];
+        }
+
+        @Override
+        public short[] deserialize(JsonParser p, DeserializationContext ctxt) throws IOException
         {
-            if (!jp.isExpectedStartArrayToken()) {
-                return handleNonArray(jp, ctxt);
+            if (!p.isExpectedStartArrayToken()) {
+                return handleNonArray(p, ctxt);
             }
             ArrayBuilders.ShortBuilder builder = ctxt.getArrayBuilders().getShortBuilder();
             short[] chunk = builder.resetAndStart();
             int ix = 0;
 
             try {
-                while (jp.nextToken() != JsonToken.END_ARRAY) {
-                    short value = _parseShortPrimitive(jp, ctxt);
+                JsonToken t;
+                while ((t = p.nextToken()) != JsonToken.END_ARRAY) {
+                    short value;
+                    if (t == JsonToken.VALUE_NULL) {
+                        if (_nuller != null) {
+                            _nuller.getNullValue(ctxt);
+                            continue;
+                        }
+                        _verifyNullForPrimitive(ctxt);
+                        value = (short) 0;
+                    } else {
+                        value = _parseShortPrimitive(p, ctxt);
+                    }
                     if (ix >= chunk.length) {
                         chunk = builder.appendCompletedChunk(chunk, ix);
                         ix = 0;
@@ -307,19 +626,19 @@ public abstract class PrimitiveArrayDeserializers<T> extends StdDeserializer<T>
             return builder.completeAndClearBuffer(chunk, ix);
         }
 
-        private final short[] handleNonArray(JsonParser jp, DeserializationContext ctxt) throws IOException
-        {
-            // [JACKSON-620] Empty String can become null...
-            if ((jp.getCurrentToken() == JsonToken.VALUE_STRING)
-                    && ctxt.isEnabled(DeserializationFeature.ACCEPT_EMPTY_STRING_AS_NULL_OBJECT)) {
-                if (jp.getText().length() == 0) {
-                    return null;
-                }
-            }
-            if (!ctxt.isEnabled(DeserializationFeature.ACCEPT_SINGLE_VALUE_AS_ARRAY)) {
-                throw ctxt.mappingException(_valueClass);
-            }
-            return new short[] { _parseShortPrimitive(jp, ctxt) };
+        @Override
+        protected short[] handleSingleElementUnwrapped(JsonParser p,
+                DeserializationContext ctxt) throws IOException {
+            return new short[] { _parseShortPrimitive(p, ctxt) };
+        }
+
+        @Override
+        protected short[] _concat(short[] oldValue, short[] newValue) {
+            int len1 = oldValue.length;
+            int len2 = newValue.length;
+            short[] result = Arrays.copyOf(oldValue, len1+len2);
+            System.arraycopy(newValue, 0, result, len1, len2);
+            return result;
         }
     }
 
@@ -332,21 +651,47 @@ public abstract class PrimitiveArrayDeserializers<T> extends StdDeserializer<T>
         public final static IntDeser instance = new IntDeser();
         
         public IntDeser() { super(int[].class); }
+        protected IntDeser(IntDeser base, NullValueProvider nuller, Boolean unwrapSingle) {
+            super(base, nuller, unwrapSingle);
+        }
 
         @Override
-        public int[] deserialize(JsonParser jp, DeserializationContext ctxt) throws IOException
+        protected PrimitiveArrayDeserializers<?> withResolved(NullValueProvider nuller,
+                Boolean unwrapSingle) {
+            return new IntDeser(this, nuller, unwrapSingle);
+        }
+
+        @Override
+        protected int[] _constructEmpty() {
+            return new int[0];
+        }
+
+        @Override
+        public int[] deserialize(JsonParser p, DeserializationContext ctxt) throws IOException
         {
-            if (!jp.isExpectedStartArrayToken()) {
-                return handleNonArray(jp, ctxt);
+            if (!p.isExpectedStartArrayToken()) {
+                return handleNonArray(p, ctxt);
             }
             ArrayBuilders.IntBuilder builder = ctxt.getArrayBuilders().getIntBuilder();
             int[] chunk = builder.resetAndStart();
             int ix = 0;
 
             try {
-                while (jp.nextToken() != JsonToken.END_ARRAY) {
-                    // whether we should allow truncating conversions?
-                    int value = _parseIntPrimitive(jp, ctxt);
+                JsonToken t;
+                while ((t = p.nextToken()) != JsonToken.END_ARRAY) {
+                    int value;
+                    if (t == JsonToken.VALUE_NUMBER_INT) {
+                        value = p.getIntValue();
+                    } else if (t == JsonToken.VALUE_NULL) {
+                        if (_nuller != null) {
+                            _nuller.getNullValue(ctxt);
+                            continue;
+                        }
+                        _verifyNullForPrimitive(ctxt);
+                        value = 0;
+                    } else {
+                        value = _parseIntPrimitive(p, ctxt);
+                    }
                     if (ix >= chunk.length) {
                         chunk = builder.appendCompletedChunk(chunk, ix);
                         ix = 0;
@@ -359,19 +704,19 @@ public abstract class PrimitiveArrayDeserializers<T> extends StdDeserializer<T>
             return builder.completeAndClearBuffer(chunk, ix);
         }
 
-        private final int[] handleNonArray(JsonParser jp, DeserializationContext ctxt) throws IOException
-        {
-            // [JACKSON-620] Empty String can become null...
-            if ((jp.getCurrentToken() == JsonToken.VALUE_STRING)
-                    && ctxt.isEnabled(DeserializationFeature.ACCEPT_EMPTY_STRING_AS_NULL_OBJECT)) {
-                if (jp.getText().length() == 0) {
-                    return null;
-                }
-            }
-            if (!ctxt.isEnabled(DeserializationFeature.ACCEPT_SINGLE_VALUE_AS_ARRAY)) {
-                throw ctxt.mappingException(_valueClass);
-            }
-            return new int[] { _parseIntPrimitive(jp, ctxt) };
+        @Override
+        protected int[] handleSingleElementUnwrapped(JsonParser p,
+                DeserializationContext ctxt) throws IOException {
+            return new int[] { _parseIntPrimitive(p, ctxt) };
+        }
+
+        @Override
+        protected int[] _concat(int[] oldValue, int[] newValue) {
+            int len1 = oldValue.length;
+            int len2 = newValue.length;
+            int[] result = Arrays.copyOf(oldValue, len1+len2);
+            System.arraycopy(newValue, 0, result, len1, len2);
+            return result;
         }
     }
 
@@ -382,22 +727,49 @@ public abstract class PrimitiveArrayDeserializers<T> extends StdDeserializer<T>
         private static final long serialVersionUID = 1L;
 
         public final static LongDeser instance = new LongDeser();
-        
+
         public LongDeser() { super(long[].class); }
+        protected LongDeser(LongDeser base, NullValueProvider nuller, Boolean unwrapSingle) {
+            super(base, nuller, unwrapSingle);
+        }
 
         @Override
-        public long[] deserialize(JsonParser jp, DeserializationContext ctxt) throws IOException
+        protected PrimitiveArrayDeserializers<?> withResolved(NullValueProvider nuller,
+                Boolean unwrapSingle) {
+            return new LongDeser(this, nuller, unwrapSingle);
+        }
+
+        @Override
+        protected long[] _constructEmpty() {
+            return new long[0];
+        }
+
+        @Override
+        public long[] deserialize(JsonParser p, DeserializationContext ctxt) throws IOException
         {
-            if (!jp.isExpectedStartArrayToken()) {
-                return handleNonArray(jp, ctxt);
+            if (!p.isExpectedStartArrayToken()) {
+                return handleNonArray(p, ctxt);
             }
             ArrayBuilders.LongBuilder builder = ctxt.getArrayBuilders().getLongBuilder();
             long[] chunk = builder.resetAndStart();
             int ix = 0;
 
             try {
-                while (jp.nextToken() != JsonToken.END_ARRAY) {
-                    long value = _parseLongPrimitive(jp, ctxt);
+                JsonToken t;
+                while ((t = p.nextToken()) != JsonToken.END_ARRAY) {
+                    long value;
+                    if (t == JsonToken.VALUE_NUMBER_INT) {
+                        value = p.getLongValue();
+                    } else if (t == JsonToken.VALUE_NULL) {
+                        if (_nuller != null) {
+                            _nuller.getNullValue(ctxt);
+                            continue;
+                        }
+                        _verifyNullForPrimitive(ctxt);
+                        value = 0L;
+                    } else {
+                        value = _parseLongPrimitive(p, ctxt);
+                    }
                     if (ix >= chunk.length) {
                         chunk = builder.appendCompletedChunk(chunk, ix);
                         ix = 0;
@@ -410,19 +782,19 @@ public abstract class PrimitiveArrayDeserializers<T> extends StdDeserializer<T>
             return builder.completeAndClearBuffer(chunk, ix);
         }
 
-        private final long[] handleNonArray(JsonParser jp, DeserializationContext ctxt) throws IOException
-        {
-            // [JACKSON-620] Empty String can become null...
-            if ((jp.getCurrentToken() == JsonToken.VALUE_STRING)
-                    && ctxt.isEnabled(DeserializationFeature.ACCEPT_EMPTY_STRING_AS_NULL_OBJECT)) {
-                if (jp.getText().length() == 0) {
-                    return null;
-                }
-            }
-            if (!ctxt.isEnabled(DeserializationFeature.ACCEPT_SINGLE_VALUE_AS_ARRAY)) {
-                throw ctxt.mappingException(_valueClass);
-            }
-            return new long[] { _parseLongPrimitive(jp, ctxt) };
+        @Override
+        protected long[] handleSingleElementUnwrapped(JsonParser p,
+                DeserializationContext ctxt) throws IOException {
+            return new long[] { _parseLongPrimitive(p, ctxt) };
+        }
+
+        @Override
+        protected long[] _concat(long[] oldValue, long[] newValue) {
+            int len1 = oldValue.length;
+            int len2 = newValue.length;
+            long[] result = Arrays.copyOf(oldValue, len1+len2);
+            System.arraycopy(newValue, 0, result, len1, len2);
+            return result;
         }
     }
 
@@ -433,22 +805,42 @@ public abstract class PrimitiveArrayDeserializers<T> extends StdDeserializer<T>
         private static final long serialVersionUID = 1L;
 
         public FloatDeser() { super(float[].class); }
+        protected FloatDeser(FloatDeser base, NullValueProvider nuller, Boolean unwrapSingle) {
+            super(base, nuller, unwrapSingle);
+        }
 
         @Override
-        public float[] deserialize(JsonParser jp, DeserializationContext ctxt)
-            throws IOException, JsonProcessingException
+        protected PrimitiveArrayDeserializers<?> withResolved(NullValueProvider nuller,
+                Boolean unwrapSingle) {
+            return new FloatDeser(this, nuller, unwrapSingle);
+        }
+
+        @Override
+        protected float[] _constructEmpty() {
+            return new float[0];
+        }
+
+        @Override
+        public float[] deserialize(JsonParser p, DeserializationContext ctxt) throws IOException
         {
-            if (!jp.isExpectedStartArrayToken()) {
-                return handleNonArray(jp, ctxt);
+            if (!p.isExpectedStartArrayToken()) {
+                return handleNonArray(p, ctxt);
             }
             ArrayBuilders.FloatBuilder builder = ctxt.getArrayBuilders().getFloatBuilder();
             float[] chunk = builder.resetAndStart();
             int ix = 0;
 
             try {
-                while (jp.nextToken() != JsonToken.END_ARRAY) {
+                JsonToken t;
+                while ((t = p.nextToken()) != JsonToken.END_ARRAY) {
                     // whether we should allow truncating conversions?
-                    float value = _parseFloatPrimitive(jp, ctxt);
+                    if (t == JsonToken.VALUE_NULL) {
+                        if (_nuller != null) {
+                            _nuller.getNullValue(ctxt);
+                            continue;
+                        }
+                    }
+                    float value = _parseFloatPrimitive(p, ctxt);
                     if (ix >= chunk.length) {
                         chunk = builder.appendCompletedChunk(chunk, ix);
                         ix = 0;
@@ -461,20 +853,19 @@ public abstract class PrimitiveArrayDeserializers<T> extends StdDeserializer<T>
             return builder.completeAndClearBuffer(chunk, ix);
         }
 
-        private final float[] handleNonArray(JsonParser jp, DeserializationContext ctxt)
-            throws IOException, JsonProcessingException
-        {
-            // [JACKSON-620] Empty String can become null...
-            if ((jp.getCurrentToken() == JsonToken.VALUE_STRING)
-                    && ctxt.isEnabled(DeserializationFeature.ACCEPT_EMPTY_STRING_AS_NULL_OBJECT)) {
-                if (jp.getText().length() == 0) {
-                    return null;
-                }
-            }
-            if (!ctxt.isEnabled(DeserializationFeature.ACCEPT_SINGLE_VALUE_AS_ARRAY)) {
-                throw ctxt.mappingException(_valueClass);
-            }
-            return new float[] { _parseFloatPrimitive(jp, ctxt) };
+        @Override
+        protected float[] handleSingleElementUnwrapped(JsonParser p,
+                DeserializationContext ctxt) throws IOException {
+            return new float[] { _parseFloatPrimitive(p, ctxt) };
+        }
+
+        @Override
+        protected float[] _concat(float[] oldValue, float[] newValue) {
+            int len1 = oldValue.length;
+            int len2 = newValue.length;
+            float[] result = Arrays.copyOf(oldValue, len1+len2);
+            System.arraycopy(newValue, 0, result, len1, len2);
+            return result;
         }
     }
 
@@ -485,20 +876,41 @@ public abstract class PrimitiveArrayDeserializers<T> extends StdDeserializer<T>
         private static final long serialVersionUID = 1L;
         
         public DoubleDeser() { super(double[].class); }
+        protected DoubleDeser(DoubleDeser base, NullValueProvider nuller, Boolean unwrapSingle) {
+            super(base, nuller, unwrapSingle);
+        }
 
         @Override
-        public double[] deserialize(JsonParser jp, DeserializationContext ctxt) throws IOException
+        protected PrimitiveArrayDeserializers<?> withResolved(NullValueProvider nuller,
+                Boolean unwrapSingle) {
+            return new DoubleDeser(this, nuller, unwrapSingle);
+        }
+
+        @Override
+        protected double[] _constructEmpty() {
+            return new double[0];
+        }
+
+        @Override
+        public double[] deserialize(JsonParser p, DeserializationContext ctxt) throws IOException
         {
-            if (!jp.isExpectedStartArrayToken()) {
-                return handleNonArray(jp, ctxt);
+            if (!p.isExpectedStartArrayToken()) {
+                return handleNonArray(p, ctxt);
             }
             ArrayBuilders.DoubleBuilder builder = ctxt.getArrayBuilders().getDoubleBuilder();
             double[] chunk = builder.resetAndStart();
             int ix = 0;
 
             try {
-                while (jp.nextToken() != JsonToken.END_ARRAY) {
-                    double value = _parseDoublePrimitive(jp, ctxt);
+                JsonToken t;
+                while ((t = p.nextToken()) != JsonToken.END_ARRAY) {
+                    if (t == JsonToken.VALUE_NULL) {
+                        if (_nuller != null) {
+                            _nuller.getNullValue(ctxt);
+                            continue;
+                        }
+                    }
+                    double value = _parseDoublePrimitive(p, ctxt);
                     if (ix >= chunk.length) {
                         chunk = builder.appendCompletedChunk(chunk, ix);
                         ix = 0;
@@ -511,19 +923,19 @@ public abstract class PrimitiveArrayDeserializers<T> extends StdDeserializer<T>
             return builder.completeAndClearBuffer(chunk, ix);
         }
 
-        private final double[] handleNonArray(JsonParser jp, DeserializationContext ctxt) throws IOException
-        {
-            // [JACKSON-620] Empty String can become null...
-            if ((jp.getCurrentToken() == JsonToken.VALUE_STRING)
-                    && ctxt.isEnabled(DeserializationFeature.ACCEPT_EMPTY_STRING_AS_NULL_OBJECT)) {
-                if (jp.getText().length() == 0) {
-                    return null;
-                }
-            }
-            if (!ctxt.isEnabled(DeserializationFeature.ACCEPT_SINGLE_VALUE_AS_ARRAY)) {
-                throw ctxt.mappingException(_valueClass);
-            }
-            return new double[] { _parseDoublePrimitive(jp, ctxt) };
+        @Override
+        protected double[] handleSingleElementUnwrapped(JsonParser p,
+                DeserializationContext ctxt) throws IOException {
+            return new double[] { _parseDoublePrimitive(p, ctxt) };
+        }
+
+        @Override
+        protected double[] _concat(double[] oldValue, double[] newValue) {
+            int len1 = oldValue.length;
+            int len2 = newValue.length;
+            double[] result = Arrays.copyOf(oldValue, len1+len2);
+            System.arraycopy(newValue, 0, result, len1, len2);
+            return result;
         }
     }
 }

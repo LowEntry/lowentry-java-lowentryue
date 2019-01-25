@@ -20,8 +20,12 @@ public class BooleanNode
     public final static BooleanNode FALSE = new BooleanNode(false);
 
     private final boolean _value;
-    
-    private BooleanNode(boolean v) { _value = v; }
+
+    /**
+     *<p>
+     * NOTE: visibility raised to `protected` in 2.9.3 to allow custom subtypes.
+     */
+    protected BooleanNode(boolean v) { _value = v; }
 
     public static BooleanNode getTrue() { return TRUE; }
     public static BooleanNode getFalse() { return FALSE; }
@@ -71,10 +75,13 @@ public class BooleanNode
     }
     
     @Override
-    public final void serialize(JsonGenerator jg, SerializerProvider provider)
-        throws IOException, JsonProcessingException
-    {
-        jg.writeBoolean(_value);
+    public final void serialize(JsonGenerator g, SerializerProvider provider) throws IOException {
+        g.writeBoolean(_value);
+    }
+
+    @Override
+    public int hashCode() {
+        return _value ? 3 : 1;
     }
 
     @Override

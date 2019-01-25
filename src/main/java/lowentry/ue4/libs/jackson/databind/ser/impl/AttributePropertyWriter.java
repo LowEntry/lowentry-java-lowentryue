@@ -20,6 +20,8 @@ import lowentry.ue4.libs.jackson.databind.util.Annotations;
 public class AttributePropertyWriter
     extends VirtualBeanPropertyWriter
 {
+    private static final long serialVersionUID = 1;
+
     protected final String _attrName;
 
     /*
@@ -35,11 +37,13 @@ public class AttributePropertyWriter
 
     protected AttributePropertyWriter(String attrName, BeanPropertyDefinition propDef,
             Annotations contextAnnotations, JavaType declaredType,
-            JsonInclude.Include inclusion)
+            JsonInclude.Value inclusion)
     {
         super(propDef, contextAnnotations, declaredType,
                 /* value serializer */ null, /* type serializer */ null, /* ser type */ null,
-                inclusion);
+                inclusion,
+                // 10-Oct-2016, tatu: Could enable per-view settings too in future
+                null);
         _attrName = attrName;
     }
 

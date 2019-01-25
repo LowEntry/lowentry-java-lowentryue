@@ -4,6 +4,7 @@ import java.lang.reflect.Modifier;
 import java.util.*;
 
 import lowentry.ue4.libs.jackson.databind.AbstractTypeResolver;
+import lowentry.ue4.libs.jackson.databind.BeanDescription;
 import lowentry.ue4.libs.jackson.databind.DeserializationConfig;
 import lowentry.ue4.libs.jackson.databind.JavaType;
 import lowentry.ue4.libs.jackson.databind.type.ClassKey;
@@ -52,14 +53,14 @@ public class SimpleAbstractTypeResolver
     {
         // Sanity checks, just in case someone tries to force typing...
         if (superType == subType) {
-            throw new IllegalArgumentException("Can not add mapping from class to itself");
+            throw new IllegalArgumentException("Cannot add mapping from class to itself");
         }
         if (!superType.isAssignableFrom(subType)) {
-            throw new IllegalArgumentException("Can not add mapping from class "+superType.getName()
+            throw new IllegalArgumentException("Cannot add mapping from class "+superType.getName()
                     +" to "+subType.getName()+", as latter is not a subtype of former");
         }
         if (!Modifier.isAbstract(superType.getModifiers())) {
-            throw new IllegalArgumentException("Can not add mapping from class "+superType.getName()
+            throw new IllegalArgumentException("Cannot add mapping from class "+superType.getName()
                     +" since it is not abstract");
         }
         _mappings.put(new ClassKey(superType), subType);
@@ -75,13 +76,20 @@ public class SimpleAbstractTypeResolver
         if (dst == null) {
             return null;
         }
-        return type.narrowBy(dst);
+        // 09-Aug-2015, tatu: Instead of direct call via JavaType, better use TypeFactory
+        return config.getTypeFactory().constructSpecializedType(type, dst);
     }
 
-    
     @Override
-    public JavaType resolveAbstractType(DeserializationConfig config, JavaType type)
-    {
+    @Deprecated
+    public JavaType resolveAbstractType(DeserializationConfig config, JavaType type){
+        // never materialize anything, so:
+        return null;
+    }
+
+    @Override
+    public JavaType resolveAbstractType(DeserializationConfig config,
+            BeanDescription typeDesc) {
         // never materialize anything, so:
         return null;
     }

@@ -13,9 +13,10 @@ import lowentry.ue4.libs.jackson.databind.type.TypeFactory;
  *
  * @param <IN> Type of values converter takes
  * @param <OUT> Result type from conversion
- * 
+ *
  * @see lowentry.ue4.libs.jackson.databind.ser.std.StdDelegatingSerializer
- * 
+ * @see lowentry.ue4.libs.jackson.databind.deser.std.StdDelegatingDeserializer
+ *
  * @since 2.1
  */
 public interface Converter<IN,OUT>
@@ -29,7 +30,7 @@ public interface Converter<IN,OUT>
      * Method that can be used to find out actual input (source) type; this
      * usually can be determined from type parameters, but may need
      * to be implemented differently from programmatically defined
-     * converters (which can not change static type parameter bindings).
+     * converters (which cannot change static type parameter bindings).
      * 
      * @since 2.2
      */
@@ -39,7 +40,7 @@ public interface Converter<IN,OUT>
      * Method that can be used to find out actual output (target) type; this
      * usually can be determined from type parameters, but may need
      * to be implemented differently from programmatically defined
-     * converters (which can not change static type parameter bindings).
+     * converters (which cannot change static type parameter bindings).
      * 
      * @since 2.2
      */

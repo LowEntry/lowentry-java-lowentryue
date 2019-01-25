@@ -2,11 +2,15 @@ package lowentry.ue4.libs.jackson.databind.deser.std;
 
 import java.io.IOException;
 
+import lowentry.ue4.libs.jackson.annotation.JsonFormat;
 import lowentry.ue4.libs.jackson.core.*;
 import lowentry.ue4.libs.jackson.databind.*;
 import lowentry.ue4.libs.jackson.databind.annotation.JacksonStdImpl;
 import lowentry.ue4.libs.jackson.databind.deser.ContextualDeserializer;
+import lowentry.ue4.libs.jackson.databind.deser.NullValueProvider;
+import lowentry.ue4.libs.jackson.databind.deser.impl.NullsConstantProvider;
 import lowentry.ue4.libs.jackson.databind.jsontype.TypeDeserializer;
+import lowentry.ue4.libs.jackson.databind.util.AccessPattern;
 import lowentry.ue4.libs.jackson.databind.util.ObjectBuffer;
 
 /**
@@ -16,38 +20,119 @@ import lowentry.ue4.libs.jackson.databind.util.ObjectBuffer;
  */
 @JacksonStdImpl
 public final class StringArrayDeserializer
+// 28-Oct-2016, tatu: Should do this:
+//    extends ContainerDeserializerBase<String[]>
+// but for now won't:
     extends StdDeserializer<String[]>
     implements ContextualDeserializer
 {
-    private static final long serialVersionUID = 1L;
+    private static final long serialVersionUID = 2L;
+
+    private final static String[] NO_STRINGS = new String[0];
 
     public final static StringArrayDeserializer instance = new StringArrayDeserializer();
-    
+
     /**
      * Value serializer to use, if not the standard one (which is inlined)
      */
     protected JsonDeserializer<String> _elementDeserializer;
 
+    /**
+     * Handler we need for dealing with nulls.
+     *
+     * @since 2.9
+     */
+    protected final NullValueProvider _nullProvider;
+
+    /**
+     * Specific override for this instance (from proper, or global per-type overrides)
+     * to indicate whether single value may be taken to mean an unwrapped one-element array
+     * or not. If null, left to global defaults.
+     *
+     * @since 2.7
+     */
+    protected final Boolean _unwrapSingle;
+
+    /**
+     * Marker flag set if the <code>_nullProvider</code> indicates that all null
+     * content values should be skipped (instead of being possibly converted).
+     *
+     * @since 2.9
+     */
+    protected final boolean _skipNullValues;
+    
     public StringArrayDeserializer() {
-        super(String[].class);
-        _elementDeserializer = null;
+        this(null, null, null);
     }
 
     @SuppressWarnings("unchecked")
-    protected StringArrayDeserializer(JsonDeserializer<?> deser) {
+    protected StringArrayDeserializer(JsonDeserializer<?> deser,
+            NullValueProvider nuller, Boolean unwrapSingle) {
         super(String[].class);
         _elementDeserializer = (JsonDeserializer<String>) deser;
+        _nullProvider = nuller;
+        _unwrapSingle = unwrapSingle;
+        _skipNullValues = NullsConstantProvider.isSkipper(nuller);
     }
-   
+
+    @Override // since 2.9
+    public Boolean supportsUpdate(DeserializationConfig config) {
+        return Boolean.TRUE;
+    }
+
+    @Override // since 2.9
+    public AccessPattern getEmptyAccessPattern() {
+        // immutable, shareable so:
+        return AccessPattern.CONSTANT;
+    }
+
+    @Override // since 2.9
+    public Object getEmptyValue(DeserializationContext ctxt) throws JsonMappingException {
+        return NO_STRINGS;
+    }
+
+    /**
+     * Contextualization is needed to see whether we can "inline" deserialization
+     * of String values, or if we have to use separate value deserializer.
+     */
     @Override
-    public String[] deserialize(JsonParser jp, DeserializationContext ctxt) throws IOException
+    public JsonDeserializer<?> createContextual(DeserializationContext ctxt, BeanProperty property)
+            throws JsonMappingException
+    {
+        JsonDeserializer<?> deser = _elementDeserializer;
+        // May have a content converter
+        deser = findConvertingContentDeserializer(ctxt, property, deser);
+        JavaType type = ctxt.constructType(String.class);
+        if (deser == null) {
+            deser = ctxt.findContextualValueDeserializer(type, property);
+        } else { // if directly assigned, probably not yet contextual, so:
+            deser = ctxt.handleSecondaryContextualization(deser, property, type);
+        }
+        // One more thing: allow unwrapping?
+        Boolean unwrapSingle = findFormatFeature(ctxt, property, String[].class,
+                JsonFormat.Feature.ACCEPT_SINGLE_VALUE_AS_ARRAY);
+        NullValueProvider nuller = findContentNullProvider(ctxt, property, deser);
+        // Ok ok: if all we got is the default String deserializer, can just forget about it
+        if ((deser != null) && isDefaultDeserializer(deser)) {
+            deser = null;
+        }
+        if ((_elementDeserializer == deser)
+                && (_unwrapSingle == unwrapSingle)
+                && (_nullProvider == nuller)) {
+            return this;
+        }
+        return new StringArrayDeserializer(deser, nuller, unwrapSingle);
+    }
+
+    @Override
+    public String[] deserialize(JsonParser p, DeserializationContext ctxt) throws IOException
     {
         // Ok: must point to START_ARRAY (or equivalent)
-        if (!jp.isExpectedStartArrayToken()) {
-            return handleNonArray(jp, ctxt);
+        if (!p.isExpectedStartArrayToken()) {
+            return handleNonArray(p, ctxt);
         }
         if (_elementDeserializer != null) {
-            return _deserializeCustom(jp, ctxt);
+            return _deserializeCustom(p, ctxt, null);
         }
 
         final ObjectBuffer buffer = ctxt.leaseObjectBuffer();
@@ -57,14 +142,19 @@ public final class StringArrayDeserializer
 
         try {
             while (true) {
-                String value = jp.nextTextValue();
+                String value = p.nextTextValue();
                 if (value == null) {
-                    JsonToken t = jp.getCurrentToken();
+                    JsonToken t = p.getCurrentToken();
                     if (t == JsonToken.END_ARRAY) {
                         break;
                     }
-                    if (t != JsonToken.VALUE_NULL) {
-                        value = _parseString(jp, ctxt);
+                    if (t == JsonToken.VALUE_NULL) {
+                        if (_skipNullValues) {
+                            continue;
+                        }
+                        value = (String) _nullProvider.getNullValue(ctxt);
+                    } else {
+                        value = _parseString(p, ctxt);
                     }
                 }
                 if (ix >= chunk.length) {
@@ -84,13 +174,22 @@ public final class StringArrayDeserializer
     /**
      * Offlined version used when we do not use the default deserialization method.
      */
-    protected final String[] _deserializeCustom(JsonParser jp, DeserializationContext ctxt) throws IOException
+    protected final String[] _deserializeCustom(JsonParser p, DeserializationContext ctxt,
+            String[] old) throws IOException
     {
         final ObjectBuffer buffer = ctxt.leaseObjectBuffer();
-        Object[] chunk = buffer.resetAndStart();
-        final JsonDeserializer<String> deser = _elementDeserializer;
+        int ix;
+        Object[] chunk;
+
+        if (old == null) {
+            ix = 0;
+            chunk = buffer.resetAndStart();
+        } else {
+            ix = old.length;
+            chunk = buffer.resetAndStart(old, ix);
+        }
         
-        int ix = 0;
+        final JsonDeserializer<String> deser = _elementDeserializer;
 
         try {
             while (true) {
@@ -100,15 +199,22 @@ public final class StringArrayDeserializer
                  *   assume that's what we use due to custom deserializer
                  */
                 String value;
-                if (jp.nextTextValue() == null) {
-                    JsonToken t = jp.getCurrentToken();
+                if (p.nextTextValue() == null) {
+                    JsonToken t = p.getCurrentToken();
                     if (t == JsonToken.END_ARRAY) {
                         break;
                     }
                     // Ok: no need to convert Strings, but must recognize nulls
-                    value = (t == JsonToken.VALUE_NULL) ? deser.getNullValue() : deser.deserialize(jp, ctxt);
+                    if (t == JsonToken.VALUE_NULL) {
+                        if (_skipNullValues) {
+                            continue;
+                        }
+                        value = (String) _nullProvider.getNullValue(ctxt);
+                    } else {
+                        value = deser.deserialize(p, ctxt);
+                    }
                 } else {
-                    value = deser.deserialize(jp, ctxt);
+                    value = deser.deserialize(p, ctxt);
                 }
                 if (ix >= chunk.length) {
                     chunk = buffer.appendCompletedChunk(chunk);
@@ -124,52 +230,87 @@ public final class StringArrayDeserializer
         ctxt.returnObjectBuffer(buffer);
         return result;
     }
-    
+
     @Override
-    public Object deserializeWithType(JsonParser jp, DeserializationContext ctxt, TypeDeserializer typeDeserializer) throws IOException {
-        return typeDeserializer.deserializeTypedFromArray(jp, ctxt);
+    public Object deserializeWithType(JsonParser p, DeserializationContext ctxt, TypeDeserializer typeDeserializer) throws IOException {
+        return typeDeserializer.deserializeTypedFromArray(p, ctxt);
     }
 
-    private final String[] handleNonArray(JsonParser jp, DeserializationContext ctxt) throws IOException
+    @Override
+    public String[] deserialize(JsonParser p, DeserializationContext ctxt,
+            String[] intoValue) throws IOException
     {
-        // [JACKSON-526]: implicit arrays from single values?
-        if (!ctxt.isEnabled(DeserializationFeature.ACCEPT_SINGLE_VALUE_AS_ARRAY)) {
-            // [JACKSON-620] Empty String can become null...
-            if ((jp.getCurrentToken() == JsonToken.VALUE_STRING)
-                    && ctxt.isEnabled(DeserializationFeature.ACCEPT_EMPTY_STRING_AS_NULL_OBJECT)) {
-                String str = jp.getText();
-                if (str.length() == 0) {
-                    return null;
-                }
+        // Ok: must point to START_ARRAY (or equivalent)
+        if (!p.isExpectedStartArrayToken()) {
+            String[] arr = handleNonArray(p, ctxt);
+            if (arr == null) {
+                return intoValue;
             }
-            throw ctxt.mappingException(_valueClass);
+            final int offset = intoValue.length;
+            String[] result = new String[offset + arr.length];
+            System.arraycopy(intoValue, 0, result, 0, offset);
+            System.arraycopy(arr, 0, result, offset, arr.length);
+            return result;
         }
-        return new String[] { (jp.getCurrentToken() == JsonToken.VALUE_NULL) ? null : _parseString(jp, ctxt) };
+
+        if (_elementDeserializer != null) {
+            return _deserializeCustom(p, ctxt, intoValue);
+        }
+        final ObjectBuffer buffer = ctxt.leaseObjectBuffer();
+        int ix = intoValue.length;
+        Object[] chunk = buffer.resetAndStart(intoValue, ix);
+
+        try {
+            while (true) {
+                String value = p.nextTextValue();
+                if (value == null) {
+                    JsonToken t = p.getCurrentToken();
+                    if (t == JsonToken.END_ARRAY) {
+                        break;
+                    }
+                    if (t == JsonToken.VALUE_NULL) {
+                        // 03-Feb-2017, tatu: Should we skip null here or not?
+                        if (_skipNullValues) {
+                            return NO_STRINGS;
+                        }
+                        value = (String) _nullProvider.getNullValue(ctxt);
+                    } else {
+                        value = _parseString(p, ctxt);
+                    }
+                }
+                if (ix >= chunk.length) {
+                    chunk = buffer.appendCompletedChunk(chunk);
+                    ix = 0;
+                }
+                chunk[ix++] = value;
+            }
+        } catch (Exception e) {
+            throw JsonMappingException.wrapWithPath(e, chunk, buffer.bufferedSize() + ix);
+        }
+        String[] result = buffer.completeAndClearBuffer(chunk, ix, String.class);
+        ctxt.returnObjectBuffer(buffer);
+        return result;
     }
 
-    /**
-     * Contextualization is needed to see whether we can "inline" deserialization
-     * of String values, or if we have to use separate value deserializer.
-     */
-    @Override
-    public JsonDeserializer<?> createContextual(DeserializationContext ctxt, BeanProperty property) throws JsonMappingException
+    private final String[] handleNonArray(JsonParser p, DeserializationContext ctxt) throws IOException
     {
-        JsonDeserializer<?> deser = _elementDeserializer;
-        // #125: May have a content converter
-        deser = findConvertingContentDeserializer(ctxt, property, deser);
-        JavaType type = ctxt.constructType(String.class);
-        if (deser == null) {
-            deser = ctxt.findContextualValueDeserializer(type, property);
-        } else { // if directly assigned, probably not yet contextual, so:
-            deser = ctxt.handleSecondaryContextualization(deser, property, type);
+        // implicit arrays from single values?
+        boolean canWrap = (_unwrapSingle == Boolean.TRUE) ||
+                ((_unwrapSingle == null) &&
+                        ctxt.isEnabled(DeserializationFeature.ACCEPT_SINGLE_VALUE_AS_ARRAY));
+        if (canWrap) {
+            String value = p.hasToken(JsonToken.VALUE_NULL)
+                    ? (String) _nullProvider.getNullValue(ctxt)
+                    : _parseString(p, ctxt);
+            return new String[] { value };
         }
-        // Ok ok: if all we got is the default String deserializer, can just forget about it
-        if (deser != null && this.isDefaultDeserializer(deser)) {
-            deser = null;
+        if (p.hasToken(JsonToken.VALUE_STRING)
+                    && ctxt.isEnabled(DeserializationFeature.ACCEPT_EMPTY_STRING_AS_NULL_OBJECT)) {
+            String str = p.getText();
+            if (str.length() == 0) {
+                return null;
+            }
         }
-        if (_elementDeserializer != deser) {
-            return new StringArrayDeserializer(deser);
-        }
-        return this;
+        return (String[]) ctxt.handleUnexpectedToken(_valueClass, p);
     }
 }

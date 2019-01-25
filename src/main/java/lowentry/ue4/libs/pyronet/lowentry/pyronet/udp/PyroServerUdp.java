@@ -163,6 +163,7 @@ public class PyroServerUdp
 		return getClass().getSimpleName() + "[" + getAddressText() + "]";
 	}
 	
+	@SuppressWarnings("resource")
 	private final String getAddressText()
 	{
 		if(!channel.isOpen())

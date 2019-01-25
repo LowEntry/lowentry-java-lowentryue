@@ -3,7 +3,6 @@ package lowentry.ue4.libs.jackson.databind.ser.impl;
 import java.io.IOException;
 import java.util.*;
 
-import lowentry.ue4.libs.jackson.core.JsonGenerationException;
 import lowentry.ue4.libs.jackson.core.JsonGenerator;
 import lowentry.ue4.libs.jackson.databind.*;
 import lowentry.ue4.libs.jackson.databind.annotation.JacksonStdImpl;
@@ -14,7 +13,7 @@ import lowentry.ue4.libs.jackson.databind.ser.std.AsArraySerializerBase;
 /**
  * This is an optimized serializer for Lists that can be efficiently
  * traversed by index (as opposed to others, such as {@link LinkedList}
- * that can not}.
+ * that cannot}.
  */
 @JacksonStdImpl
 public final class IndexedListSerializer
@@ -23,21 +22,22 @@ public final class IndexedListSerializer
     private static final long serialVersionUID = 1L;
 
     public IndexedListSerializer(JavaType elemType, boolean staticTyping, TypeSerializer vts,
-            BeanProperty property, JsonSerializer<Object> valueSerializer)
+            JsonSerializer<Object> valueSerializer)
     {
-        super(List.class, elemType, staticTyping, vts, property, valueSerializer);
+        super(List.class, elemType, staticTyping, vts, valueSerializer);
     }
 
     public IndexedListSerializer(IndexedListSerializer src,
-            BeanProperty property, TypeSerializer vts, JsonSerializer<?> valueSerializer)
-    {
-        super(src, property, vts, valueSerializer);
+            BeanProperty property, TypeSerializer vts, JsonSerializer<?> valueSerializer,
+            Boolean unwrapSingle) {
+        super(src, property, vts, valueSerializer, unwrapSingle);
     }
 
     @Override
     public IndexedListSerializer withResolved(BeanProperty property,
-            TypeSerializer vts, JsonSerializer<?> elementSerializer) {
-        return new IndexedListSerializer(this, property, vts, elementSerializer);
+            TypeSerializer vts, JsonSerializer<?> elementSerializer,
+            Boolean unwrapSingle) {
+        return new IndexedListSerializer(this, property, vts, elementSerializer, unwrapSingle);
     }
 
     /*
@@ -48,7 +48,7 @@ public final class IndexedListSerializer
     
     @Override
     public boolean isEmpty(SerializerProvider prov, List<?> value) {
-        return (value == null) || value.isEmpty();
+        return value.isEmpty();
     }
 
     @Override
@@ -58,32 +58,38 @@ public final class IndexedListSerializer
 
     @Override
     public ContainerSerializer<?> _withValueTypeSerializer(TypeSerializer vts) {
-        return new IndexedListSerializer(_elementType, _staticTyping, vts, _property, _elementSerializer);
+        return new IndexedListSerializer(this, 
+                _property, vts, _elementSerializer, _unwrapSingle);
     }
 
     @Override
-    public final void serialize(List<?> value, JsonGenerator jgen, SerializerProvider provider) throws IOException
+    public final void serialize(List<?> value, JsonGenerator gen, SerializerProvider provider)
+        throws IOException
     {
-    	final int len = value.size();
-        if ((len == 1) && provider.isEnabled(SerializationFeature.WRITE_SINGLE_ELEM_ARRAYS_UNWRAPPED)) {
-            serializeContents(value, jgen, provider);
-            return;
+        final int len = value.size();
+        if (len == 1) {
+            if (((_unwrapSingle == null) &&
+                    provider.isEnabled(SerializationFeature.WRITE_SINGLE_ELEM_ARRAYS_UNWRAPPED))
+                    || (_unwrapSingle == Boolean.TRUE)) {
+                serializeContents(value, gen, provider);
+                return;
+            }
         }
-        jgen.writeStartArray(len);
-        serializeContents(value, jgen, provider);
-        jgen.writeEndArray();
+        gen.writeStartArray(len);
+        serializeContents(value, gen, provider);
+        gen.writeEndArray();
     }
     
     @Override
-    public void serializeContents(List<?> value, JsonGenerator jgen, SerializerProvider provider)
-        throws IOException, JsonGenerationException
+    public void serializeContents(List<?> value, JsonGenerator g, SerializerProvider provider)
+        throws IOException
     {
         if (_elementSerializer != null) {
-            serializeContentsUsing(value, jgen, provider, _elementSerializer);
+            serializeContentsUsing(value, g, provider, _elementSerializer);
             return;
         }
         if (_valueTypeSerializer != null) {
-            serializeTypedContents(value, jgen, provider);
+            serializeTypedContents(value, g, provider);
             return;
         }
         final int len = value.size();
@@ -96,7 +102,7 @@ public final class IndexedListSerializer
             for (; i < len; ++i) {
                 Object elem = value.get(i);
                 if (elem == null) {
-                    provider.defaultSerializeNull(jgen);
+                    provider.defaultSerializeNull(g);
                 } else {
                     Class<?> cc = elem.getClass();
                     JsonSerializer<Object> serializer = serializers.serializerFor(cc);
@@ -110,7 +116,7 @@ public final class IndexedListSerializer
                         }
                         serializers = _dynamicSerializers;
                     }
-                    serializer.serialize(elem, jgen, provider);
+                    serializer.serialize(elem, g, provider);
                 }
             }
         } catch (Exception e) {

@@ -14,6 +14,7 @@ import lowentry.ue4.libs.jackson.databind.jsontype.TypeSerializer;
  * {@link java.lang.Double} and {@link java.lang.Boolean}.
  */
 @SuppressWarnings("serial")
+@Deprecated // since 2.9
 public abstract class NonTypedScalarSerializerBase<T>
     extends StdScalarSerializer<T>
 {
@@ -21,11 +22,15 @@ public abstract class NonTypedScalarSerializerBase<T>
         super(t);
     }
 
+    protected NonTypedScalarSerializerBase(Class<?> t, boolean bogus) {
+        super(t, bogus);
+    }
+
     @Override
-    public final void serializeWithType(T value, JsonGenerator jgen, SerializerProvider provider,
+    public final void serializeWithType(T value, JsonGenerator gen, SerializerProvider provider,
             TypeSerializer typeSer) throws IOException
     {
         // no type info, just regular serialization
-        serialize(value, jgen, provider);            
+        serialize(value, gen, provider);            
     }
 }

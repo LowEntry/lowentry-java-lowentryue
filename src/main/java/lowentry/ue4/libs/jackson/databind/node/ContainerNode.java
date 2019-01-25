@@ -5,6 +5,7 @@ import java.math.BigInteger;
 
 import lowentry.ue4.libs.jackson.core.*;
 import lowentry.ue4.libs.jackson.databind.JsonNode;
+import lowentry.ue4.libs.jackson.databind.util.RawValue;
 
 /**
  * This intermediate base class is used for all container nodes,
@@ -21,8 +22,7 @@ public abstract class ContainerNode<T extends ContainerNode<T>>
      */
     protected final JsonNodeFactory _nodeFactory;
 
-    protected ContainerNode(JsonNodeFactory nc)
-    {
+    protected ContainerNode(JsonNodeFactory nc) {
         _nodeFactory = nc;
     }
 
@@ -31,7 +31,7 @@ public abstract class ContainerNode<T extends ContainerNode<T>>
 
     @Override
     public abstract JsonToken asToken();
-    
+
     @Override
     public String asText() { return ""; }
 
@@ -65,6 +65,14 @@ public abstract class ContainerNode<T extends ContainerNode<T>>
     public final ArrayNode arrayNode() { return _nodeFactory.arrayNode(); }
 
     /**
+     * Factory method that constructs and returns an {@link ArrayNode} with an initial capacity
+     * Construction is done using registered {@link JsonNodeFactory}
+     * @param capacity the initial capacity of the ArrayNode
+     */
+    @Override
+    public final ArrayNode arrayNode(int capacity) { return _nodeFactory.arrayNode(capacity); }
+
+    /**
      * Factory method that constructs and returns an empty {@link ObjectNode}
      * Construction is done using registered {@link JsonNodeFactory}.
      */
@@ -88,18 +96,16 @@ public abstract class ContainerNode<T extends ContainerNode<T>>
         return _nodeFactory.numberNode(v);
     }
 
-    // was missing from 2.2 and before
-    @Override
-    public final NumericNode numberNode(BigInteger v) { return _nodeFactory.numberNode(v); }
-
     @Override
     public final NumericNode numberNode(float v) { return _nodeFactory.numberNode(v); }
     @Override
     public final NumericNode numberNode(double v) { return _nodeFactory.numberNode(v); }
-    @Override
-    public final NumericNode numberNode(BigDecimal v) { return (_nodeFactory.numberNode(v)); }
 
-    // // Wrapper types, missing from 2.2 and before
+    @Override
+    public final ValueNode numberNode(BigInteger v) { return _nodeFactory.numberNode(v); }
+    @Override
+    public final ValueNode numberNode(BigDecimal v) { return (_nodeFactory.numberNode(v)); }
+
     @Override
     public final ValueNode numberNode(Byte v) { return _nodeFactory.numberNode(v); }
     @Override
@@ -113,7 +119,7 @@ public abstract class ContainerNode<T extends ContainerNode<T>>
     public final ValueNode numberNode(Float v) { return _nodeFactory.numberNode(v); }
     @Override
     public final ValueNode numberNode(Double v) { return _nodeFactory.numberNode(v); }
-    
+
     @Override
     public final TextNode textNode(String text) { return _nodeFactory.textNode(text); }
 
@@ -125,12 +131,9 @@ public abstract class ContainerNode<T extends ContainerNode<T>>
     @Override
     public final ValueNode pojoNode(Object pojo) { return _nodeFactory.pojoNode(pojo); }
 
-    /**
-     * @deprecated Since 2.3 Use {@link #pojoNode} instead.
-     */
-    @Deprecated
-    public final POJONode POJONode(Object pojo) { return (POJONode) _nodeFactory.pojoNode(pojo); }
-    
+    @Override
+    public final ValueNode rawValueNode(RawValue value) { return _nodeFactory.rawValueNode(value); }
+
     /*
     /**********************************************************
     /* Common mutators

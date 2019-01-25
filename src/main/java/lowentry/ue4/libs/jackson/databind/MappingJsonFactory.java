@@ -17,8 +17,7 @@ import lowentry.ue4.libs.jackson.core.format.MatchStrength;
 public class MappingJsonFactory
     extends JsonFactory
 {
-    // generated for Jackson 2.1.0
-    private static final long serialVersionUID = -6744103724013275513L;
+    private static final long serialVersionUID = -1; // since 2.7
 
     public MappingJsonFactory()
     {
@@ -28,6 +27,14 @@ public class MappingJsonFactory
     public MappingJsonFactory(ObjectMapper mapper)
     {
         super(mapper);
+        if (mapper == null) {
+            setCodec(new ObjectMapper(this));
+        }
+    }
+
+    public MappingJsonFactory(JsonFactory src, ObjectMapper mapper)
+    {
+        super(src, mapper);
         if (mapper == null) {
             setCodec(new ObjectMapper(this));
         }
@@ -46,7 +53,7 @@ public class MappingJsonFactory
     {
         _checkInvalidCopy(MappingJsonFactory.class);
         // note: as with base class, must NOT copy mapper reference
-        return new MappingJsonFactory(null);
+        return new MappingJsonFactory(this, null);
     }
     
     /*
@@ -56,7 +63,7 @@ public class MappingJsonFactory
      */
     
     /**
-     * Sub-classes need to override this method (as of 1.8)
+     * Sub-classes need to override this method
      */
     @Override
     public String getFormatName()
@@ -68,7 +75,7 @@ public class MappingJsonFactory
     }
 
     /**
-     * Sub-classes need to override this method (as of 1.8)
+     * Sub-classes need to override this method
      */
     @Override
     public MatchStrength hasFormat(InputAccessor acc) throws IOException

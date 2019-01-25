@@ -3,7 +3,6 @@ package lowentry.ue4.libs.jackson.databind.introspect;
 import java.lang.reflect.*;
 
 import lowentry.ue4.libs.jackson.databind.JavaType;
-import lowentry.ue4.libs.jackson.databind.type.TypeBindings;
 import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
 
 public final class AnnotatedMethod
@@ -32,12 +31,12 @@ public final class AnnotatedMethod
     /*****************************************************
      */
 
-    public AnnotatedMethod(AnnotatedClass ctxt, Method method,
+    public AnnotatedMethod(TypeResolutionContext ctxt, Method method,
             AnnotationMap classAnn, AnnotationMap[] paramAnnotations)
     {
         super(ctxt, classAnn, paramAnnotations);
         if (method == null) {
-            throw new IllegalArgumentException("Can not construct AnnotatedMethod with null Method");
+            throw new IllegalArgumentException("Cannot construct AnnotatedMethod with null Method");
         }
         _method = method;
     }
@@ -52,25 +51,12 @@ public final class AnnotatedMethod
         _method = null;
         _serialization = ser;
     }
-    
-    /**
-     * Method that constructs a new instance with settings (annotations, parameter annotations)
-     * of this instance, but with different physical {@link Method}.
-     */
-    public AnnotatedMethod withMethod(Method m) {
-        return new AnnotatedMethod(_context, m, _annotations, _paramAnnotations);
-    }
-    
+
     @Override
     public AnnotatedMethod withAnnotations(AnnotationMap ann) {
-        return new AnnotatedMethod(_context, _method, ann, _paramAnnotations);
+        return new AnnotatedMethod(_typeContext, _method, ann, _paramAnnotations);
     }
 
-    /*
-    /*****************************************************
-    /* Annotated impl
-    /*****************************************************
-     */
 
     @Override
     public Method getAnnotated() { return _method; }
@@ -83,12 +69,12 @@ public final class AnnotatedMethod
 
     /**
      * For methods, this returns declared return type, which is only
-     * useful with getters (setters do not return anything; hence "void"
-     * type is returned here)
+     * useful with getters (setters do not return anything; hence `Void`
+     * would be returned here)
      */
     @Override
-    public Type getGenericType() {
-        return _method.getGenericReturnType();
+    public JavaType getType() {
+        return _typeContext.resolveType(_method.getGenericReturnType());
     }
 
     /**
@@ -101,15 +87,18 @@ public final class AnnotatedMethod
         return _method.getReturnType();
     }
 
-    /**
-     * As per [JACKSON-468], we need to also allow declaration of local
-     * type bindings; mostly it will allow defining bounds.
-     */
+    @Deprecated
     @Override
-    public JavaType getType(TypeBindings bindings) {
-        return getType(bindings, _method.getTypeParameters());
+    public Type getGenericType() {
+        return _method.getGenericReturnType();
     }
 
+    /*
+    /*****************************************************
+    /* AnnotatedWithParams
+    /*****************************************************
+     */
+    
     @Override
     public final Object call() throws Exception {
         return _method.invoke(null);
@@ -124,13 +113,52 @@ public final class AnnotatedMethod
     public final Object call1(Object arg) throws Exception {
         return _method.invoke(null, arg);
     }
-    
+
+    public final Object callOn(Object pojo) throws Exception {
+        return _method.invoke(pojo, (Object[]) null);
+    }
+
+    public final Object callOnWith(Object pojo, Object... args) throws Exception {
+        return _method.invoke(pojo, args);
+    }
+
     /*
     /********************************************************
     /* AnnotatedMember impl
     /********************************************************
      */
 
+    @Override
+    public int getParameterCount() {
+        return getRawParameterTypes().length;
+    }
+    
+    @Override
+    public Class<?> getRawParameterType(int index)
+    {
+        Class<?>[] types = getRawParameterTypes();
+        return (index >= types.length) ? null : types[index];
+    }
+
+    @Override
+    public JavaType getParameterType(int index) {
+        Type[] types = _method.getGenericParameterTypes();
+        if (index >= types.length) {
+            return null;
+        }
+        return _typeContext.resolveType(types[index]);
+    }
+
+    @Override
+    @Deprecated // since 2.7
+    public Type getGenericParameterType(int index) {
+        Type[] types = getGenericParameterTypes();
+        if (index >= types.length) {
+            return null;
+        }
+        return types[index];
+    }
+    
     @Override
     public Class<?> getDeclaringClass() { return _method.getDeclaringClass(); }
 
@@ -142,10 +170,7 @@ public final class AnnotatedMethod
     {
         try {
             _method.invoke(pojo, value);
-        } catch (IllegalAccessException e) {
-            throw new IllegalArgumentException("Failed to setValue() with method "
-                    +getFullName()+": "+e.getMessage(), e);
-        } catch (InvocationTargetException e) {
+        } catch (IllegalAccessException | InvocationTargetException e) {
             throw new IllegalArgumentException("Failed to setValue() with method "
                     +getFullName()+": "+e.getMessage(), e);
         }
@@ -155,16 +180,13 @@ public final class AnnotatedMethod
     public Object getValue(Object pojo) throws IllegalArgumentException
     {
         try {
-            return _method.invoke(pojo);
-        } catch (IllegalAccessException e) {
-            throw new IllegalArgumentException("Failed to getValue() with method "
-                    +getFullName()+": "+e.getMessage(), e);
-        } catch (InvocationTargetException e) {
+            return _method.invoke(pojo, (Object[]) null);
+        } catch (IllegalAccessException | InvocationTargetException e) {
             throw new IllegalArgumentException("Failed to getValue() with method "
                     +getFullName()+": "+e.getMessage(), e);
         }
     }
-    
+
     /*
     /*****************************************************
     /* Extended API, generic
@@ -172,15 +194,10 @@ public final class AnnotatedMethod
      */
 
     @Override
-    public int getParameterCount() {
-        return getRawParameterTypes().length;
+    public String getFullName() {
+        return String.format("%s(%d params)", super.getFullName(), getParameterCount());
     }
 
-    public String getFullName() {
-        return getDeclaringClass().getName() + "#" + getName() + "("
-            +getParameterCount()+" params)";
-    }
-    
     public Class<?>[] getRawParameterTypes()
     {
         if (_paramClasses == null) {
@@ -188,31 +205,14 @@ public final class AnnotatedMethod
         }
         return _paramClasses;
     }
-    
+
+    @Deprecated // since 2.7
     public Type[] getGenericParameterTypes() {
         return _method.getGenericParameterTypes();
     }
 
-    @Override
-    public Class<?> getRawParameterType(int index)
-    {
-        Class<?>[] types = getRawParameterTypes();
-        return (index >= types.length) ? null : types[index];
-    }
-
-    @Override
-    public Type getGenericParameterType(int index)
-    {
-        Type[] types = _method.getGenericParameterTypes();
-        return (index >= types.length) ? null : types[index];
-    }
-
     public Class<?> getRawReturnType() {
         return _method.getReturnType();
-    }
-    
-    public Type getGenericReturnType() {
-        return _method.getGenericReturnType();
     }
 
     /**
@@ -226,7 +226,7 @@ public final class AnnotatedMethod
         Class<?> rt = getRawReturnType();
         return (rt != Void.TYPE && rt != Void.class);
     }
-    
+
     /*
     /********************************************************
     /* Other
@@ -246,10 +246,10 @@ public final class AnnotatedMethod
     @Override
     public boolean equals(Object o) {
         if (o == this) return true;
-        if (o == null || o.getClass() != getClass()) return false;
-        return ((AnnotatedMethod) o)._method == _method;
+        return ClassUtil.hasClass(o, getClass())
+                && (((AnnotatedMethod) o)._method == _method);
     }
-    
+
     /*
     /**********************************************************
     /* JDK serialization handling
@@ -260,14 +260,15 @@ public final class AnnotatedMethod
         return new AnnotatedMethod(new Serialization(_method));
     }
 
-    Object readResolve() {
+    @SuppressWarnings("deprecation")
+	Object readResolve() {
         Class<?> clazz = _serialization.clazz;
         try {
             Method m = clazz.getDeclaredMethod(_serialization.name,
                     _serialization.args);
             // 06-Oct-2012, tatu: Has "lost" its security override, may need to force back
             if (!m.isAccessible()) {
-                ClassUtil.checkAndFixAccess(m);
+                ClassUtil.checkAndFixAccess(m, false);
             }
             return new AnnotatedMethod(null, m, null, null);
         } catch (Exception e) {

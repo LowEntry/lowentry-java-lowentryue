@@ -4,7 +4,6 @@ import java.io.IOException;
 
 import lowentry.ue4.libs.jackson.annotation.ObjectIdGenerator;
 import lowentry.ue4.libs.jackson.annotation.ObjectIdResolver;
-import lowentry.ue4.libs.jackson.annotation.SimpleObjectIdResolver;
 import lowentry.ue4.libs.jackson.core.JsonParser;
 import lowentry.ue4.libs.jackson.databind.*;
 import lowentry.ue4.libs.jackson.databind.deser.SettableBeanProperty;
@@ -55,13 +54,6 @@ public class ObjectIdReader
         idProperty = idProp;
     }
 
-    @Deprecated // since 2.4
-    protected ObjectIdReader(JavaType t, PropertyName propName, ObjectIdGenerator<?> gen,
-            JsonDeserializer<?> deser, SettableBeanProperty idProp)
-    {
-        this(t,propName, gen, deser, idProp, new SimpleObjectIdResolver());
-    }
-
     /**
      * Factory method called by {@link lowentry.ue4.libs.jackson.databind.ser.std.BeanSerializerBase}
      * with the initial information based on standard settings for the type
@@ -72,14 +64,6 @@ public class ObjectIdReader
             SettableBeanProperty idProp, ObjectIdResolver resolver)
     {
         return new ObjectIdReader(idType, propName, generator, deser, idProp, resolver);
-    }
-
-    @Deprecated // since 2.4
-    public static ObjectIdReader construct(JavaType idType, PropertyName propName,
-            ObjectIdGenerator<?> generator, JsonDeserializer<?> deser,
-            SettableBeanProperty idProp)
-    {
-        return construct(idType, propName, generator, deser, idProp, new SimpleObjectIdResolver());
     }
 
     /*

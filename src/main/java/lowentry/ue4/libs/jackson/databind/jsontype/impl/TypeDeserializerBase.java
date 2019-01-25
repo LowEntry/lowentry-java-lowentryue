@@ -1,10 +1,11 @@
 package lowentry.ue4.libs.jackson.databind.jsontype.impl;
 
 import java.io.IOException;
-import java.util.HashMap;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 import lowentry.ue4.libs.jackson.annotation.JsonTypeInfo;
-import lowentry.ue4.libs.jackson.core.JsonParser;
+import lowentry.ue4.libs.jackson.core.*;
 import lowentry.ue4.libs.jackson.databind.BeanProperty;
 import lowentry.ue4.libs.jackson.databind.DeserializationContext;
 import lowentry.ue4.libs.jackson.databind.DeserializationFeature;
@@ -39,7 +40,7 @@ public abstract class TypeDeserializerBase
 
     /**
      * Type to use as the default implementation, if type id is
-     * missing or can not be resolved.
+     * missing or cannot be resolved.
      */
     protected final JavaType _defaultImpl;
 
@@ -55,7 +56,7 @@ public abstract class TypeDeserializerBase
      * For efficient operation we will lazily build mappings from type ids
      * to actual deserializers, once needed.
      */
-    protected final HashMap<String,JsonDeserializer<Object>> _deserializers;
+    protected final Map<String,JsonDeserializer<Object>> _deserializers;
 
     protected JsonDeserializer<Object> _defaultImplDeserializer;
 
@@ -64,25 +65,20 @@ public abstract class TypeDeserializerBase
     /* Life-cycle
     /**********************************************************
      */
-    
+
+    /**
+     * @since 2.8
+     */
     protected TypeDeserializerBase(JavaType baseType, TypeIdResolver idRes,
-            String typePropertyName, boolean typeIdVisible, Class<?> defaultImpl)
+            String typePropertyName, boolean typeIdVisible, JavaType defaultImpl)
     {
         _baseType = baseType;
         _idResolver = idRes;
-        _typePropertyName = typePropertyName;
+        _typePropertyName = ClassUtil.nonNullString(typePropertyName);
         _typeIdVisible = typeIdVisible;
-        _deserializers = new HashMap<String,JsonDeserializer<Object>>();
-        if (defaultImpl == null) {
-            _defaultImpl = null;
-        } else {
-            /* 16-Oct-2011, tatu: should call this via TypeFactory; this is
-             *    not entirely safe... however, since Collections/Maps are
-             *    seldom (if ever) base types, may be ok.
-             */
-            _defaultImpl = baseType.forcedNarrowBy(defaultImpl);
-        }
-
+        // defaults are fine, although shouldn't need much concurrency
+        _deserializers = new ConcurrentHashMap<String, JsonDeserializer<Object>>(16, 0.75f, 2);
+        _defaultImpl = defaultImpl;
         _property = null;
     }
 
@@ -95,13 +91,12 @@ public abstract class TypeDeserializerBase
         _deserializers = src._deserializers;
         _defaultImpl = src._defaultImpl;
         _defaultImplDeserializer = src._defaultImplDeserializer;
-
         _property = property;
     }
 
     @Override
     public abstract TypeDeserializer forProperty(BeanProperty prop);
-    
+
     /*
     /**********************************************************
     /* Accessors
@@ -121,9 +116,16 @@ public abstract class TypeDeserializerBase
 
     @Override    
     public Class<?> getDefaultImpl() {
-        return (_defaultImpl == null) ? null : _defaultImpl.getRawClass();
+        return ClassUtil.rawClass(_defaultImpl);
     }
-    
+
+    /**
+     * @since 2.9
+     */
+    public JavaType baseType() {
+        return _baseType;
+    }
+
     @Override
     public String toString()
     {
@@ -141,49 +143,64 @@ public abstract class TypeDeserializerBase
     /**********************************************************
      */
 
-    protected final JsonDeserializer<Object> _findDeserializer(DeserializationContext ctxt, String typeId)
-        throws IOException
+    protected final JsonDeserializer<Object> _findDeserializer(DeserializationContext ctxt,
+            String typeId) throws IOException
     {
-        JsonDeserializer<Object> deser;
-
-        synchronized (_deserializers) {
-            deser = _deserializers.get(typeId);
-            if (deser == null) {
-                /* As per [Databind#305], need to provide contextual info. But for
-                 * backwards compatibility, let's start by only supporting this
-                 * for base class, not via interface. Later on we can add this
-                 * to the interface, assuming deprecation at base class helps.
-                 */
-                JavaType type = _idResolver.typeFromId(ctxt, typeId);
-                if (type == null) {
-                    // As per [JACKSON-614], use the default impl if no type id available:
-                    deser = _findDefaultImplDeserializer(ctxt);
-                    if (deser == null) {
-                        deser = _handleUnknownTypeId(ctxt, typeId, _idResolver, _baseType);
+        JsonDeserializer<Object> deser = _deserializers.get(typeId);
+        if (deser == null) {
+            /* As per [databind#305], need to provide contextual info. But for
+             * backwards compatibility, let's start by only supporting this
+             * for base class, not via interface. Later on we can add this
+             * to the interface, assuming deprecation at base class helps.
+             */
+            JavaType type = _idResolver.typeFromId(ctxt, typeId);
+            if (type == null) {
+                // use the default impl if no type id available:
+                deser = _findDefaultImplDeserializer(ctxt);
+                if (deser == null) {
+                    // 10-May-2016, tatu: We may get some help...
+                    JavaType actual = _handleUnknownTypeId(ctxt, typeId);
+                    if (actual == null) { // what should this be taken to mean?
+                        // TODO: try to figure out something better
+                        return null;
                     }
-                } else {
-                    /* 16-Dec-2010, tatu: Since nominal type we get here has no (generic) type parameters,
-                     *   we actually now need to explicitly narrow from base type (which may have parameterization)
-                     *   using raw type.
-                     *   
-                     *   One complication, though; can not change 'type class' (simple type to container); otherwise
-                     *   we may try to narrow a SimpleType (Object.class) into MapType (Map.class), losing actual
-                     *   type in process (getting SimpleType of Map.class which will not work as expected)
-                     */
-                    if ((_baseType != null) && (_baseType.getClass() == type.getClass())) {
-                        type = _baseType.narrowBy(type.getRawClass());
-                    }
-                    deser = ctxt.findContextualValueDeserializer(type, _property);
+                    // ... would this actually work?
+                    deser = ctxt.findContextualValueDeserializer(actual, _property);
                 }
-                _deserializers.put(typeId, deser);
+            } else {
+                /* 16-Dec-2010, tatu: Since nominal type we get here has no (generic) type parameters,
+                 *   we actually now need to explicitly narrow from base type (which may have parameterization)
+                 *   using raw type.
+                 *
+                 *   One complication, though; cannot change 'type class' (simple type to container); otherwise
+                 *   we may try to narrow a SimpleType (Object.class) into MapType (Map.class), losing actual
+                 *   type in process (getting SimpleType of Map.class which will not work as expected)
+                 */
+                if ((_baseType != null)
+                        && _baseType.getClass() == type.getClass()) {
+                    /* 09-Aug-2015, tatu: Not sure if the second part of the check makes sense;
+                     *   but it appears to check that JavaType impl class is the same which is
+                     *   important for some reason?
+                     *   Disabling the check will break 2 Enum-related tests.
+                     */
+                    // 19-Jun-2016, tatu: As per [databind#1270] we may actually get full
+                    //   generic type with custom type resolvers. If so, should try to retain them.
+                    //  Whether this is sufficient to avoid problems remains to be seen, but for
+                    //  now it should improve things.
+                    if (!type.hasGenericTypes()) {
+                        type = ctxt.getTypeFactory().constructSpecializedType(_baseType, type.getRawClass());
+                    }
+                }
+                deser = ctxt.findContextualValueDeserializer(type, _property);
             }
+            _deserializers.put(typeId, deser);
         }
         return deser;
     }
 
     protected final JsonDeserializer<Object> _findDefaultImplDeserializer(DeserializationContext ctxt) throws IOException
     {
-        /* 06-Feb-2013, tatu: As per [Issue#148], consider default implementation value of
+        /* 06-Feb-2013, tatu: As per [databind#148], consider default implementation value of
          *   {@link java.lang.Void} to mean "serialize as null"; as well as DeserializationFeature
          *   to do swift mapping to null
          */
@@ -235,7 +252,8 @@ public abstract class TypeDeserializerBase
              */
             deser = _findDefaultImplDeserializer(ctxt);
             if (deser == null) {
-                throw ctxt.mappingException("No (native) type id found when one was expected for polymorphic type handling");
+                return ctxt.reportInputMismatch(baseType(),
+                        "No (native) type id found when one was expected for polymorphic type handling");
             }
         } else {
             String typeIdStr = (typeId instanceof String) ? (String) typeId : String.valueOf(typeId);
@@ -245,7 +263,7 @@ public abstract class TypeDeserializerBase
     }
 
     /**
-     * Helper method called when given type id can not be resolved into 
+     * Helper method called when given type id cannot be resolved into 
      * concrete deserializer either directly (using given {@link  TypeIdResolver}),
      * or using default type.
      * Default implementation simply throws a {@link lowentry.ue4.libs.jackson.databind.JsonMappingException} to
@@ -255,23 +273,30 @@ public abstract class TypeDeserializerBase
      *   should return that deserializer; otherwise throw an exception to indicate
      *   the problem.
      *
-     * @since 2.5
+     * @since 2.8
      */
-    protected JsonDeserializer<Object> _handleUnknownTypeId(DeserializationContext ctxt, String typeId,
-            TypeIdResolver idResolver, JavaType baseType)
+    protected JavaType _handleUnknownTypeId(DeserializationContext ctxt, String typeId)
         throws IOException
     {
-        String extraDesc;
-        if (idResolver instanceof TypeIdResolverBase) {
-            extraDesc = ((TypeIdResolverBase) idResolver).getDescForKnownTypeIds();
-            if (extraDesc == null) {
-                extraDesc = "known type ids are not statically known";
-            } else {
-                extraDesc = "known type ids = " + extraDesc;
-            }
+        String extraDesc = _idResolver.getDescForKnownTypeIds();
+        if (extraDesc == null) {
+            extraDesc = "type ids are not statically known";
         } else {
-            extraDesc = null;
+            extraDesc = "known type ids = " + extraDesc;
         }
-        throw ctxt.unknownTypeException(_baseType, typeId, extraDesc);
+        if (_property != null) {
+            extraDesc = String.format("%s (for POJO property '%s')", extraDesc,
+                    _property.getName());
+        }
+        return ctxt.handleUnknownTypeId(_baseType, typeId, _idResolver, extraDesc);
+    }
+
+    /**
+     * @since 2.9
+     */
+    protected JavaType _handleMissingTypeId(DeserializationContext ctxt, String extraDesc)
+        throws IOException
+    {
+        return ctxt.handleMissingTypeId(_baseType, _idResolver, extraDesc);
     }
 }

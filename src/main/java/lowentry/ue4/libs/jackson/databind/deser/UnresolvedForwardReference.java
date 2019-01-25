@@ -5,6 +5,7 @@ import java.util.Iterator;
 import java.util.List;
 
 import lowentry.ue4.libs.jackson.core.JsonLocation;
+import lowentry.ue4.libs.jackson.core.JsonParser;
 import lowentry.ue4.libs.jackson.databind.JsonMappingException;
 import lowentry.ue4.libs.jackson.databind.deser.impl.ReadableObjectId;
 
@@ -14,26 +15,50 @@ import lowentry.ue4.libs.jackson.databind.deser.impl.ReadableObjectId;
  * 
  * @author pgelinas
  */
-public final class UnresolvedForwardReference extends JsonMappingException {
+public class UnresolvedForwardReference extends JsonMappingException {
     private static final long serialVersionUID = 1L;
     private ReadableObjectId _roid;
     private List<UnresolvedId> _unresolvedIds;
 
-    public UnresolvedForwardReference(String msg, JsonLocation loc, ReadableObjectId roid)
-    {
+    /**
+     * @since 2.7
+     */
+    public UnresolvedForwardReference(JsonParser p, String msg, JsonLocation loc, ReadableObjectId roid) {
+        super(p, msg, loc);
+        _roid = roid;
+    }
+
+    /**
+     * @since 2.7
+     */
+    public UnresolvedForwardReference(JsonParser p, String msg) {
+        super(p, msg);
+        _unresolvedIds = new ArrayList<UnresolvedId>();
+    }
+
+    /**
+     * @deprecated Since 2.7
+     */
+    @Deprecated // since 2.7
+    public UnresolvedForwardReference(String msg, JsonLocation loc, ReadableObjectId roid) {
         super(msg, loc);
         _roid = roid;
     }
 
-    public UnresolvedForwardReference(String msg)
-    {
+    /**
+     * @deprecated Since 2.7
+     */
+    @Deprecated // since 2.7
+    public UnresolvedForwardReference(String msg) {
         super(msg);
         _unresolvedIds = new ArrayList<UnresolvedId>();
     }
 
-    // ******************************
-    // ****** Accessor methods ******
-    // ******************************
+    /*
+    /**********************************************************
+    /* Accessor methods
+    /**********************************************************
+     */
 
     public ReadableObjectId getRoid() {
         return _roid;

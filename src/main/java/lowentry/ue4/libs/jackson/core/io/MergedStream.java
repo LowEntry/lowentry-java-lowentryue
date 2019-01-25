@@ -43,7 +43,8 @@ public final class MergedStream extends InputStream
         _in.close();
     }
 
-    @Override public void mark(int readlimit) {
+    @SuppressWarnings("sync-override")
+	@Override public void mark(int readlimit) {
         if (_b == null) { _in.mark(readlimit); }
     }
     
@@ -84,7 +85,8 @@ public final class MergedStream extends InputStream
         return _in.read(b, off, len);
     }
 
-    @Override
+    @SuppressWarnings("sync-override")
+	@Override
     public void reset() throws IOException {
         if (_b == null) { _in.reset(); }
     }

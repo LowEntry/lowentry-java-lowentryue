@@ -20,7 +20,7 @@ public class ExampleSocket2
 	 */
 	public static class ClientSession
 	{
-		public boolean	isAuthenticated	= false;
+		public boolean isAuthenticated = false;
 	}
 	
 	

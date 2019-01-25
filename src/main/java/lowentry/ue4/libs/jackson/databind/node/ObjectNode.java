@@ -1,19 +1,15 @@
 package lowentry.ue4.libs.jackson.databind.node;
 
-import lowentry.ue4.libs.jackson.core.*;
-import lowentry.ue4.libs.jackson.databind.JsonNode;
-import lowentry.ue4.libs.jackson.databind.SerializerProvider;
-import lowentry.ue4.libs.jackson.databind.jsontype.TypeSerializer;
-
 import java.io.IOException;
 import java.math.BigDecimal;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Collection;
-import java.util.Iterator;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
+import java.math.BigInteger;
+import java.util.*;
+
+import lowentry.ue4.libs.jackson.core.*;
+import lowentry.ue4.libs.jackson.core.type.WritableTypeId;
+import lowentry.ue4.libs.jackson.databind.*;
+import lowentry.ue4.libs.jackson.databind.jsontype.TypeSerializer;
+import lowentry.ue4.libs.jackson.databind.util.RawValue;
 
 /**
  * Node that maps to JSON Object structures in JSON content.
@@ -38,7 +34,7 @@ public class ObjectNode
         super(nc);
         _children = kids;
     }
-    
+
     @Override
     protected JsonNode _at(JsonPointer ptr) {
         return get(ptr.getMatchingProperty());
@@ -62,6 +58,17 @@ public class ObjectNode
 
     /*
     /**********************************************************
+    /* Overrides for JsonSerializable.Base
+    /**********************************************************
+     */
+
+    @Override
+    public boolean isEmpty(SerializerProvider serializers) {
+        return _children.isEmpty();
+    }
+
+    /*
+    /**********************************************************
     /* Implementation of core JsonNode API
     /**********************************************************
      */
@@ -71,6 +78,11 @@ public class ObjectNode
         return JsonNodeType.OBJECT;
     }
 
+    @Override
+    public final boolean isObject() {
+        return true;
+    }
+    
     @Override public JsonToken asToken() { return JsonToken.START_OBJECT; }
 
     @Override
@@ -152,7 +164,31 @@ public class ObjectNode
         _children.put(propertyName, result);
         return result;
     }
-    
+
+    @Override
+    public boolean equals(Comparator<JsonNode> comparator, JsonNode o)
+    {
+        if (!(o instanceof ObjectNode)) {
+            return false;
+        }
+        ObjectNode other = (ObjectNode) o;
+        Map<String, JsonNode> m1 = _children;
+        Map<String, JsonNode> m2 = other._children;
+
+        final int len = m1.size();
+        if (m2.size() != len) {
+            return false;
+        }
+
+        for (Map.Entry<String, JsonNode> entry : m1.entrySet()) {
+            JsonNode v2 = m2.get(entry.getKey());
+            if ((v2 == null) || !entry.getValue().equals(comparator, v2)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     /*
     /**********************************************************
     /* Public API, finding value nodes
@@ -250,33 +286,58 @@ public class ObjectNode
      * all of its descendants using specified JSON generator.
      */
     @Override
-    public void serialize(JsonGenerator jg, SerializerProvider provider)
-        throws IOException, JsonProcessingException
+    public void serialize(JsonGenerator g, SerializerProvider provider)
+        throws IOException
     {
-        jg.writeStartObject();
+        @SuppressWarnings("deprecation")
+        boolean trimEmptyArray = (provider != null) &&
+                !provider.isEnabled(SerializationFeature.WRITE_EMPTY_JSON_ARRAYS);
+        g.writeStartObject(this);
         for (Map.Entry<String, JsonNode> en : _children.entrySet()) {
-            jg.writeFieldName(en.getKey());
-                /* 17-Feb-2009, tatu: Can we trust that all nodes will always
-                 *   extend BaseJsonNode? Or if not, at least implement
-                 *   JsonSerializable? Let's start with former, change if
-                 *   we must.
-                 */
-            ((BaseJsonNode) en.getValue()).serialize(jg, provider);
+            /* 17-Feb-2009, tatu: Can we trust that all nodes will always
+             *   extend BaseJsonNode? Or if not, at least implement
+             *   JsonSerializable? Let's start with former, change if
+             *   we must.
+             */
+            BaseJsonNode value = (BaseJsonNode) en.getValue();
+
+            // as per [databind#867], see if WRITE_EMPTY_JSON_ARRAYS feature is disabled,
+            // if the feature is disabled, then should not write an empty array
+            // to the output, so continue to the next element in the iteration
+            if (trimEmptyArray && value.isArray() && value.isEmpty(provider)) {
+            	continue;
+            }
+            g.writeFieldName(en.getKey());
+            value.serialize(g, provider);
         }
-        jg.writeEndObject();
+        g.writeEndObject();
     }
 
     @Override
-    public void serializeWithType(JsonGenerator jg, SerializerProvider provider,
+    public void serializeWithType(JsonGenerator g, SerializerProvider provider,
             TypeSerializer typeSer)
-        throws IOException, JsonProcessingException
+        throws IOException
     {
-        typeSer.writeTypePrefixForObject(this, jg);
+        @SuppressWarnings("deprecation")
+        boolean trimEmptyArray = (provider != null) &&
+                !provider.isEnabled(SerializationFeature.WRITE_EMPTY_JSON_ARRAYS);
+
+        WritableTypeId typeIdDef = typeSer.writeTypePrefix(g,
+                typeSer.typeId(this, JsonToken.START_OBJECT));
         for (Map.Entry<String, JsonNode> en : _children.entrySet()) {
-            jg.writeFieldName(en.getKey());
-            ((BaseJsonNode) en.getValue()).serialize(jg, provider);
+            BaseJsonNode value = (BaseJsonNode) en.getValue();
+
+            // check if WRITE_EMPTY_JSON_ARRAYS feature is disabled,
+            // if the feature is disabled, then should not write an empty array
+            // to the output, so continue to the next element in the iteration
+            if (trimEmptyArray && value.isArray() && value.isEmpty(provider)) {
+                continue;
+            }
+            
+            g.writeFieldName(en.getKey());
+            value.serialize(g, provider);
         }
-        typeSer.writeTypeSuffixForObject(this, jg);
+        typeSer.writeTypeSuffix(g, typeIdDef);
     }
 
     /*
@@ -569,6 +630,13 @@ public class ObjectNode
     }
 
     /**
+     * @since 2.6
+     */
+    public ObjectNode putRawValue(String fieldName, RawValue raw) {
+        return _put(fieldName, rawValueNode(raw));
+    }
+    
+    /**
      * @return This node (to allow chaining)
      */
     public ObjectNode putNull(String fieldName)
@@ -697,6 +765,18 @@ public class ObjectNode
      * @return This node (to allow chaining)
      */
     public ObjectNode put(String fieldName, BigDecimal v) {
+        return _put(fieldName, (v == null) ? nullNode()
+                : numberNode(v));
+    }
+
+    /**
+     * Method for setting value of a field to specified numeric value.
+     * 
+     * @return This node (to allow chaining)
+     *
+     * @since 2.9
+     */
+    public ObjectNode put(String fieldName, BigInteger v) {
         return _put(fieldName, (v == null) ? nullNode()
                 : numberNode(v));
     }

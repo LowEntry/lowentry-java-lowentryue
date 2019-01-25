@@ -29,24 +29,38 @@ public abstract class AbstractTypeResolver
     public JavaType findTypeMapping(DeserializationConfig config, JavaType type) {
         return null;
     }
-    
+
+    /**
+     * Older variant of {@link #resolveAbstractType(DeserializationConfig, BeanDescription)};
+     * obsoleted in 2.7
+     *
+     * @deprecated since 2.8 (may be removed from 2.9 or later)
+     */
+    @Deprecated
+    public JavaType resolveAbstractType(DeserializationConfig config,
+            JavaType type) {
+        return null;
+    }
+
     /**
      * Method called to try to resolve an abstract type into
      * concrete type (usually for purposes of deserializing),
      * when no concrete implementation was found.
      * It will be called after checking all other possibilities,
      * including defaulting.
-     * 
+     *
      * @param config Configuration in use; should always be of type
      *    <code>DeserializationConfig</code>
-     * @param type Type for which materialization maybe needed
+     * @param typeDesc Description of the POJO type to resolve
      * 
      * @return Resolved concrete type (which should retain generic
      *    type parameters of input type, if any), if resolution succeeds;
-     *    null if resolver does not know how to resolve type
+     *    null if resolver does not know how to resolve given type
+     *
+     * @since 2.7
      */
     public JavaType resolveAbstractType(DeserializationConfig config,
-            JavaType type) {
+            BeanDescription typeDesc) {
         return null;
     }
 }

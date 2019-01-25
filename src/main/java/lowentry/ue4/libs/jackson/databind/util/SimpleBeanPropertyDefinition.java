@@ -4,11 +4,10 @@ import java.util.Collections;
 import java.util.Iterator;
 
 import lowentry.ue4.libs.jackson.annotation.JsonInclude;
-import lowentry.ue4.libs.jackson.databind.AnnotationIntrospector;
-import lowentry.ue4.libs.jackson.databind.PropertyMetadata;
-import lowentry.ue4.libs.jackson.databind.PropertyName;
+import lowentry.ue4.libs.jackson.databind.*;
 import lowentry.ue4.libs.jackson.databind.cfg.MapperConfig;
 import lowentry.ue4.libs.jackson.databind.introspect.*;
+import lowentry.ue4.libs.jackson.databind.type.TypeFactory;
 
 /**
  * Simple immutable {@link BeanPropertyDefinition} implementation that can
@@ -19,8 +18,8 @@ import lowentry.ue4.libs.jackson.databind.introspect.*;
 public class SimpleBeanPropertyDefinition
     extends BeanPropertyDefinition
 {
-	protected final AnnotationIntrospector _introspector;
-	
+    protected final AnnotationIntrospector _annotationIntrospector;
+
     /**
      * Member that defines logical property. Assumption is that it
      * should be a 'simple' accessor; meaning a zero-argument getter,
@@ -34,23 +33,17 @@ public class SimpleBeanPropertyDefinition
      * @since 2.5
      */
     protected final PropertyMetadata _metadata;
-    
+
     /**
      * @since 2.5
      */
     protected final PropertyName _fullName;
-    
+
     /**
      * @since 2.5
      */
-    protected final JsonInclude.Include _inclusion;
-    
-    /**
-     * @deprecated Since 2.5 use <code>_fullName</code> instead.
-     */
-    @Deprecated
-    protected final String _name;
-    
+    protected final JsonInclude.Value _inclusion;
+
     /*
     /**********************************************************
     /* Construction
@@ -58,61 +51,27 @@ public class SimpleBeanPropertyDefinition
      */
 
     /**
-     * @since 2.2 Use {@link #construct} instead
+     * @since 2.9
      */
-    @Deprecated
-    public SimpleBeanPropertyDefinition(AnnotatedMember member) {
-        this(member, member.getName(), null);
-    }
-
-    /**
-     * @since 2.2 Use {@link #construct} instead
-     */
-    @Deprecated
-    public SimpleBeanPropertyDefinition(AnnotatedMember member, String name) {
-        this(member, new PropertyName(name), null, null, null);
-    }
-
-    protected SimpleBeanPropertyDefinition(AnnotatedMember member, PropertyName fullName,
-            AnnotationIntrospector intr, PropertyMetadata metadata,
-            JsonInclude.Include inclusion)
+    protected SimpleBeanPropertyDefinition(AnnotationIntrospector intr,
+            AnnotatedMember member, PropertyName fullName, PropertyMetadata metadata,
+            JsonInclude.Value inclusion)
     {
-        _introspector = intr;
+        _annotationIntrospector = intr;
         _member = member;
         _fullName = fullName;
-        _name = fullName.getSimpleName();
         _metadata = (metadata == null) ? PropertyMetadata.STD_OPTIONAL: metadata;
         _inclusion = inclusion;
-    }
-
-    /**
-     * @deprecated Since 2.5 Use variant that takes PropertyName
-     */
-    @Deprecated
-    protected SimpleBeanPropertyDefinition(AnnotatedMember member, String name,
-    		AnnotationIntrospector intr) {
-        this(member, new PropertyName(name), intr, null, null);
     }
 
     /**
      * @since 2.2
      */
     public static SimpleBeanPropertyDefinition construct(MapperConfig<?> config,
-    		AnnotatedMember member) {
-        return new SimpleBeanPropertyDefinition(member, new PropertyName(member.getName()),
-                (config == null) ? null : config.getAnnotationIntrospector(),
-                        null, null);
-    }
-    
-    /**
-     * @deprecated Since 2.5
-     */
-    @Deprecated
-    public static SimpleBeanPropertyDefinition construct(MapperConfig<?> config,
-    		AnnotatedMember member, String name) {
-        return new SimpleBeanPropertyDefinition(member, new PropertyName(name),
-                (config == null) ? null : config.getAnnotationIntrospector(),
-                        null, null);
+    		AnnotatedMember member)
+    {
+        return new SimpleBeanPropertyDefinition(config.getAnnotationIntrospector(),
+                member, PropertyName.construct(member.getName()), null, EMPTY_INCLUDE);
     }
 
     /**
@@ -120,39 +79,48 @@ public class SimpleBeanPropertyDefinition
      */
     public static SimpleBeanPropertyDefinition construct(MapperConfig<?> config,
             AnnotatedMember member, PropertyName name) {
-        return construct(config, member, name, null, null);
+        return construct(config, member, name, null, EMPTY_INCLUDE);
     }
-    
+
     /**
+     * Method called to create instance for virtual properties.
+     *
      * @since 2.5
      */
     public static SimpleBeanPropertyDefinition construct(MapperConfig<?> config,
             AnnotatedMember member, PropertyName name, PropertyMetadata metadata,
-            JsonInclude.Include inclusion) {
-          return new SimpleBeanPropertyDefinition(member, name,
-                  (config == null) ? null : config.getAnnotationIntrospector(),
-                          metadata, inclusion);
-      }
+            JsonInclude.Include inclusion)
+    {
+        JsonInclude.Value inclValue
+             = ((inclusion == null) || (inclusion == JsonInclude.Include.USE_DEFAULTS)) 
+             ? EMPTY_INCLUDE : JsonInclude.Value.construct(inclusion, null);
+        return new SimpleBeanPropertyDefinition(config.getAnnotationIntrospector(),
+                member, name, metadata, inclValue);
+    }
     
+    /**
+     * @since 2.7
+     */
+    public static SimpleBeanPropertyDefinition construct(MapperConfig<?> config,
+            AnnotatedMember member, PropertyName name, PropertyMetadata metadata,
+            JsonInclude.Value inclusion) {
+          return new SimpleBeanPropertyDefinition(config.getAnnotationIntrospector(),
+                  member, name, metadata, inclusion);
+    }
+
     /*
     /**********************************************************
     /* Fluent factories
     /**********************************************************
      */
 
-    @Deprecated // since 2.3
-    @Override
-    public BeanPropertyDefinition withName(String newName) {
-        return withSimpleName(newName);
-    }
-
     @Override
     public BeanPropertyDefinition withSimpleName(String newName) {
         if (_fullName.hasSimpleName(newName) && !_fullName.hasNamespace()) {
             return this;
         }
-        return new SimpleBeanPropertyDefinition(_member, new PropertyName(newName),
-                _introspector, _metadata, _inclusion);
+        return new SimpleBeanPropertyDefinition(_annotationIntrospector,
+                _member, new PropertyName(newName), _metadata, _inclusion);
     }
 
     @Override
@@ -160,8 +128,8 @@ public class SimpleBeanPropertyDefinition
         if (_fullName.equals(newName)) {
             return this;
         }
-        return new SimpleBeanPropertyDefinition(_member, newName,
-                _introspector, _metadata, _inclusion);
+        return new SimpleBeanPropertyDefinition(_annotationIntrospector, 
+                _member, newName, _metadata, _inclusion);
     }
 
     /**
@@ -171,21 +139,21 @@ public class SimpleBeanPropertyDefinition
         if (metadata.equals(_metadata)) {
             return this;
         }
-        return new SimpleBeanPropertyDefinition(_member, _fullName,
-                _introspector, metadata, _inclusion);
+        return new SimpleBeanPropertyDefinition(_annotationIntrospector,
+                _member, _fullName, metadata, _inclusion);
     }
 
     /**
      * @since 2.5
      */
-    public BeanPropertyDefinition withInclusion(JsonInclude.Include inclusion) {
+    public BeanPropertyDefinition withInclusion(JsonInclude.Value inclusion) {
         if (_inclusion == inclusion) {
             return this;
         }
-        return new SimpleBeanPropertyDefinition(_member, _fullName,
-                _introspector, _metadata, inclusion);
+        return new SimpleBeanPropertyDefinition(_annotationIntrospector,
+                _member, _fullName, _metadata, inclusion);
     }
-    
+
     /*
     /**********************************************************
     /* Basic property information, name, type
@@ -199,12 +167,19 @@ public class SimpleBeanPropertyDefinition
     public PropertyName getFullName() { return _fullName; }
 
     @Override
+    public boolean hasName(PropertyName name) {
+        return _fullName.equals(name);
+    }
+
+    @Override
     public String getInternalName() { return getName(); }
 
     @Override
     public PropertyName getWrapperName() {
-        return ((_introspector == null) && (_member != null))
-                ? null : _introspector.findWrapperName(_member);
+        if ((_annotationIntrospector == null) || (_member == null)) {
+            return null;
+        }
+        return _annotationIntrospector.findWrapperName(_member);
     }
 
     // hmmh. what should we claim here?
@@ -222,7 +197,23 @@ public class SimpleBeanPropertyDefinition
     }
 
     @Override
-    public JsonInclude.Include findInclusion() {
+    public JavaType getPrimaryType() {
+        if (_member == null) {
+            return TypeFactory.unknownType();
+        }
+        return _member.getType();
+    }
+
+    @Override
+    public Class<?> getRawPrimaryType() {
+        if (_member == null) {
+            return Object.class;
+        }
+        return _member.getRawType();
+    }
+
+    @Override
+    public JsonInclude.Value findInclusion() {
         return _inclusion;
     }
 
@@ -243,7 +234,7 @@ public class SimpleBeanPropertyDefinition
 
     @Override
     public boolean hasConstructorParameter() { return (_member instanceof AnnotatedParameter); }
-    
+
     @Override
     public AnnotatedMethod getGetter() {
         if ((_member instanceof AnnotatedMethod)
@@ -252,7 +243,7 @@ public class SimpleBeanPropertyDefinition
         }
         return null;
     }
-        
+
     @Override
     public AnnotatedMethod getSetter() {
         if ((_member instanceof AnnotatedMethod)
@@ -276,49 +267,9 @@ public class SimpleBeanPropertyDefinition
     public Iterator<AnnotatedParameter> getConstructorParameters() {
         AnnotatedParameter param = getConstructorParameter();
         if (param == null) {
-            return EmptyIterator.instance();
+            return ClassUtil.emptyIterator();
         }
         return Collections.singleton(param).iterator();
-    }
-    
-    /**
-     * Method used to find accessor (getter, field to access) to use for accessing
-     * value of the property.
-     * Null if no such member exists.
-     */
-    @Override
-    public AnnotatedMember getAccessor() {
-        AnnotatedMember acc = getGetter();
-        if (acc == null) {
-            acc = getField();
-        }
-        return acc;
-    }
-
-    /**
-     * Method used to find mutator (constructor parameter, setter, field) to use for
-     * changing value of the property.
-     * Null if no such member exists.
-     */
-    @Override
-    public AnnotatedMember getMutator() {
-        AnnotatedMember acc = getConstructorParameter();
-        if (acc == null) {
-            acc = getSetter();
-            if (acc == null) {
-                acc = getField();
-            }
-        }
-        return acc;
-    }
-
-    @Override
-    public AnnotatedMember getNonConstructorMutator() {
-        AnnotatedMember acc = getSetter();
-        if (acc == null) {
-            acc = getField();
-        }
-        return acc;
     }
 
     @Override

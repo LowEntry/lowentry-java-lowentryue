@@ -3,7 +3,6 @@ package lowentry.ue4.libs.jackson.databind.introspect;
 import java.lang.reflect.*;
 
 import lowentry.ue4.libs.jackson.databind.JavaType;
-import lowentry.ue4.libs.jackson.databind.type.TypeBindings;
 import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
 
 public final class AnnotatedConstructor
@@ -20,14 +19,14 @@ public final class AnnotatedConstructor
      * @since 2.1
      */
     protected Serialization _serialization;
-    
+
     /*
     /**********************************************************
     /* Life-cycle
     /**********************************************************
      */
 
-    public AnnotatedConstructor(AnnotatedClass ctxt, Constructor<?> constructor,
+    public AnnotatedConstructor(TypeResolutionContext ctxt, Constructor<?> constructor,
             AnnotationMap classAnn, AnnotationMap[] paramAnn)
     {
         super(ctxt, classAnn, paramAnn);
@@ -50,7 +49,7 @@ public final class AnnotatedConstructor
     
     @Override
     public AnnotatedConstructor withAnnotations(AnnotationMap ann) {
-        return new AnnotatedConstructor(_context, _constructor, ann, _paramAnnotations);
+        return new AnnotatedConstructor(_typeContext, _constructor, ann, _paramAnnotations);
     }
     
     /*
@@ -69,8 +68,8 @@ public final class AnnotatedConstructor
     public String getName() { return _constructor.getName(); }
 
     @Override
-    public Type getGenericType() {
-        return getRawType();
+    public JavaType getType() {
+        return _typeContext.resolveType(getRawType());
     }
 
     @Override
@@ -78,17 +77,6 @@ public final class AnnotatedConstructor
         return _constructor.getDeclaringClass();
     }
 
-    // note: copied verbatim from AnnotatedMethod; hard to generalize
-    /**
-     * As per [JACKSON-468], we need to also allow declaration of local
-     * type bindings; mostly it will allow defining bounds.
-     */
-    @Override
-    public JavaType getType(TypeBindings bindings)
-    {
-        return getType(bindings, _constructor.getTypeParameters());
-    }
-    
     /*
     /**********************************************************
     /* Extended API
@@ -108,12 +96,24 @@ public final class AnnotatedConstructor
     }
 
     @Override
-    public Type getGenericParameterType(int index)
-    {
+    public JavaType getParameterType(int index) {
         Type[] types = _constructor.getGenericParameterTypes();
-        return (index >= types.length) ? null : types[index];
+        if (index >= types.length) {
+            return null;
+        }
+        return _typeContext.resolveType(types[index]);
     }
 
+    @Override
+    @Deprecated // since 2.7
+    public Type getGenericParameterType(int index) {
+        Type[] types = _constructor.getGenericParameterTypes();
+        if (index >= types.length) {
+            return null;
+        }
+        return types[index];
+    }
+    
     @Override
     public final Object call() throws Exception {
         return _constructor.newInstance();
@@ -176,10 +176,10 @@ public final class AnnotatedConstructor
     @Override
     public boolean equals(Object o) {
         if (o == this) return true;
-        if (o == null || o.getClass() != getClass()) return false;
-        return ((AnnotatedConstructor) o)._constructor == _constructor;
+        return ClassUtil.hasClass(o, getClass())
+                && (((AnnotatedConstructor) o)._constructor == _constructor);
     }
-    
+
     /*
     /**********************************************************
     /* JDK serialization handling
@@ -190,13 +190,14 @@ public final class AnnotatedConstructor
         return new AnnotatedConstructor(new Serialization(_constructor));
     }
 
-    Object readResolve() {
+    @SuppressWarnings("deprecation")
+	Object readResolve() {
         Class<?> clazz = _serialization.clazz;
         try {
             Constructor<?> ctor = clazz.getDeclaredConstructor(_serialization.args);
             // 06-Oct-2012, tatu: Has "lost" its security override, must force back
             if (!ctor.isAccessible()) {
-                ClassUtil.checkAndFixAccess(ctor);
+                ClassUtil.checkAndFixAccess(ctor, false);
             }
             return new AnnotatedConstructor(null, ctor, null, null);
         } catch (Exception e) {

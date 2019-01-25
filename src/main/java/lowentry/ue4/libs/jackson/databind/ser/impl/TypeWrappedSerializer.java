@@ -3,9 +3,9 @@ package lowentry.ue4.libs.jackson.databind.ser.impl;
 import java.io.IOException;
 
 import lowentry.ue4.libs.jackson.core.JsonGenerator;
-import lowentry.ue4.libs.jackson.databind.JsonSerializer;
-import lowentry.ue4.libs.jackson.databind.SerializerProvider;
+import lowentry.ue4.libs.jackson.databind.*;
 import lowentry.ue4.libs.jackson.databind.jsontype.TypeSerializer;
+import lowentry.ue4.libs.jackson.databind.ser.ContextualSerializer;
 
 /**
  * Simple serializer that will call configured type serializer, passing
@@ -14,6 +14,7 @@ import lowentry.ue4.libs.jackson.databind.jsontype.TypeSerializer;
  */
 public final class TypeWrappedSerializer
     extends JsonSerializer<Object>
+    implements ContextualSerializer // since 2.9
 {
     final protected TypeSerializer _typeSerializer;
     final protected JsonSerializer<Object> _serializer;
@@ -27,22 +28,42 @@ public final class TypeWrappedSerializer
     }
 
     @Override
-    public void serialize(Object value, JsonGenerator jgen, SerializerProvider provider) throws IOException {
-        _serializer.serializeWithType(value, jgen, provider, _typeSerializer);
+    public void serialize(Object value, JsonGenerator g, SerializerProvider provider) throws IOException {
+        _serializer.serializeWithType(value, g, provider, _typeSerializer);
     }
 
     @Override
-    public void serializeWithType(Object value, JsonGenerator jgen, SerializerProvider provider,
+    public void serializeWithType(Object value, JsonGenerator g, SerializerProvider provider,
             TypeSerializer typeSer) throws IOException
     {
-        /* Is this an erroneous call? For now, let's assume it is not, and
-         * that type serializer is just overridden if so
-         */
-        _serializer.serializeWithType(value, jgen, provider, typeSer);
+        // Is this an erroneous call? For now, let's assume it is not, and
+        // that type serializer is just overridden if so
+        _serializer.serializeWithType(value, g, provider, typeSer);
     }
-    
+
     @Override
     public Class<Object> handledType() { return Object.class; }
+
+    /*
+    /**********************************************************
+    /* ContextualDeserializer
+    /**********************************************************
+     */
+
+    @Override // since 2.9
+    public JsonSerializer<?> createContextual(SerializerProvider provider, BeanProperty property)
+        throws JsonMappingException
+    {
+        // 13-Mar-2017, tatu: Should we call `TypeSerializer.forProperty()`?
+        JsonSerializer<?> ser = _serializer;
+        if (ser instanceof ContextualSerializer) {
+            ser = provider.handleSecondaryContextualization(ser, property);
+        }
+        if (ser == _serializer) {
+            return this;
+        }
+        return new TypeWrappedSerializer(_typeSerializer, ser);
+    }
 
     /*
     /**********************************************************

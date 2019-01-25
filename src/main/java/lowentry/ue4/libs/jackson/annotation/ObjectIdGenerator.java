@@ -82,12 +82,12 @@ public abstract class ObjectIdGenerator<T>
      * (next id to produce).
      *<p>
      * Note that actual type of 'context' is
-     * <code>lowentry.jackson.databind.SerializerProvider</code>,
+     * <code>com.fasterxml.jackson.databind.SerializerProvider</code>,
      * but can not be declared here as type itself (as well as call
      * to this object) comes from databind package.
      * 
      * @param context Serialization context object used (of type
-     *    <code>lowentry.jackson.databind.SerializerProvider</code>;
+     *    <code>com.fasterxml.jackson.databind.SerializerProvider</code>;
      *    may be needed by more complex generators to access contextual
      *    information such as configuration.
      */
@@ -145,12 +145,12 @@ public abstract class ObjectIdGenerator<T>
          */
         public final Object key;
 
-        /**
-         * Hash code
-         */
         private final int hashCode;
         
         public IdKey(Class<?> type, Class<?> scope, Object key) {
+            if (key == null) {
+                throw new IllegalArgumentException("Can not construct IdKey for null key");
+            }
             this.type = type;
             this.scope = scope;
             this.key = key;
@@ -173,6 +173,13 @@ public abstract class ObjectIdGenerator<T>
             if (o.getClass() != getClass()) return false;
             IdKey other = (IdKey) o;
             return (other.key.equals(key)) && (other.type == type) && (other.scope == scope);
+        }
+
+        @Override
+        public String toString() {
+            return String.format("[ObjectId: key=%s, type=%s, scope=%s]", key,
+                    (type == null) ? "NONE" : type.getName(),
+                    (scope == null) ? "NONE" : scope.getName());
         }
     }
 }

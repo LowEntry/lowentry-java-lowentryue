@@ -1,5 +1,7 @@
 package lowentry.ue4.libs.jackson.databind.type;
 
+import java.lang.reflect.TypeVariable;
+
 import lowentry.ue4.libs.jackson.databind.JavaType;
 
 /**
@@ -8,7 +10,7 @@ import lowentry.ue4.libs.jackson.databind.JavaType;
 public final class CollectionType
     extends CollectionLikeType
 {
-    private static final long serialVersionUID = -7834910259750909424L;
+    private static final long serialVersionUID = 1L;
 
     /*
     /**********************************************************
@@ -16,67 +18,89 @@ public final class CollectionType
     /**********************************************************
      */
 
-    private CollectionType(Class<?> collT, JavaType elemT,
+    private CollectionType(Class<?> collT, TypeBindings bindings,
+            JavaType superClass, JavaType[] superInts, JavaType elemT,
             Object valueHandler, Object typeHandler, boolean asStatic)
     {
-        super(collT,  elemT, valueHandler, typeHandler, asStatic);
+        super(collT, bindings, superClass, superInts, elemT, valueHandler, typeHandler, asStatic);
     }
 
+    /**
+     * @since 2.7
+     */
+    protected CollectionType(TypeBase base, JavaType elemT) {
+        super(base, elemT);
+    }
+
+    /**
+     * @since 2.7
+     */
+    public static CollectionType construct(Class<?> rawType, TypeBindings bindings,
+            JavaType superClass, JavaType[] superInts, JavaType elemT) {
+        return new CollectionType(rawType, bindings, superClass, superInts, elemT,
+                null, null, false);
+    }
+
+    /**
+     * @deprecated Since 2.7, remove from 2.9
+     */
+    @Deprecated // since 2.7
+    public static CollectionType construct(Class<?> rawType, JavaType elemT) {
+        // First: may need to fabricate TypeBindings (needed for refining into
+        // concrete collection types, as per [databind#1102])
+        TypeVariable<?>[] vars = rawType.getTypeParameters();
+        TypeBindings bindings;
+        if ((vars == null) || (vars.length != 1)) {
+            bindings = TypeBindings.emptyBindings();
+        } else {
+            bindings = TypeBindings.create(rawType, elemT);
+        }
+        return new CollectionType(rawType, bindings,
+                // !!! TODO: Wrong, does have supertypes, but:
+                _bogusSuperClass(rawType), null, elemT,
+                null, null, false);
+    }
+
+    @Deprecated // since 2.7
     @Override
     protected JavaType _narrow(Class<?> subclass) {
-        return new CollectionType(subclass, _elementType, null, null, _asStatic);
+        return new CollectionType(subclass, _bindings,
+                _superClass, _superInterfaces, _elementType, null, null, _asStatic);
     }
 
     @Override
-    public JavaType narrowContentsBy(Class<?> contentClass)
-    {
-        // Can do a quick check first:
-        if (contentClass == _elementType.getRawClass()) {
+    public JavaType withContentType(JavaType contentType) {
+        if (_elementType == contentType) {
             return this;
         }
-        return new CollectionType(_class, _elementType.narrowBy(contentClass),
-                _valueHandler, _typeHandler, _asStatic);
-    }
-
-    @Override
-    public JavaType widenContentsBy(Class<?> contentClass)
-    {
-        // Can do a quick check first:
-        if (contentClass == _elementType.getRawClass()) {
-            return this;
-        }
-        return new CollectionType(_class, _elementType.widenBy(contentClass),
-                _valueHandler, _typeHandler, _asStatic);
+        return new CollectionType(_class, _bindings, _superClass, _superInterfaces,
+                contentType, _valueHandler, _typeHandler, _asStatic);
     }
     
-    public static CollectionType construct(Class<?> rawType, JavaType elemT)
-    {
-        // nominally component types will be just Object.class
-        return new CollectionType(rawType, elemT, null, null, false);
-    }
-
-    // Since 1.7:
     @Override
     public CollectionType withTypeHandler(Object h) {
-        return new CollectionType(_class, _elementType, _valueHandler, h, _asStatic);
+        return new CollectionType(_class, _bindings,
+                _superClass, _superInterfaces, _elementType, _valueHandler, h, _asStatic);
     }
 
-    // Since 1.7:
     @Override
     public CollectionType withContentTypeHandler(Object h)
     {
-        return new CollectionType(_class, _elementType.withTypeHandler(h),
+        return new CollectionType(_class, _bindings,
+                _superClass, _superInterfaces, _elementType.withTypeHandler(h),
                 _valueHandler, _typeHandler, _asStatic);
     }
 
     @Override
     public CollectionType withValueHandler(Object h) {
-        return new CollectionType(_class, _elementType, h, _typeHandler, _asStatic);
+        return new CollectionType(_class, _bindings,
+                _superClass, _superInterfaces, _elementType, h, _typeHandler, _asStatic);
     }
 
     @Override
     public  CollectionType withContentValueHandler(Object h) {
-        return new CollectionType(_class, _elementType.withValueHandler(h),
+        return new CollectionType(_class, _bindings,
+                _superClass, _superInterfaces, _elementType.withValueHandler(h),
                 _valueHandler, _typeHandler, _asStatic);
     }
 
@@ -85,21 +109,19 @@ public final class CollectionType
         if (_asStatic) {
             return this;
         }
-        return new CollectionType(_class, _elementType.withStaticTyping(),
+        return new CollectionType(_class, _bindings,
+                _superClass, _superInterfaces, _elementType.withStaticTyping(),
                 _valueHandler, _typeHandler, true);
     }
 
-    /*
-    /**********************************************************
-    /* Overridden accessors
-    /**********************************************************
-     */
-    
     @Override
-    public Class<?> getParameterSource() {
-        return java.util.Collection.class;
+    public JavaType refine(Class<?> rawType, TypeBindings bindings,
+            JavaType superClass, JavaType[] superInterfaces) {
+        return new CollectionType(rawType, bindings,
+                superClass, superInterfaces, _elementType,
+                _valueHandler, _typeHandler, _asStatic);
     }
-    
+
     /*
     /**********************************************************
     /* Standard methods

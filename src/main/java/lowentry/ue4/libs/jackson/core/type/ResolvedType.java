@@ -46,6 +46,19 @@ public abstract class ResolvedType
 
     public abstract boolean isCollectionLikeType();
 
+    /**
+     * Whether this type is a referential type, meaning that values are
+     * basically pointers to "real" values (or null) and not regular
+     * values themselves. Typical examples include things like
+     * {@link java.util.concurrent.atomic.AtomicReference}, and various
+     * <code>Optional</code> types (in JDK8, Guava).
+     *
+     * @since 2.6
+     */
+    public boolean isReferenceType() {
+        return getReferencedType() != null;
+    }
+
     public abstract boolean isMapLikeType();
 
     /*
@@ -75,7 +88,11 @@ public abstract class ResolvedType
      * subtypes they may be different parameters or possibly none at all).
      * 
      * @since 2.5
+     *
+     * @deprecated Since 2.7: does not have meaning as parameters depend on type
+     *    resolved.
      */
+    @Deprecated // since 2.7
     public Class<?> getParameterSource() {
         return null;
     }
@@ -93,6 +110,16 @@ public abstract class ResolvedType
      */
     public abstract ResolvedType getContentType();
 
+    /**
+     * Method for accessing type of value that instances of this
+     * type references, if any.
+     * 
+     * @return Referenced type, if any; null if not.
+     * 
+     * @since 2.6
+     */
+    public abstract ResolvedType getReferencedType();
+    
     /**
      * Method for checking how many contained types this type
      * has. Contained types are usually generic types, so that

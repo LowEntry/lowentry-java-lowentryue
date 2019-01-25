@@ -13,7 +13,7 @@ import lowentry.ue4.libs.jackson.databind.introspect.AnnotatedParameter;
  * Methods are passed information about POJO member for which name is needed,
  * as well as default name that would be used if no custom strategy was used.
  *<p>
- * Default implementation returns suggested ("default") name unmodified.
+ * Default (empty) implementation returns suggested ("default") name unmodified.
  *<p>
  * Note that the strategy is guaranteed to be called once per logical property
  * (which may be represented by multiple members; such as pair of a getter and
@@ -27,30 +27,55 @@ import lowentry.ue4.libs.jackson.databind.introspect.AnnotatedParameter;
  * characters).
  */
 @SuppressWarnings("serial")
-public abstract class PropertyNamingStrategy
+public class PropertyNamingStrategy // NOTE: was abstract until 2.7
     implements java.io.Serializable
 {
     /**
-     * See {@link LowerCaseWithUnderscoresStrategy} for details.
+     * Naming convention used in languages like C, where words are in lower-case
+     * letters, separated by underscores.
+     * See {@link SnakeCaseStrategy} for details.
+     *
+     * @since 2.7 (was formerly called {@link #CAMEL_CASE_TO_LOWER_CASE_WITH_UNDERSCORES})
      */
-    public static final PropertyNamingStrategy CAMEL_CASE_TO_LOWER_CASE_WITH_UNDERSCORES =
-        new LowerCaseWithUnderscoresStrategy();
+    public static final PropertyNamingStrategy SNAKE_CASE = new SnakeCaseStrategy();
 
     /**
+     * Naming convention used in languages like Pascal, where words are capitalized
+     * and no separator is used between words.
      * See {@link PascalCaseStrategy} for details.
-     * 
-     * @since 2.1
+     *
+     * @since 2.7 (was formerly called {@link #PASCAL_CASE_TO_CAMEL_CASE})
      */
-    public static final PropertyNamingStrategy PASCAL_CASE_TO_CAMEL_CASE =
-        new PascalCaseStrategy();
+    public static final PropertyNamingStrategy UPPER_CAMEL_CASE = new UpperCamelCaseStrategy();
 
     /**
+     * Naming convention used in Java, where words other than first are capitalized
+     * and no separator is used between words. Since this is the native Java naming convention,
+     * naming strategy will not do any transformation between names in data (JSON) and
+     * POJOS.
+     *
+     * @since 2.7 (was formerly called {@link #PASCAL_CASE_TO_CAMEL_CASE})
+     */
+    public static final PropertyNamingStrategy LOWER_CAMEL_CASE = new PropertyNamingStrategy();
+    
+    /**
+     * Naming convention in which all words of the logical name are in lower case, and
+     * no separator is used between words.
      * See {@link LowerCaseStrategy} for details.
      * 
      * @since 2.4
      */
     public static final PropertyNamingStrategy LOWER_CASE = new LowerCaseStrategy();
-    
+
+    /**
+     * Naming convention used in languages like Lisp, where words are in lower-case
+     * letters, separated by hyphens.
+     * See {@link KebabCaseStrategy} for details.
+     * 
+     * @since 2.7
+     */
+    public static final PropertyNamingStrategy KEBAB_CASE = new KebabCaseStrategy();
+
     /*
     /**********************************************************
     /* API
@@ -226,8 +251,10 @@ public abstract class PropertyNamingStrategy
      * (the first of two underscores was removed)</li>
      * <li>&quot;user__name&quot; is translated to &quot;user__name&quot;
      * (unchanged, with two underscores)</li></ul>
+     *
+     * @since 2.7 (was previously called }
      */
-    public static class LowerCaseWithUnderscoresStrategy extends PropertyNamingStrategyBase
+    public static class SnakeCaseStrategy extends PropertyNamingStrategyBase
     {
         @Override
         public String translate(String input)
@@ -277,9 +304,9 @@ public abstract class PropertyNamingStrategy
      * Java property names to JSON element names.
      * <ul><li>&quot;userName&quot; is translated to &quot;UserName&quot;</li></ul>
      * 
-     * @since 2.1
+     * @since 2.7 (was formerly called {@link PascalCaseStrategy})
      */
-    public static class PascalCaseStrategy extends PropertyNamingStrategyBase
+    public static class UpperCamelCaseStrategy extends PropertyNamingStrategyBase
     {
         /**
          * Converts camelCase to PascalCase
@@ -322,4 +349,82 @@ public abstract class PropertyNamingStrategy
             return input.toLowerCase();
         }
     }
+
+    /**
+     * Naming strategy similar to {@link SnakeCaseStrategy}, but instead of underscores
+     * as separators, uses hyphens. Naming convention traditionally used for languages
+     * like Lisp.
+     *
+     * @since 2.7
+     */
+    public static class KebabCaseStrategy extends PropertyNamingStrategyBase
+    {
+        @Override
+        public String translate(String input)
+        {
+            if (input == null) return input; // garbage in, garbage out
+            int length = input.length();
+            if (length == 0) {
+                return input;
+            }
+
+            StringBuilder result = new StringBuilder(length + (length >> 1));
+
+            int upperCount = 0;
+
+            for (int i = 0; i < length; ++i) {
+                char ch = input.charAt(i);
+                char lc = Character.toLowerCase(ch);
+                
+                if (lc == ch) { // lower-case letter means we can get new word
+                    // but need to check for multi-letter upper-case (acronym), where assumption
+                    // is that the last upper-case char is start of a new word
+                    if (upperCount > 1) {
+                        // so insert hyphen before the last character now
+                        result.insert(result.length() - 1, '-');
+                    }
+                    upperCount = 0;
+                } else {
+                    // Otherwise starts new word, unless beginning of string
+                    if ((upperCount == 0) && (i > 0)) {
+                        result.append('-');
+                    }
+                    ++upperCount;
+                }
+                result.append(lc);
+            }
+            return result.toString();
+        }
+    }
+    
+    /*
+    /**********************************************************
+    /* Deprecated variants, aliases
+    /**********************************************************
+     */
+    
+    /**
+     * @deprecated Since 2.7 use {@link #SNAKE_CASE} instead;
+     */
+    @Deprecated // since 2.7
+    public static final PropertyNamingStrategy CAMEL_CASE_TO_LOWER_CASE_WITH_UNDERSCORES = SNAKE_CASE;
+
+    /**
+     * @deprecated Since 2.7 use {@link #UPPER_CAMEL_CASE} instead;
+     */
+    @Deprecated // since 2.7
+    public static final PropertyNamingStrategy PASCAL_CASE_TO_CAMEL_CASE = UPPER_CAMEL_CASE;
+
+    /**
+     * @deprecated In 2.7 use {@link SnakeCaseStrategy} instead
+     */
+    @Deprecated
+    public static class LowerCaseWithUnderscoresStrategy extends SnakeCaseStrategy {}
+
+    /**
+     * @deprecated In 2.7 use {@link UpperCamelCaseStrategy} instead
+     */
+    @Deprecated
+    public static class PascalCaseStrategy extends UpperCamelCaseStrategy {}
 }
+

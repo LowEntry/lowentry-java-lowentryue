@@ -1,6 +1,9 @@
 package lowentry.ue4.libs.jackson.databind.jsontype.impl;
 
+import java.io.IOException;
+
 import lowentry.ue4.libs.jackson.annotation.JsonTypeInfo;
+import lowentry.ue4.libs.jackson.databind.DatabindContext;
 import lowentry.ue4.libs.jackson.databind.JavaType;
 import lowentry.ue4.libs.jackson.databind.type.TypeFactory;
 
@@ -48,7 +51,7 @@ public class MinimalClassNameIdResolver
     }
 
     @Override
-    protected JavaType _typeFromId(String id, TypeFactory typeFactory)
+    protected JavaType _typeFromId(String id, DatabindContext ctxt) throws IOException
     {
         if (id.startsWith(".")) {
             StringBuilder sb = new StringBuilder(id.length() + _basePackageName.length());
@@ -61,6 +64,6 @@ public class MinimalClassNameIdResolver
             }
             id = sb.toString();
         }
-        return super._typeFromId(id, typeFactory);
+        return super._typeFromId(id, ctxt);
     }
 }

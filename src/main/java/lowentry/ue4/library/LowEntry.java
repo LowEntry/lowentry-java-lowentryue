@@ -24,8 +24,6 @@ import java.util.Map.Entry;
 import java.util.TimeZone;
 import java.util.concurrent.ThreadLocalRandom;
 
-import javax.xml.bind.DatatypeConverter;
-
 import lowentry.ue4.classes.AesKey;
 import lowentry.ue4.classes.BitDataReader;
 import lowentry.ue4.classes.BitDataWriter;
@@ -56,6 +54,7 @@ import lowentry.ue4.classes.internal.EncryptionRsa;
 import lowentry.ue4.classes.internal.HashingBCrypt;
 import lowentry.ue4.classes.internal.HashingHashcash;
 import lowentry.ue4.classes.internal.HashingPearson;
+import lowentry.ue4.libs.jackson.annotation.JsonInclude;
 import lowentry.ue4.libs.jackson.core.JsonFactory;
 import lowentry.ue4.libs.jackson.databind.JsonNode;
 import lowentry.ue4.libs.jackson.databind.ObjectMapper;
@@ -72,6 +71,7 @@ public class LowEntry
 	public static final ObjectWriter				JSON_WRITER_PERFORMANCE;
 	public static final ObjectWriter				JSON_WRITER_READABILITY;
 	
+	public static final char[]						HEX_CHARS			= "0123456789ABCDEF".toCharArray();
 	public static byte								BOOLEAN_TRUE_BYTE	= 0x01;
 	public static byte								BOOLEAN_FALSE_BYTE	= 0x00;
 	
@@ -92,8 +92,7 @@ public class LowEntry
 		JSON_READER = mapper.reader();
 		
 		mapper.configure(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS, true);
-		mapper.configure(SerializationFeature.WRITE_EMPTY_JSON_ARRAYS, true);
-		mapper.configure(SerializationFeature.WRITE_NULL_MAP_VALUES, true);
+		mapper.setSerializationInclusion(JsonInclude.Include.ALWAYS);
 		
 		mapper.configure(SerializationFeature.INDENT_OUTPUT, false);
 		JSON_WRITER_PERFORMANCE = mapper.writer();
@@ -102,7 +101,7 @@ public class LowEntry
 		JSON_WRITER_READABILITY = mapper.writer();
 		
 		
-		dateformatIso8601 = new ThreadLocal<DateFormat>()
+		dateformatIso8601 = new ThreadLocal<>()
 		{
 			@Override
 			protected DateFormat initialValue()
@@ -113,7 +112,7 @@ public class LowEntry
 			}
 		};
 		
-		hashingDigestMd5 = new ThreadLocal<MessageDigest>()
+		hashingDigestMd5 = new ThreadLocal<>()
 		{
 			@Override
 			protected MessageDigest initialValue()
@@ -130,7 +129,7 @@ public class LowEntry
 			}
 		};
 		
-		hashingDigestSha1 = new ThreadLocal<MessageDigest>()
+		hashingDigestSha1 = new ThreadLocal<>()
 		{
 			@Override
 			protected MessageDigest initialValue()
@@ -147,7 +146,7 @@ public class LowEntry
 			}
 		};
 		
-		hashingDigestSha256 = new ThreadLocal<MessageDigest>()
+		hashingDigestSha256 = new ThreadLocal<>()
 		{
 			@Override
 			protected MessageDigest initialValue()
@@ -164,7 +163,7 @@ public class LowEntry
 			}
 		};
 		
-		hashingDigestSha512 = new ThreadLocal<MessageDigest>()
+		hashingDigestSha512 = new ThreadLocal<>()
 		{
 			@Override
 			protected MessageDigest initialValue()
@@ -198,31 +197,49 @@ public class LowEntry
 	/**
 	 * Gets the stack trace from the Exception.
 	 */
+	@SuppressWarnings("resource")
 	public static String getStackTrace(Throwable e)
 	{
 		if(e == null)
 		{
 			return "";
 		}
-		ByteArrayOutputStream baos = new ByteArrayOutputStream();
-		PrintStream ps = new PrintStream(baos);
-		e.printStackTrace(ps);
-		String data = baos.toString();
+		ByteArrayOutputStream baos = null;
+		PrintStream ps = null;
 		try
 		{
-			ps.close();
+			baos = new ByteArrayOutputStream();
+			ps = new PrintStream(baos);
+			e.printStackTrace(ps);
+			return baos.toString();
 		}
-		catch(Throwable e2)
+		catch(Exception e2)
 		{
+			return "";
 		}
-		try
+		finally
 		{
-			baos.close();
+			try
+			{
+				if(ps != null)
+				{
+					ps.close();
+				}
+			}
+			catch(Exception e2)
+			{
+			}
+			try
+			{
+				if(baos != null)
+				{
+					baos.close();
+				}
+			}
+			catch(Exception e2)
+			{
+			}
 		}
-		catch(Throwable e2)
-		{
-		}
-		return data;
 	}
 	
 	
@@ -981,7 +998,16 @@ public class LowEntry
 		{
 			return "";
 		}
-		String hex = DatatypeConverter.printHexBinary(bytes);
+		
+		char[] hexChars = new char[bytes.length * 2];
+		for(int i = 0; i < bytes.length; i++)
+		{
+			int v = bytes[i] & 0xFF;
+			hexChars[i * 2] = HEX_CHARS[v >>> 4];
+			hexChars[(i * 2) + 1] = HEX_CHARS[v & 0x0F];
+		}
+		String hex = new String(hexChars);
+		
 		if(!addSpaces)
 		{
 			return hex;
@@ -1026,14 +1052,20 @@ public class LowEntry
 		}
 		
 		String hex = null;
-		if((index == 0) && (length == bytes.length))
+		if((index != 0) || (length != bytes.length))
 		{
-			hex = DatatypeConverter.printHexBinary(bytes);
+			bytes = bytesSubArray(bytes, index, length);
 		}
-		else
+		
+		char[] hexChars = new char[bytes.length * 2];
+		for(int i = 0; i < bytes.length; i++)
 		{
-			hex = DatatypeConverter.printHexBinary(bytesSubArray(bytes, index, length));
+			int v = bytes[i] & 0xFF;
+			hexChars[i * 2] = HEX_CHARS[v >>> 4];
+			hexChars[(i * 2) + 1] = HEX_CHARS[v & 0x0F];
 		}
+		hex = new String(hexChars);
+		
 		if(!addSpaces)
 		{
 			return hex;
@@ -1069,7 +1101,14 @@ public class LowEntry
 		}
 		try
 		{
-			return DatatypeConverter.parseHexBinary(hex.replaceAll(" ", ""));
+			hex = hex.replaceAll(" ", "");
+			int len = hex.length();
+			byte[] bytes = new byte[len / 2];
+			for(int i = 0; i < len; i += 2)
+			{
+				bytes[i / 2] = (byte) ((Character.digit(hex.charAt(i), 16) << 4) + Character.digit(hex.charAt(i + 1), 16));
+			}
+			return bytes;
 		}
 		catch(Exception e)
 		{
@@ -2793,7 +2832,7 @@ public class LowEntry
 		{
 			return JSON_READER.readTree(json);
 		}
-		catch(Throwable e)
+		catch(Exception e)
 		{
 			return null;
 		}
@@ -2828,7 +2867,7 @@ public class LowEntry
 				return JSON_WRITER_PERFORMANCE.writeValueAsString(object);
 			}
 		}
-		catch(Throwable e)
+		catch(Exception e)
 		{
 			return "";
 		}
@@ -2839,7 +2878,7 @@ public class LowEntry
 	 */
 	public static ArrayList<JsonObjectItem> getObjectNodes(JsonNode node)
 	{
-		ArrayList<JsonObjectItem> list = new ArrayList<JsonObjectItem>();
+		ArrayList<JsonObjectItem> list = new ArrayList<>();
 		if(node == null)
 		{
 			return list;
@@ -2871,7 +2910,7 @@ public class LowEntry
 	 */
 	public static ArrayList<JsonArrayItem> getArrayNodes(JsonNode node)
 	{
-		ArrayList<JsonArrayItem> list = new ArrayList<JsonArrayItem>();
+		ArrayList<JsonArrayItem> list = new ArrayList<>();
 		if(node == null)
 		{
 			return list;
@@ -3475,6 +3514,7 @@ public class LowEntry
 	 * <br>
 	 * Returns null if the external IP address could not be determined.
 	 */
+	@SuppressWarnings("resource")
 	public static String getExternalIp()
 	{
 		try
@@ -3551,6 +3591,7 @@ public class LowEntry
 	 * <br>
 	 * Returns null on fail.
 	 */
+	@SuppressWarnings("resource")
 	public static String getHttpContent(String url, String lineSeperator)
 	{
 		try

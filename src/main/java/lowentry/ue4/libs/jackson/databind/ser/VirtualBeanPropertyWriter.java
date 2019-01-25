@@ -1,7 +1,5 @@
 package lowentry.ue4.libs.jackson.databind.ser;
 
-import java.lang.reflect.Type;
-
 import lowentry.ue4.libs.jackson.annotation.JsonInclude;
 import lowentry.ue4.libs.jackson.core.JsonGenerator;
 import lowentry.ue4.libs.jackson.databind.*;
@@ -22,7 +20,10 @@ import lowentry.ue4.libs.jackson.databind.util.Annotations;
  */
 public abstract class VirtualBeanPropertyWriter
     extends BeanPropertyWriter
+    implements java.io.Serializable
 {
+    private static final long serialVersionUID = 1L;
+
     /**
      * Constructor used by most sub-types.
      */
@@ -49,13 +50,23 @@ public abstract class VirtualBeanPropertyWriter
     protected VirtualBeanPropertyWriter(BeanPropertyDefinition propDef,
             Annotations contextAnnotations, JavaType declaredType,
             JsonSerializer<?> ser, TypeSerializer typeSer, JavaType serType,
-            JsonInclude.Include inclusion)
+            JsonInclude.Value inclusion, Class<?>[] includeInViews)
     {
         super(propDef, propDef.getPrimaryMember(), contextAnnotations, declaredType,
                 ser, typeSer, serType,
-                _suppressNulls(inclusion), _suppressableValue(inclusion));
+                _suppressNulls(inclusion), _suppressableValue(inclusion),
+                includeInViews);
     }
 
+    @Deprecated // since 2.8
+    protected VirtualBeanPropertyWriter(BeanPropertyDefinition propDef,
+            Annotations contextAnnotations, JavaType declaredType,
+            JsonSerializer<?> ser, TypeSerializer typeSer, JavaType serType,
+            JsonInclude.Value inclusion)
+    {
+        this(propDef, contextAnnotations, declaredType, ser, typeSer, serType, inclusion, null);
+    }
+    
     protected VirtualBeanPropertyWriter(VirtualBeanPropertyWriter base) {
         super(base);
     }
@@ -64,16 +75,25 @@ public abstract class VirtualBeanPropertyWriter
         super(base, name);
     }
 
-    protected static boolean _suppressNulls(JsonInclude.Include inclusion) {
-        return (inclusion != JsonInclude.Include.ALWAYS);
+    protected static boolean _suppressNulls(JsonInclude.Value inclusion) {
+        if (inclusion == null) {
+            return false;
+        }
+        JsonInclude.Include incl = inclusion.getValueInclusion();
+        return (incl != JsonInclude.Include.ALWAYS) && (incl != JsonInclude.Include.USE_DEFAULTS);
     }
 
-    protected static Object _suppressableValue(JsonInclude.Include inclusion) {
-        if ((inclusion == JsonInclude.Include.NON_EMPTY)
-                || (inclusion == JsonInclude.Include.NON_EMPTY)) {
-            return MARKER_FOR_EMPTY;
+    protected static Object _suppressableValue(JsonInclude.Value inclusion) {
+        if (inclusion == null) {
+            return false;
         }
-        return null;
+        JsonInclude.Include incl = inclusion.getValueInclusion();
+        if ((incl == JsonInclude.Include.ALWAYS)
+                || (incl == JsonInclude.Include.NON_NULL)
+                || (incl == JsonInclude.Include.USE_DEFAULTS)) {
+            return null;
+        }
+        return MARKER_FOR_EMPTY;
     }
 
     /*
@@ -84,16 +104,6 @@ public abstract class VirtualBeanPropertyWriter
 
     @Override
     public boolean isVirtual() { return true; }
-
-    @Override
-    public Class<?> getPropertyType() {
-        return _declaredType.getRawClass();
-    }
-
-    @Override
-    public Type getGenericPropertyType() {
-        return getPropertyType();
-    }
 
     /*
     /**********************************************************
@@ -108,7 +118,7 @@ public abstract class VirtualBeanPropertyWriter
      * may choose to not even use this method (by overriding {@link #serializeAsField})
      * and define a bogus implementation.
      */
-    protected abstract Object value(Object bean, JsonGenerator jgen, SerializerProvider prov) throws Exception;
+    protected abstract Object value(Object bean, JsonGenerator gen, SerializerProvider prov) throws Exception;
 
     /**
      * Contextualization method called on a newly constructed virtual bean property.

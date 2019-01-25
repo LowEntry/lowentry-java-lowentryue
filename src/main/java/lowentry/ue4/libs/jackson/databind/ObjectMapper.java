@@ -1,107 +1,103 @@
 package lowentry.ue4.libs.jackson.databind;
 
-import java.io.Closeable;
-import java.io.File;
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
-import java.io.Reader;
-import java.io.Writer;
+import java.io.*;
 import java.lang.reflect.Type;
 import java.net.URL;
+import java.security.AccessController;
+import java.security.PrivilegedAction;
 import java.text.DateFormat;
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.ServiceLoader;
-import java.util.Set;
-import java.util.TimeZone;
+import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicReference;
 
-import lowentry.ue4.libs.jackson.annotation.JsonAutoDetect;
-import lowentry.ue4.libs.jackson.annotation.JsonInclude;
-import lowentry.ue4.libs.jackson.annotation.JsonTypeInfo;
-import lowentry.ue4.libs.jackson.annotation.PropertyAccessor;
-import lowentry.ue4.libs.jackson.core.Base64Variant;
-import lowentry.ue4.libs.jackson.core.Base64Variants;
-import lowentry.ue4.libs.jackson.core.FormatSchema;
-import lowentry.ue4.libs.jackson.core.JsonEncoding;
-import lowentry.ue4.libs.jackson.core.JsonFactory;
-import lowentry.ue4.libs.jackson.core.JsonGenerationException;
-import lowentry.ue4.libs.jackson.core.JsonGenerator;
-import lowentry.ue4.libs.jackson.core.JsonParseException;
-import lowentry.ue4.libs.jackson.core.JsonParser;
-import lowentry.ue4.libs.jackson.core.JsonProcessingException;
-import lowentry.ue4.libs.jackson.core.JsonToken;
-import lowentry.ue4.libs.jackson.core.ObjectCodec;
-import lowentry.ue4.libs.jackson.core.PrettyPrinter;
-import lowentry.ue4.libs.jackson.core.TreeNode;
-import lowentry.ue4.libs.jackson.core.Version;
-import lowentry.ue4.libs.jackson.core.Versioned;
+import lowentry.ue4.libs.jackson.annotation.*;
+import lowentry.ue4.libs.jackson.core.*;
 import lowentry.ue4.libs.jackson.core.io.CharacterEscapes;
 import lowentry.ue4.libs.jackson.core.io.SegmentedStringWriter;
 import lowentry.ue4.libs.jackson.core.type.ResolvedType;
 import lowentry.ue4.libs.jackson.core.type.TypeReference;
-import lowentry.ue4.libs.jackson.core.util.ByteArrayBuilder;
-import lowentry.ue4.libs.jackson.core.util.DefaultPrettyPrinter;
-import lowentry.ue4.libs.jackson.databind.cfg.BaseSettings;
-import lowentry.ue4.libs.jackson.databind.cfg.ContextAttributes;
-import lowentry.ue4.libs.jackson.databind.cfg.HandlerInstantiator;
-import lowentry.ue4.libs.jackson.databind.cfg.MapperConfig;
-import lowentry.ue4.libs.jackson.databind.deser.BeanDeserializerFactory;
-import lowentry.ue4.libs.jackson.databind.deser.BeanDeserializerModifier;
-import lowentry.ue4.libs.jackson.databind.deser.DefaultDeserializationContext;
-import lowentry.ue4.libs.jackson.databind.deser.DeserializationProblemHandler;
-import lowentry.ue4.libs.jackson.databind.deser.DeserializerFactory;
-import lowentry.ue4.libs.jackson.databind.deser.Deserializers;
-import lowentry.ue4.libs.jackson.databind.deser.KeyDeserializers;
-import lowentry.ue4.libs.jackson.databind.deser.ValueInstantiators;
-import lowentry.ue4.libs.jackson.databind.introspect.BasicClassIntrospector;
-import lowentry.ue4.libs.jackson.databind.introspect.ClassIntrospector;
-import lowentry.ue4.libs.jackson.databind.introspect.JacksonAnnotationIntrospector;
-import lowentry.ue4.libs.jackson.databind.introspect.VisibilityChecker;
+import lowentry.ue4.libs.jackson.core.util.*;
+import lowentry.ue4.libs.jackson.databind.cfg.*;
+import lowentry.ue4.libs.jackson.databind.deser.*;
+import lowentry.ue4.libs.jackson.databind.exc.MismatchedInputException;
+import lowentry.ue4.libs.jackson.databind.introspect.*;
 import lowentry.ue4.libs.jackson.databind.jsonFormatVisitors.JsonFormatVisitorWrapper;
-import lowentry.ue4.libs.jackson.databind.jsontype.NamedType;
-import lowentry.ue4.libs.jackson.databind.jsontype.SubtypeResolver;
-import lowentry.ue4.libs.jackson.databind.jsontype.TypeDeserializer;
-import lowentry.ue4.libs.jackson.databind.jsontype.TypeResolverBuilder;
-import lowentry.ue4.libs.jackson.databind.jsontype.TypeSerializer;
+import lowentry.ue4.libs.jackson.databind.jsontype.*;
 import lowentry.ue4.libs.jackson.databind.jsontype.impl.StdSubtypeResolver;
 import lowentry.ue4.libs.jackson.databind.jsontype.impl.StdTypeResolverBuilder;
-import lowentry.ue4.libs.jackson.databind.node.ArrayNode;
-import lowentry.ue4.libs.jackson.databind.node.JsonNodeFactory;
-import lowentry.ue4.libs.jackson.databind.node.NullNode;
-import lowentry.ue4.libs.jackson.databind.node.ObjectNode;
-import lowentry.ue4.libs.jackson.databind.node.TreeTraversingParser;
-import lowentry.ue4.libs.jackson.databind.ser.BeanSerializerFactory;
-import lowentry.ue4.libs.jackson.databind.ser.BeanSerializerModifier;
-import lowentry.ue4.libs.jackson.databind.ser.DefaultSerializerProvider;
-import lowentry.ue4.libs.jackson.databind.ser.FilterProvider;
-import lowentry.ue4.libs.jackson.databind.ser.SerializerFactory;
-import lowentry.ue4.libs.jackson.databind.ser.Serializers;
-import lowentry.ue4.libs.jackson.databind.type.ClassKey;
-import lowentry.ue4.libs.jackson.databind.type.SimpleType;
-import lowentry.ue4.libs.jackson.databind.type.TypeFactory;
-import lowentry.ue4.libs.jackson.databind.type.TypeModifier;
+import lowentry.ue4.libs.jackson.databind.node.*;
+import lowentry.ue4.libs.jackson.databind.ser.*;
+import lowentry.ue4.libs.jackson.databind.type.*;
+import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
 import lowentry.ue4.libs.jackson.databind.util.RootNameLookup;
 import lowentry.ue4.libs.jackson.databind.util.StdDateFormat;
 import lowentry.ue4.libs.jackson.databind.util.TokenBuffer;
 
 /**
- * This mapper (or, data binder, or codec) provides functionality for
- * converting between Java objects (instances of JDK provided core classes,
- * beans), and matching JSON constructs.
- * It will use instances of {@link JsonParser} and {@link JsonGenerator}
+ * ObjectMapper provides functionality for reading and writing JSON,
+ * either to and from basic POJOs (Plain Old Java Objects), or to and from
+ * a general-purpose JSON Tree Model ({@link JsonNode}), as well as
+ * related functionality for performing conversions.
+ * It is also highly customizable to work both with different styles of JSON
+ * content, and to support more advanced Object concepts such as
+ * polymorphism and Object identity.
+ * <code>ObjectMapper</code> also acts as a factory for more advanced {@link ObjectReader}
+ * and {@link ObjectWriter} classes.
+ * Mapper (and {@link ObjectReader}s, {@link ObjectWriter}s it constructs) will
+ * use instances of {@link JsonParser} and {@link JsonGenerator}
  * for implementing actual reading/writing of JSON.
+ * Note that although most read and write methods are exposed through this class,
+ * some of the functionality is only exposed via {@link ObjectReader} and
+ * {@link ObjectWriter}: specifically, reading/writing of longer sequences of
+ * values is only available through {@link ObjectReader#readValues(InputStream)}
+ * and {@link ObjectWriter#writeValues(OutputStream)}.
+ *<p>
+Simplest usage is of form:
+<pre>
+  final ObjectMapper mapper = new ObjectMapper(); // can use static singleton, inject: just make sure to reuse!
+  MyValue value = new MyValue();
+  // ... and configure
+  File newState = new File("my-stuff.json");
+  mapper.writeValue(newState, value); // writes JSON serialization of MyValue instance
+  // or, read
+  MyValue older = mapper.readValue(new File("my-older-stuff.json"), MyValue.class);
+
+  // Or if you prefer JSON Tree representation:
+  JsonNode root = mapper.readTree(newState);
+  // and find values by, for example, using a {@link lowentry.ue4.libs.jackson.core.JsonPointer} expression:
+  int age = root.at("/personal/age").getValueAsInt(); 
+</pre>
  *<p>
  * The main conversion API is defined in {@link ObjectCodec}, so that
  * implementation details of this class need not be exposed to
- * streaming parser and generator classes.
+ * streaming parser and generator classes. Usage via {@link ObjectCodec} is,
+ * however, usually only for cases where dependency to {@link ObjectMapper} is
+ * either not possible (from Streaming API), or undesireable (when only relying
+ * on Streaming API).
+ *<p> 
+ * Mapper instances are fully thread-safe provided that ALL configuration of the
+ * instance occurs before ANY read or write calls. If configuration of a mapper instance
+ * is modified after first usage, changes may or may not take effect, and configuration
+ * calls themselves may fail.
+ * If you need to use different configuration, you have two main possibilities:
+ *<ul>
+ * <li>Construct and use {@link ObjectReader} for reading, {@link ObjectWriter} for writing.
+ *    Both types are fully immutable and you can freely create new instances with different
+ *    configuration using either factory methods of {@link ObjectMapper}, or readers/writers
+ *    themselves. Construction of new {@link ObjectReader}s and {@link ObjectWriter}s is
+ *    a very light-weight operation so it is usually appropriate to create these on per-call
+ *    basis, as needed, for configuring things like optional indentation of JSON.
+ *  </li>
+ * <li>If the specific kind of configurability is not available via {@link ObjectReader} and
+ *   {@link ObjectWriter}, you may need to use multiple {@link ObjectMapper} instead (for example:
+ *   you cannot change mix-in annotations on-the-fly; or, set of custom (de)serializers).
+ *   To help with this usage, you may want to use method {@link #copy()} which creates a clone
+ *   of the mapper with specific configuration, and allows configuration of the copied instance
+ *   before it gets used. Note that {@link #copy} operation is as expensive as constructing
+ *   a new {@link ObjectMapper} instance: if possible, you should still pool and reuse mappers
+ *   if you intend to use them for multiple operations.
+ *  </li>
+ * </ul>
  *<p>
  * Note on caching: root-level deserializers are always cached, and accessed
  * using full (generics-aware) type information. This is different from
@@ -112,13 +108,19 @@ import lowentry.ue4.libs.jackson.databind.util.TokenBuffer;
  * produce differing deserializers), and that the performance impact
  * greatest at root level (since it'll essentially cache the full
  * graph of deserializers involved).
+ *<p>
+ * Notes on security: use "default typing" feature (see {@link #enableDefaultTyping()})
+ * is a potential security risk, if used with untrusted content (content generated by
+ * untrusted external parties). If so, you may want to construct a custom 
+ * {@link TypeResolverBuilder} implementation to limit possible types to instantiate,
+ * (using {@link #setDefaultTyping}).
  */
 public class ObjectMapper
     extends ObjectCodec
     implements Versioned,
         java.io.Serializable // as of 2.1
 {
-    private static final long serialVersionUID = 1L;
+    private static final long serialVersionUID = 2L; // as of 2.9
 
     /*
     /**********************************************************
@@ -134,8 +136,15 @@ public class ObjectMapper
      *<p>
      * Since 2.4 there are special exceptions for JSON Tree model
      * types (sub-types of {@link TreeNode}: default typing is never
-     * applied to them
-     * (see <a href="https://github.com/FasterXML/jackson-databind/issues/88">Issue#88</a> for details)
+     * applied to them.
+     * Since 2.8(.4) additional checks are made to avoid attempts at default
+     * typing primitive-valued properties.
+     *<p>
+     * NOTE: use of Default Typing can be a potential security risk if incoming
+     * content comes from untrusted sources, and it is recommended that this
+     * is either not done, or, if enabled, use {@link #setDefaultTyping}
+     * passing a custom {@link TypeResolverBuilder} implementation that white-lists
+     * legal types to use.
      */
     public enum DefaultTyping {
         /**
@@ -226,6 +235,12 @@ public class ObjectMapper
          */
         public boolean useForType(JavaType t)
         {
+            // 03-Oct-2016, tatu: As per [databind#1395], need to skip
+            //  primitive types too, regardless
+            if (t.isPrimitive()) {
+                return false;
+            }
+
             switch (_appliesFor) {
             case NON_CONCRETE_AND_ARRAYS:
                 while (t.isArrayType()) {
@@ -233,18 +248,28 @@ public class ObjectMapper
                 }
                 // fall through
             case OBJECT_AND_NON_CONCRETE:
-                return (t.getRawClass() == Object.class) || !t.isConcrete()
-                        // [Issue#88] Should not apply to JSON tree models:
-                        || TreeNode.class.isAssignableFrom(t.getRawClass());
+                // 19-Apr-2016, tatu: ReferenceType like Optional also requires similar handling:
+                while (t.isReferenceType()) {
+                    t = t.getReferencedType();
+                }
+                return t.isJavaLangObject()
+                        || (!t.isConcrete()
+                                // [databind#88] Should not apply to JSON tree models:
+                                && !TreeNode.class.isAssignableFrom(t.getRawClass()));
+
             case NON_FINAL:
                 while (t.isArrayType()) {
                     t = t.getContentType();
                 }
-                // [Issue#88] Should not apply to JSON tree models:
+                // 19-Apr-2016, tatu: ReferenceType like Optional also requires similar handling:
+                while (t.isReferenceType()) {
+                    t = t.getReferencedType();
+                }
+                // [databind#88] Should not apply to JSON tree models:
                 return !t.isFinal() && !TreeNode.class.isAssignableFrom(t.getRawClass());
             default:
             //case JAVA_LANG_OBJECT:
-                return (t.getRawClass() == Object.class);
+                return t.isJavaLangObject();
             }
         }
     }
@@ -256,27 +281,26 @@ public class ObjectMapper
      */
     
     // Quick little shortcut, to avoid having to use global TypeFactory instance...
-    private final static JavaType JSON_NODE_TYPE = SimpleType.constructUnsafe(JsonNode.class);
+    // 19-Oct-2015, tatu: Not sure if this is really safe to do; let's at least allow
+    //   some amount of introspection
+    private final static JavaType JSON_NODE_TYPE =
+            SimpleType.constructUnsafe(JsonNode.class);
+//            TypeFactory.defaultInstance().constructType(JsonNode.class);
 
     // 16-May-2009, tatu: Ditto ^^^
     protected final static AnnotationIntrospector DEFAULT_ANNOTATION_INTROSPECTOR = new JacksonAnnotationIntrospector();
 
-    protected final static VisibilityChecker<?> STD_VISIBILITY_CHECKER = VisibilityChecker.Std.defaultInstance();
-
-    protected final static PrettyPrinter _defaultPrettyPrinter = new DefaultPrettyPrinter();
-    
     /**
      * Base settings contain defaults used for all {@link ObjectMapper}
      * instances.
      */
     protected final static BaseSettings DEFAULT_BASE = new BaseSettings(
-            null, // can not share global ClassIntrospector any more (2.5+)
+            null, // cannot share global ClassIntrospector any more (2.5+)
             DEFAULT_ANNOTATION_INTROSPECTOR,
-            STD_VISIBILITY_CHECKER, null, TypeFactory.defaultInstance(),
+             null, TypeFactory.defaultInstance(),
             null, StdDateFormat.instance, null,
             Locale.getDefault(),
-//            TimeZone.getDefault()
-            TimeZone.getTimeZone("GMT"),
+            null, // to indicate "use Jackson default TimeZone" (UTC since Jackson 2.7)
             Base64Variants.getDefaultVariant() // 2.1
     );
 
@@ -311,10 +335,13 @@ public class ObjectMapper
     protected SubtypeResolver _subtypeResolver;
 
     /**
-     * Cache for root names used when root-wrapping is enabled.
+     * Currently active per-type configuration overrides, accessed by
+     * declared type of property.
+     *
+     * @since 2.9
      */
-    protected final RootNameLookup _rootNames;
-    
+    protected final ConfigOverrides _configOverrides;
+
     /*
     /**********************************************************
     /* Configuration settings: mix-in annotations
@@ -331,9 +358,11 @@ public class ObjectMapper
      * same field or method. They can be further masked by sub-classes:
      * you can think of it as injecting annotations between the target
      * class and its sub-classes (or interfaces)
+     * 
+     * @since 2.6 (earlier was a simple {@link java.util.Map}
      */
-    protected final HashMap<ClassKey,Class<?>> _mixInAnnotations;
-    
+    protected SimpleMixInResolver _mixIns;
+
     /*
     /**********************************************************
     /* Configuration settings, serialization
@@ -470,21 +499,31 @@ public class ObjectMapper
         _jsonFactory = src._jsonFactory.copy();
         _jsonFactory.setCodec(this);
         _subtypeResolver = src._subtypeResolver;
-        _rootNames = new RootNameLookup();
         _typeFactory = src._typeFactory;
         _injectableValues = src._injectableValues;
+        _configOverrides = src._configOverrides.copy();
+        _mixIns = src._mixIns.copy();
 
-        HashMap<ClassKey,Class<?>> mixins = new HashMap<ClassKey,Class<?>>(src._mixInAnnotations);
-        _mixInAnnotations = mixins;
-        _serializationConfig = new SerializationConfig(src._serializationConfig, mixins);
-        _deserializationConfig = new DeserializationConfig(src._deserializationConfig, mixins);
+        RootNameLookup rootNames = new RootNameLookup();
+        _serializationConfig = new SerializationConfig(src._serializationConfig,
+                _mixIns, rootNames, _configOverrides);
+        _deserializationConfig = new DeserializationConfig(src._deserializationConfig,
+                _mixIns, rootNames,  _configOverrides);
         _serializerProvider = src._serializerProvider.copy();
         _deserializationContext = src._deserializationContext.copy();
 
         // Default serializer factory is stateless, can just assign
         _serializerFactory = src._serializerFactory;
+
+        // as per [databind#922], [databind#1078] make sure to copy registered modules as appropriate
+        Set<Object> reg = src._registeredModuleTypes;
+        if (reg == null) {
+            _registeredModuleTypes = null;
+        } else {
+            _registeredModuleTypes = new LinkedHashSet<Object>(reg);
+        }
     }
-    
+
     /**
      * Constructs instance that uses specified {@link JsonFactory}
      * for constructing necessary {@link JsonParser}s and/or
@@ -515,18 +554,18 @@ public class ObjectMapper
             }
         }
         _subtypeResolver = new StdSubtypeResolver();
-        _rootNames = new RootNameLookup();
+        RootNameLookup rootNames = new RootNameLookup();
         // and default type factory is shared one
         _typeFactory = TypeFactory.defaultInstance();
 
-        HashMap<ClassKey,Class<?>> mixins = new HashMap<ClassKey,Class<?>>();
-        _mixInAnnotations = mixins;
-
+        SimpleMixInResolver mixins = new SimpleMixInResolver(null);
+        _mixIns = mixins;
         BaseSettings base = DEFAULT_BASE.withClassIntrospector(defaultClassIntrospector());
+        _configOverrides = new ConfigOverrides();
         _serializationConfig = new SerializationConfig(base,
-                    _subtypeResolver, mixins);
+                    _subtypeResolver, mixins, rootNames, _configOverrides);
         _deserializationConfig = new DeserializationConfig(base,
-                    _subtypeResolver, mixins);
+                    _subtypeResolver, mixins, rootNames, _configOverrides);
 
         // Some overrides we may need
         final boolean needOrder = _jsonFactory.requiresPropertyOrdering();
@@ -551,7 +590,7 @@ public class ObjectMapper
     protected ClassIntrospector defaultClassIntrospector() {
         return new BasicClassIntrospector();
     }
-    
+
     /*
     /**********************************************************
     /* Methods sub-classes MUST override
@@ -584,6 +623,7 @@ public class ObjectMapper
     protected void _checkInvalidCopy(Class<?> exp)
     {
         if (getClass() != exp) {
+            // 10-Nov-2016, tatu: could almost use `ClassUtil.verifyMustOverride()` but not quite
             throw new IllegalStateException("Failed copy(): "+getClass().getName()
                     +" (version: "+version()+") does not override copy(); it has to");
         }
@@ -683,7 +723,9 @@ public class ObjectMapper
             Object typeId = module.getTypeId();
             if (typeId != null) {
                 if (_registeredModuleTypes == null) {
-                    _registeredModuleTypes = new HashSet<Object>();
+                    // plus let's keep them in order too, easier to debug or expose
+                    // in registration order if that matter
+                    _registeredModuleTypes = new LinkedHashSet<Object>();
                 }
                 // try adding; if already had it, should skip
                 if (!_registeredModuleTypes.add(typeId)) {
@@ -705,8 +747,6 @@ public class ObjectMapper
             throw new IllegalArgumentException("Module without defined version");
         }
 
-        final ObjectMapper mapper = this;
-        
         // And then call registration
         module.setupModule(new Module.SetupContext()
         {
@@ -721,7 +761,7 @@ public class ObjectMapper
             @Override
             public <C extends ObjectCodec> C getOwner() {
                 // why do we need the cast here?!?
-                return (C) mapper;
+                return (C) ObjectMapper.this;
             }
 
             @Override
@@ -731,133 +771,145 @@ public class ObjectMapper
             
             @Override
             public boolean isEnabled(MapperFeature f) {
-                return mapper.isEnabled(f);
+                return ObjectMapper.this.isEnabled(f);
             }
 
             @Override
             public boolean isEnabled(DeserializationFeature f) {
-                return mapper.isEnabled(f);
+                return ObjectMapper.this.isEnabled(f);
             }
             
             @Override
             public boolean isEnabled(SerializationFeature f) {
-                return mapper.isEnabled(f);
+                return ObjectMapper.this.isEnabled(f);
             }
 
             @Override
             public boolean isEnabled(JsonFactory.Feature f) {
-                return mapper.isEnabled(f);
+                return ObjectMapper.this.isEnabled(f);
             }
 
             @Override
             public boolean isEnabled(JsonParser.Feature f) {
-                return mapper.isEnabled(f);
+                return ObjectMapper.this.isEnabled(f);
             }
-            
+
             @Override
             public boolean isEnabled(JsonGenerator.Feature f) {
-                return mapper.isEnabled(f);
+                return ObjectMapper.this.isEnabled(f);
             }
-            
+
+            // // // Mutant accessors
+
+            @Override
+            public MutableConfigOverride configOverride(Class<?> type) {
+                return ObjectMapper.this.configOverride(type);
+            }
+
             // // // Methods for registering handlers: deserializers
-            
+
             @Override
             public void addDeserializers(Deserializers d) {
-                DeserializerFactory df = mapper._deserializationContext._factory.withAdditionalDeserializers(d);
-                mapper._deserializationContext = mapper._deserializationContext.with(df);
+                DeserializerFactory df = _deserializationContext._factory.withAdditionalDeserializers(d);
+                _deserializationContext = _deserializationContext.with(df);
             }
 
             @Override
             public void addKeyDeserializers(KeyDeserializers d) {
-                DeserializerFactory df = mapper._deserializationContext._factory.withAdditionalKeyDeserializers(d);
-                mapper._deserializationContext = mapper._deserializationContext.with(df);
+                DeserializerFactory df = _deserializationContext._factory.withAdditionalKeyDeserializers(d);
+                _deserializationContext = _deserializationContext.with(df);
             }
 
             @Override
             public void addBeanDeserializerModifier(BeanDeserializerModifier modifier) {
-                DeserializerFactory df = mapper._deserializationContext._factory.withDeserializerModifier(modifier);
-                mapper._deserializationContext = mapper._deserializationContext.with(df);
+                DeserializerFactory df = _deserializationContext._factory.withDeserializerModifier(modifier);
+                _deserializationContext = _deserializationContext.with(df);
             }
             
             // // // Methods for registering handlers: serializers
             
             @Override
             public void addSerializers(Serializers s) {
-                mapper._serializerFactory = mapper._serializerFactory.withAdditionalSerializers(s);
+                _serializerFactory = _serializerFactory.withAdditionalSerializers(s);
             }
 
             @Override
             public void addKeySerializers(Serializers s) {
-                mapper._serializerFactory = mapper._serializerFactory.withAdditionalKeySerializers(s);
+                _serializerFactory = _serializerFactory.withAdditionalKeySerializers(s);
             }
             
             @Override
             public void addBeanSerializerModifier(BeanSerializerModifier modifier) {
-                mapper._serializerFactory = mapper._serializerFactory.withSerializerModifier(modifier);
+                _serializerFactory = _serializerFactory.withSerializerModifier(modifier);
             }
 
             // // // Methods for registering handlers: other
             
             @Override
             public void addAbstractTypeResolver(AbstractTypeResolver resolver) {
-                DeserializerFactory df = mapper._deserializationContext._factory.withAbstractTypeResolver(resolver);
-                mapper._deserializationContext = mapper._deserializationContext.with(df);
+                DeserializerFactory df = _deserializationContext._factory.withAbstractTypeResolver(resolver);
+                _deserializationContext = _deserializationContext.with(df);
             }
 
             @Override
             public void addTypeModifier(TypeModifier modifier) {
-                TypeFactory f = mapper._typeFactory;
+                TypeFactory f = _typeFactory;
                 f = f.withModifier(modifier);
-                mapper.setTypeFactory(f);
+                setTypeFactory(f);
             }
 
             @Override
             public void addValueInstantiators(ValueInstantiators instantiators) {
-                DeserializerFactory df = mapper._deserializationContext._factory.withValueInstantiators(instantiators);
-                mapper._deserializationContext = mapper._deserializationContext.with(df);
+                DeserializerFactory df = _deserializationContext._factory.withValueInstantiators(instantiators);
+                _deserializationContext = _deserializationContext.with(df);
             }
 
             @Override
             public void setClassIntrospector(ClassIntrospector ci) {
-                mapper._deserializationConfig = mapper._deserializationConfig.with(ci);
-                mapper._serializationConfig = mapper._serializationConfig.with(ci);
+                _deserializationConfig = _deserializationConfig.with(ci);
+                _serializationConfig = _serializationConfig.with(ci);
             }
 
             @Override
             public void insertAnnotationIntrospector(AnnotationIntrospector ai) {
-                mapper._deserializationConfig = mapper._deserializationConfig.withInsertedAnnotationIntrospector(ai);
-                mapper._serializationConfig = mapper._serializationConfig.withInsertedAnnotationIntrospector(ai);
+                _deserializationConfig = _deserializationConfig.withInsertedAnnotationIntrospector(ai);
+                _serializationConfig = _serializationConfig.withInsertedAnnotationIntrospector(ai);
             }
             
             @Override
             public void appendAnnotationIntrospector(AnnotationIntrospector ai) {
-                mapper._deserializationConfig = mapper._deserializationConfig.withAppendedAnnotationIntrospector(ai);
-                mapper._serializationConfig = mapper._serializationConfig.withAppendedAnnotationIntrospector(ai);
+                _deserializationConfig = _deserializationConfig.withAppendedAnnotationIntrospector(ai);
+                _serializationConfig = _serializationConfig.withAppendedAnnotationIntrospector(ai);
             }
 
             @Override
             public void registerSubtypes(Class<?>... subtypes) {
-                mapper.registerSubtypes(subtypes);
+                ObjectMapper.this.registerSubtypes(subtypes);
             }
 
             @Override
             public void registerSubtypes(NamedType... subtypes) {
-                mapper.registerSubtypes(subtypes);
+                ObjectMapper.this.registerSubtypes(subtypes);
             }
-            
+
+            @Override
+            public void registerSubtypes(Collection<Class<?>> subtypes) {
+                ObjectMapper.this.registerSubtypes(subtypes);
+            }
+
             @Override
             public void setMixInAnnotations(Class<?> target, Class<?> mixinSource) {
-                mapper.addMixIn(target, mixinSource);
+                addMixIn(target, mixinSource);
             }
             
             @Override
             public void addDeserializationProblemHandler(DeserializationProblemHandler handler) {
-                mapper.addHandler(handler);
+                addHandler(handler);
             }
 
             @Override
             public void setNamingStrategy(PropertyNamingStrategy naming) {
-                mapper.setPropertyNamingStrategy(naming);
+                setPropertyNamingStrategy(naming);
             }
         });
         return this;
@@ -893,14 +945,26 @@ public class ObjectMapper
      * 
      * @since 2.2
      */
-    public ObjectMapper registerModules(Iterable<Module> modules)
+    public ObjectMapper registerModules(Iterable<? extends Module> modules)
     {
         for (Module module : modules) {
             registerModule(module);
         }
         return this;
     }
-    
+
+    /**
+     * The set of {@link Module} typeIds that are registered in this
+     * ObjectMapper. By default the typeId for a module is it's full
+     * class name (see {@link Module#getTypeId()}).
+     *
+     * @since 2.9.6
+     */
+    public Set<Object> getRegisteredModuleIds()
+    {
+        return Collections.unmodifiableSet(_registeredModuleTypes);
+    }
+
     /**
      * Method for locating available methods, using JDK {@link ServiceLoader}
      * facility, along with module-provided SPI.
@@ -926,19 +990,33 @@ public class ObjectMapper
     public static List<Module> findModules(ClassLoader classLoader)
     {
         ArrayList<Module> modules = new ArrayList<Module>();
-        ServiceLoader<Module> loader = (classLoader == null) ?
-                ServiceLoader.load(Module.class) : ServiceLoader.load(Module.class, classLoader);
+        ServiceLoader<Module> loader = secureGetServiceLoader(Module.class, classLoader);
         for (Module module : loader) {
             modules.add(module);
         }
         return modules;
     }
 
+    private static <T> ServiceLoader<T> secureGetServiceLoader(final Class<T> clazz, final ClassLoader classLoader) {
+        final SecurityManager sm = System.getSecurityManager();
+        if (sm == null) {
+            return (classLoader == null) ?
+                    ServiceLoader.load(clazz) : ServiceLoader.load(clazz, classLoader);
+        }
+        return AccessController.doPrivileged(new PrivilegedAction<ServiceLoader<T>>() {
+            @Override
+            public ServiceLoader<T> run() {
+                return (classLoader == null) ?
+                        ServiceLoader.load(clazz) : ServiceLoader.load(clazz, classLoader);
+            }
+        });
+    }
+
     /**
      * Convenience method that is functionally equivalent to:
      *<code>
      *   mapper.registerModules(mapper.findModules());
-     *<code>
+     *</code>
      *<p>
      * As with {@link #findModules()}, no caching is done for modules, so care
      * needs to be taken to either create and share a single mapper instance;
@@ -949,7 +1027,7 @@ public class ObjectMapper
     public ObjectMapper findAndRegisterModules() {
         return registerModules(findModules());
     }
-    
+
     /*
     /**********************************************************
     /* Configuration: main config object access
@@ -1019,18 +1097,38 @@ public class ObjectMapper
     }
 
     /**
-     * Method for setting specific {@link SerializerProvider} to use
-     * for handling caching of {@link JsonSerializer} instances.
+     * Method for setting "blueprint" {@link SerializerProvider} instance
+     * to use as the base for actual provider instances to use for handling
+     * caching of {@link JsonSerializer} instances.
      */
     public ObjectMapper setSerializerProvider(DefaultSerializerProvider p) {
         _serializerProvider = p;
         return this;
     }
 
+    /**
+     * Accessor for the "blueprint" (or, factory) instance, from which instances
+     * are created by calling {@link DefaultSerializerProvider#createInstance}.
+     * Note that returned instance cannot be directly used as it is not properly
+     * configured: to get a properly configured instance to call, use
+     * {@link #getSerializerProviderInstance()} instead.
+     */
     public SerializerProvider getSerializerProvider() {
         return _serializerProvider;
     }
-    
+
+    /**
+     * Accessor for constructing and returning a {@link SerializerProvider}
+     * instance that may be used for accessing serializers. This is same as
+     * calling {@link #getSerializerProvider}, and calling <code>createInstance</code>
+     * on it.
+     *
+     * @since 2.7
+     */
+    public SerializerProvider getSerializerProviderInstance() {
+        return _serializerProvider(_serializationConfig);
+    }
+
     /*
     /**********************************************************
     /* Configuration: mix-in annotations
@@ -1048,17 +1146,16 @@ public class ObjectMapper
      * Annotations from source classes (and their supertypes)
      * will <b>override</b>
      * annotations that target classes (and their super-types) have.
+     *<p>
+     * Note that this method will CLEAR any previously defined mix-ins
+     * for this mapper.
      *
      * @since 2.5
      */
     public ObjectMapper setMixIns(Map<Class<?>, Class<?>> sourceMixins)
     {
-        _mixInAnnotations.clear();
-        if ((sourceMixins != null) && (sourceMixins.size() > 0)) {
-            for (Map.Entry<Class<?>,Class<?>> en : sourceMixins.entrySet()) {
-                _mixInAnnotations.put(new ClassKey(en.getKey()), en.getValue());
-            }
-        }
+        // NOTE: does NOT change possible externally configured resolver, just local defs
+        _mixIns.setLocalDefinitions(sourceMixins);
         return this;
     }
 
@@ -1076,18 +1173,37 @@ public class ObjectMapper
      */
     public ObjectMapper addMixIn(Class<?> target, Class<?> mixinSource)
     {
-        _mixInAnnotations.put(new ClassKey(target), mixinSource);
+        _mixIns.addLocalDefinition(target, mixinSource);
         return this;
     }
 
+    /**
+     * Method that can be called to specify given resolver for locating
+     * mix-in classes to use, overriding directly added mappings.
+     * Note that direct mappings are not cleared, but they are only applied
+     * if resolver does not provide mix-in matches.
+     *
+     * @since 2.6
+     */
+    public ObjectMapper setMixInResolver(ClassIntrospector.MixInResolver resolver)
+    {
+        SimpleMixInResolver r = _mixIns.withOverrides(resolver);
+        if (r != _mixIns) {
+            _mixIns = r;
+            _deserializationConfig = new DeserializationConfig(_deserializationConfig, r);
+            _serializationConfig = new SerializationConfig(_serializationConfig, r);
+        }
+        return this;
+    }
+    
     public Class<?> findMixInClassFor(Class<?> cls) {
-        return (_mixInAnnotations == null) ? null : _mixInAnnotations.get(new ClassKey(cls));
+        return _mixIns.findMixInClassFor(cls);
     }
 
+    // For testing only:
     public int mixInCount() {
-        return (_mixInAnnotations == null) ? 0 : _mixInAnnotations.size();
+        return _mixIns.localSize();
     }
-
 
     /**
      * @deprecated Since 2.5: replaced by a fluent form of the method; {@link #setMixIns}.
@@ -1104,7 +1220,7 @@ public class ObjectMapper
     public final void addMixInAnnotations(Class<?> target, Class<?> mixinSource) {
         addMixIn(target, mixinSource);
     }
-    
+
     /*
     /**********************************************************
     /* Configuration, introspection
@@ -1121,15 +1237,18 @@ public class ObjectMapper
     }
 
     /**
-     * Method for setting currently configured visibility checker;
+     * Method for setting currently configured default {@link VisibilityChecker},
      * object used for determining whether given property element
      * (method, field, constructor) can be auto-detected or not.
-     * This default checker is used if no per-class overrides
-     * are defined.
-     */    
-    public void setVisibilityChecker(VisibilityChecker<?> vc) {
-        _deserializationConfig = _deserializationConfig.with(vc);
-        _serializationConfig = _serializationConfig.with(vc);
+     * This default checker is used as the base visibility:
+     * per-class overrides (both via annotations and per-type config overrides)
+     * can further change these settings.
+     * 
+     * @since 2.6
+     */
+    public ObjectMapper setVisibility(VisibilityChecker<?> vc) {
+        _configOverrides.setDefaultVisibility(vc);
+        return this;
     }
 
     /**
@@ -1158,11 +1277,12 @@ public class ObjectMapper
      */
     public ObjectMapper setVisibility(PropertyAccessor forMethod, JsonAutoDetect.Visibility visibility)
     {
-        _deserializationConfig = _deserializationConfig.withVisibility(forMethod, visibility);
-        _serializationConfig = _serializationConfig.withVisibility(forMethod, visibility);
+        VisibilityChecker<?> vc = _configOverrides.getDefaultVisibility();
+        vc = vc.withVisibility(forMethod, visibility);
+        _configOverrides.setDefaultVisibility(vc);
         return this;
     }
-    
+
     /**
      * Method for accessing subtype resolver in use.
      */
@@ -1181,8 +1301,14 @@ public class ObjectMapper
     }
 
     /**
-     * Method for changing {@link AnnotationIntrospector} used by this
-     * mapper instance for both serialization and deserialization
+     * Method for setting {@link AnnotationIntrospector} used by this
+     * mapper instance for both serialization and deserialization.
+     * Note that doing this will replace the current introspector, which
+     * may lead to unavailability of core Jackson annotations.
+     * If you want to combine handling of multiple introspectors,
+     * have a look at {@link lowentry.ue4.libs.jackson.databind.introspect.AnnotationIntrospectorPair}.
+     * 
+     * @see lowentry.ue4.libs.jackson.databind.introspect.AnnotationIntrospectorPair
      */
     public ObjectMapper setAnnotationIntrospector(AnnotationIntrospector ai) {
         _serializationConfig = _serializationConfig.with(ai);
@@ -1202,6 +1328,8 @@ public class ObjectMapper
      *    serialization
      * @param deserializerAI {@link AnnotationIntrospector} to use for configuring
      *    deserialization
+     * 
+     * @see lowentry.ue4.libs.jackson.databind.introspect.AnnotationIntrospectorPair
      */
     public ObjectMapper setAnnotationIntrospectors(AnnotationIntrospector serializerAI,
             AnnotationIntrospector deserializerAI) {
@@ -1226,26 +1354,138 @@ public class ObjectMapper
         // arbitrary choice but let's do:
         return _serializationConfig.getPropertyNamingStrategy();
     }
-    
+
     /**
-     * Method for setting defalt POJO property inclusion strategy for serialization.
+     * Method for specifying {@link PrettyPrinter} to use when "default pretty-printing"
+     * is enabled (by enabling {@link SerializationFeature#INDENT_OUTPUT})
+     * 
+     * @param pp Pretty printer to use by default.
+     * 
+     * @return This mapper, useful for call-chaining
+     * 
+     * @since 2.6
      */
-    public ObjectMapper setSerializationInclusion(JsonInclude.Include incl) {
-        _serializationConfig = _serializationConfig.withSerializationInclusion(incl);
+    public ObjectMapper setDefaultPrettyPrinter(PrettyPrinter pp) {
+        _serializationConfig = _serializationConfig.withDefaultPrettyPrinter(pp);
         return this;
     }
-    
+
+    /**
+     * @deprecated Since 2.6 use {@link #setVisibility(VisibilityChecker)} instead.
+     */
+    @Deprecated
+    public void setVisibilityChecker(VisibilityChecker<?> vc) {
+        setVisibility(vc);
+    }
+
     /*
     /**********************************************************
-    /* Type information configuration (1.5+)
+    /* Configuration: global-default/per-type override settings
+    /**********************************************************
+     */
+    
+    /**
+     * Convenience method, equivalent to calling:
+     *<pre>
+     *  setPropertyInclusion(JsonInclude.Value.construct(incl, incl));
+     *</pre>
+     *<p>
+     * NOTE: behavior differs slightly from 2.8, where second argument was
+     * implied to be <code>JsonInclude.Include.ALWAYS</code>.
+     */
+    public ObjectMapper setSerializationInclusion(JsonInclude.Include incl) {
+        setPropertyInclusion(JsonInclude.Value.construct(incl, incl));
+        return this;
+    }
+
+    /**
+     * @since 2.7
+     * @deprecated Since 2.9 use {@link #setDefaultPropertyInclusion}
+     */
+    @Deprecated
+    public ObjectMapper setPropertyInclusion(JsonInclude.Value incl) {
+        return setDefaultPropertyInclusion(incl);
+    }
+
+    /**
+     * Method for setting default POJO property inclusion strategy for serialization,
+     * applied for all properties for which there are no per-type or per-property
+     * overrides (via annotations or config overrides).
+     *
+     * @since 2.9 (basically rename of <code>setPropertyInclusion</code>)
+     */
+    public ObjectMapper setDefaultPropertyInclusion(JsonInclude.Value incl) {
+        _configOverrides.setDefaultInclusion(incl);
+        return this;
+    }
+
+    /**
+     * Short-cut for:
+     *<pre>
+     *  setDefaultPropertyInclusion(JsonInclude.Value.construct(incl, incl));
+     *</pre>
+     *
+     * @since 2.9 (basically rename of <code>setPropertyInclusion</code>)
+     */
+    public ObjectMapper setDefaultPropertyInclusion(JsonInclude.Include incl) {
+        _configOverrides.setDefaultInclusion(JsonInclude.Value.construct(incl, incl));
+        return this;
+    }
+
+    /**
+     * Method for setting default Setter configuration, regarding things like
+     * merging, null-handling; used for properties for which there are
+     * no per-type or per-property overrides (via annotations or config overrides).
+     *
+     * @since 2.9
+     */
+    public ObjectMapper setDefaultSetterInfo(JsonSetter.Value v) {
+        _configOverrides.setDefaultSetterInfo(v);
+        return this;
+    }
+
+    /**
+     * Method for setting auto-detection visibility definition
+     * defaults, which are in effect unless overridden by
+     * annotations (like <code>JsonAutoDetect</code>) or per-type
+     * visibility overrides.
+     *
+     * @since 2.9
+     */
+    public ObjectMapper setDefaultVisibility(JsonAutoDetect.Value vis) {
+        _configOverrides.setDefaultVisibility(VisibilityChecker.Std.construct(vis));
+        return this;
+    }
+
+    /**
+     * Method for setting default Setter configuration, regarding things like
+     * merging, null-handling; used for properties for which there are
+     * no per-type or per-property overrides (via annotations or config overrides).
+     *
+     * @since 2.9
+     */
+    public ObjectMapper setDefaultMergeable(Boolean b) {
+        _configOverrides.setDefaultMergeable(b);
+        return this;
+    }
+
+    /*
+    /**********************************************************
+    /* Type information configuration
     /**********************************************************
      */
 
     /**
      * Convenience method that is equivalent to calling
      *<pre>
-     *  enableObjectTyping(DefaultTyping.OBJECT_AND_NON_CONCRETE);
+     *  enableDefaultTyping(DefaultTyping.OBJECT_AND_NON_CONCRETE);
      *</pre>
+     *<p>
+     * NOTE: use of Default Typing can be a potential security risk if incoming
+     * content comes from untrusted sources, and it is recommended that this
+     * is either not done, or, if enabled, use {@link #setDefaultTyping}
+     * passing a custom {@link TypeResolverBuilder} implementation that white-lists
+     * legal types to use.
      */
     public ObjectMapper enableDefaultTyping() {
         return enableDefaultTyping(DefaultTyping.OBJECT_AND_NON_CONCRETE);
@@ -1254,8 +1494,14 @@ public class ObjectMapper
     /**
      * Convenience method that is equivalent to calling
      *<pre>
-     *  enableObjectTyping(dti, JsonTypeInfo.As.WRAPPER_ARRAY);
+     *  enableDefaultTyping(dti, JsonTypeInfo.As.WRAPPER_ARRAY);
      *</pre>
+     *<p>
+     * NOTE: use of Default Typing can be a potential security risk if incoming
+     * content comes from untrusted sources, and it is recommended that this
+     * is either not done, or, if enabled, use {@link #setDefaultTyping}
+     * passing a custom {@link TypeResolverBuilder} implementation that white-lists
+     * legal types to use.
      */
     public ObjectMapper enableDefaultTyping(DefaultTyping dti) {
         return enableDefaultTyping(dti, JsonTypeInfo.As.WRAPPER_ARRAY);
@@ -1269,6 +1515,12 @@ public class ObjectMapper
      * NOTE: use of <code>JsonTypeInfo.As#EXTERNAL_PROPERTY</code> <b>NOT SUPPORTED</b>;
      * and attempts of do so will throw an {@link IllegalArgumentException} to make
      * this limitation explicit.
+     *<p>
+     * NOTE: use of Default Typing can be a potential security risk if incoming
+     * content comes from untrusted sources, and it is recommended that this
+     * is either not done, or, if enabled, use {@link #setDefaultTyping}
+     * passing a custom {@link TypeResolverBuilder} implementation that white-lists
+     * legal types to use.
      * 
      * @param applicability Defines kinds of types for which additional type information
      *    is added; see {@link DefaultTyping} for more information.
@@ -1279,7 +1531,7 @@ public class ObjectMapper
          *   use "As.EXTERNAL_PROPERTY", since that will not work (with 2.5+)
          */
         if (includeAs == JsonTypeInfo.As.EXTERNAL_PROPERTY) {
-            throw new IllegalArgumentException("Can not use includeAs of "+includeAs);
+            throw new IllegalArgumentException("Cannot use includeAs of "+includeAs);
         }
         
         TypeResolverBuilder<?> typer = new DefaultTypeResolverBuilder(applicability);
@@ -1296,6 +1548,12 @@ public class ObjectMapper
      * using "As.PROPERTY" inclusion mechanism and specified property name
      * to use for inclusion (default being "@class" since default type information
      * always uses class name as type identifier)
+     *<p>
+     * NOTE: use of Default Typing can be a potential security risk if incoming
+     * content comes from untrusted sources, and it is recommended that this
+     * is either not done, or, if enabled, use {@link #setDefaultTyping}
+     * passing a custom {@link TypeResolverBuilder} implementation that white-lists
+     * legal types to use.
      */
     public ObjectMapper enableDefaultTypingAsProperty(DefaultTyping applicability, String propertyName)
     {
@@ -1306,7 +1564,7 @@ public class ObjectMapper
         typer = typer.typeProperty(propertyName);
         return setDefaultTyping(typer);
     }
-    
+
     /**
      * Method for disabling automatic inclusion of type information; if so, only
      * explicitly annotated types (ones with
@@ -1321,6 +1579,11 @@ public class ObjectMapper
      * Method for enabling automatic inclusion of type information, using
      * specified handler object for determining which types this affects,
      * as well as details of how information is embedded.
+     *<p>
+     * NOTE: use of Default Typing can be a potential security risk if incoming
+     * content comes from untrusted sources, so care should be taken to use
+     * a {@link TypeResolverBuilder} that can limit allowed classes to
+     * deserialize.
      * 
      * @param typer Type information inclusion handler
      */
@@ -1353,6 +1616,40 @@ public class ObjectMapper
         getSubtypeResolver().registerSubtypes(types);
     }
 
+    /**
+     * @since 2.9
+     */
+    public void registerSubtypes(Collection<Class<?>> subtypes) {
+        getSubtypeResolver().registerSubtypes(subtypes);
+    }
+
+    /*
+    /**********************************************************
+    /* Configuration, basic type handling
+    /**********************************************************
+     */
+
+    /**
+     * Accessor for getting a mutable configuration override object for
+     * given type, needed to add or change per-type overrides applied
+     * to properties of given type.
+     * Usage is through returned object by colling "setter" methods, which
+     * directly modify override object and take effect directly.
+     * For example you can do
+     *<pre>
+     *   mapper.configOverride(java.util.Date.class)
+     *       .setFormat(JsonFormat.Value.forPattern("yyyy-MM-dd"));
+     *<pre>
+     * to change the default format to use for properties of type
+     * {@link java.util.Date} (possibly further overridden by per-property
+     * annotations)
+     *
+     * @since 2.8
+     */
+    public MutableConfigOverride configOverride(Class<?> type) {
+        return _configOverrides.findOrCreateOverride(type);
+    }
+
     /*
     /**********************************************************
     /* Configuration, basic type handling
@@ -1380,7 +1677,7 @@ public class ObjectMapper
         _serializationConfig = _serializationConfig.with(f);
         return this;
     }
-    
+
     /**
      * Convenience method for constructing {@link JavaType} out of given
      * type (typically <code>java.lang.Class</code>), but without explicit
@@ -1389,7 +1686,7 @@ public class ObjectMapper
     public JavaType constructType(Type t) {
         return _typeFactory.constructType(t);
     }
-    
+
     /*
     /**********************************************************
     /* Configuration, deserialization
@@ -1409,7 +1706,7 @@ public class ObjectMapper
     public JsonNodeFactory getNodeFactory() {
         return _deserializationConfig.getNodeFactory();
     }
-    
+
     /**
      * Method for specifying {@link JsonNodeFactory} to use for
      * constructing root level tree nodes (via method
@@ -1453,10 +1750,10 @@ public class ObjectMapper
      * @since 2.4
      */
     public ObjectMapper setConfig(DeserializationConfig config) {
-    	_deserializationConfig = config;
-    	return this;
+        _deserializationConfig = config;
+        return this;
     }
-    
+
     /*
     /**********************************************************
     /* Configuration, serialization
@@ -1464,18 +1761,27 @@ public class ObjectMapper
      */
 
     /**
-     * Convenience method that is equivalent to:
-     *<pre>
-     *  mapper.setFilters(mapper.getSerializationConfig().withFilters(filterProvider));
-     *</pre>
+     * @deprecated Since 2.6, use {@link #setFilterProvider} instead (allows chaining)
+     */
+    @Deprecated
+    public void setFilters(FilterProvider filterProvider) {
+        _serializationConfig = _serializationConfig.withFilters(filterProvider);
+    }
+
+    /**
+     * Method for configuring this mapper to use specified {@link FilterProvider} for
+     * mapping Filter Ids to actual filter instances.
      *<p>
      * Note that usually it is better to use method {@link #writer(FilterProvider)};
      * however, sometimes
      * this method is more convenient. For example, some frameworks only allow configuring
-     * of ObjectMapper instances and not ObjectWriters.
+     * of ObjectMapper instances and not {@link ObjectWriter}s.
+     * 
+     * @since 2.6
      */
-    public void setFilters(FilterProvider filterProvider) {
+    public ObjectMapper setFilterProvider(FilterProvider filterProvider) {
         _serializationConfig = _serializationConfig.withFilters(filterProvider);
+        return this;
     }
 
     /**
@@ -1523,6 +1829,15 @@ public class ObjectMapper
      * Method that can be used to get hold of {@link JsonFactory} that this
      * mapper uses if it needs to construct {@link JsonParser}s
      * and/or {@link JsonGenerator}s.
+     *<p>
+     * WARNING: note that all {@link ObjectReader} and {@link ObjectWriter}
+     * instances created by this mapper usually share the same configured
+     * {@link JsonFactory}, so changes to its configuration will "leak".
+     * To avoid such observed changes you should always use "with()" and
+     * "without()" method of {@link ObjectReader} and {@link ObjectWriter}
+     * for changing {@link lowentry.ue4.libs.jackson.core.JsonParser.Feature}
+     * and {@link lowentry.ue4.libs.jackson.core.JsonGenerator.Feature}
+     * settings to use on per-call basis.
      *
      * @return {@link JsonFactory} that this mapper uses when it needs to
      *   construct Json parser and generators
@@ -1584,7 +1899,14 @@ public class ObjectMapper
         _injectableValues = injectableValues;
         return this;
     }
-    
+
+    /**
+     * @since 2.6
+     */
+    public InjectableValues getInjectableValues() {
+        return _injectableValues;
+    }
+
     /**
      * Method for overriding default locale to use for formatting.
      * Default value used is {@link Locale#getDefault()}.
@@ -1597,14 +1919,14 @@ public class ObjectMapper
 
     /**
      * Method for overriding default TimeZone to use for formatting.
-     * Default value used is UTC (NOT local timezone).
+     * Default value used is UTC (NOT default TimeZone of JVM).
      */
     public ObjectMapper setTimeZone(TimeZone tz) {
         _deserializationConfig = _deserializationConfig.with(tz);
         _serializationConfig = _serializationConfig.with(tz);
         return this;
     }
-    
+
     /*
     /**********************************************************
     /* Configuration, simple features: MapperFeature
@@ -1791,6 +2113,10 @@ public class ObjectMapper
      *<p>
      * Note that this is equivalent to directly calling same method
      * on {@link #getFactory}.
+     *<p>
+     * WARNING: since this method directly modifies state of underlying {@link JsonFactory},
+     * it will change observed configuration by {@link ObjectReader}s as well -- to avoid
+     * this, use {@link ObjectReader#with(JsonParser.Feature)} instead.
      */
     public ObjectMapper configure(JsonParser.Feature f, boolean state) {
         _jsonFactory.configure(f, state);
@@ -1802,6 +2128,10 @@ public class ObjectMapper
      * for parser instances this object mapper creates.
      *<p>
      * Note that this is equivalent to directly calling same method on {@link #getFactory}.
+     *<p>
+     * WARNING: since this method directly modifies state of underlying {@link JsonFactory},
+     * it will change observed configuration by {@link ObjectReader}s as well -- to avoid
+     * this, use {@link ObjectReader#with(JsonParser.Feature)} instead.
      *
      * @since 2.5
      */
@@ -1817,6 +2147,10 @@ public class ObjectMapper
      * for parser instances this object mapper creates.
      *<p>
      * Note that this is equivalent to directly calling same method on {@link #getFactory}.
+     *<p>
+     * WARNING: since this method directly modifies state of underlying {@link JsonFactory},
+     * it will change observed configuration by {@link ObjectReader}s as well -- to avoid
+     * this, use {@link ObjectReader#without(JsonParser.Feature)} instead.
      *
      * @since 2.5
      */
@@ -1843,6 +2177,10 @@ public class ObjectMapper
      *<p>
      * Note that this is equivalent to directly calling same method
      * on {@link #getFactory}.
+     *<p>
+     * WARNING: since this method directly modifies state of underlying {@link JsonFactory},
+     * it will change observed configuration by {@link ObjectWriter}s as well -- to avoid
+     * this, use {@link ObjectWriter#with(JsonGenerator.Feature)} instead.
      */
     public ObjectMapper configure(JsonGenerator.Feature f, boolean state) {
         _jsonFactory.configure(f,  state);
@@ -1854,6 +2192,10 @@ public class ObjectMapper
      * for parser instances this object mapper creates.
      *<p>
      * Note that this is equivalent to directly calling same method on {@link #getFactory}.
+     *<p>
+     * WARNING: since this method directly modifies state of underlying {@link JsonFactory},
+     * it will change observed configuration by {@link ObjectWriter}s as well -- to avoid
+     * this, use {@link ObjectWriter#with(JsonGenerator.Feature)} instead.
      *
      * @since 2.5
      */
@@ -1869,6 +2211,10 @@ public class ObjectMapper
      * for parser instances this object mapper creates.
      *<p>
      * Note that this is equivalent to directly calling same method on {@link #getFactory}.
+     *<p>
+     * WARNING: since this method directly modifies state of underlying {@link JsonFactory},
+     * it will change observed configuration by {@link ObjectWriter}s as well -- to avoid
+     * this, use {@link ObjectWriter#without(JsonGenerator.Feature)} instead.
      *
      * @since 2.5
      */
@@ -1911,7 +2257,7 @@ public class ObjectMapper
      * Note: this method should NOT be used if the result type is a
      * container ({@link java.util.Collection} or {@link java.util.Map}.
      * The reason is that due to type erasure, key and value types
-     * can not be introspected when using this method.
+     * cannot be introspected when using this method.
      * 
      * @throws IOException if a low-level I/O problem (unexpected end-of-input,
      *   network error) occurs (passed through as-is without additional wrapping -- note
@@ -1924,10 +2270,10 @@ public class ObjectMapper
      */
     @Override
     @SuppressWarnings("unchecked")
-    public <T> T readValue(JsonParser jp, Class<T> valueType)
+    public <T> T readValue(JsonParser p, Class<T> valueType)
         throws IOException, JsonParseException, JsonMappingException
     {
-        return (T) _readValue(getDeserializationConfig(), jp, _typeFactory.constructType(valueType));
+        return (T) _readValue(getDeserializationConfig(), p, _typeFactory.constructType(valueType));
     } 
 
     /**
@@ -1948,10 +2294,10 @@ public class ObjectMapper
      */
     @Override
     @SuppressWarnings("unchecked")
-    public <T> T readValue(JsonParser jp, TypeReference<?> valueTypeRef)
+    public <T> T readValue(JsonParser p, TypeReference<?> valueTypeRef)
         throws IOException, JsonParseException, JsonMappingException
     {
-        return (T) _readValue(getDeserializationConfig(), jp, _typeFactory.constructType(valueTypeRef));
+        return (T) _readValue(getDeserializationConfig(), p, _typeFactory.constructType(valueTypeRef));
     }
 
     /**
@@ -1971,10 +2317,10 @@ public class ObjectMapper
      */
     @Override
     @SuppressWarnings("unchecked")
-    public final <T> T readValue(JsonParser jp, ResolvedType valueType)
+    public final <T> T readValue(JsonParser p, ResolvedType valueType)
         throws IOException, JsonParseException, JsonMappingException
     {
-        return (T) _readValue(getDeserializationConfig(), jp, (JavaType) valueType);
+        return (T) _readValue(getDeserializationConfig(), p, (JavaType) valueType);
     }
 
     /**
@@ -1990,10 +2336,10 @@ public class ObjectMapper
      *   expected for result type (or has other mismatch issues)
      */
     @SuppressWarnings("unchecked")
-    public <T> T readValue(JsonParser jp, JavaType valueType)
+    public <T> T readValue(JsonParser p, JavaType valueType)
         throws IOException, JsonParseException, JsonMappingException
     {
-        return (T) _readValue(getDeserializationConfig(), jp, valueType);
+        return (T) _readValue(getDeserializationConfig(), p, valueType);
     }
     
     /**
@@ -2017,7 +2363,7 @@ public class ObjectMapper
      *    of type {@link JsonParser} supports (JSON for default case)
      */
     @Override
-    public <T extends TreeNode> T readTree(JsonParser jp)
+    public <T extends TreeNode> T readTree(JsonParser p)
         throws IOException, JsonProcessingException
     {
         /* 02-Mar-2009, tatu: One twist; deserialization provider
@@ -2028,14 +2374,14 @@ public class ObjectMapper
          *   calling readValue(), since that'll choke on it otherwise
          */
         DeserializationConfig cfg = getDeserializationConfig();
-        JsonToken t = jp.getCurrentToken();
+        JsonToken t = p.getCurrentToken();
         if (t == null) {
-            t = jp.nextToken();
+            t = p.nextToken();
             if (t == null) {
                 return null;
             }
         }
-        JsonNode n = (JsonNode) _readValue(cfg, jp, JSON_NODE_TYPE);
+        JsonNode n = (JsonNode) _readValue(cfg, p, JSON_NODE_TYPE);
         if (n == null) {
             n = getNodeFactory().nullNode();
         }
@@ -2045,56 +2391,72 @@ public class ObjectMapper
     }
 
     /**
+     * Convenience method, equivalent in function to:
+     *<pre>
+     *   readerFor(valueType).readValues(p);
+     *</pre>
+     *<p>
      * Method for reading sequence of Objects from parser stream.
      * Sequence can be either root-level "unwrapped" sequence (without surrounding
      * JSON array), or a sequence contained in a JSON Array.
-     * In either case {@link JsonParser} must point to the first token of
+     * In either case {@link JsonParser} <b>MUST</b> point to the first token of
      * the first element, OR not point to any token (in which case it is advanced
      * to the next token). This means, specifically, that for wrapped sequences,
-     * parser MUST NOT point to the surrounding <code>START_ARRAY</code> but rather
-     * to the token following it.
+     * parser MUST NOT point to the surrounding <code>START_ARRAY</code> (one that
+     * contains values to read) but rather to the token following it which is the first
+     * token of the first value to read.
      *<p>
      * Note that {@link ObjectReader} has more complete set of variants.
      */
     @Override
-    public <T> MappingIterator<T> readValues(JsonParser jp, ResolvedType valueType)
+    public <T> MappingIterator<T> readValues(JsonParser p, ResolvedType valueType)
         throws IOException, JsonProcessingException
     {
-        return readValues(jp, (JavaType) valueType);
+        return readValues(p, (JavaType) valueType);
     }
 
     /**
-     * Type-safe overloaded method, basically alias for {@link #readValues(JsonParser, ResolvedType)}.
+     * Convenience method, equivalent in function to:
+     *<pre>
+     *   readerFor(valueType).readValues(p);
+     *</pre>
+     *<p>
+     * Type-safe overload of {@link #readValues(JsonParser, ResolvedType)}.
      */
-    public <T> MappingIterator<T> readValues(JsonParser jp, JavaType valueType)
-            throws IOException, JsonProcessingException
+    public <T> MappingIterator<T> readValues(JsonParser p, JavaType valueType)
+        throws IOException, JsonProcessingException
     {
         DeserializationConfig config = getDeserializationConfig();
-        DeserializationContext ctxt = createDeserializationContext(jp, config);
+        DeserializationContext ctxt = createDeserializationContext(p, config);
         JsonDeserializer<?> deser = _findRootDeserializer(ctxt, valueType);
         // false -> do NOT close JsonParser (since caller passed it)
-        return new MappingIterator<T>(valueType, jp, ctxt, deser,
+        return new MappingIterator<T>(valueType, p, ctxt, deser,
                 false, null);
     }
 
     /**
-     * Type-safe overloaded method, basically alias for {@link #readValues(JsonParser, ResolvedType)}.
+     * Convenience method, equivalent in function to:
+     *<pre>
+     *   readerFor(valueType).readValues(p);
+     *</pre>
+     *<p>
+     * Type-safe overload of {@link #readValues(JsonParser, ResolvedType)}.
      */
     @Override
-    public <T> MappingIterator<T> readValues(JsonParser jp, Class<T> valueType)
+    public <T> MappingIterator<T> readValues(JsonParser p, Class<T> valueType)
         throws IOException, JsonProcessingException
     {
-        return readValues(jp, _typeFactory.constructType(valueType));
+        return readValues(p, _typeFactory.constructType(valueType));
     }
 
     /**
      * Method for reading sequence of Objects from parser stream.
      */
     @Override
-    public <T> MappingIterator<T> readValues(JsonParser jp, TypeReference<?> valueTypeRef)
+    public <T> MappingIterator<T> readValues(JsonParser p, TypeReference<?> valueTypeRef)
         throws IOException, JsonProcessingException
     {
-        return readValues(jp, _typeFactory.constructType(valueTypeRef));
+        return readValues(p, _typeFactory.constructType(valueTypeRef));
     }
     
     /*
@@ -2130,11 +2492,9 @@ public class ObjectMapper
      * @throws JsonParseException if underlying input contains invalid content
      *    of type {@link JsonParser} supports (JSON for default case)
      */
-    public JsonNode readTree(InputStream in)
-        throws IOException, JsonProcessingException
+    public JsonNode readTree(InputStream in) throws IOException
     {
-        JsonNode n = (JsonNode) _readMapAndClose(_jsonFactory.createParser(in), JSON_NODE_TYPE);
-        return (n == null) ? NullNode.instance : n;
+        return _readTreeAndClose(_jsonFactory.createParser(in));
     }
 
     /**
@@ -2160,11 +2520,8 @@ public class ObjectMapper
      *   as a non-null {@link JsonNode} (one that returns <code>true</code>
      *   for {@link JsonNode#isNull()}
      */
-    public JsonNode readTree(Reader r)
-        throws IOException, JsonProcessingException
-    {
-        JsonNode n = (JsonNode) _readMapAndClose(_jsonFactory.createParser(r), JSON_NODE_TYPE);
-        return (n == null) ? NullNode.instance : n;
+    public JsonNode readTree(Reader r) throws IOException {
+        return _readTreeAndClose(_jsonFactory.createParser(r));
     }
 
     /**
@@ -2190,11 +2547,8 @@ public class ObjectMapper
      * @throws JsonParseException if underlying input contains invalid content
      *    of type {@link JsonParser} supports (JSON for default case)
      */
-    public JsonNode readTree(String content)
-        throws IOException, JsonProcessingException
-    {
-        JsonNode n = (JsonNode) _readMapAndClose(_jsonFactory.createParser(content), JSON_NODE_TYPE);
-        return (n == null) ? NullNode.instance : n;
+    public JsonNode readTree(String content) throws IOException {
+        return _readTreeAndClose(_jsonFactory.createParser(content));
     }
 
     /**
@@ -2213,11 +2567,8 @@ public class ObjectMapper
      * @throws JsonParseException if underlying input contains invalid content
      *    of type {@link JsonParser} supports (JSON for default case)
      */
-    public JsonNode readTree(byte[] content)
-        throws IOException, JsonProcessingException
-    {
-        JsonNode n = (JsonNode) _readMapAndClose(_jsonFactory.createParser(content), JSON_NODE_TYPE);
-        return (n == null) ? NullNode.instance : n;
+    public JsonNode readTree(byte[] content) throws IOException {
+        return _readTreeAndClose(_jsonFactory.createParser(content));
     }
     
     /**
@@ -2243,8 +2594,7 @@ public class ObjectMapper
     public JsonNode readTree(File file)
         throws IOException, JsonProcessingException
     {
-        JsonNode n = (JsonNode) _readMapAndClose(_jsonFactory.createParser(file), JSON_NODE_TYPE);
-        return (n == null) ? NullNode.instance : n;
+        return _readTreeAndClose(_jsonFactory.createParser(file));
     }
 
     /**
@@ -2267,11 +2617,8 @@ public class ObjectMapper
      * @throws JsonParseException if underlying input contains invalid content
      *    of type {@link JsonParser} supports (JSON for default case)
      */
-    public JsonNode readTree(URL source)
-        throws IOException, JsonProcessingException
-    {
-        JsonNode n = (JsonNode) _readMapAndClose(_jsonFactory.createParser(source), JSON_NODE_TYPE);
-        return (n == null) ? NullNode.instance : n;
+    public JsonNode readTree(URL source) throws IOException {
+        return _readTreeAndClose(_jsonFactory.createParser(source));
     }
 
     /*
@@ -2286,20 +2633,28 @@ public class ObjectMapper
      * JSON output, using provided {@link JsonGenerator}.
      */
     @Override
-    public void writeValue(JsonGenerator jgen, Object value)
+    public void writeValue(JsonGenerator g, Object value)
         throws IOException, JsonGenerationException, JsonMappingException
     {
         SerializationConfig config = getSerializationConfig();
+
+        /* 12-May-2015/2.6, tatu: Looks like we do NOT want to call the usual
+         *    'config.initialize(g)` here, since it is assumed that generator
+         *    has been configured by caller. But for some reason we don't
+         *    trust indentation settings...
+         */
         // 10-Aug-2012, tatu: as per [Issue#12], must handle indentation:
         if (config.isEnabled(SerializationFeature.INDENT_OUTPUT)) {
-            jgen.useDefaultPrettyPrinter();
+            if (g.getPrettyPrinter() == null) {
+                g.setPrettyPrinter(config.constructDefaultPrettyPrinter());
+            }
         }
         if (config.isEnabled(SerializationFeature.CLOSE_CLOSEABLE) && (value instanceof Closeable)) {
-            _writeCloseableValue(jgen, value, config);
+            _writeCloseableValue(g, value, config);
         } else {
-            _serializerProvider(config).serializeValue(jgen, value);
+            _serializerProvider(config).serializeValue(g, value);
             if (config.isEnabled(SerializationFeature.FLUSH_AFTER_WRITE_VALUE)) {
-                jgen.flush();
+                g.flush();
             }
         }
     }
@@ -2338,7 +2693,7 @@ public class ObjectMapper
     /**
      *<p>
      * Note: return type is co-variant, as basic ObjectCodec
-     * abstraction can not refer to concrete node types (as it's
+     * abstraction cannot refer to concrete node types (as it's
      * part of core package, whereas impls are part of mapper
      * package)
      */
@@ -2350,7 +2705,7 @@ public class ObjectMapper
     /**
      *<p>
      * Note: return type is co-variant, as basic ObjectCodec
-     * abstraction can not refer to concrete node types (as it's
+     * abstraction cannot refer to concrete node types (as it's
      * part of core package, whereas impls are part of mapper
      * package)
      */
@@ -2385,10 +2740,20 @@ public class ObjectMapper
         throws JsonProcessingException
     {
         try {
-            // [Issue-11]: Simple cast when we just want to cast to, say, ObjectNode
+            // Simple cast when we just want to cast to, say, ObjectNode
             // ... one caveat; while everything is Object.class, let's not take shortcut
-            if ((valueType != Object.class) && valueType.isAssignableFrom(n.getClass())) {
+            if (valueType != Object.class && valueType.isAssignableFrom(n.getClass())) {
                 return (T) n;
+            }
+            // 20-Apr-2016, tatu: Another thing: for VALUE_EMBEDDED_OBJECT, assume similar
+            //    short-cut coercion
+            if (n.asToken() == JsonToken.VALUE_EMBEDDED_OBJECT) {
+                if (n instanceof POJONode) {
+                    Object ob = ((POJONode) n).getPojo();
+                    if ((ob == null) || valueType.isInstance(ob)) {
+                        return (T) ob;
+                    }
+                }
             }
             return readValue(treeAsTokens(n), valueType);
         } catch (JsonProcessingException e) {
@@ -2404,33 +2769,35 @@ public class ObjectMapper
      * to serializing value into JSON and parsing JSON as tree, but
      * more efficient.
      *<p>
-     * NOTE: one known difference from actual serialization is that so-called
-     * "raw values" are not supported -- since they are opaque sequence of
-     * bytes to include (which may or may not be supported by the backend)
-     * they can not be converted using this method. It may be possible to
-     * support conversions using full serialization, if raw values must be
-     * preserved.
+     * NOTE: while results are usually identical to that of serialization followed
+     * by deserialization, this is not always the case. In some cases serialization
+     * into intermediate representation will retain encapsulation of things like
+     * raw value ({@link lowentry.ue4.libs.jackson.databind.util.RawValue}) or basic
+     * node identity ({@link JsonNode}). If so, result is a valid tree, but values
+     * are not re-constructed through actual JSON representation. So if transformation
+     * requires actual materialization of JSON (or other data format that this mapper
+     * produces), it will be necessary to do actual serialization.
      * 
      * @param <T> Actual node type; usually either basic {@link JsonNode} or
      *  {@link lowentry.ue4.libs.jackson.databind.node.ObjectNode}
      * @param fromValue Bean value to convert
      * @return Root node of the resulting JSON tree
      */
-    @SuppressWarnings("unchecked")
+    @SuppressWarnings({ "unchecked", "resource" })
     public <T extends JsonNode> T valueToTree(Object fromValue)
         throws IllegalArgumentException
     {
-        if (fromValue == null)
-		{
-			return null;
-		}
+        if (fromValue == null) return null;
         TokenBuffer buf = new TokenBuffer(this, false);
+        if (isEnabled(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)) {
+            buf = buf.forceUseOfBigDecimal(true);
+        }
         JsonNode result;
         try {
             writeValue(buf, fromValue);
-            JsonParser jp = buf.asParser();
-            result = readTree(jp);
-            jp.close();
+            JsonParser p = buf.asParser();
+            result = readTree(p);
+            p.close();
         } catch (IOException e) { // should not occur, no real i/o...
             throw new IllegalArgumentException(e.getMessage(), e);
         }
@@ -2589,8 +2956,6 @@ public class ObjectMapper
     public <T> T readValue(URL src, Class<T> valueType)
         throws IOException, JsonParseException, JsonMappingException
     {
-     // !!! aTODO
-//    	_setupClassLoaderForDeserialization(valueType);
         return (T) _readMapAndClose(_jsonFactory.createParser(src), _typeFactory.constructType(valueType));
     } 
 
@@ -2636,8 +3001,6 @@ public class ObjectMapper
     public <T> T readValue(String content, Class<T> valueType)
         throws IOException, JsonParseException, JsonMappingException
     {
-     // !!! aTODO
-//    	_setupClassLoaderForDeserialization(valueType);
         return (T) _readMapAndClose(_jsonFactory.createParser(content), _typeFactory.constructType(valueType));
     } 
 
@@ -2683,8 +3046,6 @@ public class ObjectMapper
     public <T> T readValue(Reader src, Class<T> valueType)
         throws IOException, JsonParseException, JsonMappingException
     {
-     // !!! aTODO
-//    	_setupClassLoaderForDeserialization(valueType);
         return (T) _readMapAndClose(_jsonFactory.createParser(src), _typeFactory.constructType(valueType));
     } 
 
@@ -2706,8 +3067,6 @@ public class ObjectMapper
     public <T> T readValue(InputStream src, Class<T> valueType)
         throws IOException, JsonParseException, JsonMappingException
     {
-     // !!! aTODO
-//    	_setupClassLoaderForDeserialization(valueType);
         return (T) _readMapAndClose(_jsonFactory.createParser(src), _typeFactory.constructType(valueType));
     } 
 
@@ -2729,8 +3088,6 @@ public class ObjectMapper
     public <T> T readValue(byte[] src, Class<T> valueType)
         throws IOException, JsonParseException, JsonMappingException
     {
-     // !!! aTODO
-//      _setupClassLoaderForDeserialization(valueType);
         return (T) _readMapAndClose(_jsonFactory.createParser(src), _typeFactory.constructType(valueType));
     } 
     
@@ -2739,8 +3096,6 @@ public class ObjectMapper
                                Class<T> valueType)
         throws IOException, JsonParseException, JsonMappingException
     {
-     // !!! aTODO
-//    	_setupClassLoaderForDeserialization(valueType);
         return (T) _readMapAndClose(_jsonFactory.createParser(src, offset, len), _typeFactory.constructType(valueType));
     } 
 
@@ -2773,7 +3128,20 @@ public class ObjectMapper
     {
         return (T) _readMapAndClose(_jsonFactory.createParser(src, offset, len), valueType);
     } 
-    
+
+    @SuppressWarnings("unchecked")
+    public <T> T readValue(DataInput src, Class<T> valueType) throws IOException
+    {
+        return (T) _readMapAndClose(_jsonFactory.createParser(src),
+                _typeFactory.constructType(valueType));
+    }
+
+    @SuppressWarnings("unchecked")
+    public <T> T readValue(DataInput src, JavaType valueType) throws IOException
+    {
+        return (T) _readMapAndClose(_jsonFactory.createParser(src), valueType);
+    }
+
     /*
     /**********************************************************
     /* Extended Public API: serialization
@@ -2809,6 +3177,15 @@ public class ObjectMapper
     }
 
     /**
+     * @since 2.8
+     */
+    public void writeValue(DataOutput out, Object value)
+        throws IOException
+    {
+        _configAndWriteValue(_jsonFactory.createGenerator(out, JsonEncoding.UTF8), value);
+    }
+
+    /**
      * Method that can be used to serialize any Java value as
      * JSON output, using Writer provided.
      *<p>
@@ -2832,21 +3209,22 @@ public class ObjectMapper
      *<p>
      * Note: prior to version 2.1, throws clause included {@link IOException}; 2.1 removed it.
      */
+    @SuppressWarnings("resource")
     public String writeValueAsString(Object value)
         throws JsonProcessingException
-    {        
+    {
         // alas, we have to pull the recycler directly here...
         SegmentedStringWriter sw = new SegmentedStringWriter(_jsonFactory._getBufferRecycler());
         try {
             _configAndWriteValue(_jsonFactory.createGenerator(sw), value);
-        } catch (JsonProcessingException e) { // to support [JACKSON-758]
+        } catch (JsonProcessingException e) {
             throw e;
         } catch (IOException e) { // shouldn't really happen, but is declared as possibility so:
             throw JsonMappingException.fromUnexpectedIOE(e);
         }
         return sw.getAndClear();
     }
-    
+
     /**
      * Method that can be used to serialize any Java value as
      * a byte array. Functionally equivalent to calling
@@ -2856,6 +3234,7 @@ public class ObjectMapper
      *<p>
      * Note: prior to version 2.1, throws clause included {@link IOException}; 2.1 removed it.
      */
+    @SuppressWarnings("resource")
     public byte[] writeValueAsBytes(Object value)
         throws JsonProcessingException
     {
@@ -2883,9 +3262,8 @@ public class ObjectMapper
      * Convenience method for constructing {@link ObjectWriter}
      * with default settings.
      */
-    @SuppressWarnings("unchecked")
-    public <W extends ObjectWriter> W writer() {
-        return (W) _newWriter(getSerializationConfig());
+    public ObjectWriter writer() {
+        return _newWriter(getSerializationConfig());
     }
 
     /**
@@ -2893,9 +3271,8 @@ public class ObjectMapper
      * specified feature enabled (compared to settings that this
      * mapper instance has).
      */
-    @SuppressWarnings("unchecked")
-    public <W extends ObjectWriter> W writer(SerializationFeature feature) {
-        return (W) _newWriter(getSerializationConfig().with(feature));
+    public ObjectWriter writer(SerializationFeature feature) {
+        return _newWriter(getSerializationConfig().with(feature));
     }
 
     /**
@@ -2903,10 +3280,9 @@ public class ObjectMapper
      * specified features enabled (compared to settings that this
      * mapper instance has).
      */
-    @SuppressWarnings("unchecked")
-    public <W extends ObjectWriter> W writer(SerializationFeature first,
+    public ObjectWriter writer(SerializationFeature first,
             SerializationFeature... other) {
-        return (W) _newWriter(getSerializationConfig().with(first, other));
+        return _newWriter(getSerializationConfig().with(first, other));
     }
     
     /**
@@ -2914,18 +3290,16 @@ public class ObjectMapper
      * serialize objects using specified {@link DateFormat}; or, if
      * null passed, using timestamp (64-bit number.
      */
-    @SuppressWarnings("unchecked")
-    public <W extends ObjectWriter> W writer(DateFormat df) {
-        return (W) _newWriter(getSerializationConfig().with(df));
+    public ObjectWriter writer(DateFormat df) {
+        return _newWriter(getSerializationConfig().with(df));
     }
     
     /**
      * Factory method for constructing {@link ObjectWriter} that will
      * serialize objects using specified JSON View (filter).
      */
-    @SuppressWarnings("unchecked")
-    public <W extends ObjectWriter> W writerWithView(Class<?> serializationView) {
-        return (W) _newWriter(getSerializationConfig().withView(serializationView));
+    public ObjectWriter writerWithView(Class<?> serializationView) {
+        return _newWriter(getSerializationConfig().withView(serializationView));
     }
     
     /**
@@ -2939,9 +3313,8 @@ public class ObjectMapper
      * 
      * @since 2.5
      */
-    @SuppressWarnings("unchecked")
-    public <W extends ObjectWriter> W writerFor(Class<?> rootType) {
-        return (W) _newWriter(getSerializationConfig(),
+    public ObjectWriter writerFor(Class<?> rootType) {
+        return _newWriter(getSerializationConfig(),
                 ((rootType == null) ? null :_typeFactory.constructType(rootType)),
                 /*PrettyPrinter*/null);
     }
@@ -2957,9 +3330,8 @@ public class ObjectMapper
      * 
      * @since 2.5
      */
-    @SuppressWarnings("unchecked")
-    public <W extends ObjectWriter> W writerFor(TypeReference<?> rootType) {
-        return (W) _newWriter(getSerializationConfig(),
+    public ObjectWriter writerFor(TypeReference<?> rootType) {
+        return _newWriter(getSerializationConfig(),
                 ((rootType == null) ? null : _typeFactory.constructType(rootType)),
                 /*PrettyPrinter*/null);
     }
@@ -2975,74 +3347,38 @@ public class ObjectMapper
      * 
      * @since 2.5
      */
-    @SuppressWarnings("unchecked")
-    public <W extends ObjectWriter> W writerFor(JavaType rootType) {
-        return (W) _newWriter(getSerializationConfig(), rootType, /*PrettyPrinter*/null);
+    public ObjectWriter writerFor(JavaType rootType) {
+        return _newWriter(getSerializationConfig(), rootType, /*PrettyPrinter*/null);
     }
 
-    /**
-     * @deprecated Since 2.5, use {@link #writerFor(Class)} instead
-     */
-    @SuppressWarnings("unchecked")
-    @Deprecated
-    public <W extends ObjectWriter> W writerWithType(Class<?> rootType) {
-        return (W) _newWriter(getSerializationConfig(),
-                // 15-Mar-2013, tatu: Important! Indicate that static typing is needed:
-                ((rootType == null) ? null :_typeFactory.constructType(rootType)),
-                /*PrettyPrinter*/null);
-    }
-
-    /**
-     * @deprecated Since 2.5, use {@link #writerFor(TypeReference)} instead
-     */
-    @SuppressWarnings("unchecked")
-    @Deprecated
-    public <W extends ObjectWriter> W writerWithType(TypeReference<?> rootType) {
-        return (W) _newWriter(getSerializationConfig(),
-                // 15-Mar-2013, tatu: Important! Indicate that static typing is needed:
-                ((rootType == null) ? null : _typeFactory.constructType(rootType)),
-                /*PrettyPrinter*/null);
-    }
-
-    /**
-     * @deprecated Since 2.5, use {@link #writerFor(JavaType)} instead
-     */
-    @SuppressWarnings("unchecked")
-    @Deprecated
-    public <W extends ObjectWriter> W writerWithType(JavaType rootType) {
-        return (W) _newWriter(getSerializationConfig(), rootType, /*PrettyPrinter*/null);
-    }
-    
     /**
      * Factory method for constructing {@link ObjectWriter} that will
      * serialize objects using specified pretty printer for indentation
      * (or if null, no pretty printer)
      */
-    @SuppressWarnings("unchecked")
-    public <W extends ObjectWriter> W writer(PrettyPrinter pp) {
+    public ObjectWriter writer(PrettyPrinter pp) {
         if (pp == null) { // need to use a marker to indicate explicit disabling of pp
             pp = ObjectWriter.NULL_PRETTY_PRINTER;
         }
-        return (W) _newWriter(getSerializationConfig(), /*root type*/ null, pp);
+        return _newWriter(getSerializationConfig(), /*root type*/ null, pp);
     }
     
     /**
      * Factory method for constructing {@link ObjectWriter} that will
      * serialize objects using the default pretty printer for indentation
      */
-    @SuppressWarnings("unchecked")
-    public <W extends ObjectWriter> W writerWithDefaultPrettyPrinter() {
-        return (W) _newWriter(getSerializationConfig(),
-                /*root type*/ null, _defaultPrettyPrinter());
+    public ObjectWriter writerWithDefaultPrettyPrinter() {
+        SerializationConfig config = getSerializationConfig();
+        return _newWriter(config,
+                /*root type*/ null, config.getDefaultPrettyPrinter());
     }
     
     /**
      * Factory method for constructing {@link ObjectWriter} that will
      * serialize objects using specified filter provider.
      */
-    @SuppressWarnings("unchecked")
-    public <W extends ObjectWriter> W writer(FilterProvider filterProvider) {
-        return (W) _newWriter(getSerializationConfig().withFilters(filterProvider));
+    public ObjectWriter writer(FilterProvider filterProvider) {
+        return _newWriter(getSerializationConfig().withFilters(filterProvider));
     }
     
     /**
@@ -3052,10 +3388,9 @@ public class ObjectMapper
      * 
      * @param schema Schema to pass to generator
      */
-    @SuppressWarnings("unchecked")
-    public <W extends ObjectWriter> W writer(FormatSchema schema) {
+    public ObjectWriter writer(FormatSchema schema) {
         _verifySchemaType(schema);
-        return (W) _newWriter(getSerializationConfig(), schema);
+        return _newWriter(getSerializationConfig(), schema);
     }
 
     /**
@@ -3064,9 +3399,8 @@ public class ObjectMapper
      * 
      * @since 2.1
      */
-    @SuppressWarnings("unchecked")
-    public <W extends ObjectWriter> W writer(Base64Variant defaultBase64) {
-        return (W) _newWriter(getSerializationConfig().with(defaultBase64));
+    public ObjectWriter writer(Base64Variant defaultBase64) {
+        return _newWriter(getSerializationConfig().with(defaultBase64));
     }
 
     /**
@@ -3075,9 +3409,8 @@ public class ObjectMapper
      * 
      * @since 2.3
      */
-    @SuppressWarnings("unchecked")
-    public <W extends ObjectWriter> W writer(CharacterEscapes escapes) {
-        return (W) _newWriter(getSerializationConfig()).with(escapes);
+    public ObjectWriter writer(CharacterEscapes escapes) {
+        return _newWriter(getSerializationConfig()).with(escapes);
     }
 
     /**
@@ -3086,9 +3419,38 @@ public class ObjectMapper
      * 
      * @since 2.3
      */
-    @SuppressWarnings("unchecked")
-    public <W extends ObjectWriter> W writer(ContextAttributes attrs) {
-        return (W) _newWriter(getSerializationConfig().with(attrs));
+    public ObjectWriter writer(ContextAttributes attrs) {
+        return _newWriter(getSerializationConfig().with(attrs));
+    }
+
+    /**
+     * @deprecated Since 2.5, use {@link #writerFor(Class)} instead
+     */
+    @Deprecated
+    public ObjectWriter writerWithType(Class<?> rootType) {
+        return _newWriter(getSerializationConfig(),
+                // 15-Mar-2013, tatu: Important! Indicate that static typing is needed:
+                ((rootType == null) ? null :_typeFactory.constructType(rootType)),
+                /*PrettyPrinter*/null);
+    }
+
+    /**
+     * @deprecated Since 2.5, use {@link #writerFor(TypeReference)} instead
+     */
+    @Deprecated
+    public ObjectWriter writerWithType(TypeReference<?> rootType) {
+        return _newWriter(getSerializationConfig(),
+                // 15-Mar-2013, tatu: Important! Indicate that static typing is needed:
+                ((rootType == null) ? null : _typeFactory.constructType(rootType)),
+                /*PrettyPrinter*/null);
+    }
+
+    /**
+     * @deprecated Since 2.5, use {@link #writerFor(JavaType)} instead
+     */
+    @Deprecated
+    public ObjectWriter writerWithType(JavaType rootType) {
+        return _newWriter(getSerializationConfig(), rootType, /*PrettyPrinter*/null);
     }
     
     /*
@@ -3103,9 +3465,8 @@ public class ObjectMapper
      * default settings. Note that the resulting instance is NOT usable as is,
      * without defining expected value type.
      */
-    @SuppressWarnings("unchecked")
-    public <T extends ObjectReader> T reader() {
-        return (T) _newReader(getDeserializationConfig()).with(_injectableValues);
+    public ObjectReader reader() {
+        return _newReader(getDeserializationConfig()).with(_injectableValues);
     }
 
     /**
@@ -3115,9 +3476,8 @@ public class ObjectMapper
      * Note that the resulting instance is NOT usable as is,
      * without defining expected value type.
      */
-    @SuppressWarnings("unchecked")
-    public <T extends ObjectReader> T reader(DeserializationFeature feature) {
-        return (T) _newReader(getDeserializationConfig().with(feature));
+    public ObjectReader reader(DeserializationFeature feature) {
+        return _newReader(getDeserializationConfig().with(feature));
     }
 
     /**
@@ -3127,10 +3487,9 @@ public class ObjectMapper
      * Note that the resulting instance is NOT usable as is,
      * without defining expected value type.
      */
-    @SuppressWarnings("unchecked")
-    public <T extends ObjectReader> T reader(DeserializationFeature first,
+    public ObjectReader reader(DeserializationFeature first,
             DeserializationFeature... other) {
-        return (T) _newReader(getDeserializationConfig().with(first, other));
+        return _newReader(getDeserializationConfig().with(first, other));
     }
     
     /**
@@ -3143,40 +3502,42 @@ public class ObjectMapper
      * Runtime type of value object is used for locating deserializer,
      * unless overridden by other factory methods of {@link ObjectReader}
      */
-    @SuppressWarnings("unchecked")
-    public <T extends ObjectReader> T readerForUpdating(Object valueToUpdate) {
+    public ObjectReader readerForUpdating(Object valueToUpdate) {
         JavaType t = _typeFactory.constructType(valueToUpdate.getClass());
-        return (T) _newReader(getDeserializationConfig(), t, valueToUpdate,
+        return _newReader(getDeserializationConfig(), t, valueToUpdate,
                 null, _injectableValues);
     }
 
     /**
      * Factory method for constructing {@link ObjectReader} that will
      * read or update instances of specified type
+     * 
+     * @since 2.6
      */
-    @SuppressWarnings("unchecked")
-    public <T extends ObjectReader> T reader(JavaType type) {
-        return (T) _newReader(getDeserializationConfig(), type, null,
+    public ObjectReader readerFor(JavaType type) {
+        return _newReader(getDeserializationConfig(), type, null,
                 null, _injectableValues);
     }
 
     /**
      * Factory method for constructing {@link ObjectReader} that will
      * read or update instances of specified type
+     * 
+     * @since 2.6
      */
-    @SuppressWarnings("unchecked")
-    public <T extends ObjectReader> T reader(Class<?> type) {
-        return (T) _newReader(getDeserializationConfig(), _typeFactory.constructType(type), null,
+    public ObjectReader readerFor(Class<?> type) {
+        return _newReader(getDeserializationConfig(), _typeFactory.constructType(type), null,
                 null, _injectableValues);
     }
 
     /**
      * Factory method for constructing {@link ObjectReader} that will
      * read or update instances of specified type
+     * 
+     * @since 2.6
      */
-    @SuppressWarnings("unchecked")
-    public <T extends ObjectReader> T reader(TypeReference<?> type) {
-        return (T)_newReader(getDeserializationConfig(), _typeFactory.constructType(type), null,
+    public ObjectReader readerFor(TypeReference<?> type) {
+        return _newReader(getDeserializationConfig(), _typeFactory.constructType(type), null,
                 null, _injectableValues);
     }
 
@@ -3184,9 +3545,8 @@ public class ObjectMapper
      * Factory method for constructing {@link ObjectReader} that will
      * use specified {@link JsonNodeFactory} for constructing JSON trees.
      */
-    @SuppressWarnings("unchecked")
-    public <T extends ObjectReader> T reader(JsonNodeFactory f) {
-        return (T) _newReader(getDeserializationConfig()).with(f);
+    public ObjectReader reader(JsonNodeFactory f) {
+        return _newReader(getDeserializationConfig()).with(f);
     }
 
     /**
@@ -3196,10 +3556,9 @@ public class ObjectMapper
      * 
      * @param schema Schema to pass to parser
      */
-    @SuppressWarnings("unchecked")
-    public <T extends ObjectReader> T reader(FormatSchema schema) {
+    public ObjectReader reader(FormatSchema schema) {
         _verifySchemaType(schema);
-        return (T)_newReader(getDeserializationConfig(), null, null,
+        return _newReader(getDeserializationConfig(), null, null,
                 schema, _injectableValues);
     }
 
@@ -3209,9 +3568,8 @@ public class ObjectMapper
      * 
      * @param injectableValues Injectable values to use
      */
-    @SuppressWarnings("unchecked")
-    public <T extends ObjectReader> T reader(InjectableValues injectableValues) {
-        return (T)_newReader(getDeserializationConfig(), null, null,
+    public ObjectReader reader(InjectableValues injectableValues) {
+        return _newReader(getDeserializationConfig(), null, null,
                 null, injectableValues);
     }
 
@@ -3219,9 +3577,8 @@ public class ObjectMapper
      * Factory method for constructing {@link ObjectReader} that will
      * deserialize objects using specified JSON View (filter).
      */
-    @SuppressWarnings("unchecked")
-    public <T extends ObjectReader> T readerWithView(Class<?> view) {
-        return (T) _newReader(getDeserializationConfig().withView(view));
+    public ObjectReader readerWithView(Class<?> view) {
+        return _newReader(getDeserializationConfig().withView(view));
     }
 
     /**
@@ -3230,9 +3587,8 @@ public class ObjectMapper
      * 
      * @since 2.1
      */
-    @SuppressWarnings("unchecked")
-    public <T extends ObjectReader> T reader(Base64Variant defaultBase64) {
-        return (T) _newReader(getDeserializationConfig().with(defaultBase64));
+    public ObjectReader reader(Base64Variant defaultBase64) {
+        return _newReader(getDeserializationConfig().with(defaultBase64));
     }
 
     /**
@@ -3241,9 +3597,35 @@ public class ObjectMapper
      * 
      * @since 2.3
      */
-    @SuppressWarnings("unchecked")
-    public <T extends ObjectReader> T reader(ContextAttributes attrs) {
-        return (T) _newReader(getDeserializationConfig().with(attrs));
+    public ObjectReader reader(ContextAttributes attrs) {
+        return _newReader(getDeserializationConfig().with(attrs));
+    }
+
+    /**
+     * @deprecated Since 2.5, use {@link #readerFor(JavaType)} instead
+     */
+    @Deprecated
+    public ObjectReader reader(JavaType type) {
+        return _newReader(getDeserializationConfig(), type, null,
+                null, _injectableValues);
+    }
+
+    /**
+     * @deprecated Since 2.5, use {@link #readerFor(Class)} instead
+     */
+    @Deprecated
+    public ObjectReader reader(Class<?> type) {
+        return _newReader(getDeserializationConfig(), _typeFactory.constructType(type), null,
+                null, _injectableValues);
+    }
+
+    /**
+     * @deprecated Since 2.5, use {@link #readerFor(TypeReference)} instead
+     */
+    @Deprecated
+    public ObjectReader reader(TypeReference<?> type) {
+        return _newReader(getDeserializationConfig(), _typeFactory.constructType(type), null,
+                null, _injectableValues);
     }
 
     /*
@@ -3254,11 +3636,26 @@ public class ObjectMapper
 
     /**
      * Convenience method for doing two-step conversion from given value, into
-     * instance of given value type. This is functionality equivalent to first
-     * serializing given value into JSON, then binding JSON data into value
-     * of given type, but may be executed without fully serializing into
-     * JSON. Same converters (serializers, deserializers) will be used as for
+     * instance of given value type, if (but only if!) conversion is needed.
+     * If given value is already of requested type, value is returned as is.
+     *<p>
+     * This method is functionally similar to first
+     * serializing given value into JSON, and then binding JSON data into value
+     * of given type, but should be more efficient since full serialization does
+     * not (need to) occur.
+     * However, same converters (serializers, deserializers) will be used as for
      * data binding, meaning same object mapper configuration works.
+     *<p>
+     * Note that it is possible that in some cases behavior does differ from
+     * full serialize-then-deserialize cycle: in most case differences are
+     * unintentional (that is, flaws to fix) and should be reported.
+     * It is not guaranteed, however, that the behavior is 100% the same:
+     * the goal is just to allow efficient value conversions for structurally
+     * compatible Objects, according to standard Jackson configuration.
+     *<p>
+     * Further note that functianality is not designed to support "advanced" use
+     * cases, such as conversion of polymorphic values, or cases where Object Identity
+     * is used.
      *      
      * @throws IllegalArgumentException If conversion fails due to incompatible type;
      *    if so, root cause will contain underlying checked exception data binding
@@ -3268,30 +3665,26 @@ public class ObjectMapper
     public <T> T convertValue(Object fromValue, Class<T> toValueType)
         throws IllegalArgumentException
     {
-        // sanity check for null first:
-        if (fromValue == null)
-		{
-			return null;
-		}
         return (T) _convert(fromValue, _typeFactory.constructType(toValueType));
     } 
 
+    /**
+     * See {@link #convertValue(Object, Class)}
+     */
     @SuppressWarnings("unchecked")
     public <T> T convertValue(Object fromValue, TypeReference<?> toValueTypeRef)
         throws IllegalArgumentException
     {
-        return (T) convertValue(fromValue, _typeFactory.constructType(toValueTypeRef));
+        return (T) _convert(fromValue, _typeFactory.constructType(toValueTypeRef));
     } 
 
+    /**
+     * See {@link #convertValue(Object, Class)}
+     */
     @SuppressWarnings("unchecked")
     public <T> T convertValue(Object fromValue, JavaType toValueType)
         throws IllegalArgumentException
     {
-        // sanity check for null first:
-        if (fromValue == null)
-		{
-			return null;
-		}
         return (T) _convert(fromValue, toValueType);
     } 
 
@@ -3303,25 +3696,30 @@ public class ObjectMapper
      * caller must use explicit <code>writeValue</code> and
      * <code>readValue</code> methods.
      */
+    @SuppressWarnings("resource")
     protected Object _convert(Object fromValue, JavaType toValueType)
         throws IllegalArgumentException
-    {        
-        // also, as per [Issue-11], consider case for simple cast
-        /* But with caveats: one is that while everything is Object.class, we don't
-         * want to "optimize" that out; and the other is that we also do not want
-         * to lose conversions of generic types.
-         */
-        Class<?> targetType = toValueType.getRawClass();
-        if ((targetType != Object.class)
-                && !toValueType.hasGenericTypes()
-                && targetType.isAssignableFrom(fromValue.getClass())) {
-            return fromValue;
+    {
+        // [databind#1433] Do not shortcut null values.
+        // This defaults primitives and fires deserializer getNullValue hooks.
+        if (fromValue != null) {
+            // also, as per [databind#11], consider case for simple cast
+            // But with caveats: one is that while everything is Object.class, we don't
+            // want to "optimize" that out; and the other is that we also do not want
+            // to lose conversions of generic types.
+            Class<?> targetType = toValueType.getRawClass();
+            if (targetType != Object.class
+                    && !toValueType.hasGenericTypes()
+                    && targetType.isAssignableFrom(fromValue.getClass())) {
+                return fromValue;
+            }
         }
         
-        /* Then use TokenBuffer, which is a JsonGenerator:
-         * (see [JACKSON-175])
-         */
+        // Then use TokenBuffer, which is a JsonGenerator:
         TokenBuffer buf = new TokenBuffer(this, false);
+        if (isEnabled(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)) {
+            buf = buf.forceUseOfBigDecimal(true);
+        }
         try {
             // inlined 'writeValue' with minor changes:
             // first: disable wrapping when writing
@@ -3330,27 +3728,90 @@ public class ObjectMapper
             _serializerProvider(config).serializeValue(buf, fromValue);
 
             // then matching read, inlined 'readValue' with minor mods:
-            final JsonParser jp = buf.asParser();
+            final JsonParser p = buf.asParser();
             Object result;
             // ok to pass in existing feature flags; unwrapping handled by mapper
             final DeserializationConfig deserConfig = getDeserializationConfig();
-            JsonToken t = _initForReading(jp);
+            JsonToken t = _initForReading(p, toValueType);
             if (t == JsonToken.VALUE_NULL) {
-                DeserializationContext ctxt = createDeserializationContext(jp, deserConfig);
-                result = _findRootDeserializer(ctxt, toValueType).getNullValue();
-            } else if ((t == JsonToken.END_ARRAY) || (t == JsonToken.END_OBJECT)) {
+                DeserializationContext ctxt = createDeserializationContext(p, deserConfig);
+                result = _findRootDeserializer(ctxt, toValueType).getNullValue(ctxt);
+            } else if (t == JsonToken.END_ARRAY || t == JsonToken.END_OBJECT) {
                 result = null;
             } else { // pointing to event other than null
-                DeserializationContext ctxt = createDeserializationContext(jp, deserConfig);
+                DeserializationContext ctxt = createDeserializationContext(p, deserConfig);
                 JsonDeserializer<Object> deser = _findRootDeserializer(ctxt, toValueType);
-                // note: no handling of unwarpping
-                result = deser.deserialize(jp, ctxt);
+                // note: no handling of unwrapping
+                result = deser.deserialize(p, ctxt);
             }
-            jp.close();
+            p.close();
             return result;
         } catch (IOException e) { // should not occur, no real i/o...
             throw new IllegalArgumentException(e.getMessage(), e);
         }
+    }
+
+    /**
+     * Convenience method similar to {@link #convertValue(Object, JavaType)} but one
+     * in which 
+     *<p>
+     * Implementation is approximately as follows:
+     *<ol>
+     * <li>Serialize `updateWithValue` into {@link TokenBuffer}</li>
+     * <li>Construct {@link ObjectReader} with `valueToUpdate` (using {@link #readerForUpdating(Object)})
+     *   </li>
+     * <li>Construct {@link JsonParser} (using {@link TokenBuffer#asParser()})
+     *   </li>
+     * <li>Update using {@link ObjectReader#readValue(JsonParser)}.
+     *   </li>
+     * <li>Return `valueToUpdate`
+     *   </li>
+     *</ol>
+     *<p>
+     * Note that update is "shallow" in that only first level of properties (or, immediate contents
+     * of container to update) are modified, unless properties themselves indicate that
+     * merging should be applied for contents. Such merging can be specified using
+     * annotations (see <code>JsonMerge</code>) as well as using "config overrides" (see
+     * {@link #configOverride(Class)} and {@link #setDefaultMergeable(Boolean)}).
+     *
+     * @param valueToUpdate Object to update
+     * @param overrides Object to conceptually serialize and merge into value to
+     *     update; can be thought of as a provider for overrides to apply.
+     * 
+     * @return Either the first argument (`valueToUpdate`), if it is mutable; or a result of
+     *     creating new instance that is result of "merging" values (for example, "updating" a
+     *     Java array will create a new array)
+     *
+     * @throws JsonMappingException if there are structural incompatibilities that prevent update.
+     * 
+     * @since 2.9
+     */
+    @SuppressWarnings("resource")
+    public <T> T updateValue(T valueToUpdate, Object overrides)
+        throws JsonMappingException
+    {
+        T result = valueToUpdate;
+        if ((valueToUpdate != null) && (overrides != null)) {
+            TokenBuffer buf = new TokenBuffer(this, false);
+            if (isEnabled(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)) {
+                buf = buf.forceUseOfBigDecimal(true);
+            }
+            try {
+                SerializationConfig config = getSerializationConfig().
+                        without(SerializationFeature.WRAP_ROOT_VALUE);
+                _serializerProvider(config).serializeValue(buf, overrides);
+                JsonParser p = buf.asParser();
+                result = readerForUpdating(valueToUpdate).readValue(p);
+                p.close();
+            } catch (IOException e) { // should not occur, no real i/o...
+                if (e instanceof JsonMappingException) {
+                    throw (JsonMappingException) e;
+                }
+                // 17-Mar-2017, tatu: Really ought not happen...
+                throw JsonMappingException.fromUnexpectedIOE(e);
+            }
+        }
+        return result;
     }
 
     /*
@@ -3365,8 +3826,11 @@ public class ObjectMapper
      *
      * @param t The class to generate schema for
      * @return Constructed JSON schema.
+     * 
+     * @deprecated Since 2.6 use external JSON Schema generator (https://github.com/FasterXML/jackson-module-jsonSchema)
+     *    (which under the hood calls {@link #acceptJsonFormatVisitor(JavaType, JsonFormatVisitorWrapper)})
      */
-    @SuppressWarnings("deprecation")
+    @Deprecated
     public lowentry.ue4.libs.jackson.databind.jsonschema.JsonSchema generateJsonSchema(Class<?> t)
             throws JsonMappingException {
         return _serializerProvider(getSerializationConfig()).generateJsonSchema(t);
@@ -3376,7 +3840,7 @@ public class ObjectMapper
      * Method for visiting type hierarchy for given type, using specified visitor.
      *<p>
      * This method can be used for things like
-     * generating <a href="http://json-schema.org/">Json Schema</a>
+     * generating <a href="http://json-schema.org/">JSON Schema</a>
      * instance for specified type.
      *
      * @param type Type to generate schema for (possibly with generic signature)
@@ -3388,13 +3852,13 @@ public class ObjectMapper
     {
         acceptJsonFormatVisitor(_typeFactory.constructType(type), visitor);
     }
-    
+
     /**
      * Method for visiting type hierarchy for given type, using specified visitor.
      * Visitation uses <code>Serializer</code> hierarchy and related properties
      *<p>
      * This method can be used for things like
-     * generating <a href="http://json-schema.org/">Json Schema</a>
+     * generating <a href="http://json-schema.org/">JSON Schema</a>
      * instance for specified type.
      *
      * @param type Type to generate schema for (possibly with generic signature)
@@ -3409,7 +3873,7 @@ public class ObjectMapper
         }
         _serializerProvider(getSerializationConfig()).acceptJsonFormatVisitor(type, visitor);
     }
-    
+
     /*
     /**********************************************************
     /* Internal methods for serialization, overridable
@@ -3423,137 +3887,67 @@ public class ObjectMapper
     protected DefaultSerializerProvider _serializerProvider(SerializationConfig config) {
         return _serializerProvider.createInstance(config, _serializerFactory);
     }
-    
-    /**
-     * Helper method that should return default pretty-printer to
-     * use for generators constructed by this mapper, when instructed
-     * to use default pretty printer.
-     */
-    protected PrettyPrinter _defaultPrettyPrinter() {
-        return _defaultPrettyPrinter;
-    }
-    
+
     /**
      * Method called to configure the generator as necessary and then
      * call write functionality
      */
-    protected final void _configAndWriteValue(JsonGenerator jgen, Object value)
+    protected final void _configAndWriteValue(JsonGenerator g, Object value)
         throws IOException
     {
         SerializationConfig cfg = getSerializationConfig();
-        cfg.initialize(jgen); // since 2.5
+        cfg.initialize(g); // since 2.5
         if (cfg.isEnabled(SerializationFeature.CLOSE_CLOSEABLE) && (value instanceof Closeable)) {
-            _configAndWriteCloseable(jgen, value, cfg);
+            _configAndWriteCloseable(g, value, cfg);
             return;
         }
-        boolean closed = false;
         try {
-            _serializerProvider(cfg).serializeValue(jgen, value);
-            closed = true;
-            jgen.close();
-        } finally {
-            /* won't try to close twice; also, must catch exception (so it 
-             * will not mask exception that is pending)
-             */
-            if (!closed) {
-                /* 04-Mar-2014, tatu: But! Let's try to prevent auto-closing of
-                 *    structures, which typically causes more damage.
-                 */
-                jgen.disable(JsonGenerator.Feature.AUTO_CLOSE_JSON_CONTENT);
-                try {
-                    jgen.close();
-                } catch (IOException ioe) { }
-            }
+            _serializerProvider(cfg).serializeValue(g, value);
+        } catch (Exception e) {
+            ClassUtil.closeOnFailAndThrowAsIOE(g, e);
+            return;
         }
+        g.close();
     }
 
-    protected final void _configAndWriteValue(JsonGenerator jgen, Object value, Class<?> viewClass)
+    /**
+     * Helper method used when value to serialize is {@link Closeable} and its <code>close()</code>
+     * method is to be called right after serialization has been called
+     */
+    private final void _configAndWriteCloseable(JsonGenerator g, Object value, SerializationConfig cfg)
         throws IOException
     {
-        SerializationConfig cfg = getSerializationConfig().withView(viewClass);
-        cfg.initialize(jgen); // since 2.5
-
-        // [JACKSON-282]: consider Closeable
-        if (cfg.isEnabled(SerializationFeature.CLOSE_CLOSEABLE) && (value instanceof Closeable)) {
-            _configAndWriteCloseable(jgen, value, cfg);
+        Closeable toClose = (Closeable) value;
+        try {
+            _serializerProvider(cfg).serializeValue(g, value);
+            Closeable tmpToClose = toClose;
+            toClose = null;
+            tmpToClose.close();
+        } catch (Exception e) {
+            ClassUtil.closeOnFailAndThrowAsIOE(g, toClose, e);
             return;
         }
-        boolean closed = false;
-        try {
-            _serializerProvider(cfg).serializeValue(jgen, value);
-            closed = true;
-            jgen.close();
-        } finally {
-            if (!closed) {
-                // 04-Mar-2014, tatu: But! Let's try to prevent auto-closing of
-                //    structures, which typically causes more damage.
-                jgen.disable(JsonGenerator.Feature.AUTO_CLOSE_JSON_CONTENT);
-                try {
-                    jgen.close();
-                } catch (IOException ioe) { }
-            }
-        }
+        g.close();
     }
 
     /**
      * Helper method used when value to serialize is {@link Closeable} and its <code>close()</code>
      * method is to be called right after serialization has been called
      */
-    private final void _configAndWriteCloseable(JsonGenerator jgen, Object value, SerializationConfig cfg)
-        throws IOException, JsonGenerationException, JsonMappingException
+    private final void _writeCloseableValue(JsonGenerator g, Object value, SerializationConfig cfg)
+        throws IOException
     {
         Closeable toClose = (Closeable) value;
         try {
-            _serializerProvider(cfg).serializeValue(jgen, value);
-            JsonGenerator tmpJgen = jgen;
-            jgen = null;
-            tmpJgen.close();
-            Closeable tmpToClose = toClose;
-            toClose = null;
-            tmpToClose.close();
-        } finally {
-            /* Need to close both generator and value, as long as they haven't yet
-             * been closed
-             */
-            if (jgen != null) {
-                // 04-Mar-2014, tatu: But! Let's try to prevent auto-closing of
-                //    structures, which typically causes more damage.
-                jgen.disable(JsonGenerator.Feature.AUTO_CLOSE_JSON_CONTENT);
-                try {
-                    jgen.close();
-                } catch (IOException ioe) { }
-            }
-            if (toClose != null) {
-                try {
-                    toClose.close();
-                } catch (IOException ioe) { }
-            }
-        }
-    }
-    
-    /**
-     * Helper method used when value to serialize is {@link Closeable} and its <code>close()</code>
-     * method is to be called right after serialization has been called
-     */
-    private final void _writeCloseableValue(JsonGenerator jgen, Object value, SerializationConfig cfg)
-        throws IOException, JsonGenerationException, JsonMappingException
-    {
-        Closeable toClose = (Closeable) value;
-        try {
-            _serializerProvider(cfg).serializeValue(jgen, value);
+            _serializerProvider(cfg).serializeValue(g, value);
             if (cfg.isEnabled(SerializationFeature.FLUSH_AFTER_WRITE_VALUE)) {
-                jgen.flush();
+                g.flush();
             }
-            Closeable tmpToClose = toClose;
-            toClose = null;
-            tmpToClose.close();
-        } finally {
-            if (toClose != null) {
-                try {
-                    toClose.close();
-                } catch (IOException ioe) { }
-            }
+        } catch (Exception e) {
+            ClassUtil.closeOnFailAndThrowAsIOE(null, toClose, e);
+            return;
         }
+        toClose.close();
     }
 
     /*
@@ -3563,88 +3957,168 @@ public class ObjectMapper
      */
 
     /**
-     * Internal helper method called to create an instance of {@link DeserializationContext}
-     * for deserializing a single root value.
-     * Can be overridden if a custom context is needed.
-     */
-    protected DefaultDeserializationContext createDeserializationContext(JsonParser jp,
-            DeserializationConfig cfg) {
-        return _deserializationContext.createInstance(cfg, jp, _injectableValues);
-    }
-    
-    /**
      * Actual implementation of value reading+binding operation.
      */
-    protected Object _readValue(DeserializationConfig cfg, JsonParser jp, JavaType valueType)
-        throws IOException, JsonParseException, JsonMappingException
+    protected Object _readValue(DeserializationConfig cfg, JsonParser p,
+            JavaType valueType)
+        throws IOException
     {
         /* First: may need to read the next token, to initialize
          * state (either before first read from parser, or after
          * previous token has been cleared)
          */
         Object result;
-        JsonToken t = _initForReading(jp);
+        JsonToken t = _initForReading(p, valueType);
+        final DeserializationContext ctxt = createDeserializationContext(p, cfg);
         if (t == JsonToken.VALUE_NULL) {
-            // [JACKSON-643]: Ask JsonDeserializer what 'null value' to use:
-            DeserializationContext ctxt = createDeserializationContext(jp, cfg);
-            result = _findRootDeserializer(ctxt, valueType).getNullValue();
-        } else if ((t == JsonToken.END_ARRAY) || (t == JsonToken.END_OBJECT)) {
+            // Ask JsonDeserializer what 'null value' to use:
+            result = _findRootDeserializer(ctxt, valueType).getNullValue(ctxt);
+        } else if (t == JsonToken.END_ARRAY || t == JsonToken.END_OBJECT) {
             result = null;
         } else { // pointing to event other than null
-            DeserializationContext ctxt = createDeserializationContext(jp, cfg);
             JsonDeserializer<Object> deser = _findRootDeserializer(ctxt, valueType);
             // ok, let's get the value
             if (cfg.useRootWrapping()) {
-                result = _unwrapAndDeserialize(jp, ctxt, cfg, valueType, deser);
+                result = _unwrapAndDeserialize(p, ctxt, cfg, valueType, deser);
             } else {
-                result = deser.deserialize(jp, ctxt);
+                result = deser.deserialize(p, ctxt);
             }
         }
         // Need to consume the token too
-        jp.clearCurrentToken();
+        p.clearCurrentToken();
+        if (cfg.isEnabled(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)) {
+            _verifyNoTrailingTokens(p, ctxt, valueType);
+        }
         return result;
     }
-    
-    protected Object _readMapAndClose(JsonParser jp, JavaType valueType)
-        throws IOException, JsonParseException, JsonMappingException
+
+    protected Object _readMapAndClose(JsonParser p0, JavaType valueType)
+        throws IOException
     {
-        try {
+        try (JsonParser p = p0) {
             Object result;
-            JsonToken t = _initForReading(jp);
+            JsonToken t = _initForReading(p, valueType);
+            final DeserializationConfig cfg = getDeserializationConfig();
+            final DeserializationContext ctxt = createDeserializationContext(p, cfg);
             if (t == JsonToken.VALUE_NULL) {
-                // [JACKSON-643]: Ask JsonDeserializer what 'null value' to use:
-                DeserializationContext ctxt = createDeserializationContext(jp,
-                        getDeserializationConfig());
-                result = _findRootDeserializer(ctxt, valueType).getNullValue();
-            } else if ((t == JsonToken.END_ARRAY) || (t == JsonToken.END_OBJECT)) {
+                // Ask JsonDeserializer what 'null value' to use:
+                result = _findRootDeserializer(ctxt, valueType).getNullValue(ctxt);
+            } else if (t == JsonToken.END_ARRAY || t == JsonToken.END_OBJECT) {
                 result = null;
             } else {
-                DeserializationConfig cfg = getDeserializationConfig();
-                DeserializationContext ctxt = createDeserializationContext(jp, cfg);
                 JsonDeserializer<Object> deser = _findRootDeserializer(ctxt, valueType);
                 if (cfg.useRootWrapping()) {
-                    result = _unwrapAndDeserialize(jp, ctxt, cfg, valueType, deser);
+                    result = _unwrapAndDeserialize(p, ctxt, cfg, valueType, deser);
                 } else {
-                    result = deser.deserialize(jp, ctxt);
+                    result = deser.deserialize(p, ctxt);
                 }
                 ctxt.checkUnresolvedObjectId();
             }
-            // Need to consume the token too
-            jp.clearCurrentToken();
+            if (cfg.isEnabled(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)) {
+                _verifyNoTrailingTokens(p, ctxt, valueType);
+            }
             return result;
-        } finally {
-            try {
-                jp.close();
-            } catch (IOException ioe) { }
         }
     }
-    
+
+    /**
+     * Similar to {@link #_readMapAndClose} but specialized for <code>JsonNode</code>
+     * reading.
+     *
+     * @since 2.9
+     */
+    protected JsonNode _readTreeAndClose(JsonParser p0) throws IOException
+    {
+        try (JsonParser p = p0) {
+            final JavaType valueType = JSON_NODE_TYPE;
+
+            DeserializationConfig cfg = getDeserializationConfig();
+            // 27-Oct-2016, tatu: Need to inline `_initForReading()` due to
+            //   special requirements by tree reading (no fail on eof)
+            
+            cfg.initialize(p); // since 2.5
+            JsonToken t = p.getCurrentToken();
+            if (t == null) {
+                t = p.nextToken();
+                if (t == null) { // [databind#1406]: expose end-of-input as `null`
+                    return null;
+                }
+            }
+            if (t == JsonToken.VALUE_NULL) {
+                return cfg.getNodeFactory().nullNode();
+            }
+            DeserializationContext ctxt = createDeserializationContext(p, cfg);
+            JsonDeserializer<Object> deser = _findRootDeserializer(ctxt, valueType);
+            Object result;
+            if (cfg.useRootWrapping()) {
+                result = _unwrapAndDeserialize(p, ctxt, cfg, valueType, deser);
+            } else {
+                result = deser.deserialize(p, ctxt);
+                if (cfg.isEnabled(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)) {
+                    _verifyNoTrailingTokens(p, ctxt, valueType);
+                }
+            }
+            // No ObjectIds so can ignore
+//            ctxt.checkUnresolvedObjectId();
+            return (JsonNode) result;
+        }
+    }
+
+    protected Object _unwrapAndDeserialize(JsonParser p, DeserializationContext ctxt, 
+            DeserializationConfig config,
+            JavaType rootType, JsonDeserializer<Object> deser)
+        throws IOException
+    {
+        PropertyName expRootName = config.findRootName(rootType);
+        // 12-Jun-2015, tatu: Should try to support namespaces etc but...
+        String expSimpleName = expRootName.getSimpleName();
+        if (p.getCurrentToken() != JsonToken.START_OBJECT) {
+            ctxt.reportWrongTokenException(rootType, JsonToken.START_OBJECT,
+                    "Current token not START_OBJECT (needed to unwrap root name '%s'), but %s",
+                    expSimpleName, p.getCurrentToken());
+        }
+        if (p.nextToken() != JsonToken.FIELD_NAME) {
+            ctxt.reportWrongTokenException(rootType, JsonToken.FIELD_NAME,
+                    "Current token not FIELD_NAME (to contain expected root name '%s'), but %s",
+                    expSimpleName, p.getCurrentToken());
+        }
+        String actualName = p.getCurrentName();
+        if (!expSimpleName.equals(actualName)) {
+            ctxt.reportInputMismatch(rootType,
+                    "Root name '%s' does not match expected ('%s') for type %s",
+                    actualName, expSimpleName, rootType);
+        }
+        // ok, then move to value itself....
+        p.nextToken();
+        Object result = deser.deserialize(p, ctxt);
+        // and last, verify that we now get matching END_OBJECT
+        if (p.nextToken() != JsonToken.END_OBJECT) {
+            ctxt.reportWrongTokenException(rootType, JsonToken.END_OBJECT,
+                    "Current token not END_OBJECT (to match wrapper object with root name '%s'), but %s",
+                    expSimpleName, p.getCurrentToken());
+        }
+        if (config.isEnabled(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)) {
+            _verifyNoTrailingTokens(p, ctxt, rootType);
+        }
+        return result;
+    }
+
+    /**
+     * Internal helper method called to create an instance of {@link DeserializationContext}
+     * for deserializing a single root value.
+     * Can be overridden if a custom context is needed.
+     */
+    protected DefaultDeserializationContext createDeserializationContext(JsonParser p,
+            DeserializationConfig cfg) {
+        return _deserializationContext.createInstance(cfg, p, _injectableValues);
+    }
+
     /**
      * Method called to ensure that given parser is ready for reading
      * content for data binding.
      *
      * @return First token to be used for data binding after this call:
-     *  can never be null as exception will be thrown if parser can not
+     *  can never be null as exception will be thrown if parser cannot
      *  provide more tokens.
      *
      * @throws IOException if the underlying input source has problems during
@@ -3654,62 +4128,46 @@ public class ObjectMapper
      *   content to map (note: Json "null" value is considered content;
      *   enf-of-stream not)
      */
-    protected JsonToken _initForReading(JsonParser p) throws IOException
+    protected JsonToken _initForReading(JsonParser p, JavaType targetType) throws IOException
     {
         _deserializationConfig.initialize(p); // since 2.5
 
-        /* First: must point to a token; if not pointing to one, advance.
-         * This occurs before first read from JsonParser, as well as
-         * after clearing of current token.
-         */
+        // First: must point to a token; if not pointing to one, advance.
+        // This occurs before first read from JsonParser, as well as
+        // after clearing of current token.
         JsonToken t = p.getCurrentToken();
         if (t == null) {
             // and then we must get something...
             t = p.nextToken();
             if (t == null) {
-                /* [JACKSON-546] Throw mapping exception, since it's failure to map,
-                 *   not an actual parsing problem
-                 */
-                throw JsonMappingException.from(p, "No content to map due to end-of-input");
+                // Throw mapping exception, since it's failure to map,
+                //   not an actual parsing problem
+                throw MismatchedInputException.from(p, targetType,
+                        "No content to map due to end-of-input");
             }
         }
         return t;
     }
 
-    protected Object _unwrapAndDeserialize(JsonParser p, DeserializationContext ctxt, 
-            DeserializationConfig config,
-            JavaType rootType, JsonDeserializer<Object> deser)
+    @Deprecated // since 2.9, use method that takes JavaType too
+    protected JsonToken _initForReading(JsonParser p) throws IOException {
+        return _initForReading(p, null);
+    }
+
+    /**
+     * @since 2.9
+     */
+    protected final void _verifyNoTrailingTokens(JsonParser p, DeserializationContext ctxt,
+            JavaType bindType)
         throws IOException
     {
-        String expName = config.getRootName();
-        if (expName == null) {
-            PropertyName pname = _rootNames.findRootName(rootType, config);
-            expName = pname.getSimpleName();
+        JsonToken t = p.nextToken();
+        if (t != null) {
+            Class<?> bt = ClassUtil.rawClass(bindType);
+            ctxt.reportTrailingTokens(bt, p, t);
         }
-        if (p.getCurrentToken() != JsonToken.START_OBJECT) {
-            throw JsonMappingException.from(p, "Current token not START_OBJECT (needed to unwrap root name '"
-                    +expName+"'), but "+p.getCurrentToken());
-        }
-        if (p.nextToken() != JsonToken.FIELD_NAME) {
-            throw JsonMappingException.from(p, "Current token not FIELD_NAME (to contain expected root name '"
-                    +expName+"'), but "+p.getCurrentToken());
-        }
-        String actualName = p.getCurrentName();
-        if (!expName.equals(actualName)) {
-            throw JsonMappingException.from(p, "Root name '"+actualName+"' does not match expected ('"
-                    +expName+"') for type "+rootType);
-        }
-        // ok, then move to value itself....
-        p.nextToken();
-        Object result = deser.deserialize(p, ctxt);
-        // and last, verify that we now get matching END_OBJECT
-        if (p.nextToken() != JsonToken.END_OBJECT) {
-            throw JsonMappingException.from(p, "Current token not END_OBJECT (to match wrapper object with root name '"
-                    +expName+"'), but "+p.getCurrentToken());
-        }
-        return result;
     }
-    
+
     /*
     /**********************************************************
     /* Internal methods, other
@@ -3731,7 +4189,8 @@ public class ObjectMapper
         // Nope: need to ask provider to resolve it
         deser = ctxt.findRootValueDeserializer(valueType);
         if (deser == null) { // can this happen?
-            throw new JsonMappingException("Can not find a deserializer for type "+valueType);
+            return ctxt.reportBadDefinition(valueType,
+                    "Cannot find a deserializer for type "+valueType);
         }
         _rootDeserializers.put(valueType, deser);
         return deser;
@@ -3744,7 +4203,7 @@ public class ObjectMapper
     {
         if (schema != null) {
             if (!_jsonFactory.canUseSchema(schema)) {
-                    throw new IllegalArgumentException("Can not use FormatSchema of type "+schema.getClass().getName()
+                    throw new IllegalArgumentException("Cannot use FormatSchema of type "+schema.getClass().getName()
                             +" for format "+_jsonFactory.getFormatName());
             }
         }

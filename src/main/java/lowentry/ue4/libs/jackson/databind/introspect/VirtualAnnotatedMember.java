@@ -1,7 +1,9 @@
 package lowentry.ue4.libs.jackson.databind.introspect;
 
-import java.lang.annotation.Annotation;
 import java.lang.reflect.*;
+
+import lowentry.ue4.libs.jackson.databind.JavaType;
+import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
 
 /**
  * Placeholder used by virtual properties as placeholder for
@@ -16,7 +18,10 @@ public class VirtualAnnotatedMember extends AnnotatedMember
 
     protected final Class<?> _declaringClass;
 
-    protected final Class<?> _rawType;
+    /**
+     * @since 2.8 with this signature; had <code>_rawType</code> earlier
+     */
+    protected final JavaType _type;
 
     protected final String _name;
 
@@ -26,12 +31,12 @@ public class VirtualAnnotatedMember extends AnnotatedMember
     /**********************************************************
      */
 
-    public VirtualAnnotatedMember(AnnotatedClass contextClass, Class<?> declaringClass,
-            String name, Class<?> rawType)
+    public VirtualAnnotatedMember(TypeResolutionContext typeContext, Class<?> declaringClass,
+            String name, JavaType type)
     {
-        super(contextClass, /* AnnotationMap*/ null);
+        super(typeContext, /* AnnotationMap*/ null);
         _declaringClass = declaringClass;
-        _rawType = rawType;
+        _type = type;
         _name = name;
     }
 
@@ -56,20 +61,15 @@ public class VirtualAnnotatedMember extends AnnotatedMember
     public String getName() { return _name; }
 
     @Override
-    public <A extends Annotation> A getAnnotation(Class<A> acls) {
-        return null;
-    }
-
-    @Override
-    public Type getGenericType() {
-        return _rawType;
-    }
-
-    @Override
     public Class<?> getRawType() {
-        return _rawType;
+        return _type.getRawClass();
     }
-    
+
+    @Override
+    public JavaType getType() {
+        return _type;
+    }
+
     /*
     /**********************************************************
     /* AnnotatedMember impl
@@ -84,12 +84,12 @@ public class VirtualAnnotatedMember extends AnnotatedMember
 
     @Override
     public void setValue(Object pojo, Object value) throws IllegalArgumentException {
-        throw new IllegalArgumentException("Can not set virtual property '"+_name+"'");
+        throw new IllegalArgumentException("Cannot set virtual property '"+_name+"'");
     }
 
     @Override
     public Object getValue(Object pojo) throws IllegalArgumentException {
-        throw new IllegalArgumentException("Can not get virtual property '"+_name+"'");
+        throw new IllegalArgumentException("Cannot get virtual property '"+_name+"'");
     }
     
     /*
@@ -97,10 +97,6 @@ public class VirtualAnnotatedMember extends AnnotatedMember
     /* Extended API, generic
     /**********************************************************
      */
-
-    public String getFullName() {
-        return getDeclaringClass().getName() + "#" + getName();
-    }
 
     public int getAnnotationCount() { return 0; }
 
@@ -112,7 +108,9 @@ public class VirtualAnnotatedMember extends AnnotatedMember
     @Override
     public boolean equals(Object o) {
         if (o == this) return true;
-        if (o == null || o.getClass() != getClass()) return false;
+        if (!ClassUtil.hasClass(o, getClass())) {
+            return false;
+        }
         VirtualAnnotatedMember other = (VirtualAnnotatedMember) o;
         return (other._declaringClass == _declaringClass)
                 && other._name.equals(_name);
@@ -120,6 +118,6 @@ public class VirtualAnnotatedMember extends AnnotatedMember
 
     @Override
     public String toString() {
-        return "[field "+getFullName()+"]";
+        return "[virtual "+getFullName()+"]";
     }
 }

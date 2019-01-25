@@ -1,18 +1,12 @@
 package lowentry.ue4.libs.jackson.databind.ser.impl;
 
-import java.util.Collections;
-import java.util.HashSet;
-import java.util.Set;
+import java.util.*;
 
 import lowentry.ue4.libs.jackson.core.JsonGenerator;
-import lowentry.ue4.libs.jackson.databind.JsonMappingException;
-import lowentry.ue4.libs.jackson.databind.SerializerProvider;
+import lowentry.ue4.libs.jackson.databind.*;
 import lowentry.ue4.libs.jackson.databind.jsonFormatVisitors.JsonObjectFormatVisitor;
 import lowentry.ue4.libs.jackson.databind.node.ObjectNode;
-import lowentry.ue4.libs.jackson.databind.ser.BeanPropertyFilter;
-import lowentry.ue4.libs.jackson.databind.ser.BeanPropertyWriter;
-import lowentry.ue4.libs.jackson.databind.ser.PropertyFilter;
-import lowentry.ue4.libs.jackson.databind.ser.PropertyWriter;
+import lowentry.ue4.libs.jackson.databind.ser.*;
 
 /**
  * Simple {@link PropertyFilter} implementation that only uses property name
@@ -40,9 +34,21 @@ public class SimpleBeanPropertyFilter
      * Convenience factory method that will return a "no-op" filter that will
      * simply just serialize all properties that are given, and filter out
      * nothing.
-     * 
-     * @since 2.5
+     *
+     * @since 2.6
      */
+    public static SimpleBeanPropertyFilter serializeAll() {
+        return SerializeExceptFilter.INCLUDE_ALL;
+    }
+
+    /**
+     * Factory method that was accidentally added in 2.5 with arguments; basically
+     * works just as an alias of {@link #filterOutAllExcept(Set)} which is not
+     * very useful. Instead, see {@link #serializeAll()} for intended signature.
+     *
+     * @deprecated Since 2.6; to be removed from 2.7
+     */
+    @Deprecated
     public static SimpleBeanPropertyFilter serializeAll(Set<String> properties) {
         return new FilterExceptFilter(properties);
     }
@@ -183,7 +189,7 @@ public class SimpleBeanPropertyFilter
         throws JsonMappingException
     {
         if (include(writer)) {
-            writer.depositSchemaProperty(objectVisitor);
+            writer.depositSchemaProperty(objectVisitor, provider);
         }
     }
 
@@ -232,7 +238,7 @@ public class SimpleBeanPropertyFilter
             SerializerProvider provider) throws JsonMappingException 
     {
         if (include(writer)) {
-            writer.depositSchemaProperty(objectVisitor);
+            writer.depositSchemaProperty(objectVisitor, provider);
         }
     }
 
@@ -282,11 +288,17 @@ public class SimpleBeanPropertyFilter
     {
         private static final long serialVersionUID = 1L;
 
+        final static SerializeExceptFilter INCLUDE_ALL = new SerializeExceptFilter();
+
         /**
          * Set of property names to filter out.
          */
         protected final Set<String> _propertiesToExclude;
 
+        SerializeExceptFilter() {
+            _propertiesToExclude = Collections.emptySet();
+        }
+        
         public SerializeExceptFilter(Set<String> properties) {
             _propertiesToExclude = properties;
         }

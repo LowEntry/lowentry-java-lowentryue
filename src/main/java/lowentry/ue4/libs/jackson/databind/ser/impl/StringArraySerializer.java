@@ -3,12 +3,11 @@ package lowentry.ue4.libs.jackson.databind.ser.impl;
 import java.io.IOException;
 import java.lang.reflect.Type;
 
-import lowentry.ue4.libs.jackson.core.JsonGenerationException;
+import lowentry.ue4.libs.jackson.annotation.JsonFormat;
 import lowentry.ue4.libs.jackson.core.JsonGenerator;
 import lowentry.ue4.libs.jackson.databind.*;
 import lowentry.ue4.libs.jackson.databind.annotation.JacksonStdImpl;
 import lowentry.ue4.libs.jackson.databind.introspect.AnnotatedMember;
-import lowentry.ue4.libs.jackson.databind.jsonFormatVisitors.JsonArrayFormatVisitor;
 import lowentry.ue4.libs.jackson.databind.jsonFormatVisitors.JsonFormatTypes;
 import lowentry.ue4.libs.jackson.databind.jsonFormatVisitors.JsonFormatVisitorWrapper;
 import lowentry.ue4.libs.jackson.databind.jsontype.TypeSerializer;
@@ -29,10 +28,11 @@ public class StringArraySerializer
     /* Note: not clean in general, but we are betting against
      * anyone re-defining properties of String.class here...
      */
+    @SuppressWarnings("deprecation")
     private final static JavaType VALUE_TYPE = TypeFactory.defaultInstance().uncheckedSimpleType(String.class);
 
     public final static StringArraySerializer instance = new StringArraySerializer();
-    
+
     /**
      * Value serializer to use, if it's not the standard one
      * (if it is we can optimize serialization a lot)
@@ -46,17 +46,22 @@ public class StringArraySerializer
      */
     
     protected StringArraySerializer() {
-        super(String[].class, null);
+        super(String[].class);
         _elementSerializer = null;
     }
 
     @SuppressWarnings("unchecked")
     public StringArraySerializer(StringArraySerializer src,
-            BeanProperty prop, JsonSerializer<?> ser) {
-        super(src, prop);
+            BeanProperty prop, JsonSerializer<?> ser, Boolean unwrapSingle) {
+        super(src, prop, unwrapSingle);
         _elementSerializer = (JsonSerializer<Object>) ser;
     }
-    
+
+    @Override
+    public JsonSerializer<?> _withResolved(BeanProperty prop, Boolean unwrapSingle) {
+        return new StringArraySerializer(this, prop, _elementSerializer, unwrapSingle);
+    }
+
     /**
      * Strings never add type info; hence, even if type serializer is suggested,
      * we'll ignore it...
@@ -82,35 +87,39 @@ public class StringArraySerializer
          *    and it may have overrides
          */
         JsonSerializer<?> ser = null;
+
         // First: if we have a property, may have property-annotation overrides
         if (property != null) {
+            final AnnotationIntrospector ai = provider.getAnnotationIntrospector();
             AnnotatedMember m = property.getMember();
             if (m != null) {
-                Object serDef = provider.getAnnotationIntrospector().findContentSerializer(m);
+                Object serDef = ai.findContentSerializer(m);
                 if (serDef != null) {
                     ser = provider.serializerInstance(m, serDef);
                 }
             }
         }
+        // but since formats have both property overrides and global per-type defaults,
+        // need to do that separately
+        Boolean unwrapSingle = findFormatFeature(provider, property, String[].class,
+                JsonFormat.Feature.WRITE_SINGLE_ELEM_ARRAYS_UNWRAPPED);
         if (ser == null) {
             ser = _elementSerializer;
         }
-        // #124: May have a content converter
-        ser = findConvertingContentSerializer(provider, property, ser);
+        // May have a content converter
+        ser = findContextualConvertingSerializer(provider, property, ser);
         if (ser == null) {
             ser = provider.findValueSerializer(String.class, property);
-        } else {
-            ser = provider.handleSecondaryContextualization(ser, property);
         }
         // Optimization: default serializer just writes String, so we can avoid a call:
         if (isDefaultSerializer(ser)) {
             ser = null;
         }
         // note: will never have TypeSerializer, because Strings are "natural" type
-        if (ser == _elementSerializer) {
+        if ((ser == _elementSerializer) && (unwrapSingle == _unwrapSingle)) {
             return this;
         }
-        return new StringArraySerializer(this, property, ser);
+        return new StringArraySerializer(this, property, ser, unwrapSingle);
     }
 
     /*
@@ -131,7 +140,7 @@ public class StringArraySerializer
     
     @Override
     public boolean isEmpty(SerializerProvider prov, String[] value) {
-        return (value == null) || (value.length == 0);
+        return (value.length == 0);
     }
 
     @Override
@@ -146,59 +155,54 @@ public class StringArraySerializer
      */
     
     @Override
-    public final void serialize(String[] value, JsonGenerator jgen, SerializerProvider provider)
-        throws IOException, JsonGenerationException
+    public final void serialize(String[] value, JsonGenerator gen, SerializerProvider provider)
+        throws IOException
     {
-    	final int len = value.length;
-        if ((len == 1) && provider.isEnabled(SerializationFeature.WRITE_SINGLE_ELEM_ARRAYS_UNWRAPPED)) {
-            serializeContents(value, jgen, provider);
-            return;
+        final int len = value.length;
+        if (len == 1) {
+            if (((_unwrapSingle == null) &&
+                    provider.isEnabled(SerializationFeature.WRITE_SINGLE_ELEM_ARRAYS_UNWRAPPED))
+                    || (_unwrapSingle == Boolean.TRUE)) {
+                serializeContents(value, gen, provider);
+                return;
+            }
         }
-        jgen.writeStartArray(len);
-        serializeContents(value, jgen, provider);
-        jgen.writeEndArray();
+        gen.writeStartArray(len);
+        serializeContents(value, gen, provider);
+        gen.writeEndArray();
     }
     
     @Override
-    public void serializeContents(String[] value, JsonGenerator jgen, SerializerProvider provider)
-        throws IOException, JsonGenerationException
+    public void serializeContents(String[] value, JsonGenerator gen, SerializerProvider provider)
+        throws IOException
     {
         final int len = value.length;
         if (len == 0) {
             return;
         }
         if (_elementSerializer != null) {
-            serializeContentsSlow(value, jgen, provider, _elementSerializer);
+            serializeContentsSlow(value, gen, provider, _elementSerializer);
             return;
         }
-        /* 08-Dec-2008, tatus: If we want this to be fully overridable
-         *  (for example, to support String cleanup during writing
-         *  or something), we should find serializer  by provider.
-         *  But for now, that seems like an overkill: and caller can
-         *  add custom serializer if that is needed as well.
-         * (ditto for null values)
-         */
-        //JsonSerializer<String> ser = (JsonSerializer<String>)provider.findValueSerializer(String.class);
         for (int i = 0; i < len; ++i) {
             String str = value[i];
             if (str == null) {
-                jgen.writeNull();
+                gen.writeNull();
             } else {
-                //ser.serialize(value[i], jgen, provider);
-                jgen.writeString(value[i]);
+                gen.writeString(value[i]);
             }
         }
     }
 
-    private void serializeContentsSlow(String[] value, JsonGenerator jgen, SerializerProvider provider, JsonSerializer<Object> ser)
-        throws IOException, JsonGenerationException
+    private void serializeContentsSlow(String[] value, JsonGenerator gen, SerializerProvider provider, JsonSerializer<Object> ser)
+        throws IOException
     {
         for (int i = 0, len = value.length; i < len; ++i) {
             String str = value[i];
             if (str == null) {
-                provider.defaultSerializeNull(jgen);
+                provider.defaultSerializeNull(gen);
             } else {
-                ser.serialize(value[i], jgen, provider);
+                ser.serialize(value[i], gen, provider);
             }
         }
     }
@@ -211,11 +215,6 @@ public class StringArraySerializer
     @Override
     public void acceptJsonFormatVisitor(JsonFormatVisitorWrapper visitor, JavaType typeHint) throws JsonMappingException
     {
-        if (visitor != null) {
-            JsonArrayFormatVisitor v2 = visitor.expectArrayFormat(typeHint);
-            if (v2 != null) {
-                v2.itemsFormat(JsonFormatTypes.STRING);
-            }
-        }
+        visitArrayFormat(visitor, typeHint, JsonFormatTypes.STRING);
     }
 }

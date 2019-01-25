@@ -41,15 +41,15 @@ public class HttpServer implements Iterable<HttpClient>
 	protected final HttpServerListener						listener;
 	
 	protected final ServerSocket							server;
-	protected final List<HttpClient>						clients						= new LinkedList<HttpClient>();
-	protected final List<HttpClient>						removeClients				= new ArrayList<HttpClient>();
+	protected final List<HttpClient>						clients						= new LinkedList<>();
+	protected final List<HttpClient>						removeClients				= new ArrayList<>();
 	
 	protected final ByteBuffer								networkBuffer				= ByteBuffer.allocate(PyroSelector.BUFFER_SIZE);
 	
 	protected volatile boolean								run							= true;
 	
 	
-	protected final SimpleBlockingQueue<Runnable>			tasks						= new SimpleBlockingQueue<Runnable>();
+	protected final SimpleBlockingQueue<Runnable>			tasks						= new SimpleBlockingQueue<>();
 	
 	
 	public HttpServer(boolean secure, boolean acceptExternalConnections, int port, HttpServerListener listener) throws Throwable
@@ -64,7 +64,7 @@ public class HttpServer implements Iterable<HttpClient>
 	
 	protected static ThreadLocal<SimpleDateFormat> createServerTimeFormat()
 	{
-		return new ThreadLocal<SimpleDateFormat>()
+		return new ThreadLocal<>()
 		{
 			@Override
 			protected SimpleDateFormat initialValue()
@@ -213,12 +213,21 @@ public class HttpServer implements Iterable<HttpClient>
 			{// accept new clients >>
 				try
 				{
+					@SuppressWarnings("resource")
 					Socket s = server.accept();
-					HttpClient client = new HttpClient(this, s);
-					internal_listenerClientConnected(client);
-					synchronized(clients)
+					try
 					{
-						clients.add(client);
+						HttpClient client = new HttpClient(this, s);
+						internal_listenerClientConnected(client);
+						synchronized(clients)
+						{
+							clients.add(client);
+						}
+					}
+					catch(Throwable e)
+					{
+						s.close();
+						throw e;
 					}
 				}
 				catch(SocketTimeoutException e)
@@ -344,7 +353,7 @@ public class HttpServer implements Iterable<HttpClient>
 	@Override
 	public Iterator<HttpClient> iterator()
 	{
-		List<HttpClient> copy = new ArrayList<HttpClient>();
+		List<HttpClient> copy = new ArrayList<>();
 		synchronized(clients)
 		{
 			copy.addAll(clients);

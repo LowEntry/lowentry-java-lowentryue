@@ -4,6 +4,7 @@ import lowentry.ue4.libs.jackson.core.SerializableString;
 import lowentry.ue4.libs.jackson.core.io.SerializedString;
 import lowentry.ue4.libs.jackson.core.util.InternCache;
 import lowentry.ue4.libs.jackson.databind.cfg.MapperConfig;
+import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
 
 /**
  * Simple value class used for containing names of properties as defined
@@ -62,21 +63,38 @@ public class PropertyName
 
     public PropertyName(String simpleName, String namespace)
     {
-        _simpleName = (simpleName == null) ? "" : simpleName;
+        _simpleName = ClassUtil.nonNullString(simpleName);
         _namespace = namespace;
     }
 
     // To support JDK serialization, recovery of Singleton instance
     protected Object readResolve() {
-        if (_simpleName == null || _USE_DEFAULT.equals(_simpleName)) {
-            return USE_DEFAULT;
-        }
-        if (_simpleName.equals(_NO_NAME) && _namespace == null) {
-            return NO_NAME;
+        if (_namespace == null) {
+            if (_simpleName == null || _USE_DEFAULT.equals(_simpleName)) {
+                return USE_DEFAULT;
+            }
+            // 30-Oct-2016, tatu: I don't see how this could ever occur...
+            //     or how to distinguish USE_DEFAULT/NO_NAME from serialized
+            /*
+            if (_simpleName.equals(_NO_NAME)) {
+                return NO_NAME;
+            }
+            */
         }
         return this;
     }
-    
+
+    /**
+     * @since 2.6
+     */
+    public static PropertyName construct(String simpleName)
+    {
+        if (simpleName == null || simpleName.length() == 0) {
+            return USE_DEFAULT;
+        }
+        return new PropertyName(InternCache.instance.intern(simpleName), null);
+    }
+
     public static PropertyName construct(String simpleName, String ns)
     {
         if (simpleName == null) {
@@ -85,7 +103,7 @@ public class PropertyName
         if (ns == null && simpleName.length() == 0) {
             return USE_DEFAULT;
         }
-        return new PropertyName(simpleName, ns);
+        return new PropertyName(InternCache.instance.intern(simpleName), ns);
     }
 
     public PropertyName internSimpleName()
@@ -100,7 +118,6 @@ public class PropertyName
         return new PropertyName(interned, _namespace);
     }
 
-    
     /**
      * Fluent factory method for constructing an instance with different
      * simple name.
@@ -172,10 +189,8 @@ public class PropertyName
      * @since 2.3
      */
     public boolean hasSimpleName(String str) {
-        if (str == null) {
-            return _simpleName == null;
-        }
-        return str.equals(_simpleName);
+        // _simpleName never null so...
+        return _simpleName.equals(str);
     }
     
     public boolean hasNamespace() {
@@ -185,7 +200,7 @@ public class PropertyName
     /**
      * Method that is basically equivalent of:
      *<pre>
-     *   !hasSimpleName() && !hasNamespace();
+     *   !hasSimpleName() &lt;&lt; !hasNamespace();
      *</pre>
      * 
      * @since 2.4

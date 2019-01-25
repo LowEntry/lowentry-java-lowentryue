@@ -3,11 +3,11 @@ package lowentry.ue4.libs.jackson.databind.deser.std;
 import java.io.IOException;
 
 import lowentry.ue4.libs.jackson.core.JsonParser;
-import lowentry.ue4.libs.jackson.core.JsonProcessingException;
 import lowentry.ue4.libs.jackson.databind.*;
 import lowentry.ue4.libs.jackson.databind.deser.ContextualDeserializer;
 import lowentry.ue4.libs.jackson.databind.deser.ResolvableDeserializer;
 import lowentry.ue4.libs.jackson.databind.jsontype.TypeDeserializer;
+import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
 import lowentry.ue4.libs.jackson.databind.util.Converter;
 
 /**
@@ -37,6 +37,9 @@ public class StdDelegatingDeserializer<T>
 {
     private static final long serialVersionUID = 1L;
 
+    /**
+     * Converter that was used for creating {@link #_delegateDeserializer}.
+     */
     protected final Converter<Object,T> _converter;
 
     /**
@@ -45,7 +48,7 @@ public class StdDelegatingDeserializer<T>
     protected final JavaType _delegateType;
 
     /**
-     * Underlying serializer for type <code>T<.code>.
+     * Underlying serializer for type <code>T</code>.
      */
     protected final JsonDeserializer<Object> _delegateDeserializer;
 
@@ -92,9 +95,7 @@ public class StdDelegatingDeserializer<T>
     protected StdDelegatingDeserializer<T> withDelegate(Converter<Object,T> converter,
             JavaType delegateType, JsonDeserializer<?> delegateDeserializer)
     {
-        if (getClass() != StdDelegatingDeserializer.class) {
-            throw new IllegalStateException("Sub-class "+getClass().getName()+" must override 'withDelegate'");
-        }
+        ClassUtil.verifyMustOverride(StdDelegatingDeserializer.class, this, "withDelegate");
         return new StdDelegatingDeserializer<T>(converter, delegateType, delegateDeserializer);
     }
 
@@ -104,6 +105,8 @@ public class StdDelegatingDeserializer<T>
     /**********************************************************
      */
 
+    // Note: unlikely to get called since most likely instances explicitly constructed;
+    // if so, caller must ensure delegating deserializer is properly resolve()d.
     @Override
     public void resolve(DeserializationContext ctxt)
         throws JsonMappingException
@@ -117,7 +120,7 @@ public class StdDelegatingDeserializer<T>
     public JsonDeserializer<?> createContextual(DeserializationContext ctxt, BeanProperty property)
         throws JsonMappingException
     {
-        // First: if already got serializer to delegate to, contextualize it:
+        // First: if already got deserializer to delegate to, contextualize it:
         if (_delegateDeserializer != null) {
             JsonDeserializer<?> deser = ctxt.handleSecondaryContextualization(_delegateDeserializer,
                     property, _delegateType);
@@ -148,6 +151,11 @@ public class StdDelegatingDeserializer<T>
         return _delegateDeserializer.handledType();
     }
 
+    @Override // since 2.9
+    public Boolean supportsUpdate(DeserializationConfig config) {
+        return _delegateDeserializer.supportsUpdate(config);
+    }
+
     /*
     /**********************************************************
     /* Serialization
@@ -155,10 +163,9 @@ public class StdDelegatingDeserializer<T>
      */
     
     @Override
-    public T deserialize(JsonParser jp, DeserializationContext ctxt)
-            throws IOException, JsonProcessingException
+    public T deserialize(JsonParser p, DeserializationContext ctxt) throws IOException
     {
-        Object delegateValue = _delegateDeserializer.deserialize(jp, ctxt);
+        Object delegateValue = _delegateDeserializer.deserialize(p, ctxt);
         if (delegateValue == null) {
             return null;
         }
@@ -166,21 +173,56 @@ public class StdDelegatingDeserializer<T>
     }
 
     @Override
-    public Object deserializeWithType(JsonParser jp, DeserializationContext ctxt,
-            TypeDeserializer typeDeserializer)
-        throws IOException, JsonProcessingException
+    public Object deserializeWithType(JsonParser p, DeserializationContext ctxt,
+            TypeDeserializer typeDeserializer) throws IOException
     {
-        /* 03-Oct-2012, tatu: This is actually unlikely to work ok... but for now,
-         *    let's give it a chance?
+        /* 12-Apr-2016, tatu: As predicted, earlier handling does not work
+         *   (see [databind#1189] for details). There does not seem to be any compelling
+         *   way to combine polymorphic types, Converters, but the least sucky way
+         *   is probably to use Converter and ignore polymorphic type. Alternative
+         *   would be to try to change `TypeDeserializer` to accept `Converter` to
+         *   invoke... but that is more intrusive, yet not guaranteeing success.
          */
-        Object delegateValue = _delegateDeserializer.deserializeWithType(jp, ctxt,
-                typeDeserializer);
+        // method called up to 2.7.3:
+//        Object delegateValue = _delegateDeserializer.deserializeWithType(p, ctxt, typeDeserializer);
+
+        // method called since 2.7.4
+        Object delegateValue = _delegateDeserializer.deserialize(p, ctxt);
         if (delegateValue == null) {
             return null;
         }
         return convertValue(delegateValue);
     }
 
+    @SuppressWarnings("unchecked")
+    @Override
+    public T deserialize(JsonParser p, DeserializationContext ctxt, Object intoValue)
+        throws IOException
+    {
+        if (_delegateType.getRawClass().isAssignableFrom(intoValue.getClass())){
+            return (T) _delegateDeserializer.deserialize(p, ctxt, intoValue);
+        }
+        return (T) _handleIncompatibleUpdateValue(p, ctxt, intoValue);
+    }
+
+    /**
+     * Overridable handler method called when {@link #deserialize(JsonParser, DeserializationContext, Object)}
+     * has been called with a value that is not compatible with delegate value.
+     * Since no conversion are expected for such "updateValue" case, this is normally not
+     * an operation that can be permitted, and the default behavior is to throw exception.
+     * Sub-classes may choose to try alternative approach if they have more information on
+     * exact usage and constraints.
+     *
+     * @since 2.6
+     */
+    protected Object _handleIncompatibleUpdateValue(JsonParser p, DeserializationContext ctxt, Object intoValue)
+        throws IOException
+    {
+        throw new UnsupportedOperationException(String.format
+                ("Cannot update object of type %s (using deserializer for type %s)"
+                        +intoValue.getClass().getName(), _delegateType));
+    }
+    
     /*
     /**********************************************************
     /* Overridable methods

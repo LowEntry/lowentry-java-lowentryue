@@ -3,13 +3,22 @@ package lowentry.ue4.libs.jackson.databind.deser.std;
 import java.io.IOException;
 import java.util.*;
 
+import lowentry.ue4.libs.jackson.annotation.JsonFormat;
+import lowentry.ue4.libs.jackson.annotation.Nulls;
 import lowentry.ue4.libs.jackson.core.*;
-import lowentry.ue4.libs.jackson.core.JsonParser.NumberType;
 import lowentry.ue4.libs.jackson.core.io.NumberInput;
 import lowentry.ue4.libs.jackson.databind.*;
 import lowentry.ue4.libs.jackson.databind.annotation.JacksonStdImpl;
+import lowentry.ue4.libs.jackson.databind.deser.BeanDeserializerBase;
+import lowentry.ue4.libs.jackson.databind.deser.NullValueProvider;
+import lowentry.ue4.libs.jackson.databind.deser.SettableBeanProperty;
+import lowentry.ue4.libs.jackson.databind.deser.ValueInstantiator;
+import lowentry.ue4.libs.jackson.databind.deser.impl.NullsAsEmptyProvider;
+import lowentry.ue4.libs.jackson.databind.deser.impl.NullsConstantProvider;
+import lowentry.ue4.libs.jackson.databind.deser.impl.NullsFailProvider;
 import lowentry.ue4.libs.jackson.databind.introspect.AnnotatedMember;
 import lowentry.ue4.libs.jackson.databind.jsontype.TypeDeserializer;
+import lowentry.ue4.libs.jackson.databind.util.AccessPattern;
 import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
 import lowentry.ue4.libs.jackson.databind.util.Converter;
 
@@ -25,6 +34,23 @@ public abstract class StdDeserializer<T>
     private static final long serialVersionUID = 1L;
 
     /**
+     * Bitmask that covers {@link DeserializationFeature#USE_BIG_INTEGER_FOR_INTS}
+     * and {@link DeserializationFeature#USE_LONG_FOR_INTS}, used for more efficient
+     * cheks when coercing integral values for untyped deserialization.
+     *
+     * @since 2.6
+     */
+    protected final static int F_MASK_INT_COERCIONS = 
+            DeserializationFeature.USE_BIG_INTEGER_FOR_INTS.getMask()
+            | DeserializationFeature.USE_LONG_FOR_INTS.getMask();
+
+    // @since 2.9
+    protected final static int F_MASK_ACCEPT_ARRAYS =
+            DeserializationFeature.UNWRAP_SINGLE_VALUE_ARRAYS.getMask() |
+            DeserializationFeature.ACCEPT_EMPTY_ARRAY_AS_NULL_OBJECT.getMask();
+
+    
+    /**
      * Type of values this deserializer handles: sometimes
      * exact types, other time most specific supertype of
      * types deserializer handles (which may be as generic
@@ -37,7 +63,8 @@ public abstract class StdDeserializer<T>
     }
 
     protected StdDeserializer(JavaType valueType) {
-        _valueClass = (valueType == null) ? null : valueType.getRawClass();
+        // 26-Sep-2017, tatu: [databind#1764] need to add null-check back until 3.x
+        _valueClass = (valueType == null) ? Object.class : valueType.getRawClass();
     }
 
     /**
@@ -72,7 +99,7 @@ public abstract class StdDeserializer<T>
     public final Class<?> getValueClass() { return _valueClass; }
 
     /**
-     * Exact structured type deserializer handles, if known.
+     * Exact structured type this deserializer handles, if known.
      *<p>
      * Default implementation just returns null.
      */
@@ -104,10 +131,11 @@ public abstract class StdDeserializer<T>
      * this method if they are to handle type information.
      */
     @Override
-    public Object deserializeWithType(JsonParser jp, DeserializationContext ctxt, TypeDeserializer typeDeserializer) throws IOException {
-        return typeDeserializer.deserializeTypedFromAny(jp, ctxt);
+    public Object deserializeWithType(JsonParser p, DeserializationContext ctxt,
+            TypeDeserializer typeDeserializer) throws IOException {
+        return typeDeserializer.deserializeTypedFromAny(p, ctxt);
     }
-    
+
     /*
     /**********************************************************
     /* Helper methods for sub-classes, parsing: while mostly
@@ -116,654 +144,387 @@ public abstract class StdDeserializer<T>
     /**********************************************************
      */
 
-    protected final boolean _parseBooleanPrimitive(JsonParser jp, DeserializationContext ctxt) throws IOException
+    protected final boolean _parseBooleanPrimitive(JsonParser p, DeserializationContext ctxt) throws IOException
     {
-        JsonToken t = jp.getCurrentToken();
+        JsonToken t = p.getCurrentToken();
         if (t == JsonToken.VALUE_TRUE) return true;
         if (t == JsonToken.VALUE_FALSE) return false;
-        if (t == JsonToken.VALUE_NULL) return false;
+        if (t == JsonToken.VALUE_NULL) {
+            _verifyNullForPrimitive(ctxt);
+            return false;
+        }
 
-        // [JACKSON-78]: should accept ints too, (0 == false, otherwise true)
+        // should accept ints too, (0 == false, otherwise true)
         if (t == JsonToken.VALUE_NUMBER_INT) {
-            // 11-Jan-2012, tatus: May be outside of int...
-            if (jp.getNumberType() == NumberType.INT) {
-                return (jp.getIntValue() != 0);
-            }
-            return _parseBooleanFromNumber(jp, ctxt);
+            return _parseBooleanFromInt(p, ctxt);
         }
         // And finally, let's allow Strings to be converted too
         if (t == JsonToken.VALUE_STRING) {
-            String text = jp.getText().trim();
-            // [#422]: Allow aliases
+            String text = p.getText().trim();
+            // [databind#422]: Allow aliases
             if ("true".equals(text) || "True".equals(text)) {
                 return true;
             }
-            if ("false".equals(text) || "False".equals(text) || text.length() == 0) {
+            if ("false".equals(text) || "False".equals(text)) {
                 return false;
             }
-            if (_hasTextualNull(text)) {
+            if (_isEmptyOrTextualNull(text)) {
+                _verifyNullForPrimitiveCoercion(ctxt, text);
                 return false;
             }
-            throw ctxt.weirdStringException(text, _valueClass, "only \"true\" or \"false\" recognized");
+            Boolean b = (Boolean) ctxt.handleWeirdStringValue(_valueClass, text,
+                    "only \"true\" or \"false\" recognized");
+            return Boolean.TRUE.equals(b);
         }
         // [databind#381]
         if (t == JsonToken.START_ARRAY && ctxt.isEnabled(DeserializationFeature.UNWRAP_SINGLE_VALUE_ARRAYS)) {
-            jp.nextToken();
-            final boolean parsed = _parseBooleanPrimitive(jp, ctxt);
-            t = jp.nextToken();
-            if (t != JsonToken.END_ARRAY) {
-                throw ctxt.wrongTokenException(jp, JsonToken.END_ARRAY, 
-                        "Attempted to unwrap single value array for single 'boolean' value but there was more than a single value in the array");
-            }            
+            p.nextToken();
+            final boolean parsed = _parseBooleanPrimitive(p, ctxt);
+            _verifyEndArrayForSingle(p, ctxt);
             return parsed;            
         }
         // Otherwise, no can do:
-        throw ctxt.mappingException(_valueClass, t);
+        return ((Boolean) ctxt.handleUnexpectedToken(_valueClass, p)).booleanValue();
     }
 
-    protected final Boolean _parseBoolean(JsonParser jp, DeserializationContext ctxt)
+    protected boolean _parseBooleanFromInt(JsonParser p, DeserializationContext ctxt)
         throws IOException
     {
-        JsonToken t = jp.getCurrentToken();
-        if (t == JsonToken.VALUE_TRUE) {
-            return Boolean.TRUE;
-        }
-        if (t == JsonToken.VALUE_FALSE) {
-            return Boolean.FALSE;
-        }
-        // [JACKSON-78]: should accept ints too, (0 == false, otherwise true)
-        if (t == JsonToken.VALUE_NUMBER_INT) {
-            // 11-Jan-2012, tatus: May be outside of int...
-            if (jp.getNumberType() == NumberType.INT) {
-                return (jp.getIntValue() == 0) ? Boolean.FALSE : Boolean.TRUE;
-            }
-            return Boolean.valueOf(_parseBooleanFromNumber(jp, ctxt));
-        }
-        if (t == JsonToken.VALUE_NULL) {
-            return (Boolean) getNullValue();
-        }
-        // And finally, let's allow Strings to be converted too
-        if (t == JsonToken.VALUE_STRING) {
-            String text = jp.getText().trim();
-            // [#422]: Allow aliases
-            if ("true".equals(text) || "True".equals(text)) {
-                return Boolean.TRUE;
-            }
-            if ("false".equals(text) || "False".equals(text)) {
-                return Boolean.FALSE;
-            }
-            if (text.length() == 0) {
-                return (Boolean) getEmptyValue();
-            }
-            if (_hasTextualNull(text)) {
-                return (Boolean) getNullValue();
-            }
-            throw ctxt.weirdStringException(text, _valueClass, "only \"true\" or \"false\" recognized");
-        }
-        // Issue#381
-        if (t == JsonToken.START_ARRAY && ctxt.isEnabled(DeserializationFeature.UNWRAP_SINGLE_VALUE_ARRAYS)) {
-            jp.nextToken();
-            final Boolean parsed = _parseBoolean(jp, ctxt);
-            t = jp.nextToken();
-            if (t != JsonToken.END_ARRAY) {
-                throw ctxt.wrongTokenException(jp, JsonToken.END_ARRAY, 
-                        "Attempted to unwrap single value array for single 'Boolean' value but there was more than a single value in the array");
-            }            
-            return parsed;            
-        }
-        // Otherwise, no can do:
-        throw ctxt.mappingException(_valueClass, t);
+        // 13-Oct-2016, tatu: As per [databind#1324], need to be careful wrt
+        //    degenerate case of huge integers, legal in JSON.
+        //  ... this is, on the other hand, probably wrong/sub-optimal for non-JSON
+        //  input. For now, no rea
+        _verifyNumberForScalarCoercion(ctxt, p);
+        // Anyway, note that since we know it's valid (JSON) integer, it can't have
+        // extra whitespace to trim.
+        return !"0".equals(p.getText());
     }
 
-    protected final boolean _parseBooleanFromNumber(JsonParser jp, DeserializationContext ctxt)
-            throws IOException
-    {
-        if (jp.getNumberType() == NumberType.LONG) {
-            return (jp.getLongValue() == 0L) ? Boolean.FALSE : Boolean.TRUE;
-        }
-        // no really good logic; let's actually resort to textual comparison
-        String str = jp.getText();
-        if ("0.0".equals(str) || "0".equals(str)) {
-            return Boolean.FALSE;
-        }
-        return Boolean.TRUE;
-    }
-
-    protected Byte _parseByte(JsonParser jp, DeserializationContext ctxt)
+    protected final byte _parseBytePrimitive(JsonParser p, DeserializationContext ctxt)
         throws IOException
     {
-        JsonToken t = jp.getCurrentToken();
-        if (t == JsonToken.VALUE_NUMBER_INT || t == JsonToken.VALUE_NUMBER_FLOAT) { // coercing should work too
-            return jp.getByteValue();
-        }
-        if (t == JsonToken.VALUE_STRING) { // let's do implicit re-parse
-            String text = jp.getText().trim();
-            if (_hasTextualNull(text)) {
-                return (Byte) getNullValue();
-            }
-            int value;
-            try {
-                int len = text.length();
-                if (len == 0) {
-                    return (Byte) getEmptyValue();
-                }
-                value = NumberInput.parseInt(text);
-            } catch (IllegalArgumentException iae) {
-                throw ctxt.weirdStringException(text, _valueClass, "not a valid Byte value");
-            }
-            // So far so good: but does it fit?
-            // as per [JACKSON-804], allow range up to 255, inclusive
-            if (value < Byte.MIN_VALUE || value > 255) {
-                throw ctxt.weirdStringException(text, _valueClass, "overflow, value can not be represented as 8-bit value");
-            }
-            return Byte.valueOf((byte) value);
-        }
-        if (t == JsonToken.VALUE_NULL) {
-            return (Byte) getNullValue();
-        }
-        // Issue#381
-        if (t == JsonToken.START_ARRAY && ctxt.isEnabled(DeserializationFeature.UNWRAP_SINGLE_VALUE_ARRAYS)) {
-            jp.nextToken();
-            final Byte parsed = _parseByte(jp, ctxt);
-            t = jp.nextToken();
-            if (t != JsonToken.END_ARRAY) {
-                throw ctxt.wrongTokenException(jp, JsonToken.END_ARRAY, 
-                        "Attempted to unwrap single value array for single 'Byte' value but there was more than a single value in the array");
-            }            
-            return parsed;            
-        }
-        throw ctxt.mappingException(_valueClass, t);
-    }
-    
-    protected Short _parseShort(JsonParser jp, DeserializationContext ctxt)
-        throws IOException
-    {
-        JsonToken t = jp.getCurrentToken();
-        if (t == JsonToken.VALUE_NUMBER_INT || t == JsonToken.VALUE_NUMBER_FLOAT) { // coercing should work too
-            return jp.getShortValue();
-        }
-        if (t == JsonToken.VALUE_STRING) { // let's do implicit re-parse
-            String text = jp.getText().trim();
-            int value;
-            try {
-                int len = text.length();
-                if (len == 0) {
-                    return (Short) getEmptyValue();
-                }
-                if (_hasTextualNull(text)) {
-                    return (Short) getNullValue();
-                }
-                value = NumberInput.parseInt(text);
-            } catch (IllegalArgumentException iae) {
-                throw ctxt.weirdStringException(text, _valueClass, "not a valid Short value");
-            }
-            // So far so good: but does it fit?
-            if (value < Short.MIN_VALUE || value > Short.MAX_VALUE) {
-                throw ctxt.weirdStringException(text, _valueClass, "overflow, value can not be represented as 16-bit value");
-            }
-            return Short.valueOf((short) value);
-        }
-        if (t == JsonToken.VALUE_NULL) {
-            return (Short) getNullValue();
-        }
-        // Issue#381
-        if (t == JsonToken.START_ARRAY && ctxt.isEnabled(DeserializationFeature.UNWRAP_SINGLE_VALUE_ARRAYS)) {
-            jp.nextToken();
-            final Short parsed = _parseShort(jp, ctxt);
-            t = jp.nextToken();
-            if (t != JsonToken.END_ARRAY) {
-                throw ctxt.wrongTokenException(jp, JsonToken.END_ARRAY, 
-                        "Attempted to unwrap single value array for single 'Short' value but there was more than a single value in the array");
-            }            
-            return parsed;            
-        }
-        throw ctxt.mappingException(_valueClass, t);
-    }
-
-    protected final short _parseShortPrimitive(JsonParser jp, DeserializationContext ctxt)
-        throws IOException
-    {
-        int value = _parseIntPrimitive(jp, ctxt);
+        int value = _parseIntPrimitive(p, ctxt);
         // So far so good: but does it fit?
-        if (value < Short.MIN_VALUE || value > Short.MAX_VALUE) {
-            throw ctxt.weirdStringException(String.valueOf(value),
-                    _valueClass, "overflow, value can not be represented as 16-bit value");
+        if (_byteOverflow(value)) {
+            Number v = (Number) ctxt.handleWeirdStringValue(_valueClass, String.valueOf(value),
+                    "overflow, value cannot be represented as 8-bit value");
+            return _nonNullNumber(v).byteValue();
+        }
+        return (byte) value;
+    }
+
+    protected final short _parseShortPrimitive(JsonParser p, DeserializationContext ctxt)
+        throws IOException
+    {
+        int value = _parseIntPrimitive(p, ctxt);
+        // So far so good: but does it fit?
+        if (_shortOverflow(value)) {
+            Number v = (Number) ctxt.handleWeirdStringValue(_valueClass, String.valueOf(value),
+                    "overflow, value cannot be represented as 16-bit value");
+            return _nonNullNumber(v).shortValue();
         }
         return (short) value;
     }
-    
-    protected final int _parseIntPrimitive(JsonParser jp, DeserializationContext ctxt)
+
+    protected final int _parseIntPrimitive(JsonParser p, DeserializationContext ctxt)
         throws IOException
     {
-        JsonToken t = jp.getCurrentToken();
-
-        // Int works as is, coercing fine as well
-        if (t == JsonToken.VALUE_NUMBER_INT || t == JsonToken.VALUE_NUMBER_FLOAT) { // coercing should work too
-            return jp.getIntValue();
+        if (p.hasToken(JsonToken.VALUE_NUMBER_INT)) {
+            return p.getIntValue();
         }
-        if (t == JsonToken.VALUE_STRING) { // let's do implicit re-parse
-            String text = jp.getText().trim();
-            if (_hasTextualNull(text)) {
+        switch (p.getCurrentTokenId()) {
+        case JsonTokenId.ID_STRING:
+            String text = p.getText().trim();
+            if (_isEmptyOrTextualNull(text)) {
+                _verifyNullForPrimitiveCoercion(ctxt, text);
                 return 0;
             }
-            try {
-                int len = text.length();
-                if (len > 9) {
-                    long l = Long.parseLong(text);
-                    if (l < Integer.MIN_VALUE || l > Integer.MAX_VALUE) {
-                        throw ctxt.weirdStringException(text, _valueClass,
-                            "Overflow: numeric value ("+text+") out of range of int ("+Integer.MIN_VALUE+" - "+Integer.MAX_VALUE+")");
-                    }
-                    return (int) l;
-                }
-                if (len == 0) {
-                    return 0;
-                }
-                return NumberInput.parseInt(text);
-            } catch (IllegalArgumentException iae) {
-                throw ctxt.weirdStringException(text, _valueClass, "not a valid int value");
+            return _parseIntPrimitive(ctxt, text);
+        case JsonTokenId.ID_NUMBER_FLOAT:
+            if (!ctxt.isEnabled(DeserializationFeature.ACCEPT_FLOAT_AS_INT)) {
+                _failDoubleToIntCoercion(p, ctxt, "int");
             }
-        }
-        if (t == JsonToken.VALUE_NULL) {
+            return p.getValueAsInt();
+        case JsonTokenId.ID_NULL:
+            _verifyNullForPrimitive(ctxt);
             return 0;
-        }
-        // Issue#381
-        if (t == JsonToken.START_ARRAY && ctxt.isEnabled(DeserializationFeature.UNWRAP_SINGLE_VALUE_ARRAYS)) {
-            jp.nextToken();
-            final int parsed = _parseIntPrimitive(jp, ctxt);
-            t = jp.nextToken();
-            if (t != JsonToken.END_ARRAY) {
-                throw ctxt.wrongTokenException(jp, JsonToken.END_ARRAY, 
-                        "Attempted to unwrap single value array for single 'int' value but there was more than a single value in the array");
-            }            
-            return parsed;            
-        }
-        // Otherwise, no can do:
-        throw ctxt.mappingException(_valueClass, t);
-    }
-
-    protected final Integer _parseInteger(JsonParser jp, DeserializationContext ctxt)
-        throws IOException
-    {
-        JsonToken t = jp.getCurrentToken();
-        if (t == JsonToken.VALUE_NUMBER_INT || t == JsonToken.VALUE_NUMBER_FLOAT) { // coercing should work too
-            return Integer.valueOf(jp.getIntValue());
-        }
-        if (t == JsonToken.VALUE_STRING) { // let's do implicit re-parse
-            String text = jp.getText().trim();
-            try {
-                int len = text.length();
-                if (_hasTextualNull(text)) {
-                    return (Integer) getNullValue();
-                }
-                if (len > 9) {
-                    long l = Long.parseLong(text);
-                    if (l < Integer.MIN_VALUE || l > Integer.MAX_VALUE) {
-                        throw ctxt.weirdStringException(text, _valueClass,
-                            "Overflow: numeric value ("+text+") out of range of Integer ("+Integer.MIN_VALUE+" - "+Integer.MAX_VALUE+")");
-                    }
-                    return Integer.valueOf((int) l);
-                }
-                if (len == 0) {
-                    return (Integer) getEmptyValue();
-                }
-                return Integer.valueOf(NumberInput.parseInt(text));
-            } catch (IllegalArgumentException iae) {
-                throw ctxt.weirdStringException(text, _valueClass, "not a valid Integer value");
+        case JsonTokenId.ID_START_ARRAY:
+            if (ctxt.isEnabled(DeserializationFeature.UNWRAP_SINGLE_VALUE_ARRAYS)) {
+                p.nextToken();
+                final int parsed = _parseIntPrimitive(p, ctxt);
+                _verifyEndArrayForSingle(p, ctxt);
+                return parsed;            
             }
-        }
-        if (t == JsonToken.VALUE_NULL) {
-            return (Integer) getNullValue();
-        }
-        // Issue#381
-        if (t == JsonToken.START_ARRAY && ctxt.isEnabled(DeserializationFeature.UNWRAP_SINGLE_VALUE_ARRAYS)) {
-            jp.nextToken();
-            final Integer parsed = _parseInteger(jp, ctxt);
-            t = jp.nextToken();
-            if (t != JsonToken.END_ARRAY) {
-                throw ctxt.wrongTokenException(jp, JsonToken.END_ARRAY, 
-                        "Attempted to unwrap single value array for single 'Integer' value but there was more than a single value in the array");
-            }            
-            return parsed;            
+            break;
+        default:
         }
         // Otherwise, no can do:
-        throw ctxt.mappingException(_valueClass, t);
+        return ((Number) ctxt.handleUnexpectedToken(_valueClass, p)).intValue();
     }
 
-    protected final Long _parseLong(JsonParser jp, DeserializationContext ctxt) throws IOException
+    /**
+     * @since 2.9
+     */
+    protected final int _parseIntPrimitive(DeserializationContext ctxt, String text) throws IOException
     {
-        JsonToken t = jp.getCurrentToken();
+        try {
+            if (text.length() > 9) {
+                long l = Long.parseLong(text);
+                if (_intOverflow(l)) {
+                    Number v = (Number) ctxt.handleWeirdStringValue(_valueClass, text,
+                        "Overflow: numeric value (%s) out of range of int (%d -%d)",
+                        text, Integer.MIN_VALUE, Integer.MAX_VALUE);
+                    return _nonNullNumber(v).intValue();
+                }
+                return (int) l;
+            }
+            return NumberInput.parseInt(text);
+        } catch (IllegalArgumentException iae) {
+            Number v = (Number) ctxt.handleWeirdStringValue(_valueClass, text,
+                    "not a valid int value");
+            return _nonNullNumber(v).intValue();
+        }
+    }
     
-        // it should be ok to coerce (although may fail, too)
-        if (t == JsonToken.VALUE_NUMBER_INT || t == JsonToken.VALUE_NUMBER_FLOAT) {
-            return jp.getLongValue();
-        }
-        // let's allow Strings to be converted too
-        if (t == JsonToken.VALUE_STRING) {
-            // !!! 05-Jan-2009, tatu: Should we try to limit value space, JDK is too lenient?
-            String text = jp.getText().trim();
-            if (text.length() == 0) {
-                return (Long) getEmptyValue();
-            }
-            if (_hasTextualNull(text)) {
-                return (Long) getNullValue();
-            }
-            try {
-                return Long.valueOf(NumberInput.parseLong(text));
-            } catch (IllegalArgumentException iae) { }
-            throw ctxt.weirdStringException(text, _valueClass, "not a valid Long value");
-        }
-        if (t == JsonToken.VALUE_NULL) {
-            return (Long) getNullValue();
-        }
-        // Issue#381
-        if (t == JsonToken.START_ARRAY && ctxt.isEnabled(DeserializationFeature.UNWRAP_SINGLE_VALUE_ARRAYS)) {
-            jp.nextToken();
-            final Long parsed = _parseLong(jp, ctxt);
-            t = jp.nextToken();
-            if (t != JsonToken.END_ARRAY) {
-                throw ctxt.wrongTokenException(jp, JsonToken.END_ARRAY, 
-                        "Attempted to unwrap single value array for single 'Long' value but there was more than a single value in the array");
-            }            
-            return parsed;            
-        }
-        // Otherwise, no can do:
-        throw ctxt.mappingException(_valueClass, t);
-    }
-
-    protected final long _parseLongPrimitive(JsonParser jp, DeserializationContext ctxt)
+    protected final long _parseLongPrimitive(JsonParser p, DeserializationContext ctxt)
         throws IOException
     {
-        JsonToken t = jp.getCurrentToken();
-        if (t == JsonToken.VALUE_NUMBER_INT || t == JsonToken.VALUE_NUMBER_FLOAT) {
-            return jp.getLongValue();
+        if (p.hasToken(JsonToken.VALUE_NUMBER_INT)) {
+            return p.getLongValue();
         }
-        if (t == JsonToken.VALUE_STRING) {
-            String text = jp.getText().trim();
-            if (text.length() == 0 || _hasTextualNull(text)) {
+        switch (p.getCurrentTokenId()) {
+        case JsonTokenId.ID_STRING:
+            String text = p.getText().trim();
+            if (_isEmptyOrTextualNull(text)) {
+                _verifyNullForPrimitiveCoercion(ctxt, text);
                 return 0L;
             }
-            try {
-                return NumberInput.parseLong(text);
-            } catch (IllegalArgumentException iae) { }
-            throw ctxt.weirdStringException(text, _valueClass, "not a valid long value");
-        }
-        if (t == JsonToken.VALUE_NULL) {
+            return _parseLongPrimitive(ctxt, text);
+        case JsonTokenId.ID_NUMBER_FLOAT:
+            if (!ctxt.isEnabled(DeserializationFeature.ACCEPT_FLOAT_AS_INT)) {
+                _failDoubleToIntCoercion(p, ctxt, "long");
+            }
+            return p.getValueAsLong();
+        case JsonTokenId.ID_NULL:
+            _verifyNullForPrimitive(ctxt);
             return 0L;
+        case JsonTokenId.ID_START_ARRAY:
+            if (ctxt.isEnabled(DeserializationFeature.UNWRAP_SINGLE_VALUE_ARRAYS)) {
+                p.nextToken();
+                final long parsed = _parseLongPrimitive(p, ctxt);
+                _verifyEndArrayForSingle(p, ctxt);
+                return parsed;
+            }
+            break;
         }
-        // Issue#381
-        if (t == JsonToken.START_ARRAY && ctxt.isEnabled(DeserializationFeature.UNWRAP_SINGLE_VALUE_ARRAYS)) {
-            jp.nextToken();
-            final long parsed = _parseLongPrimitive(jp, ctxt);
-            t = jp.nextToken();
-            if (t != JsonToken.END_ARRAY) {
-                throw ctxt.wrongTokenException(jp, JsonToken.END_ARRAY, 
-                        "Attempted to unwrap single value array for single 'long' value but there was more than a single value in the array");
-            }            
-            return parsed;            
-        }
-        throw ctxt.mappingException(_valueClass, t);
+        return ((Number) ctxt.handleUnexpectedToken(_valueClass, p)).longValue();
     }
-    
-    protected final Float _parseFloat(JsonParser jp, DeserializationContext ctxt)
+
+    /**
+     * @since 2.9
+     */
+    protected final long _parseLongPrimitive(DeserializationContext ctxt, String text) throws IOException
+    {
+        try {
+            return NumberInput.parseLong(text);
+        } catch (IllegalArgumentException iae) { }
+        {
+            Number v = (Number) ctxt.handleWeirdStringValue(_valueClass, text,
+                    "not a valid long value");
+            return _nonNullNumber(v).longValue();
+        }
+    }
+
+    protected final float _parseFloatPrimitive(JsonParser p, DeserializationContext ctxt)
         throws IOException
     {
-        // We accept couple of different types; obvious ones first:
-        JsonToken t = jp.getCurrentToken();
-        
-        if (t == JsonToken.VALUE_NUMBER_INT || t == JsonToken.VALUE_NUMBER_FLOAT) { // coercing should work too
-            return jp.getFloatValue();
+        if (p.hasToken(JsonToken.VALUE_NUMBER_FLOAT)) {
+            return p.getFloatValue();
         }
-        // And finally, let's allow Strings to be converted too
-        if (t == JsonToken.VALUE_STRING) {
-            String text = jp.getText().trim();
-            if (text.length() == 0) {
-                return (Float) getEmptyValue();
-            }
-            if (_hasTextualNull(text)) {
-                return (Float) getNullValue();
-            }
-            switch (text.charAt(0)) {
-            case 'I':
-                if (_isPosInf(text)) {
-                    return Float.POSITIVE_INFINITY;
-                }
-                break;
-            case 'N':
-                if (_isNaN(text)) {
-                    return Float.NaN;
-                }
-                break;
-            case '-':
-                if (_isNegInf(text)) {
-                    return Float.NEGATIVE_INFINITY;
-                }
-                break;
-            }
-            try {
-                return Float.parseFloat(text);
-            } catch (IllegalArgumentException iae) { }
-            throw ctxt.weirdStringException(text, _valueClass, "not a valid Float value");
-        }
-        if (t == JsonToken.VALUE_NULL) {
-            return (Float) getNullValue();
-        }
-        // Issue#381
-        if (t == JsonToken.START_ARRAY && ctxt.isEnabled(DeserializationFeature.UNWRAP_SINGLE_VALUE_ARRAYS)) {
-            jp.nextToken();
-            final Float parsed = _parseFloat(jp, ctxt);
-            t = jp.nextToken();
-            if (t != JsonToken.END_ARRAY) {
-                throw ctxt.wrongTokenException(jp, JsonToken.END_ARRAY, 
-                        "Attempted to unwrap single value array for single 'Byte' value but there was more than a single value in the array");
-            }            
-            return parsed;            
-        }
-        // Otherwise, no can do:
-        throw ctxt.mappingException(_valueClass, t);
-    }
-    
-    protected final float _parseFloatPrimitive(JsonParser jp, DeserializationContext ctxt)
-        throws IOException
-    {
-        JsonToken t = jp.getCurrentToken();
-        
-        if (t == JsonToken.VALUE_NUMBER_INT || t == JsonToken.VALUE_NUMBER_FLOAT) { // coercing should work too
-            return jp.getFloatValue();
-        }
-        if (t == JsonToken.VALUE_STRING) {
-            String text = jp.getText().trim();
-            if (text.length() == 0 || _hasTextualNull(text)) {
+        switch (p.getCurrentTokenId()) {
+        case JsonTokenId.ID_STRING:
+            String text = p.getText().trim();
+            if (_isEmptyOrTextualNull(text)) {
+                _verifyNullForPrimitiveCoercion(ctxt, text);
                 return 0.0f;
             }
-            switch (text.charAt(0)) {
-            case 'I':
-                if (_isPosInf(text)) {
-                    return Float.POSITIVE_INFINITY;
-                }
-                break;
-            case 'N':
-                if (_isNaN(text)) { return Float.NaN; }
-                break;
-            case '-':
-                if (_isNegInf(text)) {
-                    return Float.NEGATIVE_INFINITY;
-                }
-                break;
-            }
-            try {
-                return Float.parseFloat(text);
-            } catch (IllegalArgumentException iae) { }
-            throw ctxt.weirdStringException(text, _valueClass, "not a valid float value");
-        }
-        if (t == JsonToken.VALUE_NULL) {
+            return _parseFloatPrimitive(ctxt, text);
+        case JsonTokenId.ID_NUMBER_INT:
+            return p.getFloatValue();
+        case JsonTokenId.ID_NULL:
+            _verifyNullForPrimitive(ctxt);
             return 0.0f;
-        }
-        // Issue#381
-        if (t == JsonToken.START_ARRAY && ctxt.isEnabled(DeserializationFeature.UNWRAP_SINGLE_VALUE_ARRAYS)) {
-            jp.nextToken();
-            final float parsed = _parseFloatPrimitive(jp, ctxt);
-            t = jp.nextToken();
-            if (t != JsonToken.END_ARRAY) {
-                throw ctxt.wrongTokenException(jp, JsonToken.END_ARRAY, 
-                        "Attempted to unwrap single value array for single 'float' value but there was more than a single value in the array");
-            }            
-            return parsed;            
+        case JsonTokenId.ID_START_ARRAY:
+            if (ctxt.isEnabled(DeserializationFeature.UNWRAP_SINGLE_VALUE_ARRAYS)) {
+                p.nextToken();
+                final float parsed = _parseFloatPrimitive(p, ctxt);
+                _verifyEndArrayForSingle(p, ctxt);
+                return parsed;            
+            }
+            break;
         }
         // Otherwise, no can do:
-        throw ctxt.mappingException(_valueClass, t);
+        return ((Number) ctxt.handleUnexpectedToken(_valueClass, p)).floatValue();
     }
 
-    protected final Double _parseDouble(JsonParser jp, DeserializationContext ctxt)
+    /**
+     * @since 2.9
+     */
+    protected final float _parseFloatPrimitive(DeserializationContext ctxt, String text)
         throws IOException
     {
-        JsonToken t = jp.getCurrentToken();
-        
-        if (t == JsonToken.VALUE_NUMBER_INT || t == JsonToken.VALUE_NUMBER_FLOAT) { // coercing should work too
-            return jp.getDoubleValue();
-        }
-        if (t == JsonToken.VALUE_STRING) {
-            String text = jp.getText().trim();
-            if (text.length() == 0) {
-                return (Double) getEmptyValue();
+        switch (text.charAt(0)) {
+        case 'I':
+            if (_isPosInf(text)) {
+                return Float.POSITIVE_INFINITY;
             }
-            if (_hasTextualNull(text)) {
-                return (Double) getNullValue();
+            break;
+        case 'N':
+            if (_isNaN(text)) { return Float.NaN; }
+            break;
+        case '-':
+            if (_isNegInf(text)) {
+                return Float.NEGATIVE_INFINITY;
             }
-            switch (text.charAt(0)) {
-            case 'I':
-                if (_isPosInf(text)) {
-                    return Double.POSITIVE_INFINITY;
-                }
-                break;
-            case 'N':
-                if (_isNaN(text)) {
-                    return Double.NaN;
-                }
-                break;
-            case '-':
-                if (_isNegInf(text)) {
-                    return Double.NEGATIVE_INFINITY;
-                }
-                break;
-            }
-            try {
-                return parseDouble(text);
-            } catch (IllegalArgumentException iae) { }
-            throw ctxt.weirdStringException(text, _valueClass, "not a valid Double value");
+            break;
         }
-        if (t == JsonToken.VALUE_NULL) {
-            return (Double) getNullValue();
-        }
-        // Issue#381
-        if (t == JsonToken.START_ARRAY && ctxt.isEnabled(DeserializationFeature.UNWRAP_SINGLE_VALUE_ARRAYS)) {
-            jp.nextToken();
-            final Double parsed = _parseDouble(jp, ctxt);
-            t = jp.nextToken();
-            if (t != JsonToken.END_ARRAY) {
-                throw ctxt.wrongTokenException(jp, JsonToken.END_ARRAY, 
-                        "Attempted to unwrap single value array for single 'Double' value but there was more than a single value in the array");
-            }            
-            return parsed;            
-        }
-            // Otherwise, no can do:
-        throw ctxt.mappingException(_valueClass, t);
+        try {
+            return Float.parseFloat(text);
+        } catch (IllegalArgumentException iae) { }
+        Number v = (Number) ctxt.handleWeirdStringValue(_valueClass, text,
+                "not a valid float value");
+        return _nonNullNumber(v).floatValue();
     }
 
-    protected final double _parseDoublePrimitive(JsonParser jp, DeserializationContext ctxt)
+    protected final double _parseDoublePrimitive(JsonParser p, DeserializationContext ctxt)
         throws IOException
     {
-        // We accept couple of different types; obvious ones first:
-        JsonToken t = jp.getCurrentToken();
-        
-        if (t == JsonToken.VALUE_NUMBER_INT || t == JsonToken.VALUE_NUMBER_FLOAT) { // coercing should work too
-            return jp.getDoubleValue();
+        if (p.hasToken(JsonToken.VALUE_NUMBER_FLOAT)) {
+            return p.getDoubleValue();
         }
-        // And finally, let's allow Strings to be converted too
-        if (t == JsonToken.VALUE_STRING) {
-            String text = jp.getText().trim();
-            if (text.length() == 0 || _hasTextualNull(text)) {
+        switch (p.getCurrentTokenId()) {
+        case JsonTokenId.ID_STRING:
+            String text = p.getText().trim();
+            if (_isEmptyOrTextualNull(text)) {
+                _verifyNullForPrimitiveCoercion(ctxt, text);
                 return 0.0;
             }
-            switch (text.charAt(0)) {
-            case 'I':
-                if (_isPosInf(text)) {
-                    return Double.POSITIVE_INFINITY;
-                }
-                break;
-            case 'N':
-                if (_isNaN(text)) {
-                    return Double.NaN;
-                }
-                break;
-            case '-':
-                if (_isNegInf(text)) {
-                    return Double.NEGATIVE_INFINITY;
-                }
-                break;
-            }
-            try {
-                return parseDouble(text);
-            } catch (IllegalArgumentException iae) { }
-            throw ctxt.weirdStringException(text, _valueClass, "not a valid double value");
-        }
-        if (t == JsonToken.VALUE_NULL) {
+            return _parseDoublePrimitive(ctxt, text);
+        case JsonTokenId.ID_NUMBER_INT:
+            return p.getDoubleValue();
+        case JsonTokenId.ID_NULL:
+            _verifyNullForPrimitive(ctxt);
             return 0.0;
+        case JsonTokenId.ID_START_ARRAY:
+            if (ctxt.isEnabled(DeserializationFeature.UNWRAP_SINGLE_VALUE_ARRAYS)) {
+                p.nextToken();
+                final double parsed = _parseDoublePrimitive(p, ctxt);
+                _verifyEndArrayForSingle(p, ctxt);
+                return parsed;            
+            }
+            break;
         }
-        // Issue#381
-        if (t == JsonToken.START_ARRAY && ctxt.isEnabled(DeserializationFeature.UNWRAP_SINGLE_VALUE_ARRAYS)) {
-            jp.nextToken();
-            final double parsed = _parseDoublePrimitive(jp, ctxt);
-            t = jp.nextToken();
-            if (t != JsonToken.END_ARRAY) {
-                throw ctxt.wrongTokenException(jp, JsonToken.END_ARRAY, 
-                        "Attempted to unwrap single value array for single 'Byte' value but there was more than a single value in the array");
-            }            
-            return parsed;            
-        }
-            // Otherwise, no can do:
-        throw ctxt.mappingException(_valueClass, t);
+        // Otherwise, no can do:
+        return ((Number) ctxt.handleUnexpectedToken(_valueClass, p)).doubleValue();
     }
 
-    protected java.util.Date _parseDate(JsonParser jp, DeserializationContext ctxt)
+    /**
+     * @since 2.9
+     */
+    protected final double _parseDoublePrimitive(DeserializationContext ctxt, String text)
         throws IOException
     {
-        JsonToken t = jp.getCurrentToken();
-        if (t == JsonToken.VALUE_NUMBER_INT) {
-            return new java.util.Date(jp.getLongValue());
-        }
-        if (t == JsonToken.VALUE_NULL) {
-            return (java.util.Date) getNullValue();
-        }
-        if (t == JsonToken.VALUE_STRING) {
-            String value = null;
-            try {
-                // As per [JACKSON-203], take empty Strings to mean
-                value = jp.getText().trim();
-                if (value.length() == 0) {
-                    return (Date) getEmptyValue();
-                }
-                if (_hasTextualNull(value)) {
-                    return (java.util.Date) getNullValue();
-                }
-                return ctxt.parseDate(value);
-            } catch (IllegalArgumentException iae) {
-                throw ctxt.weirdStringException(value, _valueClass,
-                        "not a valid representation (error: "+iae.getMessage()+")");
+        switch (text.charAt(0)) {
+        case 'I':
+            if (_isPosInf(text)) {
+                return Double.POSITIVE_INFINITY;
             }
+            break;
+        case 'N':
+            if (_isNaN(text)) {
+                return Double.NaN;
+            }
+            break;
+        case '-':
+            if (_isNegInf(text)) {
+                return Double.NEGATIVE_INFINITY;
+            }
+            break;
         }
-        // Issue#381
-        if (t == JsonToken.START_ARRAY && ctxt.isEnabled(DeserializationFeature.UNWRAP_SINGLE_VALUE_ARRAYS)) {
-            jp.nextToken();
-            final Date parsed = _parseDate(jp, ctxt);
-            t = jp.nextToken();
-            if (t != JsonToken.END_ARRAY) {
-                throw ctxt.wrongTokenException(jp, JsonToken.END_ARRAY, 
-                        "Attempted to unwrap single value array for single 'java.util.Date' value but there was more than a single value in the array");
-            }            
-            return parsed;            
+        try {
+            return parseDouble(text);
+        } catch (IllegalArgumentException iae) { }
+        Number v = (Number) ctxt.handleWeirdStringValue(_valueClass, text, 
+                "not a valid double value (as String to convert)");
+        return _nonNullNumber(v).doubleValue();
+    }
+
+    protected java.util.Date _parseDate(JsonParser p, DeserializationContext ctxt)
+        throws IOException
+    {
+        switch (p.getCurrentTokenId()) {
+        case JsonTokenId.ID_STRING:
+            return _parseDate(p.getText().trim(), ctxt);
+        case JsonTokenId.ID_NUMBER_INT:
+            {
+                long ts;
+                try {
+                    ts = p.getLongValue();
+                } catch (JsonParseException e) {
+                    Number v = (Number) ctxt.handleWeirdNumberValue(_valueClass, p.getNumberValue(),
+                            "not a valid 64-bit long for creating `java.util.Date`");
+                    ts = v.longValue();
+                }
+                return new java.util.Date(ts);
+            }
+        case JsonTokenId.ID_NULL:
+            return (java.util.Date) getNullValue(ctxt);
+        case JsonTokenId.ID_START_ARRAY:
+            return _parseDateFromArray(p, ctxt);
         }
-        throw ctxt.mappingException(_valueClass, t);
+        return (java.util.Date) ctxt.handleUnexpectedToken(_valueClass, p);
+    }
+
+    // @since 2.9
+    protected java.util.Date _parseDateFromArray(JsonParser p, DeserializationContext ctxt)
+            throws IOException
+    {
+        JsonToken t;
+        if (ctxt.hasSomeOfFeatures(F_MASK_ACCEPT_ARRAYS)) {
+            t = p.nextToken();
+            if (t == JsonToken.END_ARRAY) {
+                if (ctxt.isEnabled(DeserializationFeature.ACCEPT_EMPTY_ARRAY_AS_NULL_OBJECT)) {
+                    return (java.util.Date) getNullValue(ctxt);
+                }
+            }
+            if (ctxt.isEnabled(DeserializationFeature.UNWRAP_SINGLE_VALUE_ARRAYS)) {
+                final Date parsed = _parseDate(p, ctxt);
+                _verifyEndArrayForSingle(p, ctxt);
+                return parsed;            
+            }
+        } else {
+            t = p.getCurrentToken();
+        }
+        return (java.util.Date) ctxt.handleUnexpectedToken(_valueClass, t, p, null);
+    }
+
+    /**
+     * @since 2.8
+     */
+    protected java.util.Date _parseDate(String value, DeserializationContext ctxt)
+        throws IOException
+    {
+        try {
+            // Take empty Strings to mean 'empty' Value, usually 'null':
+            if (_isEmptyOrTextualNull(value)) {
+                return (java.util.Date) getNullValue(ctxt);
+            }
+            return ctxt.parseDate(value);
+        } catch (IllegalArgumentException iae) {
+            return (java.util.Date) ctxt.handleWeirdStringValue(_valueClass, value,
+                    "not a valid representation (error: %s)",
+                    ClassUtil.exceptionMessage(iae));
+        }
     }
 
     /**
@@ -772,10 +533,9 @@ public abstract class StdDeserializer<T>
      */
     protected final static double parseDouble(String numStr) throws NumberFormatException
     {
-        // [JACKSON-486]: avoid some nasty float representations... but should it be MIN_NORMAL or MIN_VALUE?
-        // for now, MIN_VALUE, since MIN_NORMAL is JDK 1.6
+        // avoid some nasty float representations... but should it be MIN_NORMAL or MIN_VALUE?
         if (NumberInput.NASTY_SMALL_DOUBLE.equals(numStr)) {
-            return Double.MIN_VALUE;
+            return Double.MIN_NORMAL; // since 2.7; was MIN_VALUE prior
         }
         return Double.parseDouble(numStr);
     }
@@ -786,28 +546,28 @@ public abstract class StdDeserializer<T>
      * 
      * @since 2.1
      */
-    protected final String _parseString(JsonParser jp, DeserializationContext ctxt) throws IOException
+    protected final String _parseString(JsonParser p, DeserializationContext ctxt) throws IOException
     {
-        JsonToken t = jp.getCurrentToken();
+        JsonToken t = p.getCurrentToken();
         if (t == JsonToken.VALUE_STRING) {
-            return jp.getText();
+            return p.getText();
         }
-        
-        // Issue#381
-        if (t == JsonToken.START_ARRAY && ctxt.isEnabled(DeserializationFeature.UNWRAP_SINGLE_VALUE_ARRAYS)) {
-            jp.nextToken();
-            final String parsed = _parseString(jp, ctxt);
-            if (jp.nextToken() != JsonToken.END_ARRAY) {
-                throw ctxt.wrongTokenException(jp, JsonToken.END_ARRAY, 
-                        "Attempted to unwrap single value array for single 'String' value but there was more than a single value in the array");
-            }            
+        // 07-Nov-2016, tatu: Caller should take care of unwrapping and there shouldn't
+        //    be need for extra pass here...
+        /*
+        // [databind#381]
+        if ((t == JsonToken.START_ARRAY) && ctxt.isEnabled(DeserializationFeature.UNWRAP_SINGLE_VALUE_ARRAYS)) {
+            p.nextToken();
+            final String parsed = _parseString(p, ctxt);
+            _verifyEndArrayForSingle(p, ctxt);
             return parsed;            
         }
-        String value = jp.getValueAsString();
+        */
+        String value = p.getValueAsString();
         if (value != null) {
             return value;
         }
-        throw ctxt.mappingException(String.class, jp.getCurrentToken());
+        return (String) ctxt.handleUnexpectedToken(String.class, p);
     }
 
     /**
@@ -816,29 +576,30 @@ public abstract class StdDeserializer<T>
      * 
      * @since 2.5
      */
-    protected T _deserializeFromEmpty(JsonParser jp, DeserializationContext ctxt)
+    @SuppressWarnings("unchecked")
+    protected T _deserializeFromEmpty(JsonParser p, DeserializationContext ctxt)
         throws IOException
     {
-        JsonToken t = jp.getCurrentToken();
+        JsonToken t = p.getCurrentToken();
         if (t == JsonToken.START_ARRAY) {
             if (ctxt.isEnabled(DeserializationFeature.ACCEPT_EMPTY_ARRAY_AS_NULL_OBJECT)) {
-                t = jp.nextToken();
+                t = p.nextToken();
                 if (t == JsonToken.END_ARRAY) {
                     return null;
                 }
-                throw ctxt.mappingException(handledType(), JsonToken.START_ARRAY);
+                return (T) ctxt.handleUnexpectedToken(handledType(), p);
             }
         } else if (t == JsonToken.VALUE_STRING) {
             if (ctxt.isEnabled(DeserializationFeature.ACCEPT_EMPTY_STRING_AS_NULL_OBJECT)) {
-                String str = jp.getText().trim();
+                String str = p.getText().trim();
                 if (str.isEmpty()) {
                     return null;
                 }
             }
         }
-        throw ctxt.mappingException(handledType());
+        return (T) ctxt.handleUnexpectedToken(handledType(), p);
     }
-    
+
     /**
      * Helper method called to determine if we are seeing String value of
      * "null", and, further, that it should be coerced to null just like
@@ -850,6 +611,13 @@ public abstract class StdDeserializer<T>
         return "null".equals(value);
     }
 
+    /**
+     * @since 2.9
+     */
+    protected boolean _isEmptyOrTextualNull(String value) {
+        return value.isEmpty() || "null".equals(value);
+    }
+    
     protected final boolean _isNegInf(String text) {
         return "-Infinity".equals(text) || "-INF".equals(text);
     }
@@ -859,7 +627,277 @@ public abstract class StdDeserializer<T>
     }
 
     protected final boolean _isNaN(String text) { return "NaN".equals(text); }
+
+    /*
+    /**********************************************************
+    /* Helper methods for sub-classes regarding decoding from
+    /* alternate representations
+    /**********************************************************
+     */
+
+    /**
+     * Helper method that allows easy support for array-related {@link DeserializationFeature}s
+     * `ACCEPT_EMPTY_ARRAY_AS_NULL_OBJECT` and `UNWRAP_SINGLE_VALUE_ARRAYS`: checks for either
+     * empty array, or single-value array-wrapped value (respectively), and either reports
+     * an exception (if no match, or feature(s) not enabled), or returns appropriate
+     * result value.
+     *<p>
+     * This method should NOT be called if Array representation is explicitly supported
+     * for type: it should only be called in case it is otherwise unrecognized.
+     *<p>
+     * NOTE: in case of unwrapped single element, will handle actual decoding
+     * by calling {@link #_deserializeWrappedValue}, which by default calls
+     * {@link #deserialize(JsonParser, DeserializationContext)}.
+     *
+     * @since 2.9
+     */
+    protected T _deserializeFromArray(JsonParser p, DeserializationContext ctxt) throws IOException
+    {
+        JsonToken t;
+        if (ctxt.hasSomeOfFeatures(F_MASK_ACCEPT_ARRAYS)) {
+            t = p.nextToken();
+            if (t == JsonToken.END_ARRAY) {
+                if (ctxt.isEnabled(DeserializationFeature.ACCEPT_EMPTY_ARRAY_AS_NULL_OBJECT)) {
+                    return getNullValue(ctxt);
+                }
+            }
+            if (ctxt.isEnabled(DeserializationFeature.UNWRAP_SINGLE_VALUE_ARRAYS)) {
+                final T parsed = deserialize(p, ctxt);
+                if (p.nextToken() != JsonToken.END_ARRAY) {
+                    handleMissingEndArrayForSingle(p, ctxt);
+                }
+                return parsed;            
+            }
+        } else {
+            t = p.getCurrentToken();
+        }
+        @SuppressWarnings("unchecked")
+        T result = (T) ctxt.handleUnexpectedToken(_valueClass, t, p, null);
+        return result;
+    }
+
+    /**
+     * Helper called to support {@link DeserializationFeature#UNWRAP_SINGLE_VALUE_ARRAYS}:
+     * default implementation simply calls
+     * {@link #deserialize(JsonParser, DeserializationContext)},
+     * but handling may be overridden.
+     *
+     * @since 2.9
+     */
+    protected T _deserializeWrappedValue(JsonParser p, DeserializationContext ctxt) throws IOException
+    {
+        // 23-Mar-2017, tatu: Let's specifically block recursive resolution to avoid
+        //   either supporting nested arrays, or to cause infinite looping.
+        if (p.hasToken(JsonToken.START_ARRAY)) {
+            String msg = String.format(
+"Cannot deserialize instance of %s out of %s token: nested Arrays not allowed with %s",
+                    ClassUtil.nameOf(_valueClass), JsonToken.START_ARRAY,
+                    "DeserializationFeature.UNWRAP_SINGLE_VALUE_ARRAYS");
+            @SuppressWarnings("unchecked")
+            T result = (T) ctxt.handleUnexpectedToken(_valueClass, p.getCurrentToken(), p, msg);
+            return result;
+        }
+        return (T) deserialize(p, ctxt);
+    }
+
+    /*
+    /****************************************************
+    /* Helper methods for sub-classes, coercions
+    /****************************************************
+     */
+
+    protected void _failDoubleToIntCoercion(JsonParser p, DeserializationContext ctxt,
+            String type) throws IOException
+    {
+        ctxt.reportInputMismatch(handledType(),
+"Cannot coerce a floating-point value ('%s') into %s (enable `DeserializationFeature.ACCEPT_FLOAT_AS_INT` to allow)",
+                p.getValueAsString(), type);
+    }
+
+    /**
+     * Helper method called in case where an integral number is encountered, but
+     * config settings suggest that a coercion may be needed to "upgrade"
+     * {@link java.lang.Number} into "bigger" type like {@link java.lang.Long} or
+     * {@link java.math.BigInteger}
+     * 
+     * @see DeserializationFeature#USE_BIG_INTEGER_FOR_INTS
+     * @see DeserializationFeature#USE_LONG_FOR_INTS
+     *
+     * @since 2.6
+     */
+    protected Object _coerceIntegral(JsonParser p, DeserializationContext ctxt) throws IOException
+    {
+        int feats = ctxt.getDeserializationFeatures();
+        if (DeserializationFeature.USE_BIG_INTEGER_FOR_INTS.enabledIn(feats)) {
+            return p.getBigIntegerValue();
+        }
+        if (DeserializationFeature.USE_LONG_FOR_INTS.enabledIn(feats)) {
+            return p.getLongValue();
+        }
+        return p.getBigIntegerValue(); // should be optimal, whatever it is
+    }
+
+    /**
+     * Method to call when JSON `null` token is encountered. Note: only called when
+     * this deserializer encounters it but NOT when reached via property
+     *
+     * @since 2.9
+     */
+    protected Object _coerceNullToken(DeserializationContext ctxt, boolean isPrimitive) throws JsonMappingException
+    {
+        if (isPrimitive) {
+            _verifyNullForPrimitive(ctxt);
+        }
+        return getNullValue(ctxt);
+    }
+
+    /**
+     * Method called when JSON String with value "null" is encountered.
+     *
+     * @since 2.9
+     */
+    protected Object _coerceTextualNull(DeserializationContext ctxt, boolean isPrimitive) throws JsonMappingException
+    {
+        Enum<?> feat;
+        boolean enable;
+
+        if (!ctxt.isEnabled(MapperFeature.ALLOW_COERCION_OF_SCALARS)) {
+            feat = MapperFeature.ALLOW_COERCION_OF_SCALARS;
+            enable = true;
+        } else if (isPrimitive && ctxt.isEnabled(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)) {
+            feat = DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES;
+            enable = false;
+        } else {
+            return getNullValue(ctxt);
+        }
+        _reportFailedNullCoerce(ctxt, enable, feat, "String \"null\"");
+        return null;
+    }
+
+    /**
+     * Method called when JSON String with value "" (that is, zero length) is encountered.
+     *
+     * @since 2.9
+     */
+    protected Object _coerceEmptyString(DeserializationContext ctxt, boolean isPrimitive) throws JsonMappingException
+    {
+        Enum<?> feat;
+        boolean enable;
+
+        if (!ctxt.isEnabled(MapperFeature.ALLOW_COERCION_OF_SCALARS)) {
+            feat = MapperFeature.ALLOW_COERCION_OF_SCALARS;
+            enable = true;
+        } else if (isPrimitive && ctxt.isEnabled(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)) {
+            feat = DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES;
+            enable = false;
+        } else {
+            return getNullValue(ctxt);
+        }
+        _reportFailedNullCoerce(ctxt, enable, feat, "empty String (\"\")");
+        return null;
+    }
+
+    // @since 2.9
+    protected final void _verifyNullForPrimitive(DeserializationContext ctxt) throws JsonMappingException
+    {
+        if (ctxt.isEnabled(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)) {
+            ctxt.reportInputMismatch(this,
+"Cannot coerce `null` %s (disable `DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES` to allow)",
+                    _coercedTypeDesc());
+        }
+    }
+
+    // NOTE: only for primitive Scalars
+    // @since 2.9
+    protected final void _verifyNullForPrimitiveCoercion(DeserializationContext ctxt, String str) throws JsonMappingException
+    {
+        Enum<?> feat;
+        boolean enable;
+
+        if (!ctxt.isEnabled(MapperFeature.ALLOW_COERCION_OF_SCALARS)) {
+            feat = MapperFeature.ALLOW_COERCION_OF_SCALARS;
+            enable = true;
+        } else if (ctxt.isEnabled(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)) {
+            feat = DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES;
+            enable = false;
+        } else {
+            return;
+        }
+        String strDesc = str.isEmpty() ? "empty String (\"\")" : String.format("String \"%s\"", str);
+        _reportFailedNullCoerce(ctxt, enable, feat, strDesc);
+    }
+
+    // NOTE: for non-primitive Scalars
+    // @since 2.9
+    protected final void _verifyNullForScalarCoercion(DeserializationContext ctxt, String str) throws JsonMappingException
+    {
+        if (!ctxt.isEnabled(MapperFeature.ALLOW_COERCION_OF_SCALARS)) {
+            String strDesc = str.isEmpty() ? "empty String (\"\")" : String.format("String \"%s\"", str);
+            _reportFailedNullCoerce(ctxt, true, MapperFeature.ALLOW_COERCION_OF_SCALARS, strDesc);
+        }
+    }
+
+    // @since 2.9
+    protected void _verifyStringForScalarCoercion(DeserializationContext ctxt, String str) throws JsonMappingException
+    {
+        MapperFeature feat = MapperFeature.ALLOW_COERCION_OF_SCALARS;
+        if (!ctxt.isEnabled(feat)) {
+            ctxt.reportInputMismatch(this, "Cannot coerce String \"%s\" %s (enable `%s.%s` to allow)",
+                str, _coercedTypeDesc(), feat.getClass().getSimpleName(), feat.name());
+        }
+    }
+
+    // @since 2.9
+    protected void _verifyNumberForScalarCoercion(DeserializationContext ctxt, JsonParser p) throws IOException
+    {
+        MapperFeature feat = MapperFeature.ALLOW_COERCION_OF_SCALARS;
+        if (!ctxt.isEnabled(feat)) {
+            // 31-Mar-2017, tatu: Since we don't know (or this deep, care) about exact type,
+            //   access as a String: may require re-encoding by parser which should be fine
+            String valueDesc = p.getText();
+            ctxt.reportInputMismatch(this, "Cannot coerce Number (%s) %s (enable `%s.%s` to allow)",
+                valueDesc, _coercedTypeDesc(), feat.getClass().getSimpleName(), feat.name());
+        }
+    }
     
+    protected void _reportFailedNullCoerce(DeserializationContext ctxt, boolean state, Enum<?> feature,
+            String inputDesc) throws JsonMappingException
+    {
+        String enableDesc = state ? "enable" : "disable";
+        ctxt.reportInputMismatch(this, "Cannot coerce %s to Null value %s (%s `%s.%s` to allow)",
+            inputDesc, _coercedTypeDesc(), enableDesc, feature.getClass().getSimpleName(), feature.name());
+    }
+    
+    /**
+     * Helper method called to get a description of type into which a scalar value coercion
+     * is (most likely) being applied, to be used for constructing exception messages
+     * on coerce failure.
+     *
+     * @return Message with backtick-enclosed name of type this deserializer supports
+     *
+     * @since 2.9
+     */
+    protected String _coercedTypeDesc() {
+        boolean structured;
+        String typeDesc;
+
+        JavaType t = getValueType();
+        if ((t != null) && !t.isPrimitive()) {
+            structured = (t.isContainerType() || t.isReferenceType());
+            // 21-Jul-2017, tatu: Probably want to change this (JavaType.toString() not very good) but...
+            typeDesc = "'"+t.toString()+"'";
+        } else {
+            Class<?> cls = handledType();
+            structured = cls.isArray() || Collection.class.isAssignableFrom(cls)
+                || Map.class.isAssignableFrom(cls);
+            typeDesc = ClassUtil.nameOf(cls);
+        }
+        if (structured) {
+            return "as content of type "+typeDesc;
+        }
+        return "for type "+typeDesc;
+    }
+
     /*
     /****************************************************
     /* Helper methods for sub-classes, resolving dependencies
@@ -873,7 +911,7 @@ public abstract class StdDeserializer<T>
      * 
      * @param type Type of property to deserialize
      * @param property Actual property object (field, method, constuctor parameter) used
-     *     for passing deserialized values; provided so deserializer can be contextualized if necessary (since 1.7)
+     *     for passing deserialized values; provided so deserializer can be contextualized if necessary
      */
     protected JsonDeserializer<Object> findDeserializer(DeserializationContext ctxt,
             JavaType type, BeanProperty property)
@@ -882,12 +920,34 @@ public abstract class StdDeserializer<T>
         return ctxt.findContextualValueDeserializer(type, property);
     }
 
+    /**
+     * Helper method to check whether given text refers to what looks like a clean simple
+     * integer number, consisting of optional sign followed by a sequence of digits.
+     */
+    protected final boolean _isIntNumber(String text)
+    {
+        final int len = text.length();
+        if (len > 0) {
+            char c = text.charAt(0);
+            // skip leading sign (plus not allowed for strict JSON numbers but...)
+            int i = (c == '-' || c == '+') ? 1 : 0;
+            for (; i < len; ++i) {
+                int ch = text.charAt(i);
+                if (ch > '9' || ch < '0') {
+                    return false;
+                }
+            }
+            return true;
+        }
+        return false;
+    }
+
     /*
     /**********************************************************
-    /* Helper methods for sub-classes, deserializer construction
+    /* Helper methods for: deserializer construction
     /**********************************************************
      */
-    
+
     /**
      * Helper method that can be used to see if specified property has annotation
      * indicating that a converter is to be used for contained values (contents
@@ -903,7 +963,7 @@ public abstract class StdDeserializer<T>
         throws JsonMappingException
     {
         final AnnotationIntrospector intr = ctxt.getAnnotationIntrospector();
-        if (intr != null && prop != null) {
+        if (_neitherNull(intr, prop)) {
             AnnotatedMember member = prop.getMember();
             if (member != null) {
                 Object convDef = intr.findDeserializationContentConverter(member);
@@ -919,7 +979,149 @@ public abstract class StdDeserializer<T>
         }
         return existingDeserializer;
     }
+
+    /*
+    /**********************************************************
+    /* Helper methods for: accessing contextual config settings
+    /**********************************************************
+     */
     
+    /**
+     * Helper method that may be used to find if this deserializer has specific
+     * {@link JsonFormat} settings, either via property, or through type-specific
+     * defaulting.
+     *
+     * @param typeForDefaults Type (erased) used for finding default format settings, if any
+     *
+     * @since 2.7
+     */
+    protected JsonFormat.Value findFormatOverrides(DeserializationContext ctxt,
+            BeanProperty prop, Class<?> typeForDefaults)
+    {
+        if (prop != null) {
+            return prop.findPropertyFormat(ctxt.getConfig(), typeForDefaults);
+        }
+        // even without property or AnnotationIntrospector, may have type-specific defaults
+        return ctxt.getDefaultPropertyFormat(typeForDefaults);
+    }
+
+    /**
+     * Convenience method that uses {@link #findFormatOverrides} to find possible
+     * defaults and/of overrides, and then calls
+     * <code>JsonFormat.Value.getFeature(feat)</code>
+     * to find whether that feature has been specifically marked as enabled or disabled.
+     * 
+     * @param typeForDefaults Type (erased) used for finding default format settings, if any
+     *
+     * @since 2.7
+     */
+    protected Boolean findFormatFeature(DeserializationContext ctxt,
+            BeanProperty prop, Class<?> typeForDefaults, JsonFormat.Feature feat)
+    {
+        JsonFormat.Value format = findFormatOverrides(ctxt, prop, typeForDefaults);
+        if (format != null) {
+            return format.getFeature(feat);
+        }
+        return null;
+    }
+
+    /**
+     * Method called to find {@link NullValueProvider} for a primary property, using
+     * "value nulls" setting. If no provider found (not defined, or is "skip"),
+     * will return `null`.
+     *
+     * @since 2.9
+     */
+    protected final NullValueProvider findValueNullProvider(DeserializationContext ctxt,
+            SettableBeanProperty prop, PropertyMetadata propMetadata)
+        throws JsonMappingException
+    {
+        if (prop != null) {
+            return _findNullProvider(ctxt, prop, propMetadata.getValueNulls(),
+                    prop.getValueDeserializer());
+        }
+        return null;
+    }
+
+    /**
+     * Method called to find {@link NullValueProvider} for a contents of a structured
+     * primary property (Collection, Map, array), using
+     * "content nulls" setting. If no provider found (not defined),
+     * will return given value deserializer (which is a null value provider itself).
+     *
+     * @since 2.9
+     */
+    protected NullValueProvider findContentNullProvider(DeserializationContext ctxt,
+            BeanProperty prop, JsonDeserializer<?> valueDeser)
+        throws JsonMappingException
+    {
+        final Nulls nulls = findContentNullStyle(ctxt, prop);
+        if (nulls == Nulls.SKIP) {
+            return NullsConstantProvider.skipper();
+        }
+        NullValueProvider prov = _findNullProvider(ctxt, prop, nulls, valueDeser);
+        if (prov != null) {
+            return prov;
+        }
+        return valueDeser;
+    }
+
+    protected Nulls findContentNullStyle(DeserializationContext ctxt, BeanProperty prop)
+        throws JsonMappingException
+    {
+        if (prop != null) {
+            return prop.getMetadata().getContentNulls();
+        }
+        return null;
+    }
+
+    // @since 2.9
+    protected final NullValueProvider _findNullProvider(DeserializationContext ctxt,
+            BeanProperty prop, Nulls nulls, JsonDeserializer<?> valueDeser)
+        throws JsonMappingException
+    {
+        if (nulls == Nulls.FAIL) {
+            if (prop == null) {
+                return NullsFailProvider.constructForRootValue(ctxt.constructType(valueDeser.handledType()));
+            }
+            return NullsFailProvider.constructForProperty(prop);
+        }
+        if (nulls == Nulls.AS_EMPTY) {
+            // cannot deal with empty values if there is no value deserializer that
+            // can indicate what "empty value" is:
+            if (valueDeser == null) {
+                return null;
+            }
+
+            // Let's first do some sanity checking...
+            // NOTE: although we could use `ValueInstantiator.Gettable` in general,
+            // let's not since that would prevent being able to use custom impls:
+            if (valueDeser instanceof BeanDeserializerBase) {
+                ValueInstantiator vi = ((BeanDeserializerBase) valueDeser).getValueInstantiator();
+                if (!vi.canCreateUsingDefault()) {
+                    final JavaType type = prop.getType();
+                    ctxt.reportBadDefinition(type,
+                            String.format("Cannot create empty instance of %s, no default Creator", type));
+                }
+            }
+            // Second: can with pre-fetch value?
+            {
+                AccessPattern access = valueDeser.getEmptyAccessPattern();
+                if (access == AccessPattern.ALWAYS_NULL) {
+                    return NullsConstantProvider.nuller();
+                }
+                if (access == AccessPattern.CONSTANT) {
+                    return NullsConstantProvider.forValue(valueDeser.getEmptyValue(ctxt));
+                }
+            }
+            return new NullsAsEmptyProvider(valueDeser);
+        }
+        if (nulls == Nulls.SKIP) {
+            return NullsConstantProvider.skipper();
+        }
+        return null;
+    }
+
     /*
     /**********************************************************
     /* Helper methods for sub-classes, problem reporting
@@ -931,35 +1133,93 @@ public abstract class StdDeserializer<T>
      * Bean property. Method can deal with the problem as it sees fit (ignore,
      * throw exception); but if it does return, it has to skip the matching
      * Json content parser has.
-     *<p>
-     * NOTE: method signature was changed in version 1.5; explicit JsonParser
-     * <b>must</b> be passed since it may be something other than what
-     * context has. Prior versions did not include the first parameter.
      *
-     * @param jp Parser that points to value of the unknown property
+     * @param p Parser that points to value of the unknown property
      * @param ctxt Context for deserialization; allows access to the parser,
      *    error reporting functionality
      * @param instanceOrClass Instance that is being populated by this
      *   deserializer, or if not known, Class that would be instantiated.
      *   If null, will assume type is what {@link #getValueClass} returns.
-     * @param propName Name of the property that can not be mapped
+     * @param propName Name of the property that cannot be mapped
      */
-    protected void handleUnknownProperty(JsonParser jp, DeserializationContext ctxt, Object instanceOrClass, String propName)
+    protected void handleUnknownProperty(JsonParser p, DeserializationContext ctxt,
+            Object instanceOrClass, String propName)
         throws IOException
     {
         if (instanceOrClass == null) {
             instanceOrClass = handledType();
         }
         // Maybe we have configured handler(s) to take care of it?
-        if (ctxt.handleUnknownProperty(jp, this, instanceOrClass, propName)) {
+        if (ctxt.handleUnknownProperty(p, this, instanceOrClass, propName)) {
             return;
         }
-        // Nope, not handled. Potentially that's a problem...
-        ctxt.reportUnknownProperty(instanceOrClass, propName, this);
-
         /* But if we do get this far, need to skip whatever value we
-         * are pointing to now.
+         * are pointing to now (although handler is likely to have done that already)
          */
-        jp.skipChildren();
+        p.skipChildren();
+    }
+
+    protected void handleMissingEndArrayForSingle(JsonParser p, DeserializationContext ctxt)
+        throws IOException
+    {
+        ctxt.reportWrongTokenException(this, JsonToken.END_ARRAY, 
+"Attempted to unwrap '%s' value from an array (with `DeserializationFeature.UNWRAP_SINGLE_VALUE_ARRAYS`) but it contains more than one value",
+handledType().getName());
+        // 05-May-2016, tatu: Should recover somehow (maybe skip until END_ARRAY);
+        //     but for now just fall through
+    }
+
+    protected void _verifyEndArrayForSingle(JsonParser p, DeserializationContext ctxt) throws IOException
+    {
+        JsonToken t = p.nextToken();
+        if (t != JsonToken.END_ARRAY) {
+            handleMissingEndArrayForSingle(p, ctxt);
+        }            
+    }
+
+    /*
+    /**********************************************************
+    /* Helper methods, other
+    /**********************************************************
+     */
+
+    /**
+     * @since 2.9
+     */
+    protected final static boolean _neitherNull(Object a, Object b) {
+        return (a != null) && (b != null);
+    }
+
+    /**
+     * @since 2.9
+     */
+    protected final boolean _byteOverflow(int value) {
+        // 07-nov-2016, tatu: We support "unsigned byte" as well
+        //    as Java signed range since that's relatively common usage
+        return (value < Byte.MIN_VALUE || value > 255);
+    }
+    
+    /**
+     * @since 2.9
+     */
+    protected final boolean _shortOverflow(int value) {
+        return (value < Short.MIN_VALUE || value > Short.MAX_VALUE);
+    }
+
+    /**
+     * @since 2.9
+     */
+    protected final boolean _intOverflow(long value) {
+        return (value < Integer.MIN_VALUE || value > Integer.MAX_VALUE);
+    }
+
+    /**
+     * @since 2.9
+     */
+    protected Number _nonNullNumber(Number n) {
+        if (n == null) {
+            n = Integer.valueOf(0);
+        }
+        return n;
     }
 }
