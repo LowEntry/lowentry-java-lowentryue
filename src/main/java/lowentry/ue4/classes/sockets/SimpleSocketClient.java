@@ -104,19 +104,19 @@ public class SimpleSocketClient
 	/**
 	 * Will enqueue the bytes to send them.
 	 */
-	public void sendMessage(final byte[]... bytes)
+	public void sendPacket(final byte[]... bytes)
 	{
-		sendMessage(LowEntry.mergeBytes(bytes));
+		sendPacket(LowEntry.mergeBytes(bytes));
 	}
 	/**
 	 * Will enqueue the bytes to send them.
 	 */
-	public void sendMessage(final byte[] bytes)
+	public void sendPacket(final byte[] bytes)
 	{
 		final byte[] b = ((bytes == null) ? new byte[0] : bytes);
 		if(client.selector().isNetworkThread())
 		{
-			sendMessageCode(b);
+			sendPacketCode(b);
 		}
 		else
 		{
@@ -125,12 +125,12 @@ public class SimpleSocketClient
 				@Override
 				public void run()
 				{
-					sendMessageCode(b);
+					sendPacketCode(b);
 				}
 			});
 		}
 	}
-	protected void sendMessageCode(final byte[] bytes)
+	protected void sendPacketCode(final byte[] bytes)
 	{
 		if(!isConnected())
 		{
@@ -156,7 +156,7 @@ public class SimpleSocketClient
 		{
 			if(SimpleSocketServer.IS_DEBUGGING)
 			{
-				SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Can't send a message to a client:");
+				SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Can't send a packet to a client:");
 				SimpleSocketServer.DEBUGGING_PRINTSTREAM.println(LowEntry.getStackTrace(e));
 			}
 		}
