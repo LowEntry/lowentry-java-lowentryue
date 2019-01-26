@@ -1,0 +1,353 @@
+package lowentry.ue4.classes.sockets;
+
+
+import java.io.PrintStream;
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
+import java.util.function.Consumer;
+
+import lowentry.ue4.classes.internal.CachedTime;
+import lowentry.ue4.library.LowEntry;
+import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroClient;
+import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroSelector;
+import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroServer;
+import lowentry.ue4.libs.pyronet.jawnae.pyronet.events.PyroServerListener;
+
+
+public class SimpleSocketServer implements Iterable<SimpleSocketClient>
+{
+	public static boolean                      IS_DEBUGGING               = false;
+	public static PrintStream                  DEBUGGING_PRINTSTREAM      = System.out;
+	
+	
+	private static final int                   NEW_CONNECTIONS_QUEUE_SIZE = 500;
+	
+	
+	protected final PyroServer                 server;
+	protected final List<SimpleSocketClient>   clients                    = new ArrayList<>();
+	
+	protected final int                        serverPort;
+	
+	protected final SimpleSocketServerListener socketListener;
+	
+	
+	/**
+	 * Causes debug messages to be printed.<br>
+	 * <br>
+	 * Only call this function if you have not yet created any SocketServers, and only call this function on the same thread you will create your SocketServers in, otherwise you might run into threading problems.
+	 */
+	public static void setDebuggingEnabled()
+	{
+		SimpleSocketServer.IS_DEBUGGING = true;
+	}
+	
+	/**
+	 * Causes debug messages to be printed to the given PrintStream.<br>
+	 * <br>
+	 * Only call this function if you have not yet created any SocketServers, and only call this function on the same thread you will create your SocketServers in, otherwise you might run into threading problems.
+	 */
+	public static void setDebuggingEnabled(PrintStream printstream)
+	{
+		SimpleSocketServer.IS_DEBUGGING = true;
+		SimpleSocketServer.DEBUGGING_PRINTSTREAM = printstream;
+	}
+	
+	
+	public SimpleSocketServer(boolean acceptExternalConnections, int port, SimpleSocketServerListener listener) throws Exception
+	{
+		this.serverPort = port;
+		
+		this.socketListener = listener;
+		PyroSelector selector = new PyroSelector();
+		this.server = selector.listen(acceptExternalConnections, port, NEW_CONNECTIONS_QUEUE_SIZE, createServerListener());
+	}
+	
+	
+	protected PyroServerListener createServerListener()
+	{
+		return new PyroServerListener()
+		{
+			@Override
+			public void acceptedClient(final PyroClient client)
+			{
+				SimpleSocketServer socketServer = SimpleSocketServer.this;
+				SimpleSocketClient socketClient = new SimpleSocketClient(socketServer, client);
+				SimpleSocketServerClientHandler clientHandler = new SimpleSocketServerClientHandler(socketListener, socketServer, socketClient);
+				client.setListener(clientHandler);
+				clientHandler.connectedClient(client);
+			}
+		};
+	}
+	
+	
+	/**
+	 * Executes pending tasks.<br>
+	 * <br>
+	 * <b>WARNING:</b> Only call this on the same thread this object was created in! Use {@link #execute(Runnable)} in case of doubt.<br>
+	 */
+	public void listen()
+	{
+		listen(100);
+	}
+	
+	/**
+	 * Executes pending tasks.<br>
+	 * <br>
+	 * <b>WARNING:</b> Only call this on the same thread this object was created in! Use {@link #execute(Runnable)} in case of doubt.<br>
+	 */
+	public void listen(long eventTimeout)
+	{
+		server.selector().checkThread();
+		
+		if(eventTimeout <= 10) // too small for CachedTime.nanoTime()
+		{
+			pyroListen(eventTimeout);
+			return;
+		}
+		
+		long startTime = CachedTime.nanoTime();
+		pyroListen(eventTimeout);
+		long lastTime = CachedTime.nanoTime();
+		long timeSpend = (lastTime - startTime) / 1000000L;
+		while(timeSpend < (eventTimeout - 10))
+		{
+			pyroListen(eventTimeout - timeSpend);
+			long newTime = CachedTime.nanoTime();
+			if(newTime != lastTime)
+			{
+				lastTime = newTime;
+				timeSpend = (lastTime - startTime) / 1000000L;
+			}
+		}
+	}
+	
+	private void pyroListen(long eventTimeout)
+	{
+		for(long i = 1; i <= eventTimeout; i++)
+		{
+			try
+			{
+				server.selector().select(1);
+			}
+			catch(Exception e)
+			{
+				if(SimpleSocketServer.IS_DEBUGGING)
+				{
+					SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Server listen caused an exception:");
+					SimpleSocketServer.DEBUGGING_PRINTSTREAM.println(LowEntry.getStackTrace(e));
+				}
+			}
+		}
+	}
+	
+	
+	/**
+	 * Closes the server socket. This will only prevent new connections from being made, the existing connections will stay open.
+	 */
+	public void close()
+	{
+		if(server.selector().isNetworkThread())
+		{
+			try
+			{
+				server.close();
+			}
+			catch(Exception e)
+			{
+			}
+		}
+		else
+		{
+			server.selector().scheduleTask(new Runnable()
+			{
+				@Override
+				public void run()
+				{
+					try
+					{
+						server.close();
+					}
+					catch(Exception e)
+					{
+					}
+				}
+			});
+		}
+	}
+	
+	/**
+	 * Closes the server socket. Calls {@link SimpleSocketClient#disconnect()} on every open connection.
+	 */
+	public void terminate()
+	{
+		if(server.selector().isNetworkThread())
+		{
+			try
+			{
+				server.close();
+			}
+			catch(Exception e)
+			{
+			}
+			
+			for(SimpleSocketClient client : this)
+			{
+				client.disconnect();
+			}
+		}
+		else
+		{
+			server.selector().scheduleTask(new Runnable()
+			{
+				@Override
+				public void run()
+				{
+					try
+					{
+						server.close();
+					}
+					catch(Exception e)
+					{
+					}
+					
+					for(SimpleSocketClient client : SimpleSocketServer.this)
+					{
+						client.disconnect();
+					}
+				}
+			});
+		}
+	}
+	
+	/**
+	 * Closes the server socket. Calls {@link SimpleSocketClient#disconnectImmediately()} on every open connection.
+	 */
+	public void terminateImmediately()
+	{
+		if(server.selector().isNetworkThread())
+		{
+			try
+			{
+				server.close();
+			}
+			catch(Exception e)
+			{
+			}
+			
+			for(SimpleSocketClient client : this)
+			{
+				client.disconnectImmediately();
+			}
+		}
+		else
+		{
+			server.selector().scheduleTask(new Runnable()
+			{
+				@Override
+				public void run()
+				{
+					try
+					{
+						server.close();
+					}
+					catch(Exception e)
+					{
+					}
+					
+					for(SimpleSocketClient client : SimpleSocketServer.this)
+					{
+						client.disconnectImmediately();
+					}
+				}
+			});
+		}
+	}
+	
+	
+	/**
+	 * Returns an iterator to access all connected clients of this server.
+	 */
+	@Override
+	public Iterator<SimpleSocketClient> iterator()
+	{
+		List<SimpleSocketClient> copy = new ArrayList<>();
+		synchronized(clients)
+		{
+			copy.addAll(clients);
+		}
+		return copy.iterator();
+	}
+	
+	/**
+	 * Performs the given action for each element of the {@code Iterable} until
+	 * all elements have been processed or the action throws an exception.
+	 * Unless otherwise specified by the implementing class, actions are
+	 * performed in the order of iteration (if an iteration order is
+	 * specified). Exceptions thrown by the action are relayed to the caller.
+	 */
+	public void forEachClient(Consumer<SimpleSocketClient> action)
+	{
+		forEach(action);
+	}
+	
+	/**
+	 * Returns the amount of connected clients.
+	 */
+	public int getClientCount()
+	{
+		synchronized(clients)
+		{
+			return clients.size();
+		}
+	}
+	
+	
+	/**
+	 * Returns the PyroNet object of this wrapper.
+	 */
+	public PyroServer pyro()
+	{
+		return server;
+	}
+	
+	/**
+	 * Returns the selector.
+	 */
+	public PyroSelector selector()
+	{
+		return server.selector();
+	}
+	
+	
+	/**
+	 * This function will execute the given runnable on the thread this object was created in.
+	 */
+	public void execute(Runnable runnable)
+	{
+		if(server.selector().isNetworkThread())
+		{
+			runnable.run();
+		}
+		else
+		{
+			server.selector().scheduleTask(runnable);
+		}
+	}
+	
+	
+	/**
+	 * Returns the port this server listens to.
+	 */
+	public int getPort()
+	{
+		return serverPort;
+	}
+	
+	
+	@Override
+	public String toString()
+	{
+		return getClass().getSimpleName() + "[" + server + "]";
+	}
+}
