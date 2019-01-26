@@ -20,35 +20,35 @@ import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroException;
 
 public class ThreadedSocketConnection
 {
-	private static int									ID					= 1;
-	private static final Object							idSynchronizer		= new Object();
+	private static int                               ID                = 1;
+	private static final Object                      idSynchronizer    = new Object();
 	
-	protected final Object								startSynchronizer	= new Object();
+	protected final Object                           startSynchronizer = new Object();
 	
-	protected final ThreadSleeper						reconnectSleeper	= new ThreadSleeper();
-	protected final ThreadSleeper						startSleeper		= new ThreadSleeper();
-	protected final ThreadSleeper						stopSleeper			= new ThreadSleeper();
+	protected final ThreadSleeper                    reconnectSleeper  = new ThreadSleeper();
+	protected final ThreadSleeper                    startSleeper      = new ThreadSleeper();
+	protected final ThreadSleeper                    stopSleeper       = new ThreadSleeper();
 	
-	protected final Thread								networkThread;
+	protected final Thread                           networkThread;
 	
-	protected final String								host;
-	protected final int									portTcp;
-	protected final int									portUdp;
-	protected final ThreadedSocketConnectionListener	listener;
+	protected final String                           host;
+	protected final int                              portTcp;
+	protected final int                              portUdp;
+	protected final ThreadedSocketConnectionListener listener;
 	
-	protected volatile SocketConnection					connection;
-	protected volatile Object							attachment;
-	protected volatile boolean							connected			= false;
-	protected volatile boolean							run					= true;
+	protected volatile SocketConnection              connection;
+	protected volatile Object                        attachment;
+	protected volatile boolean                       connected         = false;
+	protected volatile boolean                       run               = true;
 	
-	protected final SimpleBlockingQueue<Runnable>		tasks				= new SimpleBlockingQueue<Runnable>();
-	protected volatile boolean							started				= false;
+	protected final SimpleBlockingQueue<Runnable>    tasks             = new SimpleBlockingQueue<>();
+	protected volatile boolean                       started           = false;
 	
 	
 	private static final class PrivateSocketConnectionListener implements SocketConnectionListener
 	{
-		public final ThreadedSocketConnection	self;
-		public AtomicBoolean					connectedWasCalled	= new AtomicBoolean(false);
+		public final ThreadedSocketConnection self;
+		public AtomicBoolean                  connectedWasCalled = new AtomicBoolean(false);
 		
 		
 		public PrivateSocketConnectionListener(ThreadedSocketConnection self)
@@ -101,7 +101,7 @@ public class ThreadedSocketConnection
 			}
 			self.tasks.put(new ReceivedMessageThreadedSocketConnection(self, self.listener, connection, bytes));
 		}
-	};
+	}
 	
 	
 	public ThreadedSocketConnection(String host, int portTcp, ThreadedSocketConnectionListener listener)
@@ -370,7 +370,7 @@ public class ThreadedSocketConnection
 			{
 				finalConnection.selector().wakeup();
 			}
-			catch(Throwable e)
+			catch(Exception e)
 			{
 			}
 		}
@@ -401,7 +401,7 @@ public class ThreadedSocketConnection
 			{
 				task.run();
 			}
-			catch(Throwable cause)
+			catch(Exception cause)
 			{
 				cause.printStackTrace();
 			}

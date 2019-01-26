@@ -22,34 +22,34 @@ import lowentry.ue4.libs.pyronet.craterstudio.util.concur.SimpleBlockingQueue;
  */
 public class ThreadedAsyncSocketConnection
 {
-	private static int										ID					= 1;
-	private static final Object								idSynchronizer		= new Object();
+	private static int                                    ID                = 1;
+	private static final Object                           idSynchronizer    = new Object();
 	
-	protected final Object									startSynchronizer	= new Object();
+	protected final Object                                startSynchronizer = new Object();
 	
-	protected final ThreadSleeper							reconnectSleeper	= new ThreadSleeper();
-	protected final ThreadSleeper							startSleeper		= new ThreadSleeper();
-	protected final ThreadSleeper							stopSleeper			= new ThreadSleeper();
+	protected final ThreadSleeper                         reconnectSleeper  = new ThreadSleeper();
+	protected final ThreadSleeper                         startSleeper      = new ThreadSleeper();
+	protected final ThreadSleeper                         stopSleeper       = new ThreadSleeper();
 	
-	protected final String									host;
-	protected final int										portTcp;
-	protected final int										portUdp;
-	protected final ThreadedAsyncSocketConnectionListener	listener;
+	protected final String                                host;
+	protected final int                                   portTcp;
+	protected final int                                   portUdp;
+	protected final ThreadedAsyncSocketConnectionListener listener;
 	
-	protected volatile SocketConnection						connection;
-	protected volatile Object								attachment;
-	protected volatile boolean								connected			= false;
-	protected volatile boolean								run					= true;
+	protected volatile SocketConnection                   connection;
+	protected volatile Object                             attachment;
+	protected volatile boolean                            connected         = false;
+	protected volatile boolean                            run               = true;
 	
-	protected final SimpleBlockingQueue<Runnable>			tasks				= new SimpleBlockingQueue<Runnable>();
-	protected volatile boolean								started				= false;
+	protected final SimpleBlockingQueue<Runnable>         tasks             = new SimpleBlockingQueue<>();
+	protected volatile boolean                            started           = false;
 	
 	
 	
 	private static final class PrivateSocketConnectionListener implements SocketConnectionListener
 	{
-		public final ThreadedAsyncSocketConnection	self;
-		public AtomicBoolean						connectedWasCalled	= new AtomicBoolean(false);
+		public final ThreadedAsyncSocketConnection self;
+		public AtomicBoolean                       connectedWasCalled = new AtomicBoolean(false);
 		
 		
 		public PrivateSocketConnectionListener(ThreadedAsyncSocketConnection self)
@@ -102,7 +102,7 @@ public class ThreadedAsyncSocketConnection
 			}
 			self.tasks.put(new ReceivedMessageThreadedAsyncSocketConnection(self, self.listener, connection, bytes));
 		}
-	};
+	}
 	
 	
 	
@@ -373,7 +373,7 @@ public class ThreadedAsyncSocketConnection
 			{
 				finalConnection.selector().wakeup();
 			}
-			catch(Throwable e)
+			catch(Exception e)
 			{
 			}
 		}
@@ -399,7 +399,7 @@ public class ThreadedAsyncSocketConnection
 			{
 				task.run();
 			}
-			catch(Throwable cause)
+			catch(Exception cause)
 			{
 				cause.printStackTrace();
 			}

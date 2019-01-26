@@ -12,12 +12,12 @@ import lowentry.ue4.libs.jackson.databind.JsonNode;
 
 public class HttpResponse
 {
-	protected final HttpClient				client;
-	protected final HttpRequest				request;
+	protected final HttpClient             client;
+	protected final HttpRequest            request;
 	
-	protected volatile int					responseCode	= 200;
-	protected final HashMap<String,String>	headers			= new HashMap<String,String>();
-	protected final ByteArrayOutputStream	content			= new ByteArrayOutputStream();
+	protected volatile int                 responseCode = 200;
+	protected final HashMap<String,String> headers      = new HashMap<>();
+	protected final ByteArrayOutputStream  content      = new ByteArrayOutputStream();
 	
 	
 	public HttpResponse(HttpClient client, HttpRequest request)
@@ -135,7 +135,7 @@ public class HttpResponse
 		{
 			content.write(bytes);
 		}
-		catch(Throwable e)
+		catch(Exception e)
 		{
 		}
 	}
@@ -153,7 +153,7 @@ public class HttpResponse
 		{
 			content.write(LowEntry.stringToBytesUtf8(text));
 		}
-		catch(Throwable e)
+		catch(Exception e)
 		{
 		}
 	}

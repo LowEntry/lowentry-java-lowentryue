@@ -28,31 +28,31 @@ import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroSelector;
 
 public class HttpServer implements Iterable<HttpClient>
 {
-	private static final int								NEW_CONNECTIONS_QUEUE_SIZE	= 500;
+	private static final int                             NEW_CONNECTIONS_QUEUE_SIZE = 500;
 	
 	
-	protected static final ThreadLocal<SimpleDateFormat>	serverTimeFormat			= createServerTimeFormat();
+	protected static final ThreadLocal<SimpleDateFormat> serverTimeFormat           = createServerTimeFormat();
 	
 	
-	protected final Thread									networkThread;
+	protected final Thread                               networkThread;
 	
-	protected final boolean									secure;
-	protected final int										port;
-	protected final HttpServerListener						listener;
+	protected final boolean                              secure;
+	protected final int                                  port;
+	protected final HttpServerListener                   listener;
 	
-	protected final ServerSocket							server;
-	protected final List<HttpClient>						clients						= new LinkedList<>();
-	protected final List<HttpClient>						removeClients				= new ArrayList<>();
+	protected final ServerSocket                         server;
+	protected final List<HttpClient>                     clients                    = new LinkedList<>();
+	protected final List<HttpClient>                     removeClients              = new ArrayList<>();
 	
-	protected final ByteBuffer								networkBuffer				= ByteBuffer.allocate(PyroSelector.BUFFER_SIZE);
+	protected final ByteBuffer                           networkBuffer              = ByteBuffer.allocate(PyroSelector.BUFFER_SIZE);
 	
-	protected volatile boolean								run							= true;
-	
-	
-	protected final SimpleBlockingQueue<Runnable>			tasks						= new SimpleBlockingQueue<>();
+	protected volatile boolean                           run                        = true;
 	
 	
-	public HttpServer(boolean secure, boolean acceptExternalConnections, int port, HttpServerListener listener) throws Throwable
+	protected final SimpleBlockingQueue<Runnable>        tasks                      = new SimpleBlockingQueue<>();
+	
+	
+	public HttpServer(boolean secure, boolean acceptExternalConnections, int port, HttpServerListener listener) throws Exception
 	{
 		this.networkThread = Thread.currentThread();
 		this.secure = secure;
@@ -77,7 +77,7 @@ public class HttpServer implements Iterable<HttpClient>
 	}
 	
 	
-	protected ServerSocket initialize(boolean secure, boolean acceptExternalConnections, int port) throws Throwable
+	protected ServerSocket initialize(boolean secure, boolean acceptExternalConnections, int port) throws Exception
 	{
 		ServerSocketFactory serverSocketFactory = (secure ? SSLServerSocketFactory.getDefault() : ServerSocketFactory.getDefault());
 		ServerSocket server = serverSocketFactory.createServerSocket(port, NEW_CONNECTIONS_QUEUE_SIZE, (acceptExternalConnections ? null : InetAddress.getLoopbackAddress()));
@@ -167,7 +167,7 @@ public class HttpServer implements Iterable<HttpClient>
 						internal_listenerClientDisconnected(client);
 					}
 				}
-			}// remove disconnected clients <<
+			} // remove disconnected clients <<
 			
 			{// tick clients >>
 				long time = CachedTime.nanoTime();
@@ -177,12 +177,12 @@ public class HttpServer implements Iterable<HttpClient>
 					{
 						client.listen(time);
 					}
-					catch(Throwable e)
+					catch(Exception e)
 					{
 						client.disconnect();
 					}
 				}
-			}// tick clients <<
+			} // tick clients <<
 			
 			{// remove disconnected clients >>
 				HttpClient[] removeClientsArray = null;
@@ -208,7 +208,7 @@ public class HttpServer implements Iterable<HttpClient>
 						internal_listenerClientDisconnected(client);
 					}
 				}
-			}// remove disconnected clients <<
+			} // remove disconnected clients <<
 			
 			{// accept new clients >>
 				try
@@ -224,7 +224,7 @@ public class HttpServer implements Iterable<HttpClient>
 							clients.add(client);
 						}
 					}
-					catch(Throwable e)
+					catch(Exception e)
 					{
 						s.close();
 						throw e;
@@ -233,10 +233,10 @@ public class HttpServer implements Iterable<HttpClient>
 				catch(SocketTimeoutException e)
 				{
 				}
-				catch(Throwable e)
+				catch(Exception e)
 				{
 				}
-			}// accept new clients <<
+			} // accept new clients <<
 		}
 		
 		
@@ -260,7 +260,7 @@ public class HttpServer implements Iterable<HttpClient>
 				{
 					internal_listenerClientDisconnected(client);
 				}
-			}// disconnect clients <<
+			} // disconnect clients <<
 			
 			{// disconnect clients >>
 				HttpClient[] removeClientsArray;
@@ -277,17 +277,17 @@ public class HttpServer implements Iterable<HttpClient>
 				{
 					internal_listenerClientDisconnected(client);
 				}
-			}// disconnect clients <<
+			} // disconnect clients <<
 			
 			{// close server >>
 				try
 				{
 					server.close();
 				}
-				catch(Throwable e)
+				catch(Exception e)
 				{
 				}
-			}// close server <<
+			} // close server <<
 		}
 		
 		
@@ -308,7 +308,7 @@ public class HttpServer implements Iterable<HttpClient>
 			{
 				task.run();
 			}
-			catch(Throwable cause)
+			catch(Exception cause)
 			{
 				cause.printStackTrace();
 			}

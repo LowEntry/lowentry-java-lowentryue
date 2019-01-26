@@ -15,12 +15,12 @@ import lowentry.ue4.libs.pyronet.lowentry.pyronet.udp.event.PyroServerUdpListene
 
 public class PyroServerUdp
 {
-	protected final DatagramChannel		channel;
-	private final Thread				networkThread;
-	private final PyroServerUdpListener	listener;
+	protected final DatagramChannel     channel;
+	private final Thread                networkThread;
+	private final PyroServerUdpListener listener;
 	
 	
-	public PyroServerUdp(InetSocketAddress end, PyroServerUdpListener listener) throws Throwable
+	public PyroServerUdp(InetSocketAddress end, PyroServerUdpListener listener) throws Exception
 	{
 		this.networkThread = Thread.currentThread();
 		this.listener = listener;
@@ -30,12 +30,12 @@ public class PyroServerUdp
 		this.channel.bind(end);
 	}
 	
-	public PyroServerUdp(int port, PyroServerUdpListener listener) throws Throwable
+	public PyroServerUdp(int port, PyroServerUdpListener listener) throws Exception
 	{
 		this(new InetSocketAddress(port), listener);
 	}
 	
-	public PyroServerUdp(boolean acceptExternalConnections, int port, PyroServerUdpListener listener) throws Throwable
+	public PyroServerUdp(boolean acceptExternalConnections, int port, PyroServerUdpListener listener) throws Exception
 	{
 		this(new InetSocketAddress((acceptExternalConnections ? null : InetAddress.getLoopbackAddress()), port), listener);
 	}
@@ -47,7 +47,7 @@ public class PyroServerUdp
 		{
 			this.channel.close();
 		}
-		catch(Throwable e)
+		catch(Exception e)
 		{
 		}
 	}
@@ -97,7 +97,7 @@ public class PyroServerUdp
 		{
 			channel.send(buffer, client);
 		}
-		catch(Throwable e)
+		catch(Exception e)
 		{
 			//e.printStackTrace();
 		}
@@ -133,7 +133,7 @@ public class PyroServerUdp
 			buffer.flip();
 			return client;
 		}
-		catch(Throwable e)
+		catch(Exception e)
 		{
 			//e.printStackTrace();
 			return null;

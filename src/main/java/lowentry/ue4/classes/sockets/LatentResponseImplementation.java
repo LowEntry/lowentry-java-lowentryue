@@ -6,16 +6,16 @@ import java.util.HashMap;
 
 public class LatentResponseImplementation implements LatentResponse
 {
-	protected final HashMap<Integer,LatentResponse>	latentResponses;
-	protected final SocketClient					socketClient;
-	protected final int								functionCallId;
+	protected final HashMap<Integer,LatentResponse> latentResponses;
+	protected final SocketClient                    socketClient;
+	protected final int                             functionCallId;
 	
-	protected final Object							synchronizer	= new Object();
+	protected final Object                          synchronizer = new Object();
 	
-	protected boolean								canceled		= false;
-	protected boolean								done			= false;
+	protected boolean                               canceled     = false;
+	protected boolean                               done         = false;
 	
-	protected volatile Runnable						onCanceled		= null;
+	protected volatile Runnable                     onCanceled   = null;
 	
 	
 	public LatentResponseImplementation(HashMap<Integer,LatentResponse> latentResponses, SocketClient socketClient, int functionCallId)
@@ -69,7 +69,7 @@ public class LatentResponseImplementation implements LatentResponse
 					socketClient.execute(code);
 				}
 			}
-			catch(Throwable e)
+			catch(Exception e)
 			{
 				e.printStackTrace();
 			}
@@ -126,7 +126,7 @@ public class LatentResponseImplementation implements LatentResponse
 					socketClient.execute(code);
 				}
 			}
-			catch(Throwable e)
+			catch(Exception e)
 			{
 				e.printStackTrace();
 			}
@@ -160,7 +160,7 @@ public class LatentResponseImplementation implements LatentResponse
 					socketClient.execute(code);
 				}
 			}
-			catch(Throwable e)
+			catch(Exception e)
 			{
 				e.printStackTrace();
 			}

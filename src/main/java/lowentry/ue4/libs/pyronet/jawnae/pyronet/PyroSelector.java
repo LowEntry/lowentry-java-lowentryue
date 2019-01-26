@@ -21,14 +21,14 @@ import lowentry.ue4.libs.pyronet.jawnae.pyronet.events.PyroServerListener;
 
 public class PyroSelector
 {
-	public static final boolean			DO_NOT_CHECK_NETWORK_THREAD	= false;
+	public static final boolean        DO_NOT_CHECK_NETWORK_THREAD = false;
 	
-	public static final int				BUFFER_SIZE					= 512 * 1024;
+	public static final int            BUFFER_SIZE                 = 512 * 1024;
 	
-	private Thread						networkThread;
-	private final Selector				nioSelector;
-	public final ByteBuffer				networkBuffer;
-	private final PyroSelectorListener	listener;
+	private Thread                     networkThread;
+	private final Selector             nioSelector;
+	public final ByteBuffer            networkBuffer;
+	private final PyroSelectorListener listener;
 	
 	public PyroSelector()
 	{
@@ -197,7 +197,7 @@ public class PyroSelector
 			{
 				task.run();
 			}
-			catch(Throwable cause)
+			catch(Exception cause)
 			{
 				if(this.listener != null)
 				{
@@ -276,7 +276,7 @@ public class PyroSelector
 		// N.B.
 		// -- updating this non-volatile field is thread-safe
 		// -- because the current thread can see it (causing it
-		// -- to become UNACCESSIBLE), and all other threads 
+		// -- to become UNACCESSIBLE), and all other threads
 		// -- that might not see the change will
 		// -- (continue to) block access to this selector
 		this.networkThread = null;
@@ -291,7 +291,7 @@ public class PyroSelector
 				// N.B.
 				// -- updating this non-volatile field is thread-safe
 				// -- because the current thread can see it (causing it
-				// -- to become ACCESSIBLE), and all other threads 
+				// -- to become ACCESSIBLE), and all other threads
 				// -- that might not see the change will
 				// -- (continue to) block access to this selector
 				PyroSelector.this.networkThread = Thread.currentThread();
@@ -315,7 +315,7 @@ public class PyroSelector
 	
 	//
 	
-	private SimpleBlockingQueue<Runnable>	tasks	= new SimpleBlockingQueue<Runnable>();
+	private SimpleBlockingQueue<Runnable> tasks = new SimpleBlockingQueue<>();
 	
 	public void scheduleTask(Runnable task)
 	{

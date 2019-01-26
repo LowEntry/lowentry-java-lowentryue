@@ -9,25 +9,25 @@ import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroServer;
 
 public interface PyroSelectorListener
 {
-	public void executingTask(Runnable task);
+	void executingTask(Runnable task);
 	
-	public void taskCrashed(Runnable task, Throwable cause);
-	
-	//
-	
-	public void selectedKeys(int count);
-	
-	public void selectFailure(IOException cause);
+	void taskCrashed(Runnable task, Exception cause);
 	
 	//
 	
-	public void serverSelected(PyroServer server);
+	void selectedKeys(int count);
 	
-	public void clientSelected(PyroClient client, int readyOps);
+	void selectFailure(IOException cause);
 	
 	//
 	
-	public void serverBindFailed(IOException cause);
+	void serverSelected(PyroServer server);
 	
-	public void clientBindFailed(IOException cause);
+	void clientSelected(PyroClient client, int readyOps);
+	
+	//
+	
+	void serverBindFailed(IOException cause);
+	
+	void clientBindFailed(IOException cause);
 }

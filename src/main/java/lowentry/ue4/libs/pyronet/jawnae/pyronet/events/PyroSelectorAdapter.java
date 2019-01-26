@@ -16,7 +16,7 @@ public class PyroSelectorAdapter implements PyroSelectorListener
 	}
 	
 	@Override
-	public void taskCrashed(Runnable task, Throwable cause)
+	public void taskCrashed(Runnable task, Exception cause)
 	{
 		System.out.println(this.getClass().getSimpleName() + " caught exception: " + cause);
 	}
@@ -37,11 +37,13 @@ public class PyroSelectorAdapter implements PyroSelectorListener
 	
 	//
 	
+	@Override
 	public void serverSelected(PyroServer server)
 	{
 		//
 	}
 	
+	@Override
 	public void clientSelected(PyroClient client, int readyOps)
 	{
 		//

@@ -20,7 +20,7 @@ public class PyroLazyBastardAdapter implements PyroSelectorListener, PyroServerL
 	}
 	
 	@Override
-	public void taskCrashed(Runnable task, Throwable cause)
+	public void taskCrashed(Runnable task, Exception cause)
 	{
 		System.out.println(this.getClass().getSimpleName() + ".taskCrashed() caught exception:");
 		cause.printStackTrace();
@@ -39,11 +39,13 @@ public class PyroLazyBastardAdapter implements PyroSelectorListener, PyroServerL
 		cause.printStackTrace();
 	}
 	
+	@Override
 	public void serverSelected(PyroServer server)
 	{
 		//
 	}
 	
+	@Override
 	public void clientSelected(PyroClient client, int readyOps)
 	{
 		//
@@ -51,6 +53,7 @@ public class PyroLazyBastardAdapter implements PyroSelectorListener, PyroServerL
 	
 	// ------------- PyroServerListener
 	
+	@Override
 	public void acceptedClient(PyroClient client)
 	{
 		//
@@ -58,16 +61,19 @@ public class PyroLazyBastardAdapter implements PyroSelectorListener, PyroServerL
 	
 	// ------------- PyroClientListener
 	
+	@Override
 	public void connectedClient(PyroClient client)
 	{
 		//
 	}
 	
+	@Override
 	public void unconnectableClient(PyroClient client)
 	{
 		System.out.println(this.getClass().getSimpleName() + ".unconnectableClient()");
 	}
 	
+	@Override
 	public void droppedClient(PyroClient client, IOException cause)
 	{
 		if((cause != null) && !(cause instanceof EOFException))
@@ -76,6 +82,7 @@ public class PyroLazyBastardAdapter implements PyroSelectorListener, PyroServerL
 		}
 	}
 	
+	@Override
 	public void disconnectedClient(PyroClient client)
 	{
 		//
@@ -83,11 +90,13 @@ public class PyroLazyBastardAdapter implements PyroSelectorListener, PyroServerL
 	
 	//
 	
+	@Override
 	public void receivedData(PyroClient client, ByteBuffer data)
 	{
 		//
 	}
 	
+	@Override
 	public void sentData(PyroClient client, int bytes)
 	{
 		//

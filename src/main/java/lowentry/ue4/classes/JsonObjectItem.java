@@ -6,8 +6,8 @@ import lowentry.ue4.libs.jackson.databind.JsonNode;
 
 public class JsonObjectItem
 {
-	public final String		key;
-	public final JsonNode	value;
+	public final String   key;
+	public final JsonNode value;
 	
 	
 	public JsonObjectItem(String key, JsonNode value)

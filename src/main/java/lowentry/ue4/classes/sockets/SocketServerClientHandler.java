@@ -21,63 +21,63 @@ public class SocketServerClientHandler implements PyroClientListener
 {
 	protected static class WebsocketReceivingData
 	{
-		protected static enum WebsocketReceivingStage
+		protected enum WebsocketReceivingStage
 		{
 			RECEIVE_OPCODE, RECEIVE_LENGTH_1, RECEIVE_LENGTH_2, RECEIVE_LENGTH_8, RECEIVE_MASK, RECEIVE_PAYLOAD
-		};
+		}
 		
-		protected static enum WebsocketPacketType
+		protected enum WebsocketPacketType
 		{
 			DATA, PING, PONG
-		};
+		}
 		
 		
-		public WebsocketReceivingStage	receivingStage				= WebsocketReceivingStage.RECEIVE_OPCODE;
-		public WebsocketPacketType		receivingType				= WebsocketPacketType.DATA;
-		public final byte[]				sizePacket					= new byte[8];
-		public byte						sizePacketIndex				= 0;
-		public boolean					containsMask				= false;
-		public final byte[]				mask						= new byte[4];
-		public byte						maskIndex					= 0;
-		public long						payloadRemainingByteCount	= 0;
-		public ByteArrayOutputStream	pingPacket					= null;
+		public WebsocketReceivingStage receivingStage            = WebsocketReceivingStage.RECEIVE_OPCODE;
+		public WebsocketPacketType     receivingType             = WebsocketPacketType.DATA;
+		public final byte[]            sizePacket                = new byte[8];
+		public byte                    sizePacketIndex           = 0;
+		public boolean                 containsMask              = false;
+		public final byte[]            mask                      = new byte[4];
+		public byte                    maskIndex                 = 0;
+		public long                    payloadRemainingByteCount = 0;
+		public ByteArrayOutputStream   pingPacket                = null;
 	}
 	
 	
-	protected static enum ReceivingStage
+	protected enum ReceivingStage
 	{
 		RECEIVE_TYPE, RECEIVE_FUNCTION_CALL_ID, RECEIVE_PACKET_SIZE, RECEIVE_PACKET
-	};
+	}
 	
 	
-	private static final String						WEBSOCKET_KEY_STRING		= "Sec-WebSocket-Key:".toLowerCase(Locale.ENGLISH);
+	private static final String                     WEBSOCKET_KEY_STRING     = "Sec-WebSocket-Key:".toLowerCase(Locale.ENGLISH);
 	
 	
-	protected final SocketServerListener			socketListener;
-	protected final SocketServer					socketServer;
-	protected final SocketClient					socketClient;
+	protected final SocketServerListener            socketListener;
+	protected final SocketServer                    socketServer;
+	protected final SocketClient                    socketClient;
 	
-	protected final HashMap<Integer,LatentResponse>	latentResponses				= new HashMap<Integer,LatentResponse>();
+	protected final HashMap<Integer,LatentResponse> latentResponses          = new HashMap<>();
 	
-	protected boolean								stopReceivingAnything		= false;
+	protected boolean                               stopReceivingAnything    = false;
 	
-	protected long									handshakingStartTime		= CachedTime.nanoTime();
-	protected ByteArrayOutputStream					handshakingPacket			= new ByteArrayOutputStream();
-	protected byte									handshakingPacketStage		= 0;
+	protected long                                  handshakingStartTime     = CachedTime.nanoTime();
+	protected ByteArrayOutputStream                 handshakingPacket        = new ByteArrayOutputStream();
+	protected byte                                  handshakingPacketStage   = 0;
 	
-	protected WebsocketReceivingData				websocket					= null;
+	protected WebsocketReceivingData                websocket                = null;
 	
-	protected boolean								hasReceivedServerUdpPort	= false;
-	protected boolean								hasReceivedClientUdpPort	= false;
+	protected boolean                               hasReceivedServerUdpPort = false;
+	protected boolean                               hasReceivedClientUdpPort = false;
 	
-	protected ReceivingStage						receivingStage				= ReceivingStage.RECEIVE_TYPE;
-	protected byte									receivingType				= 0;
-	protected int									receivingFunctionCallId		= 0;
-	protected int									receivingPacketSize			= 0;
-	protected byte[]								receivingPacket				= null;
-	protected int									receivingPacketPosition		= 0;
+	protected ReceivingStage                        receivingStage           = ReceivingStage.RECEIVE_TYPE;
+	protected byte                                  receivingType            = 0;
+	protected int                                   receivingFunctionCallId  = 0;
+	protected int                                   receivingPacketSize      = 0;
+	protected byte[]                                receivingPacket          = null;
+	protected int                                   receivingPacketPosition  = 0;
 	
-	protected ByteBuffer							receivedIntegerBuffer		= ByteBuffer.allocate(4);
+	protected ByteBuffer                            receivedIntegerBuffer    = ByteBuffer.allocate(4);
 	
 	
 	public SocketServerClientHandler(SocketServerListener socketListener, SocketServer socketServer, SocketClient socketClient)
@@ -165,7 +165,7 @@ public class SocketServerClientHandler implements PyroClientListener
 					response.canceledByDisconnecting();
 				}
 			}
-		}// canceling all latent function calls <<
+		} // canceling all latent function calls <<
 		
 		socketListener.clientDisconnected(socketServer, socketClient);
 	}
@@ -357,7 +357,7 @@ public class SocketServerClientHandler implements PyroClientListener
 							continue;
 						}
 					}
-				}// wait for header end <<
+				} // wait for header end <<
 				
 				String header = LowEntry.bytesToStringLatin1(handshakingPacket.toByteArray());
 				handshakingPacket = null;
@@ -389,7 +389,7 @@ public class SocketServerClientHandler implements PyroClientListener
 						}
 						
 						key = header.substring(websocketKeyStartIndex, websocketKeyEndIndex).trim();
-					}// get key <<
+					} // get key <<
 					
 					{// send response >>
 						String responsekey = LowEntry.bytesToBase64(LowEntry.sha1(LowEntry.stringToBytesLatin1(key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11")));
@@ -410,7 +410,7 @@ public class SocketServerClientHandler implements PyroClientListener
 							disconnect();
 							return;
 						}
-					}// send response <<
+					} // send response <<
 					
 					websocket = new WebsocketReceivingData();
 					socketClient.onHandshakeCompleted(true);
@@ -475,7 +475,7 @@ public class SocketServerClientHandler implements PyroClientListener
 							
 							continue;
 						}
-					}// get opcode <<
+					} // get opcode <<
 					
 					{// get size >>
 						{// 1 byte >>
@@ -507,7 +507,7 @@ public class SocketServerClientHandler implements PyroClientListener
 								
 								continue;
 							}
-						}// 1 byte <<
+						} // 1 byte <<
 						
 						{// 2 bytes >>
 							if(websocket.receivingStage == WebsocketReceivingStage.RECEIVE_LENGTH_2)
@@ -535,7 +535,7 @@ public class SocketServerClientHandler implements PyroClientListener
 								
 								continue;
 							}
-						}// 2 bytes <<
+						} // 2 bytes <<
 						
 						{// 8 bytes >>
 							if(websocket.receivingStage == WebsocketReceivingStage.RECEIVE_LENGTH_8)
@@ -563,8 +563,8 @@ public class SocketServerClientHandler implements PyroClientListener
 								
 								continue;
 							}
-						}// 8 bytes <<
-					}// get size <<
+						} // 8 bytes <<
+					} // get size <<
 					
 					{// get mask >>
 						if(websocket.receivingStage == WebsocketReceivingStage.RECEIVE_MASK)
@@ -598,7 +598,7 @@ public class SocketServerClientHandler implements PyroClientListener
 							
 							continue;
 						}
-					}// get mask <<
+					} // get mask <<
 					
 					{// get payload >>
 						if(websocket.receivingStage == WebsocketReceivingStage.RECEIVE_PAYLOAD)
@@ -643,7 +643,7 @@ public class SocketServerClientHandler implements PyroClientListener
 									
 									continue;
 								}
-							}// data <<
+							} // data <<
 							
 							{// ping >>
 								if(websocket.receivingType == WebsocketPacketType.PING)
@@ -714,7 +714,7 @@ public class SocketServerClientHandler implements PyroClientListener
 									
 									continue;
 								}
-							}// ping <<
+							} // ping <<
 							
 							{// pong and everything else >>
 								if((websocket.receivingType != WebsocketPacketType.DATA) && (websocket.receivingType != WebsocketPacketType.PING)) // (websocket.receivingType == WebsocketPacketType.PONG)
@@ -731,11 +731,11 @@ public class SocketServerClientHandler implements PyroClientListener
 									
 									continue;
 								}
-							}// pong and everything else <<
+							} // pong and everything else <<
 							
 							continue;
 						}
-					}// get payload <<
+					} // get payload <<
 				}
 				
 				socketServer.clientDataBuffer.flip();
@@ -803,7 +803,7 @@ public class SocketServerClientHandler implements PyroClientListener
 							return;
 						}
 					}
-				}// get server UDP port <<
+				} // get server UDP port <<
 				
 				{// get client UDP port >>
 					if(!hasReceivedClientUdpPort)
@@ -857,7 +857,7 @@ public class SocketServerClientHandler implements PyroClientListener
 						
 						socketServer.addUdpClient(this);
 					}
-				}// get client UDP port <<
+				} // get client UDP port <<
 				
 				{// get type >>
 					if(receivingStage == ReceivingStage.RECEIVE_TYPE)
@@ -923,7 +923,7 @@ public class SocketServerClientHandler implements PyroClientListener
 							return;
 						}
 					}
-				}// get type <<
+				} // get type <<
 				
 				{// get function call id >>
 					if(receivingStage == ReceivingStage.RECEIVE_FUNCTION_CALL_ID)
@@ -947,7 +947,7 @@ public class SocketServerClientHandler implements PyroClientListener
 								{
 									response.canceledByClient();
 								}
-							}// cancel latent response <<
+							} // cancel latent response <<
 							
 							receivingStage = ReceivingStage.RECEIVE_TYPE;
 						}
@@ -962,7 +962,7 @@ public class SocketServerClientHandler implements PyroClientListener
 							receivingStage = ReceivingStage.RECEIVE_PACKET_SIZE;
 						}
 					}
-				}// get function call id <<
+				} // get function call id <<
 				
 				{// get packet size >>
 					if(receivingStage == ReceivingStage.RECEIVE_PACKET_SIZE)
@@ -1016,7 +1016,7 @@ public class SocketServerClientHandler implements PyroClientListener
 						receivingPacket = new byte[receivingPacketSize];
 						receivingStage = ReceivingStage.RECEIVE_PACKET;
 					}
-				}// get packet size <<
+				} // get packet size <<
 				
 				{// receiving packet >>
 					if(receivingStage == ReceivingStage.RECEIVE_PACKET)
@@ -1027,17 +1027,16 @@ public class SocketServerClientHandler implements PyroClientListener
 						}
 						
 						int packetBytesRemaining = receivingPacketSize - receivingPacketPosition;
-						if(d.remaining() <= packetBytesRemaining)
+						int length = d.remaining();
+						if(length <= packetBytesRemaining)
 						{
-							int length = d.remaining();
 							d.get(receivingPacket, receivingPacketPosition, length);
 							receivingPacketPosition += length;
 						}
 						else
 						{
-							int length = packetBytesRemaining;
-							d.get(receivingPacket, receivingPacketPosition, length);
-							receivingPacketPosition += length;
+							d.get(receivingPacket, receivingPacketPosition, packetBytesRemaining);
+							receivingPacketPosition += packetBytesRemaining;
 						}
 						
 						if(receivingPacketPosition >= receivingPacketSize) // packetBytesRemaining <= 0
@@ -1075,8 +1074,8 @@ public class SocketServerClientHandler implements PyroClientListener
 							receivingPacketPosition = 0;
 						}
 					}
-				}// receiving packet <<
+				} // receiving packet <<
 			}
 		}
 	}
-};
+}

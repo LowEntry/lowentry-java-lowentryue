@@ -27,53 +27,53 @@ public class SocketConnection
 {
 	protected static class InternalFunctionCall
 	{
-		FunctionCallListener	listener;
-		long					timeoutTime;
-	};
+		FunctionCallListener listener;
+		long                 timeoutTime;
+	}
 	
-	public static interface FunctionCallListener
+	public interface FunctionCallListener
 	{
-		public void receivedResponse(final SocketConnection connection, final byte[] bytes);
-		public void failed(final SocketConnection connection);
-	};
+		void receivedResponse(final SocketConnection connection, final byte[] bytes);
+		void failed(final SocketConnection connection);
+	}
 	
 	
 	protected static class InternalLatentFunctionCall
 	{
-		LatentFunctionCall			latentAction;
-		LatentFunctionCallListener	listener;
-		long						timeoutTime;
-	};
+		LatentFunctionCall         latentAction;
+		LatentFunctionCallListener listener;
+		long                       timeoutTime;
+	}
 	
-	public static interface LatentFunctionCallListener
+	public interface LatentFunctionCallListener
 	{
-		public void receivedResponse(final SocketConnection connection, final byte[] bytes);
-		public void canceled(final SocketConnection connection);
-		public void failed(final SocketConnection connection);
-	};
+		void receivedResponse(final SocketConnection connection, final byte[] bytes);
+		void canceled(final SocketConnection connection);
+		void failed(final SocketConnection connection);
+	}
 	
 	
-	protected final PyroSelector								selector;
-	protected final InetSocketAddress							address;
-	protected final InetSocketAddress							addressUdp;
-	protected final SocketConnectionListener					socketListener;
+	protected final PyroSelector                                selector;
+	protected final InetSocketAddress                           address;
+	protected final InetSocketAddress                           addressUdp;
+	protected final SocketConnectionListener                    socketListener;
 	
-	protected final SimpleBlockingQueue<Runnable>				tasks;
+	protected final SimpleBlockingQueue<Runnable>               tasks;
 	
-	protected PyroClient										connection;
-	protected volatile Object									attachment;
-	protected boolean											isDisconnecting;
+	protected PyroClient                                        connection;
+	protected volatile Object                                   attachment;
+	protected boolean                                           isDisconnecting;
 	
-	protected PyroClientUdp										connectionUdp;
-	protected final ByteBuffer									connectionUdpNetworkBuffer;
+	protected PyroClientUdp                                     connectionUdp;
+	protected final ByteBuffer                                  connectionUdpNetworkBuffer;
 	
-	protected int												nextFunctionCallId				= 0;
-	protected final HashMap<Integer,InternalFunctionCall>		functionCalls					= new HashMap<Integer,InternalFunctionCall>();
+	protected int                                               nextFunctionCallId           = 0;
+	protected final HashMap<Integer,InternalFunctionCall>       functionCalls                = new HashMap<>();
 	
-	protected int												nextLatentFunctionCallId		= 0;
-	protected final HashMap<Integer,InternalLatentFunctionCall>	latentFunctionCalls				= new HashMap<Integer,InternalLatentFunctionCall>();
+	protected int                                               nextLatentFunctionCallId     = 0;
+	protected final HashMap<Integer,InternalLatentFunctionCall> latentFunctionCalls          = new HashMap<>();
 	
-	protected long												lastFunctionCallTimeoutCheck	= CachedTime.nanoTime();
+	protected long                                              lastFunctionCallTimeoutCheck = CachedTime.nanoTime();
 	
 	
 	public SocketConnection(String host, int portTcp, SocketConnectionListener listener)
@@ -223,7 +223,7 @@ public class SocketConnection
 				throw new Exception();
 			}
 		}
-		catch(Throwable e)
+		catch(Exception e)
 		{
 			if(connectionUdp != null)
 			{
@@ -300,7 +300,7 @@ public class SocketConnection
 				{
 					connectionUdp.listen(connectionUdpNetworkBuffer);
 				}
-				catch(Throwable e)
+				catch(Exception e)
 				{
 				}
 				
@@ -308,7 +308,7 @@ public class SocketConnection
 				{
 					selector.select(1);
 				}
-				catch(Throwable e)
+				catch(Exception e)
 				{
 				}
 			}
@@ -321,7 +321,7 @@ public class SocketConnection
 				{
 					selector.select(1);
 				}
-				catch(Throwable e)
+				catch(Exception e)
 				{
 				}
 			}
@@ -456,7 +456,7 @@ public class SocketConnection
 		
 		
 		{// function calls >>
-			LinkedList<FunctionCallListener> functionCallListeners = new LinkedList<FunctionCallListener>();
+			LinkedList<FunctionCallListener> functionCallListeners = new LinkedList<>();
 			synchronized(functionCalls)
 			{
 				for(Iterator<Entry<Integer,InternalFunctionCall>> iterator = functionCalls.entrySet().iterator(); iterator.hasNext();)
@@ -477,11 +477,11 @@ public class SocketConnection
 			{
 				failedFunctionCall(listener);
 			}
-		}// function calls <<
+		} // function calls <<
 		
 		
 		{// latent function calls >>
-			LinkedList<InternalLatentFunctionCall> functionCallListeners = new LinkedList<InternalLatentFunctionCall>();
+			LinkedList<InternalLatentFunctionCall> functionCallListeners = new LinkedList<>();
 			synchronized(latentFunctionCalls)
 			{
 				for(Iterator<Entry<Integer,InternalLatentFunctionCall>> iterator = latentFunctionCalls.entrySet().iterator(); iterator.hasNext();)
@@ -509,7 +509,7 @@ public class SocketConnection
 					failedLatentFunctionCall(functionCall.listener);
 				}
 			}
-		}// latent function calls <<
+		} // latent function calls <<
 	}
 	
 	/**
@@ -518,7 +518,7 @@ public class SocketConnection
 	public void failAllFunctionCalls()
 	{
 		{// function calls >>
-			LinkedList<FunctionCallListener> functionCallListeners = new LinkedList<FunctionCallListener>();
+			LinkedList<FunctionCallListener> functionCallListeners = new LinkedList<>();
 			synchronized(functionCalls)
 			{
 				for(Iterator<Entry<Integer,InternalFunctionCall>> iterator = functionCalls.entrySet().iterator(); iterator.hasNext();)
@@ -536,11 +536,11 @@ public class SocketConnection
 			{
 				failedFunctionCall(listener);
 			}
-		}// function calls <<
+		} // function calls <<
 		
 		
 		{// latent function calls >>
-			LinkedList<InternalLatentFunctionCall> functionCallListeners = new LinkedList<InternalLatentFunctionCall>();
+			LinkedList<InternalLatentFunctionCall> functionCallListeners = new LinkedList<>();
 			synchronized(latentFunctionCalls)
 			{
 				for(Iterator<Entry<Integer,InternalLatentFunctionCall>> iterator = latentFunctionCalls.entrySet().iterator(); iterator.hasNext();)
@@ -565,7 +565,7 @@ public class SocketConnection
 					failedLatentFunctionCall(functionCall.listener);
 				}
 			}
-		}// latent function calls <<
+		} // latent function calls <<
 	}
 	
 	
@@ -958,7 +958,7 @@ public class SocketConnection
 					}
 				});
 			}
-		}// send latent function call <<
+		} // send latent function call <<
 		
 		return latentAction;
 	}

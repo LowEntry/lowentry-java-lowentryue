@@ -6,11 +6,11 @@ import java.util.Date;
 
 public class ParsedHashcash
 {
-	protected final boolean	valid;
+	protected final boolean valid;
 	
-	protected final String	resource;
-	protected final Date	date;
-	protected final int		bits;
+	protected final String  resource;
+	protected final Date    date;
+	protected final int     bits;
 	
 	
 	public ParsedHashcash(boolean valid, String resource, Date date, int bits)

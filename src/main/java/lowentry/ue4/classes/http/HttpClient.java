@@ -15,33 +15,33 @@ import lowentry.ue4.library.LowEntry;
 
 public class HttpClient
 {
-	public static final long				TIMEOUT_SECONDS			= 30;
-	public static final long				TIMEOUT_NANOS			= TIMEOUT_SECONDS * 1000000000;
+	public static final long             TIMEOUT_SECONDS       = 30;
+	public static final long             TIMEOUT_NANOS         = TIMEOUT_SECONDS * 1000000000;
 	
-	public static final long				MAX_CONTENT_LENGTH		= 20 * 1024;
+	public static final long             MAX_CONTENT_LENGTH    = 20 * 1024;
 	
-	public static final int					DEFAULT_SO_TIMEOUT		= 100;
-	
-	
-	protected final HttpServer				server;
-	protected final Socket					client;
-	
-	protected final BufferedInputStream		input;
-	protected final BufferedOutputStream	output;
-	
-	protected final long					creationTime			= CachedTime.nanoTime();
+	public static final int              DEFAULT_SO_TIMEOUT    = 100;
 	
 	
-	protected ByteArrayOutputStream			headerBytes				= new ByteArrayOutputStream();
-	protected byte							headerBytesStage		= 0;
-	protected ByteArrayOutputStream			contentBytes			= null;
-	protected int							contentBytesRemaining	= 0;
-	protected HttpRequest					request;
+	protected final HttpServer           server;
+	protected final Socket               client;
 	
-	protected int							currentSoTimeout;
+	protected final BufferedInputStream  input;
+	protected final BufferedOutputStream output;
+	
+	protected final long                 creationTime          = CachedTime.nanoTime();
 	
 	
-	public HttpClient(HttpServer server, Socket client) throws Throwable
+	protected ByteArrayOutputStream      headerBytes           = new ByteArrayOutputStream();
+	protected byte                       headerBytesStage      = 0;
+	protected ByteArrayOutputStream      contentBytes          = null;
+	protected int                        contentBytesRemaining = 0;
+	protected HttpRequest                request;
+	
+	protected int                        currentSoTimeout;
+	
+	
+	public HttpClient(HttpServer server, Socket client) throws Exception
 	{
 		this.server = server;
 		this.client = client;
@@ -61,7 +61,7 @@ public class HttpClient
 	 * <br>
 	 * <b>WARNING:</b> Only call this on the same thread this object was created in!<br>
 	 */
-	protected void listen(long time) throws Throwable
+	protected void listen(long time) throws Exception
 	{
 		if((time - creationTime) >= TIMEOUT_NANOS)
 		{
@@ -85,7 +85,7 @@ public class HttpClient
 				{
 					read(1);
 				}
-				catch(Throwable e)
+				catch(Exception e)
 				{
 					// no data available
 					return;
@@ -104,13 +104,13 @@ public class HttpClient
 			}
 			
 			read(available);
-		}// receive bytes <<
+		} // receive bytes <<
 	}
 	
 	/**
 	 * Sets the SO_TIMEOUT.
 	 */
-	protected void setSoTimeout(int timeout) throws Throwable
+	protected void setSoTimeout(int timeout) throws Exception
 	{
 		if(currentSoTimeout == timeout)
 		{
@@ -123,7 +123,7 @@ public class HttpClient
 	/**
 	 * Tries to read from the socket.
 	 */
-	protected void read(int max) throws Throwable
+	protected void read(int max) throws Exception
 	{
 		ByteBuffer buffer = server.networkBuffer;
 		
@@ -145,7 +145,7 @@ public class HttpClient
 	/**
 	 * Process the received data.
 	 */
-	protected void receivedData(final ByteBuffer data) throws Throwable
+	protected void receivedData(final ByteBuffer data) throws Exception
 	{
 		if(request == null)
 		{
@@ -219,7 +219,7 @@ public class HttpClient
 							continue;
 						}
 					}
-				}// wait for header end <<
+				} // wait for header end <<
 				
 				String header = LowEntry.bytesToStringLatin1(headerBytes.toByteArray()).trim();
 				
@@ -248,7 +248,7 @@ public class HttpClient
 						String[] headerparts = line.split(":", 2);
 						request.internal_setHeader(headerparts[0], ((headerparts.length == 2) ? headerparts[1] : ""));
 					}
-				}// parse header <<
+				} // parse header <<
 				
 				contentBytesRemaining = request.getContentLength();
 				if(contentBytesRemaining > MAX_CONTENT_LENGTH)
@@ -354,7 +354,7 @@ public class HttpClient
 	 */
 	public String getIpString()
 	{
-		InetAddress ip  = getIp();
+		InetAddress ip = getIp();
 		if(ip == null)
 		{
 			return null;

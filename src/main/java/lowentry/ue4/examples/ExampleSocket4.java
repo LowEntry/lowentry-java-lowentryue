@@ -46,7 +46,7 @@ public class ExampleSocket4
 		};
 		
 		
-		ArrayList<SocketConnection> connections = new ArrayList<SocketConnection>();
+		ArrayList<SocketConnection> connections = new ArrayList<>();
 		for(int i = 1; i <= 5000; i++)
 		{
 			try
@@ -61,7 +61,7 @@ public class ExampleSocket4
 					System.out.println("Failed to connect");
 				}
 			}
-			catch(Throwable e)
+			catch(Exception e)
 			{
 				System.out.println("Failed to connect");
 			}

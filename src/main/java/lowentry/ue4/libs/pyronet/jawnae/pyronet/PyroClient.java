@@ -20,11 +20,11 @@ import lowentry.ue4.libs.pyronet.jawnae.pyronet.traffic.ByteStream;
 
 public class PyroClient
 {
-	protected final PyroSelector	selector;
-	protected final SelectionKey	key;
-	protected final ByteStream		outbound;
+	protected final PyroSelector selector;
+	protected final SelectionKey key;
+	protected final ByteStream   outbound;
 	
-	private PyroClientListener		listener;
+	private PyroClientListener   listener;
 	
 	
 	// called by PyroSelector.connect()
@@ -120,7 +120,7 @@ public class PyroClient
 	
 	//
 	
-	private boolean	doEagerWrite	= false;
+	private boolean doEagerWrite = false;
 	
 	/**
 	 * If enabled, causes calls to write() to make an attempt to write the bytes,
@@ -263,7 +263,7 @@ public class PyroClient
 		return this.outbound.hasData();
 	}
 	
-	private boolean	doShutdown	= false;
+	private boolean doShutdown = false;
 	
 	/**
 	 * Gracefully shuts down the connection. The connection

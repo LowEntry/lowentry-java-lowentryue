@@ -14,12 +14,12 @@ import lowentry.ue4.libs.pyronet.lowentry.pyronet.udp.event.PyroClientUdpListene
 
 public class PyroClientUdp
 {
-	protected final DatagramChannel		channel;
-	private final Thread				networkThread;
-	private final PyroClientUdpListener	listener;
+	protected final DatagramChannel     channel;
+	private final Thread                networkThread;
+	private final PyroClientUdpListener listener;
 	
 	
-	public PyroClientUdp(SocketAddress end, PyroClientUdpListener listener) throws Throwable
+	public PyroClientUdp(SocketAddress end, PyroClientUdpListener listener) throws Exception
 	{
 		this.networkThread = Thread.currentThread();
 		this.listener = listener;
@@ -37,7 +37,7 @@ public class PyroClientUdp
 		{
 			this.channel.disconnect();
 		}
-		catch(Throwable e)
+		catch(Exception e)
 		{
 		}
 		
@@ -45,7 +45,7 @@ public class PyroClientUdp
 		{
 			this.channel.close();
 		}
-		catch(Throwable e)
+		catch(Exception e)
 		{
 		}
 	}
@@ -95,7 +95,7 @@ public class PyroClientUdp
 		{
 			channel.write(buffer);
 		}
-		catch(Throwable e)
+		catch(Exception e)
 		{
 			//e.printStackTrace();
 		}
@@ -129,7 +129,7 @@ public class PyroClientUdp
 			buffer.flip();
 			return true;
 		}
-		catch(Throwable e)
+		catch(Exception e)
 		{
 			//e.printStackTrace();
 			return false;

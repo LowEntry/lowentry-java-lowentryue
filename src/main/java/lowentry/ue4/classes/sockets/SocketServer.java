@@ -23,29 +23,29 @@ import lowentry.ue4.libs.pyronet.lowentry.pyronet.udp.event.PyroServerUdpListene
 
 public class SocketServer implements Iterable<SocketClient>
 {
-	public static boolean												IS_DEBUGGING							= false;
-	public static PrintStream											DEBUGGING_PRINTSTREAM					= System.out;
+	public static boolean                                            IS_DEBUGGING                           = false;
+	public static PrintStream                                        DEBUGGING_PRINTSTREAM                  = System.out;
 	
 	
-	private static final int											NEW_CONNECTIONS_QUEUE_SIZE				= 500;
+	private static final int                                         NEW_CONNECTIONS_QUEUE_SIZE             = 500;
 	
 	
-	protected final PyroServer											server;
-	protected final List<SocketClient>									clients									= new ArrayList<SocketClient>();
+	protected final PyroServer                                       server;
+	protected final List<SocketClient>                               clients                                = new ArrayList<>();
 	
-	protected final PyroServerUdp										serverUdp;
-	protected final HashMap<SocketAddress,SocketServerClientHandler>	serverUdpClientHandlers					= new HashMap<SocketAddress,SocketServerClientHandler>();
-	protected final ByteBuffer											serverUdpNetworkBuffer;
+	protected final PyroServerUdp                                    serverUdp;
+	protected final HashMap<SocketAddress,SocketServerClientHandler> serverUdpClientHandlers                = new HashMap<>();
+	protected final ByteBuffer                                       serverUdpNetworkBuffer;
 	
-	protected final int													serverPortTcp;
-	protected final int													serverPortUdp;
+	protected final int                                              serverPortTcp;
+	protected final int                                              serverPortUdp;
 	
-	protected final SocketServerListener								socketListener;
+	protected final SocketServerListener                             socketListener;
 	
-	protected long														lastHandshakingClientHandlerValidation	= CachedTime.nanoTime();
-	protected final LinkedHashSet<SocketServerClientHandler>			handshakingClientHandlers				= new LinkedHashSet<SocketServerClientHandler>();
+	protected long                                                   lastHandshakingClientHandlerValidation = CachedTime.nanoTime();
+	protected final LinkedHashSet<SocketServerClientHandler>         handshakingClientHandlers              = new LinkedHashSet<>();
 	
-	protected final ByteBuffer											clientDataBuffer						= ByteBuffer.allocateDirect(PyroSelector.BUFFER_SIZE);
+	protected final ByteBuffer                                       clientDataBuffer                       = ByteBuffer.allocateDirect(PyroSelector.BUFFER_SIZE);
 	
 	
 	/**
@@ -70,7 +70,7 @@ public class SocketServer implements Iterable<SocketClient>
 	}
 	
 	
-	public SocketServer(boolean acceptExternalConnections, int portTcp, SocketServerListener listener) throws Throwable
+	public SocketServer(boolean acceptExternalConnections, int portTcp, SocketServerListener listener) throws Exception
 	{
 		this.serverPortTcp = portTcp;
 		this.serverPortUdp = 0;
@@ -82,7 +82,7 @@ public class SocketServer implements Iterable<SocketClient>
 		this.serverUdpNetworkBuffer = null;
 	}
 	
-	public SocketServer(boolean acceptExternalConnections, int portTcp, int portUdp, SocketServerListener listener) throws Throwable
+	public SocketServer(boolean acceptExternalConnections, int portTcp, int portUdp, SocketServerListener listener) throws Exception
 	{
 		this.serverPortTcp = portTcp;
 		this.serverPortUdp = ((portUdp <= 0) ? 0 : portUdp);
@@ -201,7 +201,7 @@ public class SocketServer implements Iterable<SocketClient>
 				{
 					serverUdp.listen(serverUdpNetworkBuffer);
 				}
-				catch(Throwable e)
+				catch(Exception e)
 				{
 					if(SocketServer.IS_DEBUGGING)
 					{
@@ -214,7 +214,7 @@ public class SocketServer implements Iterable<SocketClient>
 				{
 					server.selector().select(1);
 				}
-				catch(Throwable e)
+				catch(Exception e)
 				{
 					if(SocketServer.IS_DEBUGGING)
 					{
@@ -232,7 +232,7 @@ public class SocketServer implements Iterable<SocketClient>
 				{
 					server.selector().select(1);
 				}
-				catch(Throwable e)
+				catch(Exception e)
 				{
 					if(SocketServer.IS_DEBUGGING)
 					{
@@ -287,7 +287,7 @@ public class SocketServer implements Iterable<SocketClient>
 			{
 				serverUdp.shutdown();
 			}
-			catch(Throwable e)
+			catch(Exception e)
 			{
 			}
 			
@@ -295,7 +295,7 @@ public class SocketServer implements Iterable<SocketClient>
 			{
 				server.close();
 			}
-			catch(Throwable e)
+			catch(Exception e)
 			{
 			}
 		}
@@ -310,7 +310,7 @@ public class SocketServer implements Iterable<SocketClient>
 					{
 						serverUdp.shutdown();
 					}
-					catch(Throwable e)
+					catch(Exception e)
 					{
 					}
 					
@@ -318,7 +318,7 @@ public class SocketServer implements Iterable<SocketClient>
 					{
 						server.close();
 					}
-					catch(Throwable e)
+					catch(Exception e)
 					{
 					}
 				}
@@ -337,7 +337,7 @@ public class SocketServer implements Iterable<SocketClient>
 			{
 				serverUdp.shutdown();
 			}
-			catch(Throwable e)
+			catch(Exception e)
 			{
 			}
 			
@@ -345,7 +345,7 @@ public class SocketServer implements Iterable<SocketClient>
 			{
 				server.close();
 			}
-			catch(Throwable e)
+			catch(Exception e)
 			{
 			}
 			
@@ -365,7 +365,7 @@ public class SocketServer implements Iterable<SocketClient>
 					{
 						serverUdp.shutdown();
 					}
-					catch(Throwable e)
+					catch(Exception e)
 					{
 					}
 					
@@ -373,7 +373,7 @@ public class SocketServer implements Iterable<SocketClient>
 					{
 						server.close();
 					}
-					catch(Throwable e)
+					catch(Exception e)
 					{
 					}
 					
@@ -397,7 +397,7 @@ public class SocketServer implements Iterable<SocketClient>
 			{
 				serverUdp.shutdown();
 			}
-			catch(Throwable e)
+			catch(Exception e)
 			{
 			}
 			
@@ -405,7 +405,7 @@ public class SocketServer implements Iterable<SocketClient>
 			{
 				server.close();
 			}
-			catch(Throwable e)
+			catch(Exception e)
 			{
 			}
 			
@@ -425,7 +425,7 @@ public class SocketServer implements Iterable<SocketClient>
 					{
 						serverUdp.shutdown();
 					}
-					catch(Throwable e)
+					catch(Exception e)
 					{
 					}
 					
@@ -433,7 +433,7 @@ public class SocketServer implements Iterable<SocketClient>
 					{
 						server.close();
 					}
-					catch(Throwable e)
+					catch(Exception e)
 					{
 					}
 					
@@ -453,7 +453,7 @@ public class SocketServer implements Iterable<SocketClient>
 	@Override
 	public Iterator<SocketClient> iterator()
 	{
-		List<SocketClient> copy = new ArrayList<SocketClient>();
+		List<SocketClient> copy = new ArrayList<>();
 		synchronized(clients)
 		{
 			copy.addAll(clients);

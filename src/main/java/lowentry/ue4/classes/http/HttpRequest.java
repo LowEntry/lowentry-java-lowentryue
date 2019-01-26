@@ -11,14 +11,14 @@ import lowentry.ue4.libs.jackson.databind.JsonNode;
 
 public class HttpRequest
 {
-	protected final boolean					secure;
-	protected String						method;
-	protected String						path;
-	protected byte[]						content;
-	protected final HashMap<String,String>	headers				= new HashMap<String,String>();
-	protected final HashMap<String,String>	getVariables		= new HashMap<String,String>();
-	protected final HashMap<String,String>	postVariables		= new HashMap<String,String>();
-	protected final HashMap<String,String>	requestVariables	= new HashMap<String,String>();
+	protected final boolean                secure;
+	protected String                       method;
+	protected String                       path;
+	protected byte[]                       content;
+	protected final HashMap<String,String> headers          = new HashMap<>();
+	protected final HashMap<String,String> getVariables     = new HashMap<>();
+	protected final HashMap<String,String> postVariables    = new HashMap<>();
+	protected final HashMap<String,String> requestVariables = new HashMap<>();
 	
 	
 	public HttpRequest(boolean secure)
@@ -58,7 +58,7 @@ public class HttpRequest
 		{
 			this.path = URLDecoder.decode(path, "UTF-8");
 		}
-		catch(Throwable e)
+		catch(Exception e)
 		{
 		}
 	}
@@ -102,7 +102,7 @@ public class HttpRequest
 		{
 			this.getVariables.put(URLDecoder.decode(name, "UTF-8"), URLDecoder.decode(value, "UTF-8"));
 		}
-		catch(Throwable e)
+		catch(Exception e)
 		{
 		}
 	}
@@ -116,7 +116,7 @@ public class HttpRequest
 		{
 			this.postVariables.put(URLDecoder.decode(name, "UTF-8"), URLDecoder.decode(value, "UTF-8"));
 		}
-		catch(Throwable e)
+		catch(Exception e)
 		{
 		}
 	}
@@ -213,7 +213,7 @@ public class HttpRequest
 			}
 			return Integer.parseInt(contentLength);
 		}
-		catch(Throwable e)
+		catch(Exception e)
 		{
 			return 0;
 		}
@@ -248,7 +248,7 @@ public class HttpRequest
 					}
 				}
 			}
-		}// get charset if present <<
+		} // get charset if present <<
 		
 		try
 		{

@@ -6,14 +6,14 @@ import lowentry.ue4.classes.internal.rsa.RsaBigInteger;
 
 public class RsaPrivateKey
 {
-	public final RsaBigInteger	n;
-	public final RsaBigInteger	d;
+	public final RsaBigInteger n;
+	public final RsaBigInteger d;
 	
-	public final RsaBigInteger	p;
-	public final RsaBigInteger	q;
-	public final RsaBigInteger	dp;
-	public final RsaBigInteger	dq;
-	public final RsaBigInteger	c2;
+	public final RsaBigInteger p;
+	public final RsaBigInteger q;
+	public final RsaBigInteger dp;
+	public final RsaBigInteger dq;
+	public final RsaBigInteger c2;
 	
 	
 	public RsaPrivateKey(RsaBigInteger n, RsaBigInteger d, RsaBigInteger p, RsaBigInteger q)

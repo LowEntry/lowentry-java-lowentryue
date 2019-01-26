@@ -23,7 +23,7 @@ public class ThreadSleeper
 				object.wait();
 			}
 		}
-		catch(Throwable e)
+		catch(Exception e)
 		{
 		}
 	}
@@ -40,7 +40,7 @@ public class ThreadSleeper
 				object.wait(ms);
 			}
 		}
-		catch(Throwable e)
+		catch(Exception e)
 		{
 		}
 	}
@@ -57,7 +57,7 @@ public class ThreadSleeper
 				object.wait(ms, nanos);
 			}
 		}
-		catch(Throwable e)
+		catch(Exception e)
 		{
 		}
 	}
@@ -75,7 +75,7 @@ public class ThreadSleeper
 				object.notifyAll();
 			}
 		}
-		catch(Throwable e)
+		catch(Exception e)
 		{
 		}
 	}
@@ -92,7 +92,7 @@ public class ThreadSleeper
 				object.notify();
 			}
 		}
-		catch(Throwable e)
+		catch(Exception e)
 		{
 		}
 	}

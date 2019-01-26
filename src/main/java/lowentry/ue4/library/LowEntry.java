@@ -65,23 +65,23 @@ import lowentry.ue4.libs.jackson.databind.SerializationFeature;
 
 public class LowEntry
 {
-	public static final SecureRandom				SECURE_RANDOM		= new SecureRandom();
+	public static final SecureRandom               SECURE_RANDOM      = new SecureRandom();
 	
-	public static final ObjectReader				JSON_READER;
-	public static final ObjectWriter				JSON_WRITER_PERFORMANCE;
-	public static final ObjectWriter				JSON_WRITER_READABILITY;
+	public static final ObjectReader               JSON_READER;
+	public static final ObjectWriter               JSON_WRITER_PERFORMANCE;
+	public static final ObjectWriter               JSON_WRITER_READABILITY;
 	
-	public static final char[]						HEX_CHARS			= "0123456789ABCDEF".toCharArray();
-	public static byte								BOOLEAN_TRUE_BYTE	= 0x01;
-	public static byte								BOOLEAN_FALSE_BYTE	= 0x00;
+	public static final char[]                     HEX_CHARS          = "0123456789ABCDEF".toCharArray();
+	public static byte                             BOOLEAN_TRUE_BYTE  = 0x01;
+	public static byte                             BOOLEAN_FALSE_BYTE = 0x00;
 	
 	
-	public static final ThreadLocal<DateFormat>		dateformatIso8601;
+	public static final ThreadLocal<DateFormat>    dateformatIso8601;
 	
-	public static final ThreadLocal<MessageDigest>	hashingDigestMd5;
-	public static final ThreadLocal<MessageDigest>	hashingDigestSha1;
-	public static final ThreadLocal<MessageDigest>	hashingDigestSha256;
-	public static final ThreadLocal<MessageDigest>	hashingDigestSha512;
+	public static final ThreadLocal<MessageDigest> hashingDigestMd5;
+	public static final ThreadLocal<MessageDigest> hashingDigestSha1;
+	public static final ThreadLocal<MessageDigest> hashingDigestSha256;
+	public static final ThreadLocal<MessageDigest> hashingDigestSha512;
 	
 	
 	static

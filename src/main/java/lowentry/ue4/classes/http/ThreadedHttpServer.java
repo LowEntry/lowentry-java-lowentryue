@@ -16,31 +16,31 @@ import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroException;
 
 public class ThreadedHttpServer implements Iterable<HttpClient>
 {
-	protected static final Iterator<HttpClient>		nullIterator;
+	protected static final Iterator<HttpClient>   nullIterator;
 	
 	
-	private static int								ID				= 1;
-	private static final Object						idSynchronizer	= new Object();
+	private static int                            ID             = 1;
+	private static final Object                   idSynchronizer = new Object();
 	
-	protected final ThreadSleeper					startSleeper	= new ThreadSleeper();
+	protected final ThreadSleeper                 startSleeper   = new ThreadSleeper();
 	
-	protected final Thread							networkThread;
+	protected final Thread                        networkThread;
 	
-	protected final boolean							secure;
-	protected final boolean							acceptExternalConnections;
-	protected final int								port;
-	protected final ThreadedHttpServerListener		listener;
+	protected final boolean                       secure;
+	protected final boolean                       acceptExternalConnections;
+	protected final int                           port;
+	protected final ThreadedHttpServerListener    listener;
 	
-	protected volatile HttpServer					server;
+	protected volatile HttpServer                 server;
 	
-	protected final SimpleBlockingQueue<Runnable>	tasks			= new SimpleBlockingQueue<Runnable>();
-	protected volatile Throwable					startException	= null;
-	protected volatile boolean						started			= false;
+	protected final SimpleBlockingQueue<Runnable> tasks          = new SimpleBlockingQueue<>();
+	protected volatile Exception                  startException = null;
+	protected volatile boolean                    started        = false;
 	
 	
 	static
 	{
-		nullIterator = new Iterator<HttpClient>()
+		nullIterator = new Iterator<>()
 		{
 			@Override
 			public HttpClient next()
@@ -56,7 +56,7 @@ public class ThreadedHttpServer implements Iterable<HttpClient>
 	}
 	
 	
-	public ThreadedHttpServer(boolean secure, boolean acceptExternalConnections, int port, ThreadedHttpServerListener listener) throws Throwable
+	public ThreadedHttpServer(boolean secure, boolean acceptExternalConnections, int port, ThreadedHttpServerListener listener) throws Exception
 	{
 		this.networkThread = Thread.currentThread();
 		this.secure = secure;
@@ -66,7 +66,7 @@ public class ThreadedHttpServer implements Iterable<HttpClient>
 		start();
 	}
 	
-	public ThreadedHttpServer(boolean secure, boolean acceptExternalConnections, int port, HttpServerListener listener) throws Throwable
+	public ThreadedHttpServer(boolean secure, boolean acceptExternalConnections, int port, HttpServerListener listener) throws Exception
 	{
 		this.networkThread = Thread.currentThread();
 		this.secure = secure;
@@ -120,7 +120,7 @@ public class ThreadedHttpServer implements Iterable<HttpClient>
 	/**
 	 * Starts the server.
 	 */
-	protected void start() throws Throwable
+	protected void start() throws Exception
 	{
 		Thread thread = new Thread(new Runnable()
 		{
@@ -149,12 +149,12 @@ public class ThreadedHttpServer implements Iterable<HttpClient>
 				};
 				
 				
-				Throwable exception = null;
+				Exception exception = null;
 				try
 				{
 					server = new HttpServer(secure, acceptExternalConnections, port, list);
 				}
-				catch(Throwable e)
+				catch(Exception e)
 				{
 					exception = e;
 					startException = e;
@@ -182,7 +182,7 @@ public class ThreadedHttpServer implements Iterable<HttpClient>
 		
 		if(startException != null)
 		{
-			throw new Throwable(startException);
+			throw new Exception(startException);
 		}
 	}
 	protected void waitTillStarted()
@@ -275,7 +275,7 @@ public class ThreadedHttpServer implements Iterable<HttpClient>
 			{
 				task.run();
 			}
-			catch(Throwable cause)
+			catch(Exception cause)
 			{
 				cause.printStackTrace();
 			}
