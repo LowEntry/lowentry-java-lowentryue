@@ -44,7 +44,7 @@ public class SocketServer implements Iterable<SocketClient>
 	protected final SocketServerListener                             socketListener;
 	
 	protected long                                                   lastHandshakingClientHandlerValidation = CachedTime.nanoTime();
-	protected final LinkedHashSet<SocketServerClientHandler>         handshakingClientHandlers              = new LinkedHashSet<>();
+	protected final Collection<SocketServerClientHandler>            handshakingClientHandlers              = new LinkedHashSet<>();
 	
 	protected final ByteBuffer                                       clientDataBuffer                       = ByteBuffer.allocateDirect(PyroSelector.BUFFER_SIZE);
 	

@@ -2,9 +2,10 @@ package lowentry.ue4.classes;
 
 
 import java.util.Date;
+import java.util.Objects;
 
 
-public class ParsedHashcash
+public final class ParsedHashcash
 {
 	protected final boolean valid;
 	
@@ -12,11 +13,12 @@ public class ParsedHashcash
 	protected final Date    date;
 	protected final int     bits;
 	
+	protected Integer       hashCode = null;
+	
 	
 	public ParsedHashcash(boolean valid, String resource, Date date, int bits)
 	{
 		this.valid = valid;
-		
 		this.resource = resource;
 		this.date = date;
 		this.bits = bits;
@@ -64,5 +66,53 @@ public class ParsedHashcash
 			return getClass().getSimpleName() + "{invalid}";
 		}
 		return getClass().getSimpleName() + "{resource=\"" + resource + "\", date=\"" + date + "\", bits=" + bits + "}";
+	}
+	
+	@Override
+	public boolean equals(Object obj)
+	{
+		if((obj == null) || !(obj instanceof ParsedHashcash))
+		{
+			return false;
+		}
+		ParsedHashcash o = (ParsedHashcash) obj;
+		if((valid != o.valid) || (bits == o.bits))
+		{
+			return false;
+		}
+		if(resource == null)
+		{
+			if(o.resource != null)
+			{
+				return false;
+			}
+		}
+		else if((o.resource == null) || !resource.equals(o.resource))
+		{
+			return false;
+		}
+		if(date == null)
+		{
+			if(o.date != null)
+			{
+				return false;
+			}
+		}
+		else if((o.date == null) || !date.equals(o.date))
+		{
+			return false;
+		}
+		return true;
+	}
+	
+	@Override
+	public int hashCode()
+	{
+		// thread safety doesn't matter if the generated value is always the same
+		if(hashCode == null)
+		{
+			hashCode = Objects.hash(valid, resource, date, bits);
+		}
+		return hashCode;
 	}
 }

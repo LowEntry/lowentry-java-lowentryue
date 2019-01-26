@@ -26,13 +26,16 @@ public class SocketClient
 	
 	protected boolean            isHandshakeCompleted            = false;
 	protected boolean            isWebsocket                     = false;
-	protected Collection<byte[]> bufferedMessagesDuringHandshake = new ArrayList<>();
+	protected Collection<byte[]> bufferedMessagesDuringHandshake = null;
+	
+	protected final int          hashCode;
 	
 	
 	public SocketClient(SocketServer server, PyroClient client)
 	{
 		this.server = server;
 		this.client = client;
+		this.hashCode = super.hashCode();
 	}
 	
 	
@@ -163,11 +166,14 @@ public class SocketClient
 		this.isHandshakeCompleted = true;
 		this.isWebsocket = isWebsocket;
 		
-		for(byte[] message : bufferedMessagesDuringHandshake)
+		if(bufferedMessagesDuringHandshake != null)
 		{
-			sendMessage(message);
+			for(byte[] message : bufferedMessagesDuringHandshake)
+			{
+				sendMessage(message);
+			}
+			bufferedMessagesDuringHandshake = null;
 		}
-		bufferedMessagesDuringHandshake = null;
 	}
 	
 	/**
@@ -297,7 +303,6 @@ public class SocketClient
 			
 			if(!isHandshakeCompleted())
 			{
-				//bufferedMessagesDuringHandshake.add(bytes);
 				return;
 			}
 			
@@ -345,7 +350,6 @@ public class SocketClient
 			
 			if(!isHandshakeCompleted())
 			{
-				//bufferedMessagesDuringHandshake.add(bytes);
 				return;
 			}
 			
@@ -396,6 +400,10 @@ public class SocketClient
 		
 		if(!isHandshakeCompleted())
 		{
+			if(bufferedMessagesDuringHandshake == null)
+			{
+				bufferedMessagesDuringHandshake = new ArrayList<>();
+			}
 			bufferedMessagesDuringHandshake.add(bytes);
 			return;
 		}
@@ -904,5 +912,11 @@ public class SocketClient
 	public String toString()
 	{
 		return client.toString();
+	}
+	
+	@Override
+	public int hashCode()
+	{
+		return hashCode;
 	}
 }

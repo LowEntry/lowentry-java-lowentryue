@@ -79,12 +79,15 @@ public class SocketServerClientHandler implements PyroClientListener
 	
 	protected ByteBuffer                            receivedIntegerBuffer    = ByteBuffer.allocate(4);
 	
+	protected final int                             hashCode;
+	
 	
 	public SocketServerClientHandler(SocketServerListener socketListener, SocketServer socketServer, SocketClient socketClient)
 	{
 		this.socketListener = socketListener;
 		this.socketServer = socketServer;
 		this.socketClient = socketClient;
+		this.hashCode = super.hashCode();
 	}
 	
 	
@@ -1077,5 +1080,12 @@ public class SocketServerClientHandler implements PyroClientListener
 				}// receiving packet <<
 			}
 		}
+	}
+	
+	
+	@Override
+	public int hashCode()
+	{
+		return hashCode;
 	}
 }
