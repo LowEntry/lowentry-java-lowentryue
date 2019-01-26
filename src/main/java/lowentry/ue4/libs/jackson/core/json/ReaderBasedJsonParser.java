@@ -2051,7 +2051,7 @@ public class ReaderBasedJsonParser // final in 2.3, earlier
                     c = _decodeEscaped();
                 } else if (i < INT_SPACE) {
                     _throwUnquotedSpace(i, "string value");
-                } // anything else?
+                }// anything else?
             }
             // Need more room?
             if (outPtr >= outBuf.length) {

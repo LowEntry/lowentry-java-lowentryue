@@ -15,24 +15,24 @@ import lowentry.ue4.classes.AesKey1D;
  */
 public class EncryptionAesFastEngine1D
 {
-	private final int	ROUNDS;
-	private final int[]	EW;
-	private final int[]	DW;
+	private final int   ROUNDS;
+	private final int[] EW;
+	private final int[] DW;
 	
-	public int			C0			= 0;
-	public int			C1			= 0;
-	public int			C2			= 0;
-	public int			C3			= 0;
+	public int          C0       = 0;
+	public int          C1       = 0;
+	public int          C2       = 0;
+	public int          C3       = 0;
 	
-	public int			C0store1	= 0;
-	public int			C1store1	= 0;
-	public int			C2store1	= 0;
-	public int			C3store1	= 0;
+	public int          C0store1 = 0;
+	public int          C1store1 = 0;
+	public int          C2store1 = 0;
+	public int          C3store1 = 0;
 	
-	public int			C0store2	= 0;
-	public int			C1store2	= 0;
-	public int			C2store2	= 0;
-	public int			C3store2	= 0;
+	public int          C0store2 = 0;
+	public int          C1store2 = 0;
+	public int          C2store2 = 0;
+	public int          C3store2 = 0;
 	
 	
 	public EncryptionAesFastEngine1D(final AesKey1D key)

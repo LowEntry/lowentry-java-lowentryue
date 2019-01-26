@@ -7,9 +7,9 @@ import lowentry.ue4.library.LowEntry;
 
 public class ByteArrayDataReader extends ByteDataReader
 {
-	protected final byte[]	bytes;
+	protected final byte[] bytes;
 	
-	protected final int		subLength;
+	protected final int    subLength;
 	
 	
 	public ByteArrayDataReader(byte[] bytes)

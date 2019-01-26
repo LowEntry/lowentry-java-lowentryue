@@ -410,7 +410,7 @@ public abstract class ParserBase extends ParserMinimalBase
 
     @Override
     public boolean hasTextCharacters() {
-        if (_currToken == JsonToken.VALUE_STRING) { return true; } // usually true        
+        if (_currToken == JsonToken.VALUE_STRING) { return true; }// usually true        
         if (_currToken == JsonToken.FIELD_NAME) { return _nameCopied; }
         return false;
     }

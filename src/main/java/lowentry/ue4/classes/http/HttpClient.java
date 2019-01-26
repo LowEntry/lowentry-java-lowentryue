@@ -104,7 +104,7 @@ public class HttpClient
 			}
 			
 			read(available);
-		} // receive bytes <<
+		}// receive bytes <<
 	}
 	
 	/**
@@ -219,7 +219,7 @@ public class HttpClient
 							continue;
 						}
 					}
-				} // wait for header end <<
+				}// wait for header end <<
 				
 				String header = LowEntry.bytesToStringLatin1(headerBytes.toByteArray()).trim();
 				
@@ -248,7 +248,7 @@ public class HttpClient
 						String[] headerparts = line.split(":", 2);
 						request.internal_setHeader(headerparts[0], ((headerparts.length == 2) ? headerparts[1] : ""));
 					}
-				} // parse header <<
+				}// parse header <<
 				
 				contentBytesRemaining = request.getContentLength();
 				if(contentBytesRemaining > MAX_CONTENT_LENGTH)

@@ -32,7 +32,7 @@ public class ExampleJson
 			
 			jsonString = LowEntry.toJsonString(root, true);
 			System.out.println(jsonString);
-		} // example data to JSON <<
+		}// example data to JSON <<
 		
 		
 		System.out.print("\n\n");
@@ -105,7 +105,7 @@ public class ExampleJson
 					}
 				}
 			}
-		} // example parse and data retrieval <<
+		}// example parse and data retrieval <<
 		
 		
 		System.out.print("\n\n");
@@ -171,6 +171,6 @@ public class ExampleJson
 			{
 				System.out.println(root);
 			}
-		} // example parse and iterate <<
+		}// example parse and iterate <<
 	}
 }

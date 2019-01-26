@@ -12,7 +12,7 @@ public interface ThreadedHttpServerListener
 	 * <code>for(HttpClient c : server)</code><br>
 	 * will not return this client yet until after this function.
 	 */
-	public void clientConnected(final ThreadedHttpServer threadedServer, final HttpServer server, final HttpClient client);
+	void clientConnected(final ThreadedHttpServer threadedServer, final HttpServer server, final HttpClient client);
 	
 	/**
 	 * This function is called after a client disconnects.<br>
@@ -23,10 +23,10 @@ public interface ThreadedHttpServerListener
 	 * <code>for(HttpClient c : server)</code><br>
 	 * will not return this client anymore.
 	 */
-	public void clientDisconnected(final ThreadedHttpServer threadedServer, final HttpServer server, final HttpClient client);
+	void clientDisconnected(final ThreadedHttpServer threadedServer, final HttpServer server, final HttpClient client);
 	
 	/**
 	 * This function is called when you have received a request.
 	 */
-	public void receivedRequest(final ThreadedHttpServer threadedServer, final HttpServer server, final HttpClient client, final HttpRequest request, final HttpResponse response);
+	void receivedRequest(final ThreadedHttpServer threadedServer, final HttpServer server, final HttpClient client, final HttpRequest request, final HttpResponse response);
 }

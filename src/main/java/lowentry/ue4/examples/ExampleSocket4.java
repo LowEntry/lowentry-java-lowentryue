@@ -3,6 +3,7 @@ package lowentry.ue4.examples;
 
 import java.util.ArrayList;
 import java.util.Iterator;
+import java.util.List;
 
 import lowentry.ue4.classes.sockets.SocketConnection;
 import lowentry.ue4.classes.sockets.SocketConnection.FunctionCallListener;
@@ -46,7 +47,7 @@ public class ExampleSocket4
 		};
 		
 		
-		ArrayList<SocketConnection> connections = new ArrayList<>();
+		List<SocketConnection> connections = new ArrayList<>();
 		for(int i = 1; i <= 5000; i++)
 		{
 			try

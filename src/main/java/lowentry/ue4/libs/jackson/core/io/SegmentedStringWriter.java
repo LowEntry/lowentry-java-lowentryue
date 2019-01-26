@@ -48,8 +48,8 @@ public final class SegmentedStringWriter extends Writer
         return this;
     }
 
-    @Override public void close() { } // NOP
-    @Override public void flush() { } // NOP
+    @Override public void close() { }// NOP
+    @Override public void flush() { }// NOP
 
     @Override
     public void write(char[] cbuf) { _buffer.append(cbuf, 0, cbuf.length); }

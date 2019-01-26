@@ -6,16 +6,16 @@ import java.util.Arrays;
 
 class RsaMutableBigInteger
 {
-	private int[]								value;
-	public int									intLen;
-	private int									offset					= 0;
+	private int[]                             value;
+	public int                                intLen;
+	private int                               offset                  = 0;
 	
-	private static final RsaMutableBigInteger	ONE						= new RsaMutableBigInteger(1);
+	private static final RsaMutableBigInteger ONE                     = new RsaMutableBigInteger(1);
 	
-	private static final int					KNUTH_POW2_THRESH_LEN	= 6;
-	private static final int					KNUTH_POW2_THRESH_ZEROS	= 3;
+	private static final int                  KNUTH_POW2_THRESH_LEN   = 6;
+	private static final int                  KNUTH_POW2_THRESH_ZEROS = 3;
 	
-	private final static long					LONG_MASK				= 0xffffffffL;
+	private final static long                 LONG_MASK               = 0xffffffffL;
 	
 	
 	public RsaMutableBigInteger()

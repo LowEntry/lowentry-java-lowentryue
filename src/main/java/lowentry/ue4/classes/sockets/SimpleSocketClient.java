@@ -11,10 +11,11 @@ import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroException;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroSelector;
 
 
-public class SimpleSocketClient
+public class SimpleSocketClient implements Comparable<SimpleSocketClient>
 {
 	protected final SimpleSocketServer server;
 	protected final PyroClient         client;
+	private final int                  hashCode;
 	
 	protected volatile Object          attachment;
 	
@@ -25,6 +26,7 @@ public class SimpleSocketClient
 	{
 		this.server = server;
 		this.client = client;
+		this.hashCode = super.hashCode();
 	}
 	
 	
@@ -297,5 +299,19 @@ public class SimpleSocketClient
 	public String toString()
 	{
 		return client.toString();
+	}
+	
+	
+	
+	@Override
+	public int hashCode()
+	{
+		return hashCode;
+	}
+	
+	@Override
+	public int compareTo(SimpleSocketClient o)
+	{
+		return (hashCode - o.hashCode);
 	}
 }

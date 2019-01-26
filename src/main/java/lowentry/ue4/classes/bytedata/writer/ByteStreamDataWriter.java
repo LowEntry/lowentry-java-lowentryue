@@ -7,7 +7,7 @@ import lowentry.ue4.classes.internal.FastByteArrayOutputStream;
 
 public class ByteStreamDataWriter extends ByteDataWriter
 {
-	protected final FastByteArrayOutputStream	bytes	= new FastByteArrayOutputStream();
+	protected final FastByteArrayOutputStream bytes = new FastByteArrayOutputStream();
 	
 	
 	@Override

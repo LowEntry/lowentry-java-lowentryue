@@ -5,6 +5,7 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
+import java.util.Collection;
 
 import lowentry.ue4.library.LowEntry;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroClient;
@@ -14,18 +15,18 @@ import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroSelector;
 
 public class SocketClient
 {
-	protected final SocketServer	server;
-	protected final PyroClient		client;
+	protected final SocketServer server;
+	protected final PyroClient   client;
 	
-	protected InetSocketAddress		clientUdpAddress;
+	protected InetSocketAddress  clientUdpAddress;
 	
-	protected volatile Object		attachment;
+	protected volatile Object    attachment;
 	
-	protected boolean				isDisconnecting					= false;
+	protected boolean            isDisconnecting                 = false;
 	
-	protected boolean				isHandshakeCompleted			= false;
-	protected boolean				isWebsocket						= false;
-	protected ArrayList<byte[]>		bufferedMessagesDuringHandshake	= new ArrayList<byte[]>();
+	protected boolean            isHandshakeCompleted            = false;
+	protected boolean            isWebsocket                     = false;
+	protected Collection<byte[]> bufferedMessagesDuringHandshake = new ArrayList<>();
 	
 	
 	public SocketClient(SocketServer server, PyroClient client)

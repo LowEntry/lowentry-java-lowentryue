@@ -3,16 +3,16 @@ package lowentry.ue4.classes.internal;
 
 public final class CompressionLzf
 {
-	private static final int	SKIP_LENGTH				= 15;
+	private static final int    SKIP_LENGTH           = 15;
 	
-	private static final int	HASH_SIZE				= 1 << 16;
-	private static final int	MAX_LITERAL				= 1 << 5;
-	private static final int	MAX_OFF					= 1 << 13;
-	private static final int	MAX_REF					= (1 << 8) + (1 << 3);
+	private static final int    HASH_SIZE             = 1 << 16;
+	private static final int    MAX_LITERAL           = 1 << 5;
+	private static final int    MAX_OFF               = 1 << 13;
+	private static final int    MAX_REF               = (1 << 8) + (1 << 3);
 	
-	private static final Object	COMPRESS_SYNCHRONIZER	= new Object();
+	private static final Object COMPRESS_SYNCHRONIZER = new Object();
 	
-	private static int[]		hashTab;
+	private static int[]        hashTab;
 	
 	
 	private static int uintByteCount(final int value)

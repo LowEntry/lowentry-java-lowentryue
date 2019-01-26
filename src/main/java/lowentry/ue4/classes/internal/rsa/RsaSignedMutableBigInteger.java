@@ -3,7 +3,7 @@ package lowentry.ue4.classes.internal.rsa;
 
 public class RsaSignedMutableBigInteger extends RsaMutableBigInteger
 {
-	public int	sign	= 1;
+	public int sign = 1;
 	
 	
 	public RsaSignedMutableBigInteger()

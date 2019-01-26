@@ -7,44 +7,44 @@ import java.util.Arrays;
 
 public class RsaBigInteger
 {
-	private static final SecureRandom		SECURE_RANDOM					= new SecureRandom();
+	private static final SecureRandom    SECURE_RANDOM                 = new SecureRandom();
 	
 	
-	public final int						signum;
-	public final int[]						mag;
+	public final int                     signum;
+	public final int[]                   mag;
 	
 	
-	private int								bitLength						= 0;
-	private int								lowestSetBit					= 0;
-	private int								firstNonzeroIntNum				= 0;
+	private int                          bitLength                     = 0;
+	private int                          lowestSetBit                  = 0;
+	private int                          firstNonzeroIntNum            = 0;
 	
 	
-	private final static long				LONG_MASK						= 0xffffffffL;
-	private static final int				MAX_MAG_LENGTH					= (0x7fffffff / 32) + 1;
-	private static final int				PRIME_SEARCH_BIT_LENGTH_LIMIT	= 500000000;
-	private static final int				KARATSUBA_THRESHOLD				= 80;
-	private static final int				TOOM_COOK_THRESHOLD				= 240;
-	private static final int				KARATSUBA_SQUARE_THRESHOLD		= 128;
-	private static final int				TOOM_COOK_SQUARE_THRESHOLD		= 216;
-	public static final int					BURNIKEL_ZIEGLER_THRESHOLD		= 80;
-	public static final int					BURNIKEL_ZIEGLER_OFFSET			= 40;
-	private static final int				MULTIPLY_SQUARE_THRESHOLD		= 20;
+	private final static long            LONG_MASK                     = 0xffffffffL;
+	private static final int             MAX_MAG_LENGTH                = (0x7fffffff / 32) + 1;
+	private static final int             PRIME_SEARCH_BIT_LENGTH_LIMIT = 500000000;
+	private static final int             KARATSUBA_THRESHOLD           = 80;
+	private static final int             TOOM_COOK_THRESHOLD           = 240;
+	private static final int             KARATSUBA_SQUARE_THRESHOLD    = 128;
+	private static final int             TOOM_COOK_SQUARE_THRESHOLD    = 216;
+	public static final int              BURNIKEL_ZIEGLER_THRESHOLD    = 80;
+	public static final int              BURNIKEL_ZIEGLER_OFFSET       = 40;
+	private static final int             MULTIPLY_SQUARE_THRESHOLD     = 20;
 	
 	
-	private static final int				DEFAULT_PRIME_CERTAINTY			= 100;
+	private static final int             DEFAULT_PRIME_CERTAINTY       = 100;
 	
 	
-	private static final RsaBigInteger[]	cache_positive					= new RsaBigInteger[256];
-	private static final RsaBigInteger[]	cache_negative					= new RsaBigInteger[32];
+	private static final RsaBigInteger[] cache_positive                = new RsaBigInteger[256];
+	private static final RsaBigInteger[] cache_negative                = new RsaBigInteger[32];
 	
-	public static final RsaBigInteger		ZERO							= new RsaBigInteger(new int[0], 0);
-	public static final RsaBigInteger		NEGATIVE_ONE					= valueOf(-1);
-	public static final RsaBigInteger		ONE								= valueOf(1);
-	public static final RsaBigInteger		TWO								= valueOf(2);
-	public static final RsaBigInteger		TEN								= valueOf(10);
+	public static final RsaBigInteger    ZERO                          = new RsaBigInteger(new int[0], 0);
+	public static final RsaBigInteger    NEGATIVE_ONE                  = valueOf(-1);
+	public static final RsaBigInteger    ONE                           = valueOf(1);
+	public static final RsaBigInteger    TWO                           = valueOf(2);
+	public static final RsaBigInteger    TEN                           = valueOf(10);
 	
 	
-	private static int[]					bnExpModThreshTable				= {7, 25, 81, 241, 673, 1793, 0x7fffffff};
+	private static int[]                 bnExpModThreshTable           = {7, 25, 81, 241, 673, 1793, 0x7fffffff};
 	
 	
 	private RsaBigInteger(int[] val)
@@ -2935,7 +2935,7 @@ public class RsaBigInteger
 				int i, b;
 				for(i = 0; (b = getInt(i)) == 0; i++)
 				{
-					;
+					
 				}
 				lsb += (i << 5) + integerNumberOfTrailingZeros(b);
 			}
@@ -3080,7 +3080,7 @@ public class RsaBigInteger
 		
 		for(keep = 0; (keep < vlen) && (val[keep] == 0); keep++)
 		{
-			;
+			
 		}
 		return Arrays.copyOfRange(val, keep, vlen);
 	}
@@ -3097,7 +3097,7 @@ public class RsaBigInteger
 		
 		for(keep = 0; (keep < vlen) && (val[keep] == 0); keep++)
 		{
-			;
+			
 		}
 		return keep == 0 ? val : Arrays.copyOfRange(val, keep, vlen);
 	}
@@ -3114,7 +3114,7 @@ public class RsaBigInteger
 		
 		for(keep = 0; (keep < byteLength) && (a[keep] == 0); keep++)
 		{
-			;
+			
 		}
 		
 		int intLength = si(((byteLength - keep) + 3), 2);
@@ -3146,12 +3146,12 @@ public class RsaBigInteger
 		
 		for(keep = 0; (keep < a.length) && (a[keep] == -1); keep++)
 		{
-			;
+			
 		}
 		
 		for(j = keep; (j < a.length) && (a[j] == 0); j++)
 		{
-			;
+			
 		}
 		int extraInt = (j == a.length ? 1 : 0);
 		int[] result = new int[(a.length - keep) + extraInt];
@@ -3216,7 +3216,7 @@ public class RsaBigInteger
 			int mlen = mag.length;
 			for(i = mlen - 1; (i >= 0) && (mag[i] == 0); i--)
 			{
-				;
+				
 			}
 			fn = mlen - i - 1;
 			firstNonzeroIntNum = fn + 2;

@@ -9,10 +9,10 @@ import lowentry.ue4.library.LowEntry;
 
 public class BitSubBufferDataReader extends BitDataReader
 {
-	protected final ByteBuffer	bytes;
+	protected final ByteBuffer bytes;
 	
-	protected final int			subIndex;
-	protected final int			subLength;
+	protected final int        subIndex;
+	protected final int        subLength;
 	
 	
 	public BitSubBufferDataReader(ByteBuffer bytes, int index, int length)

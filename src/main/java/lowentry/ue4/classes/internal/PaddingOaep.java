@@ -9,8 +9,8 @@ import lowentry.ue4.library.LowEntry;
 
 public class PaddingOaep
 {
-	private static final Random			RANDOM			= new Random();
-	private static final SecureRandom	SECURE_RANDOM	= new SecureRandom();
+	private static final Random       RANDOM        = new Random();
+	private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 	
 	
 	private static byte[] hash(byte[] input)

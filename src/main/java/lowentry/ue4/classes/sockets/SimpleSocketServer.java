@@ -3,7 +3,9 @@ package lowentry.ue4.classes.sockets;
 
 import java.io.PrintStream;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Iterator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.function.Consumer;
 
@@ -17,19 +19,19 @@ import lowentry.ue4.libs.pyronet.jawnae.pyronet.events.PyroServerListener;
 
 public class SimpleSocketServer implements Iterable<SimpleSocketClient>
 {
-	public static boolean                      IS_DEBUGGING               = false;
-	public static PrintStream                  DEBUGGING_PRINTSTREAM      = System.out;
+	public static boolean                          IS_DEBUGGING               = false;
+	public static PrintStream                      DEBUGGING_PRINTSTREAM      = System.out;
 	
 	
-	private static final int                   NEW_CONNECTIONS_QUEUE_SIZE = 500;
+	private static final int                       NEW_CONNECTIONS_QUEUE_SIZE = 500;
 	
 	
-	protected final PyroServer                 server;
-	protected final List<SimpleSocketClient>   clients                    = new ArrayList<>();
+	protected final PyroServer                     server;
+	protected final Collection<SimpleSocketClient> clients                    = new LinkedHashSet<>();
 	
-	protected final int                        serverPort;
+	protected final int                            serverPort;
 	
-	protected final SimpleSocketServerListener socketListener;
+	protected final SimpleSocketServerListener     socketListener;
 	
 	
 	/**
@@ -271,10 +273,10 @@ public class SimpleSocketServer implements Iterable<SimpleSocketClient>
 	@Override
 	public Iterator<SimpleSocketClient> iterator()
 	{
-		List<SimpleSocketClient> copy = new ArrayList<>();
+		List<SimpleSocketClient> copy;
 		synchronized(clients)
 		{
-			copy.addAll(clients);
+			copy = new ArrayList<>(clients);
 		}
 		return copy.iterator();
 	}

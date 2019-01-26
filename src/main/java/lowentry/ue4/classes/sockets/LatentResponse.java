@@ -9,12 +9,12 @@ public interface LatentResponse
 	/**
 	 * Cancels the latent function call.
 	 */
-	public void cancel();
+	void cancel();
 	
 	/**
 	 * Sends a return packet.
 	 */
-	public void done(byte[] bytes);
+	void done(byte[] bytes);
 	
 	
 	/**
@@ -22,29 +22,29 @@ public interface LatentResponse
 	 * <br>
 	 * WARNING: Don't call this method yourself.
 	 */
-	public void canceledByClient();
+	void canceledByClient();
 	
 	/**
 	 * Cancels the latent function call.<br>
 	 * <br>
 	 * WARNING: Don't call this method yourself.
 	 */
-	public void canceledByDisconnecting();
+	void canceledByDisconnecting();
 	
 	
 	/**
 	 * Returns true if a cancel packet has been sent, or if a cancel packet has been received.
 	 */
-	public boolean isCanceled();
+	boolean isCanceled();
 	
 	/**
 	 * Returns true if a return packet has been sent.
 	 */
-	public boolean isDone();
+	boolean isDone();
 	
 	
 	/**
 	 * Execute the given Runnable when the latent function call is canceled.
 	 */
-	public void setOnCanceled(Runnable code);
+	void setOnCanceled(Runnable code);
 }

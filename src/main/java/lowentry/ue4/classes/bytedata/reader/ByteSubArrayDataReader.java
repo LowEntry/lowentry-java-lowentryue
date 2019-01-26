@@ -7,10 +7,10 @@ import lowentry.ue4.library.LowEntry;
 
 public class ByteSubArrayDataReader extends ByteDataReader
 {
-	protected final byte[]	bytes;
+	protected final byte[] bytes;
 	
-	protected final int		subIndex;
-	protected final int		subLength;
+	protected final int    subIndex;
+	protected final int    subLength;
 	
 	
 	public ByteSubArrayDataReader(byte[] bytes, int index, int length)
@@ -42,7 +42,7 @@ public class ByteSubArrayDataReader extends ByteDataReader
 	{
 		return new ByteSubArrayDataReader(bytes, subIndex, subLength, position);
 	}
-
+	
 	
 	@Override
 	protected int getTotalCountImplementation()

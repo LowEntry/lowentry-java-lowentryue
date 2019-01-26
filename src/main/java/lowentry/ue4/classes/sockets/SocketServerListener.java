@@ -15,7 +15,7 @@ public interface SocketServerListener
 	 * <code>for(SocketClient c : server)</code><br>
 	 * will not return this client yet until after this function.
 	 */
-	public void clientConnected(final SocketServer server, final SocketClient client);
+	void clientConnected(final SocketServer server, final SocketClient client);
 	
 	/**
 	 * This function is called after a client disconnects.<br>
@@ -26,20 +26,20 @@ public interface SocketServerListener
 	 * <code>for(SocketClient c : server)</code><br>
 	 * will not return this client anymore.
 	 */
-	public void clientDisconnected(final SocketServer server, final SocketClient client);
+	void clientDisconnected(final SocketServer server, final SocketClient client);
 	
 	
 	/**
 	 * This function is called after a connection validation has been received and responded to.
 	 */
-	public void receivedConnectionValidation(final SocketServer server, final SocketClient client);
+	void receivedConnectionValidation(final SocketServer server, final SocketClient client);
 	
 	
 	/**
 	 * This function is called when you start receiving an unreliable message packet.<br>
 	 * Return true to start receiving the packet, return false to disconnect the client.
 	 */
-	public boolean startReceivingUnreliableMessage(final SocketServer server, final SocketClient client, final int bytes);
+	boolean startReceivingUnreliableMessage(final SocketServer server, final SocketClient client, final int bytes);
 	
 	/**
 	 * This function is called when you have received an unreliable (UDP) message packet.<br>
@@ -50,41 +50,41 @@ public interface SocketServerListener
 	 * The buffer will only be valid to be used inside this function, you can't store the buffer for later.<br>
 	 * If you want to use the bytes later, retrieve the bytes out of the ByteBuffer and use that later.
 	 */
-	public void receivedUnreliableMessage(final SocketServer server, final SocketClient client, final ByteBuffer bytes);
+	void receivedUnreliableMessage(final SocketServer server, final SocketClient client, final ByteBuffer bytes);
 	
 	
 	/**
 	 * This function is called when you start receiving a message packet.<br>
 	 * Return true to start receiving the packet, return false to disconnect the client.
 	 */
-	public boolean startReceivingMessage(final SocketServer server, final SocketClient client, final int bytes);
+	boolean startReceivingMessage(final SocketServer server, final SocketClient client, final int bytes);
 	
 	/**
 	 * This function is called when you have received a message packet.
 	 */
-	public void receivedMessage(final SocketServer server, final SocketClient client, final byte[] bytes);
+	void receivedMessage(final SocketServer server, final SocketClient client, final byte[] bytes);
 	
 	
 	/**
 	 * This function is called when you start receiving a function call packet.<br>
 	 * Return true to start receiving the packet, return false to disconnect the client.
 	 */
-	public boolean startReceivingFunctionCall(final SocketServer server, final SocketClient client, final int bytes);
+	boolean startReceivingFunctionCall(final SocketServer server, final SocketClient client, final int bytes);
 	
 	/**
 	 * This function is called when you have received a function call packet.
 	 */
-	public byte[] receivedFunctionCall(final SocketServer server, final SocketClient client, final byte[] bytes);
+	byte[] receivedFunctionCall(final SocketServer server, final SocketClient client, final byte[] bytes);
 	
 	
 	/**
 	 * This function is called when you start receiving a latent function call packet.<br>
 	 * Return true to start receiving the packet, return false to disconnect the client.
 	 */
-	public boolean startReceivingLatentFunctionCall(final SocketServer server, final SocketClient client, final int bytes);
+	boolean startReceivingLatentFunctionCall(final SocketServer server, final SocketClient client, final int bytes);
 	
 	/**
 	 * This function is called when you have received a latent function call packet.
 	 */
-	public void receivedLatentFunctionCall(final SocketServer server, final SocketClient client, final byte[] bytes, final LatentResponse response);
+	void receivedLatentFunctionCall(final SocketServer server, final SocketClient client, final byte[] bytes, final LatentResponse response);
 }

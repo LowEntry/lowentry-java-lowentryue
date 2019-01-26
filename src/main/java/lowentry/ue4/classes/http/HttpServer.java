@@ -9,8 +9,8 @@ import java.nio.ByteBuffer;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.Collection;
 import java.util.Iterator;
-import java.util.LinkedList;
 import java.util.List;
 import java.util.Locale;
 import java.util.TimeZone;
@@ -41,8 +41,8 @@ public class HttpServer implements Iterable<HttpClient>
 	protected final HttpServerListener                   listener;
 	
 	protected final ServerSocket                         server;
-	protected final List<HttpClient>                     clients                    = new LinkedList<>();
-	protected final List<HttpClient>                     removeClients              = new ArrayList<>();
+	protected final Collection<HttpClient>               clients                    = new ArrayList<>();
+	protected final Collection<HttpClient>               removeClients              = new ArrayList<>();
 	
 	protected final ByteBuffer                           networkBuffer              = ByteBuffer.allocate(PyroSelector.BUFFER_SIZE);
 	
@@ -144,12 +144,12 @@ public class HttpServer implements Iterable<HttpClient>
 		if(run)
 		{
 			{// remove disconnected clients >>
-				HttpClient[] removeClientsArray = null;
+				List<HttpClient> removeClientsArray = null;
 				synchronized(removeClients)
 				{
 					if(removeClients.size() > 0)
 					{
-						removeClientsArray = removeClients.toArray(new HttpClient[removeClients.size()]);
+						removeClientsArray = new ArrayList<>(removeClients);
 						removeClients.clear();
 					}
 				}
@@ -157,19 +157,17 @@ public class HttpServer implements Iterable<HttpClient>
 				{
 					synchronized(clients)
 					{
-						for(HttpClient client : removeClientsArray)
-						{
-							clients.remove(client);
-						}
+						clients.removeAll(removeClientsArray);
 					}
 					for(HttpClient client : removeClientsArray)
 					{
 						internal_listenerClientDisconnected(client);
 					}
 				}
-			} // remove disconnected clients <<
+			}// remove disconnected clients <<
 			
 			{// tick clients >>
+				// no synchronize needed here, since we don't make any changes here, and any changes made are in the same thread as this one or are placed in the removeClients collection
 				long time = CachedTime.nanoTime();
 				for(HttpClient client : clients)
 				{
@@ -182,15 +180,15 @@ public class HttpServer implements Iterable<HttpClient>
 						client.disconnect();
 					}
 				}
-			} // tick clients <<
+			}// tick clients <<
 			
 			{// remove disconnected clients >>
-				HttpClient[] removeClientsArray = null;
+				List<HttpClient> removeClientsArray = null;
 				synchronized(removeClients)
 				{
 					if(removeClients.size() > 0)
 					{
-						removeClientsArray = removeClients.toArray(new HttpClient[removeClients.size()]);
+						removeClientsArray = new ArrayList<>(removeClients);
 						removeClients.clear();
 					}
 				}
@@ -198,17 +196,14 @@ public class HttpServer implements Iterable<HttpClient>
 				{
 					synchronized(clients)
 					{
-						for(HttpClient client : removeClientsArray)
-						{
-							clients.remove(client);
-						}
+						clients.removeAll(removeClientsArray);
 					}
 					for(HttpClient client : removeClientsArray)
 					{
 						internal_listenerClientDisconnected(client);
 					}
 				}
-			} // remove disconnected clients <<
+			}// remove disconnected clients <<
 			
 			{// accept new clients >>
 				try
@@ -236,48 +231,45 @@ public class HttpServer implements Iterable<HttpClient>
 				catch(Exception e)
 				{
 				}
-			} // accept new clients <<
+			}// accept new clients <<
 		}
 		
 		
 		if(!run && !server.isClosed())
 		{
-			{// disconnect clients >>
-				HttpClient[] removeClientsArray;
+			{// remove disconnected clients >>
+				List<HttpClient> removeClientsArray;
 				synchronized(removeClients)
 				{
-					removeClientsArray = removeClients.toArray(new HttpClient[removeClients.size()]);
+					removeClientsArray = new ArrayList<>(removeClients);
 					removeClients.clear();
 				}
 				synchronized(clients)
 				{
-					for(HttpClient client : removeClientsArray)
-					{
-						clients.remove(client);
-					}
+					clients.removeAll(removeClientsArray);
 				}
 				for(HttpClient client : removeClientsArray)
 				{
 					internal_listenerClientDisconnected(client);
 				}
-			} // disconnect clients <<
+			}// remove disconnected clients <<
 			
-			{// disconnect clients >>
-				HttpClient[] removeClientsArray;
+			{// disconnect connected clients >>
+				List<HttpClient> removeClientsArray;
 				synchronized(clients)
 				{
-					removeClientsArray = clients.toArray(new HttpClient[clients.size()]);
+					removeClientsArray = new ArrayList<>(clients);
 					clients.clear();
-					for(HttpClient client : removeClientsArray)
-					{
-						client.internal_disconnect();
-					}
+				}
+				for(HttpClient client : removeClientsArray)
+				{
+					client.internal_disconnect();
 				}
 				for(HttpClient client : removeClientsArray)
 				{
 					internal_listenerClientDisconnected(client);
 				}
-			} // disconnect clients <<
+			}// disconnect connected clients <<
 			
 			{// close server >>
 				try
@@ -287,7 +279,7 @@ public class HttpServer implements Iterable<HttpClient>
 				catch(Exception e)
 				{
 				}
-			} // close server <<
+			}// close server <<
 		}
 		
 		
@@ -353,10 +345,10 @@ public class HttpServer implements Iterable<HttpClient>
 	@Override
 	public Iterator<HttpClient> iterator()
 	{
-		List<HttpClient> copy = new ArrayList<>();
+		List<HttpClient> copy;
 		synchronized(clients)
 		{
-			copy.addAll(clients);
+			copy = new ArrayList<>(clients);
 		}
 		return copy.iterator();
 	}

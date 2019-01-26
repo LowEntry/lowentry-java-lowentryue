@@ -14,11 +14,11 @@ public class FastByteArrayOutputStream
 	 * Attempts to allocate larger arrays may result in
 	 * OutOfMemoryError: Requested array size exceeds VM limit
 	 */
-	private static final int	MAX_ARRAY_SIZE	= Integer.MAX_VALUE - 8;
+	private static final int MAX_ARRAY_SIZE = Integer.MAX_VALUE - 8;
 	
 	
-	public byte[]				buf;
-	public int					count;
+	public byte[]            buf;
+	public int               count;
 	
 	
 	/**

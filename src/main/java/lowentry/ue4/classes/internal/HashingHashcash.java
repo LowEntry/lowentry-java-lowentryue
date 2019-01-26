@@ -17,17 +17,17 @@ import lowentry.ue4.library.LowEntry;
 
 public class HashingHashcash
 {
-	private static final int						VERSION					= 1;
-	private static final int						MAX_COUNTER				= 1048576;
-	private static final String						DATE_FORMAT_STRING		= "yyMMddHHmmss";
-	private static final String						DATE_FORMAT_STRING_B	= "yyMMdd";
-	private static final String						DATE_FORMAT_STRING_C	= "yyMMddHHmm";
+	private static final int                     VERSION              = 1;
+	private static final int                     MAX_COUNTER          = 1048576;
+	private static final String                  DATE_FORMAT_STRING   = "yyMMddHHmmss";
+	private static final String                  DATE_FORMAT_STRING_B = "yyMMdd";
+	private static final String                  DATE_FORMAT_STRING_C = "yyMMddHHmm";
 	
-	private static final byte[][]					BASE_64_CACHE			= new byte[MAX_COUNTER][];
+	private static final byte[][]                BASE_64_CACHE        = new byte[MAX_COUNTER][];
 	
-	private static final ThreadLocal<DateFormat>	dateFormat;
-	private static final ThreadLocal<DateFormat>	dateFormatB;
-	private static final ThreadLocal<DateFormat>	dateFormatC;
+	private static final ThreadLocal<DateFormat> dateFormat;
+	private static final ThreadLocal<DateFormat> dateFormatB;
+	private static final ThreadLocal<DateFormat> dateFormatC;
 	
 	
 	static
@@ -37,7 +37,7 @@ public class HashingHashcash
 			BASE_64_CACHE[i] = base64WithoutLeadingZeroBytes(i);
 		}
 		
-		dateFormat = new ThreadLocal<DateFormat>()
+		dateFormat = new ThreadLocal<>()
 		{
 			@Override
 			protected DateFormat initialValue()
@@ -49,7 +49,7 @@ public class HashingHashcash
 			}
 		};
 		
-		dateFormatB = new ThreadLocal<DateFormat>()
+		dateFormatB = new ThreadLocal<>()
 		{
 			@Override
 			protected DateFormat initialValue()
@@ -61,7 +61,7 @@ public class HashingHashcash
 			}
 		};
 		
-		dateFormatC = new ThreadLocal<DateFormat>()
+		dateFormatC = new ThreadLocal<>()
 		{
 			@Override
 			protected DateFormat initialValue()

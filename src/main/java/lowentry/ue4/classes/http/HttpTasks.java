@@ -5,9 +5,9 @@ public class HttpTasks
 {
 	public static class ClientConnectedHttpServer implements Runnable
 	{
-		private final HttpServerListener	listener;
-		private final HttpServer			server;
-		private final HttpClient			client;
+		private final HttpServerListener listener;
+		private final HttpServer         server;
+		private final HttpClient         client;
 		
 		public ClientConnectedHttpServer(HttpServerListener listener, HttpServer server, HttpClient client)
 		{
@@ -25,9 +25,9 @@ public class HttpTasks
 	
 	public static class ClientDisconnectedHttpServer implements Runnable
 	{
-		private final HttpServerListener	listener;
-		private final HttpServer			server;
-		private final HttpClient			client;
+		private final HttpServerListener listener;
+		private final HttpServer         server;
+		private final HttpClient         client;
 		
 		public ClientDisconnectedHttpServer(HttpServerListener listener, HttpServer server, HttpClient client)
 		{
@@ -45,11 +45,11 @@ public class HttpTasks
 	
 	public static class ReceivedRequestHttpServer implements Runnable
 	{
-		private final HttpServerListener	listener;
-		private final HttpServer			server;
-		private final HttpClient			client;
-		private final HttpRequest			request;
-		private final HttpResponse			response;
+		private final HttpServerListener listener;
+		private final HttpServer         server;
+		private final HttpClient         client;
+		private final HttpRequest        request;
+		private final HttpResponse       response;
 		
 		public ReceivedRequestHttpServer(HttpServerListener listener, HttpServer server, HttpClient client, HttpRequest request, HttpResponse response)
 		{
@@ -71,10 +71,10 @@ public class HttpTasks
 	
 	public static class ClientConnectedThreadedHttpServer implements Runnable
 	{
-		private final ThreadedHttpServer			thread;
-		private final ThreadedHttpServerListener	listener;
-		private final HttpServer					server;
-		private final HttpClient					client;
+		private final ThreadedHttpServer         thread;
+		private final ThreadedHttpServerListener listener;
+		private final HttpServer                 server;
+		private final HttpClient                 client;
 		
 		public ClientConnectedThreadedHttpServer(ThreadedHttpServer thread, ThreadedHttpServerListener listener, HttpServer server, HttpClient client)
 		{
@@ -93,10 +93,10 @@ public class HttpTasks
 	
 	public static class ClientDisconnectedThreadedHttpServer implements Runnable
 	{
-		private final ThreadedHttpServer			thread;
-		private final ThreadedHttpServerListener	listener;
-		private final HttpServer					server;
-		private final HttpClient					client;
+		private final ThreadedHttpServer         thread;
+		private final ThreadedHttpServerListener listener;
+		private final HttpServer                 server;
+		private final HttpClient                 client;
 		
 		public ClientDisconnectedThreadedHttpServer(ThreadedHttpServer thread, ThreadedHttpServerListener listener, HttpServer server, HttpClient client)
 		{
@@ -115,12 +115,12 @@ public class HttpTasks
 	
 	public static class ReceivedRequestThreadedHttpServer implements Runnable
 	{
-		private final ThreadedHttpServer			thread;
-		private final ThreadedHttpServerListener	listener;
-		private final HttpServer					server;
-		private final HttpClient					client;
-		private final HttpRequest					request;
-		private final HttpResponse					response;
+		private final ThreadedHttpServer         thread;
+		private final ThreadedHttpServerListener listener;
+		private final HttpServer                 server;
+		private final HttpClient                 client;
+		private final HttpRequest                request;
+		private final HttpResponse               response;
 		
 		public ReceivedRequestThreadedHttpServer(ThreadedHttpServer thread, ThreadedHttpServerListener listener, HttpServer server, HttpClient client, HttpRequest request, HttpResponse response)
 		{

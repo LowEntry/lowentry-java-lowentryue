@@ -6,17 +6,17 @@ import lowentry.ue4.classes.sockets.SocketConnection.LatentFunctionCallListener;
 
 public class LatentFunctionCall
 {
-	protected final SocketConnection		socketConnection;
+	protected final SocketConnection     socketConnection;
 	
-	protected LatentFunctionCallListener	listener		= null;
+	protected LatentFunctionCallListener listener     = null;
 	
-	protected int							functionCallId;
+	protected int                        functionCallId;
 	
-	protected final Object					synchronizer	= new Object();
+	protected final Object               synchronizer = new Object();
 	
-	protected boolean						failed			= false;
-	protected boolean						canceled		= false;
-	protected boolean						done			= false;
+	protected boolean                    failed       = false;
+	protected boolean                    canceled     = false;
+	protected boolean                    done         = false;
 	
 	
 	public LatentFunctionCall(SocketConnection socketConnection)

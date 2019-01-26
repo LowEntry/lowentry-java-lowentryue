@@ -3,11 +3,11 @@ package lowentry.ue4.classes.internal;
 
 public class CachedTime
 {
-	private final static Thread		thread;
+	private final static Thread  thread;
 	
-	private static volatile long	currentTimeMillis	= System.currentTimeMillis();
-	private static volatile long	nanoTime			= System.nanoTime();
-	private static volatile long	millisSinceStart	= 0;
+	private static volatile long currentTimeMillis = System.currentTimeMillis();
+	private static volatile long nanoTime          = System.nanoTime();
+	private static volatile long millisSinceStart  = 0;
 	
 	
 	static

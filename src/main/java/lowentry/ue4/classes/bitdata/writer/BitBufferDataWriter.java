@@ -8,7 +8,7 @@ import lowentry.ue4.classes.BitDataWriter;
 
 public class BitBufferDataWriter extends BitDataWriter
 {
-	protected final ByteBuffer	bytes;
+	protected final ByteBuffer bytes;
 	
 	
 	public BitBufferDataWriter(ByteBuffer buffer)

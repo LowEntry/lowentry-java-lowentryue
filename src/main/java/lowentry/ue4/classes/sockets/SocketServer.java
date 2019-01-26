@@ -5,6 +5,7 @@ import java.io.PrintStream;
 import java.net.SocketAddress;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.LinkedHashSet;
@@ -31,7 +32,7 @@ public class SocketServer implements Iterable<SocketClient>
 	
 	
 	protected final PyroServer                                       server;
-	protected final List<SocketClient>                               clients                                = new ArrayList<>();
+	protected final Collection<SocketClient>                         clients                                = new LinkedHashSet<>();
 	
 	protected final PyroServerUdp                                    serverUdp;
 	protected final HashMap<SocketAddress,SocketServerClientHandler> serverUdpClientHandlers                = new HashMap<>();
@@ -453,10 +454,10 @@ public class SocketServer implements Iterable<SocketClient>
 	@Override
 	public Iterator<SocketClient> iterator()
 	{
-		List<SocketClient> copy = new ArrayList<>();
+		List<SocketClient> copy;
 		synchronized(clients)
 		{
-			copy.addAll(clients);
+			copy = new ArrayList<>(clients);
 		}
 		return copy.iterator();
 	}

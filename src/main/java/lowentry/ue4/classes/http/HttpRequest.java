@@ -248,7 +248,7 @@ public class HttpRequest
 					}
 				}
 			}
-		} // get charset if present <<
+		}// get charset if present <<
 		
 		try
 		{

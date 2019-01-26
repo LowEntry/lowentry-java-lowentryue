@@ -420,6 +420,6 @@ public abstract class JsonDeserializer<T>
      * annotation {@link lowentry.ue4.libs.jackson.databind.annotation.JsonDeserialize}
      */
     public abstract static class None extends JsonDeserializer<Object> {
-        private None() { } // not to be instantiated
+        private None() { }// not to be instantiated
     }
 }

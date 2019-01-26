@@ -3,10 +3,10 @@ package lowentry.ue4.classes.internal.rsa;
 
 class RsaBitSieve
 {
-	private long[]				bits;
-	private int					length;
+	private long[]             bits;
+	private int                length;
 	
-	private static RsaBitSieve	smallSieve	= new RsaBitSieve();
+	private static RsaBitSieve smallSieve = new RsaBitSieve();
 	
 	
 	private RsaBitSieve()

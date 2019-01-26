@@ -6,6 +6,7 @@ import java.nio.ByteBuffer;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.LinkedList;
+import java.util.List;
 import java.util.Map.Entry;
 
 import lowentry.ue4.classes.internal.CachedTime;
@@ -456,7 +457,7 @@ public class SocketConnection
 		
 		
 		{// function calls >>
-			LinkedList<FunctionCallListener> functionCallListeners = new LinkedList<>();
+			List<FunctionCallListener> functionCallListeners = new LinkedList<>();
 			synchronized(functionCalls)
 			{
 				for(Iterator<Entry<Integer,InternalFunctionCall>> iterator = functionCalls.entrySet().iterator(); iterator.hasNext();)
@@ -477,11 +478,11 @@ public class SocketConnection
 			{
 				failedFunctionCall(listener);
 			}
-		} // function calls <<
+		}// function calls <<
 		
 		
 		{// latent function calls >>
-			LinkedList<InternalLatentFunctionCall> functionCallListeners = new LinkedList<>();
+			List<InternalLatentFunctionCall> functionCallListeners = new LinkedList<>();
 			synchronized(latentFunctionCalls)
 			{
 				for(Iterator<Entry<Integer,InternalLatentFunctionCall>> iterator = latentFunctionCalls.entrySet().iterator(); iterator.hasNext();)
@@ -509,7 +510,7 @@ public class SocketConnection
 					failedLatentFunctionCall(functionCall.listener);
 				}
 			}
-		} // latent function calls <<
+		}// latent function calls <<
 	}
 	
 	/**
@@ -518,7 +519,7 @@ public class SocketConnection
 	public void failAllFunctionCalls()
 	{
 		{// function calls >>
-			LinkedList<FunctionCallListener> functionCallListeners = new LinkedList<>();
+			List<FunctionCallListener> functionCallListeners = new LinkedList<>();
 			synchronized(functionCalls)
 			{
 				for(Iterator<Entry<Integer,InternalFunctionCall>> iterator = functionCalls.entrySet().iterator(); iterator.hasNext();)
@@ -536,11 +537,11 @@ public class SocketConnection
 			{
 				failedFunctionCall(listener);
 			}
-		} // function calls <<
+		}// function calls <<
 		
 		
 		{// latent function calls >>
-			LinkedList<InternalLatentFunctionCall> functionCallListeners = new LinkedList<>();
+			List<InternalLatentFunctionCall> functionCallListeners = new LinkedList<>();
 			synchronized(latentFunctionCalls)
 			{
 				for(Iterator<Entry<Integer,InternalLatentFunctionCall>> iterator = latentFunctionCalls.entrySet().iterator(); iterator.hasNext();)
@@ -565,7 +566,7 @@ public class SocketConnection
 					failedLatentFunctionCall(functionCall.listener);
 				}
 			}
-		} // latent function calls <<
+		}// latent function calls <<
 	}
 	
 	
@@ -958,7 +959,7 @@ public class SocketConnection
 					}
 				});
 			}
-		} // send latent function call <<
+		}// send latent function call <<
 		
 		return latentAction;
 	}

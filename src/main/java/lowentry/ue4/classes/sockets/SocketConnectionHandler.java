@@ -13,36 +13,36 @@ import lowentry.ue4.libs.pyronet.lowentry.pyronet.udp.event.PyroClientUdpListene
 
 public class SocketConnectionHandler implements PyroClientListener, PyroClientUdpListener
 {
-	protected static enum ConnectingStage
+	protected enum ConnectingStage
 	{
 		WAITING, UNCONNECTABLE, CONNECTED
-	};
+	}
 	
-	protected static enum ReceivingStage
+	protected enum ReceivingStage
 	{
 		RECEIVE_TYPE, RECEIVE_FUNCTION_CALL_ID, RECEIVE_PACKET_SIZE, RECEIVE_PACKET
-	};
+	}
 	
 	
-	protected final SocketConnectionListener	socketListener;
-	protected final SocketConnection			connection;
+	protected final SocketConnectionListener socketListener;
+	protected final SocketConnection         connection;
 	
-	protected ConnectingStage					connectingStage					= ConnectingStage.WAITING;
-	
-	
-	protected boolean							socketListenerCalledConnected	= false;
+	protected ConnectingStage                connectingStage               = ConnectingStage.WAITING;
 	
 	
-	protected boolean							stopReceivingAnything			= false;
+	protected boolean                        socketListenerCalledConnected = false;
 	
-	protected ReceivingStage					receivingStage					= ReceivingStage.RECEIVE_TYPE;
-	protected byte								receivingType					= 0;
-	protected int								receivingFunctionCallId			= 0;
-	protected int								receivingPacketSize				= 0;
-	protected byte[]							receivingPacket					= null;
-	protected int								receivingPacketPosition			= 0;
 	
-	protected ByteBuffer						receivedIntegerBuffer			= ByteBuffer.allocate(4);
+	protected boolean                        stopReceivingAnything         = false;
+	
+	protected ReceivingStage                 receivingStage                = ReceivingStage.RECEIVE_TYPE;
+	protected byte                           receivingType                 = 0;
+	protected int                            receivingFunctionCallId       = 0;
+	protected int                            receivingPacketSize           = 0;
+	protected byte[]                         receivingPacket               = null;
+	protected int                            receivingPacketPosition       = 0;
+	
+	protected ByteBuffer                     receivedIntegerBuffer         = ByteBuffer.allocate(4);
 	
 	
 	public SocketConnectionHandler(SocketConnectionListener socketListener, SocketConnection connection)
