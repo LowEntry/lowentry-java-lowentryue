@@ -29,7 +29,7 @@ public class SubTypeValidator
      */
     protected final static Set<String> DEFAULT_NO_DESER_CLASS_NAMES;
     static {
-        Set<String> s = new HashSet<String>();
+        Set<String> s = new HashSet<>();
         // Courtesy of [https://github.com/kantega/notsoserial]:
         // (and wrt [databind#1599])
         s.add("org.apache.commons.collections.functors.InvokerTransformer");

@@ -79,7 +79,7 @@ public class JacksonAnnotationIntrospector
      *
      * @since 2.7
      */
-    protected transient LRUMap<Class<?>,Boolean> _annotationsInside = new LRUMap<Class<?>,Boolean>(48, 48);
+    protected transient LRUMap<Class<?>,Boolean> _annotationsInside = new LRUMap<>(48, 48);
 
     /*
     /**********************************************************
@@ -112,7 +112,7 @@ public class JacksonAnnotationIntrospector
 
     protected Object readResolve() {
         if (_annotationsInside == null) {
-            _annotationsInside = new LRUMap<Class<?>,Boolean>(48, 48);
+            _annotationsInside = new LRUMap<>(48, 48);
         }
         return this;
     }
@@ -217,7 +217,7 @@ public class JacksonAnnotationIntrospector
                 continue;
             }
             if (expl == null) {
-                expl = new HashMap<String,String>();
+                expl = new HashMap<>();
             }
             expl.put(f.getName(), n);
         }
@@ -556,7 +556,7 @@ public class JacksonAnnotationIntrospector
         JsonSubTypes t = _findAnnotation(a, JsonSubTypes.class);
         if (t == null) return null;
         JsonSubTypes.Type[] types = t.value();
-        ArrayList<NamedType> result = new ArrayList<NamedType>(types.length);
+        ArrayList<NamedType> result = new ArrayList<>(types.length);
         for (JsonSubTypes.Type type : types) {
             result.add(new NamedType(type.value(), type.name()));
         }
@@ -630,7 +630,7 @@ public class JacksonAnnotationIntrospector
         if ((annRaw != null) && annRaw.value()) {
             // let's construct instance with nominal type:
             Class<?> cls = a.getRawType();
-            return new RawSerializer<Object>(cls);
+            return new RawSerializer<>(cls);
         }       
         return null;
     }

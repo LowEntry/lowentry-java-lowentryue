@@ -96,7 +96,7 @@ public class StdDelegatingDeserializer<T>
             JavaType delegateType, JsonDeserializer<?> delegateDeserializer)
     {
         ClassUtil.verifyMustOverride(StdDelegatingDeserializer.class, this, "withDelegate");
-        return new StdDelegatingDeserializer<T>(converter, delegateType, delegateDeserializer);
+        return new StdDelegatingDeserializer<>(converter, delegateType, delegateDeserializer);
     }
 
     /*

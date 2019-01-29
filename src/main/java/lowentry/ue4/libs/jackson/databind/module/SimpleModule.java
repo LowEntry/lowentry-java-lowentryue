@@ -462,7 +462,7 @@ public class SimpleModule
         _checkNotNull(targetType, "target type");
         _checkNotNull(mixinClass, "mixin class");
         if (_mixins == null) {
-            _mixins = new HashMap<Class<?>, Class<?>>();
+            _mixins = new HashMap<>();
         }
         _mixins.put(targetType, mixinClass);
         return this;

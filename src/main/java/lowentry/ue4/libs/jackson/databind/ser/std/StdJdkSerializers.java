@@ -24,7 +24,7 @@ public class StdJdkSerializers
      */
     public static Collection<Map.Entry<Class<?>, Object>> all()
     {
-        HashMap<Class<?>,Object> sers = new HashMap<Class<?>,Object>();
+        HashMap<Class<?>,Object> sers = new HashMap<>();
 
         // First things that 'toString()' can handle
         sers.put(java.net.URL.class, new ToStringSerializer(java.net.URL.class));

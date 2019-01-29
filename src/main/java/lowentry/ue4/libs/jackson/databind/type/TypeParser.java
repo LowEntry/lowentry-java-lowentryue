@@ -63,7 +63,7 @@ public class TypeParser
     protected List<JavaType> parseTypes(MyTokenizer tokens)
         throws IllegalArgumentException
     {
-        ArrayList<JavaType> types = new ArrayList<JavaType>();
+        ArrayList<JavaType> types = new ArrayList<>();
         while (tokens.hasMoreTokens()) {
             types.add(parseType(tokens));
             if (!tokens.hasMoreTokens()) break;

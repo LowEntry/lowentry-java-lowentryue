@@ -406,7 +406,7 @@ public @interface JsonIgnoreProperties
             if (v == null || v.length == 0) {
                 return Collections.emptySet();
             }
-            Set<String> s = new HashSet<String>(v.length);
+            Set<String> s = new HashSet<>(v.length);
             for (String str : v) {
                 s.add(str);
             }
@@ -420,7 +420,7 @@ public @interface JsonIgnoreProperties
             } else if (s2.isEmpty()) {
                 return s1;
             }
-            HashSet<String> result = new HashSet<String>(s1.size() + s2.size());
+            HashSet<String> result = new HashSet<>(s1.size() + s2.size());
             result.addAll(s1);
             result.addAll(s2);
             return result;

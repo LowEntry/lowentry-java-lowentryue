@@ -61,7 +61,7 @@ public final class ClassUtil
         if ((type == null) || type.hasRawClass(endBefore) || type.hasRawClass(Object.class)) {
             return Collections.emptyList();
         }
-        List<JavaType> result = new ArrayList<JavaType>(8);
+        List<JavaType> result = new ArrayList<>(8);
         _addSuperTypes(type, endBefore, result, addClassItself);
         return result;
     }
@@ -73,7 +73,7 @@ public final class ClassUtil
         if ((cls == null) || (cls == endBefore) || (cls == Object.class)) {
             return Collections.emptyList();
         }
-        List<Class<?>> result = new ArrayList<Class<?>>(8);
+        List<Class<?>> result = new ArrayList<>(8);
         _addRawSuperTypes(cls, endBefore, result, addClassItself);
         return result;
     }
@@ -87,7 +87,7 @@ public final class ClassUtil
      */
     public static List<Class<?>> findSuperClasses(Class<?> cls, Class<?> endBefore,
             boolean addClassItself) {
-        List<Class<?>> result = new LinkedList<Class<?>>();
+        List<Class<?>> result = new LinkedList<>();
         if ((cls != null) && (cls != endBefore))  {
             if (addClassItself) {
                 result.add(cls);

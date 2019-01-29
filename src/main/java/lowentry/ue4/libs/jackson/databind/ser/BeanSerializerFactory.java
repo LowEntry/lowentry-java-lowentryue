@@ -366,7 +366,7 @@ public class BeanSerializerFactory
         // First: any detectable (auto-detect, annotations) properties to serialize?
         List<BeanPropertyWriter> props = findBeanProperties(prov, beanDesc, builder);
         if (props == null) {
-            props = new ArrayList<BeanPropertyWriter>();
+            props = new ArrayList<>();
         } else {
             props = removeOverlappingTypeIds(prov, beanDesc, builder, props);
         }
@@ -563,7 +563,7 @@ public class BeanSerializerFactory
         boolean staticTyping = usesStaticTyping(config, beanDesc, null);
         PropertyBuilder pb = constructPropertyBuilder(config, beanDesc);
         
-        ArrayList<BeanPropertyWriter> result = new ArrayList<BeanPropertyWriter>(properties.size());
+        ArrayList<BeanPropertyWriter> result = new ArrayList<>(properties.size());
         for (BeanPropertyDefinition property : properties) {
             final AnnotatedMember accessor = property.getAccessor();
             // Type id? Requires special handling:
@@ -667,7 +667,7 @@ public class BeanSerializerFactory
             List<BeanPropertyDefinition> properties)
     {
         AnnotationIntrospector intr = config.getAnnotationIntrospector();
-        HashMap<Class<?>,Boolean> ignores = new HashMap<Class<?>,Boolean>();
+        HashMap<Class<?>,Boolean> ignores = new HashMap<>();
         Iterator<BeanPropertyDefinition> it = properties.iterator();
         while (it.hasNext()) {
             BeanPropertyDefinition property = it.next();

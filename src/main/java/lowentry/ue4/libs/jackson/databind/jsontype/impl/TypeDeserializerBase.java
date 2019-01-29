@@ -77,7 +77,7 @@ public abstract class TypeDeserializerBase
         _typePropertyName = ClassUtil.nonNullString(typePropertyName);
         _typeIdVisible = typeIdVisible;
         // defaults are fine, although shouldn't need much concurrency
-        _deserializers = new ConcurrentHashMap<String, JsonDeserializer<Object>>(16, 0.75f, 2);
+        _deserializers = new ConcurrentHashMap<>(16, 0.75f, 2);
         _defaultImpl = defaultImpl;
         _property = null;
     }

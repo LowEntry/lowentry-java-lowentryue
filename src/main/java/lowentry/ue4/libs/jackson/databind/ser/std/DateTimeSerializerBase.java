@@ -51,7 +51,7 @@ public abstract class DateTimeSerializerBase<T>
         super(type);
         _useTimestamp = useTimestamp;
         _customFormat = customFormat;
-        _reusedCustomFormat = (customFormat == null) ? null : new AtomicReference<DateFormat>();
+        _reusedCustomFormat = (customFormat == null) ? null : new AtomicReference<>();
     }
 
     public abstract DateTimeSerializerBase<T> withFormat(Boolean timestamp, DateFormat customFormat);

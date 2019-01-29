@@ -195,7 +195,7 @@ filter.getClass().getName(), t.getClass().getName(), ClassUtil.exceptionMessage(
         ObjectIdGenerator<?> generator = null;
         
         if (_objectIdGenerators == null) {
-            _objectIdGenerators = new ArrayList<ObjectIdGenerator<?>>(8);
+            _objectIdGenerators = new ArrayList<>(8);
         } else {
             for (int i = 0, len = _objectIdGenerators.size(); i < len; ++i) {
                 ObjectIdGenerator<?> gen = _objectIdGenerators.get(i);
@@ -227,9 +227,9 @@ filter.getClass().getName(), t.getClass().getName(), ClassUtil.exceptionMessage(
          *   instead of identity... so:
          */
         if (isEnabled(SerializationFeature.USE_EQUALITY_FOR_OBJECT_ID)) {
-            return new HashMap<Object,WritableObjectId>();
+            return new HashMap<>();
         }
-        return new IdentityHashMap<Object,WritableObjectId>();
+        return new IdentityHashMap<>();
     }
 
     /*

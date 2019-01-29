@@ -107,7 +107,8 @@ public class SimpleSocketServerClientHandler implements PyroClientListener
 		{
 			return;
 		}
-		
+
+		//SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Declined a client packet, packet size: " + receivingPacketSize + " bytes");
 		while(data.hasRemaining())
 		{
 			while(data.hasRemaining())

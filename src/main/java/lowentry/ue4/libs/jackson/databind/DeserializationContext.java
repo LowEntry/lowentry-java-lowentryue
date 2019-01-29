@@ -644,7 +644,7 @@ public abstract class DeserializationContext
         throws JsonMappingException
     {
         if (deser instanceof ContextualDeserializer) {
-            _currentType = new LinkedNode<JavaType>(type, _currentType);
+            _currentType = new LinkedNode<>(type, _currentType);
             try {
                 deser = ((ContextualDeserializer) deser).createContextual(this, prop);
             } finally {
@@ -675,7 +675,7 @@ public abstract class DeserializationContext
         throws JsonMappingException
     {
         if (deser instanceof ContextualDeserializer) {
-            _currentType = new LinkedNode<JavaType>(type, _currentType);
+            _currentType = new LinkedNode<>(type, _currentType);
             try {
                 deser = ((ContextualDeserializer) deser).createContextual(this, prop);
             } finally {

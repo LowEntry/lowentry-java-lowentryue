@@ -76,7 +76,7 @@ public abstract class JavaUtilCollectionsDeserializers
         } else {
             return null;
         }
-        return new StdDelegatingDeserializer<Object>(conv);
+        return new StdDelegatingDeserializer<>(conv);
     }
 
     public static JsonDeserializer<?> findForMap(DeserializationContext ctxt,
@@ -93,7 +93,7 @@ public abstract class JavaUtilCollectionsDeserializers
         } else {
             return null;
         }
-        return new StdDelegatingDeserializer<Object>(conv);
+        return new StdDelegatingDeserializer<>(conv);
     }
     
     static JavaUtilCollectionsConverter converter(int kind,

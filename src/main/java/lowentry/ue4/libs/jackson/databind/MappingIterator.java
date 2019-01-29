@@ -14,7 +14,7 @@ import lowentry.ue4.libs.jackson.core.*;
 public class MappingIterator<T> implements Iterator<T>, Closeable
 {
     protected final static MappingIterator<?> EMPTY_ITERATOR =
-        new MappingIterator<Object>(null, null, null, null, false, null);
+        new MappingIterator<>(null, null, null, null, false, null);
 
     /*
     /**********************************************************

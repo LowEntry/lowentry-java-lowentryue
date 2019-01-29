@@ -171,6 +171,6 @@ public class ConfigOverrides
      */
     
     protected Map<Class<?>, MutableConfigOverride> _newMap() {
-        return new HashMap<Class<?>, MutableConfigOverride>();
+        return new HashMap<>();
     }
 }

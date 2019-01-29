@@ -439,7 +439,7 @@ public class MapSerializer
             if (ignorals != null){
                 Set<String> newIgnored = ignorals.findIgnoredForSerialization();
                 if (_nonEmpty(newIgnored)) {
-                    ignored = (ignored == null) ? new HashSet<String>() : new HashSet<String>(ignored);
+                    ignored = (ignored == null) ? new HashSet<>() : new HashSet<>(ignored);
                     for (String str : newIgnored) {
                         ignored.add(str);
                     }
@@ -1074,7 +1074,7 @@ public class MapSerializer
         // [databind#153]: but, apparently, some custom Maps do manage hit this
         //   problem.
         if (_hasNullKey(input)) {
-            TreeMap<Object,Object> result = new TreeMap<Object,Object>();
+            TreeMap<Object,Object> result = new TreeMap<>();
             for (Map.Entry<?,?> entry : input.entrySet()) {
                 Object key = entry.getKey();
                 if (key == null) {

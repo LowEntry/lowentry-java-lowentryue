@@ -166,7 +166,7 @@ public class POJOPropertiesCollector
     public List<BeanPropertyDefinition> getProperties() {
         // make sure we return a copy, so caller can remove entries if need be:
         Map<String, POJOPropertyBuilder> props = getPropertyMap();
-        return new ArrayList<BeanPropertyDefinition>(props.values());
+        return new ArrayList<>(props.values());
     }
 
     public Map<Object, AnnotatedMember> getInjectables() {
@@ -300,7 +300,7 @@ public class POJOPropertiesCollector
      */
     protected void collectAll()
     {
-        LinkedHashMap<String, POJOPropertyBuilder> props = new LinkedHashMap<String, POJOPropertyBuilder>();
+        LinkedHashMap<String, POJOPropertyBuilder> props = new LinkedHashMap<>();
 
         // First: gather basic data
         _addFields(props);
@@ -387,7 +387,7 @@ public class POJOPropertiesCollector
             // @JsonAnySetter?
             if (Boolean.TRUE.equals(ai.hasAnySetter(f))) {
                 if (_anySetterField == null) {
-                    _anySetterField = new LinkedList<AnnotatedMember>();
+                    _anySetterField = new LinkedList<>();
                 }
                 _anySetterField.add(f);
                 continue;
@@ -457,7 +457,7 @@ public class POJOPropertiesCollector
         }
         for (AnnotatedConstructor ctor : _classDef.getConstructors()) {
             if (_creatorProperties == null) {
-                _creatorProperties = new LinkedList<POJOPropertyBuilder>();
+                _creatorProperties = new LinkedList<>();
             }
             for (int i = 0, len = ctor.getParameterCount(); i < len; ++i) {
                 _addCreatorParam(props, ctor.getParameter(i));
@@ -465,7 +465,7 @@ public class POJOPropertiesCollector
         }
         for (AnnotatedMethod factory : _classDef.getFactoryMethods()) {
             if (_creatorProperties == null) {
-                _creatorProperties = new LinkedList<POJOPropertyBuilder>();
+                _creatorProperties = new LinkedList<>();
             }
             for (int i = 0, len = factory.getParameterCount(); i < len; ++i) {
                 _addCreatorParam(props, factory.getParameter(i));
@@ -535,7 +535,7 @@ public class POJOPropertiesCollector
                 if (ai != null) {
                     if (Boolean.TRUE.equals(ai.hasAnySetter(m))) {
                         if (_anySetters == null) {
-                            _anySetters = new LinkedList<AnnotatedMethod>();
+                            _anySetters = new LinkedList<>();
                         }
                         _anySetters.add(m);
                     }
@@ -556,7 +556,7 @@ public class POJOPropertiesCollector
         // @JsonAnyGetter?
         if (Boolean.TRUE.equals(ai.hasAnyGetter(m))) {
             if (_anyGetters == null) {
-                _anyGetters = new LinkedList<AnnotatedMember>();
+                _anyGetters = new LinkedList<>();
             }
             _anyGetters.add(m);
             return;
@@ -671,7 +671,7 @@ public class POJOPropertiesCollector
         }
         Object id = injectable.getId();
         if (_injectables == null) {
-            _injectables = new LinkedHashMap<Object, AnnotatedMember>();
+            _injectables = new LinkedHashMap<>();
         }
         AnnotatedMember prev = _injectables.put(id, m);
         if (prev != null) {
@@ -755,7 +755,7 @@ public class POJOPropertiesCollector
     {
         if (!_forSerialization) {
             if (_ignoredPropertyNames == null) {
-                _ignoredPropertyNames = new HashSet<String>();
+                _ignoredPropertyNames = new HashSet<>();
             }
             _ignoredPropertyNames.add(name);
         }
@@ -784,7 +784,7 @@ public class POJOPropertiesCollector
             }
             it.remove(); // need to replace with one or more renamed
             if (renamed == null) {
-                renamed = new LinkedList<POJOPropertyBuilder>();
+                renamed = new LinkedList<>();
             }
             // simple renaming? Just do it
             if (l.size() == 1) {
@@ -904,7 +904,7 @@ public class POJOPropertiesCollector
             }
             if (!wrapperName.equals(prop.getFullName())) {
                 if (renamed == null) {
-                    renamed = new LinkedList<POJOPropertyBuilder>();
+                    renamed = new LinkedList<>();
                 }
                 prop = prop.withName(wrapperName);
                 renamed.add(prop);
@@ -956,15 +956,15 @@ public class POJOPropertiesCollector
         Map<String, POJOPropertyBuilder> all;
         // Need to (re)sort alphabetically?
         if (sort) {
-            all = new TreeMap<String,POJOPropertyBuilder>();
+            all = new TreeMap<>();
         } else {
-            all = new LinkedHashMap<String,POJOPropertyBuilder>(size+size);
+            all = new LinkedHashMap<>(size+size);
         }
 
         for (POJOPropertyBuilder prop : props.values()) {
             all.put(prop.getName(), prop);
         }
-        Map<String,POJOPropertyBuilder> ordered = new LinkedHashMap<String,POJOPropertyBuilder>(size+size);
+        Map<String,POJOPropertyBuilder> ordered = new LinkedHashMap<>(size+size);
         // Ok: primarily by explicit order
         if (propertyOrder != null) {
             for (String name : propertyOrder) {
@@ -994,7 +994,7 @@ public class POJOPropertiesCollector
             Collection<POJOPropertyBuilder> cr;
             if (sort) {
                 TreeMap<String, POJOPropertyBuilder> sorted =
-                        new TreeMap<String,POJOPropertyBuilder>();
+                        new TreeMap<>();
                 for (POJOPropertyBuilder prop : _creatorProperties) {
                     sorted.put(prop.getName(), prop);
                 }

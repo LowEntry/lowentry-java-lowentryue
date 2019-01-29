@@ -665,7 +665,7 @@ public abstract class BeanDeserializerBase
                 // 25-Mar-2017, tatu: should not yet contextualize
 //                JsonDeserializer<?> deser = ctxt.findContextualValueDeserializer(delegateType, prop);
                 JsonDeserializer<?> deser = ctxt.findNonContextualValueDeserializer(delegateType);
-                return new StdDelegatingDeserializer<Object>(conv, delegateType, deser);
+                return new StdDelegatingDeserializer<>(conv, delegateType, deser);
             }
         }
         return null;
@@ -733,7 +733,7 @@ public abstract class BeanDeserializerBase
                 if (!ignored.isEmpty()) {
                     Set<String> prev = contextual._ignorableProps;
                     if ((prev != null) && !prev.isEmpty()) {
-                        ignored = new HashSet<String>(ignored);
+                        ignored = new HashSet<>(ignored);
                         ignored.addAll(prev);
                     }
                     contextual = contextual.withIgnorableProperties(ignored);
@@ -996,7 +996,7 @@ public abstract class BeanDeserializerBase
 
     @Override
     public Collection<Object> getKnownPropertyNames() {
-        ArrayList<Object> names = new ArrayList<Object>();
+        ArrayList<Object> names = new ArrayList<>();
         for (SettableBeanProperty prop : _beanProperties) {
             names.add(prop.getName());
         }
@@ -1676,7 +1676,7 @@ public abstract class BeanDeserializerBase
         if (subDeser != null) {
             synchronized (this) {
                 if (_subDeserializers == null) {
-                    _subDeserializers = new HashMap<ClassKey,JsonDeserializer<Object>>();;
+                    _subDeserializers = new HashMap<>();;
                 }
                 _subDeserializers.put(new ClassKey(bean.getClass()), subDeser);
             }            

@@ -40,7 +40,7 @@ public final class DeserializerCache
      * define a relatively low concurrency setting.
      */
     final protected ConcurrentHashMap<JavaType, JsonDeserializer<Object>> _cachedDeserializers
-        = new ConcurrentHashMap<JavaType, JsonDeserializer<Object>>(64, 0.75f, 4);
+        = new ConcurrentHashMap<>(64, 0.75f, 4);
 
     /**
      * During deserializer construction process we may need to keep track of partially
@@ -48,7 +48,7 @@ public final class DeserializerCache
      * map used for storing deserializers before they are fully complete.
      */
     final protected HashMap<JavaType, JsonDeserializer<Object>> _incompleteDeserializers
-        = new HashMap<JavaType, JsonDeserializer<Object>>(8);
+        = new HashMap<>(8);
 
     /*
     /**********************************************************
@@ -354,7 +354,7 @@ public final class DeserializerCache
         if (!delegateType.hasRawClass(type.getRawClass())) {
             beanDesc = config.introspect(delegateType);
         }
-        return new StdDelegatingDeserializer<Object>(conv, delegateType,
+        return new StdDelegatingDeserializer<>(conv, delegateType,
                 _createDeserializer2(ctxt, factory, delegateType, beanDesc));
     }
 
@@ -444,7 +444,7 @@ public final class DeserializerCache
             return deser;
         }
         JavaType delegateType = conv.getInputType(ctxt.getTypeFactory());
-        return (JsonDeserializer<Object>) new StdDelegatingDeserializer<Object>(conv, delegateType, deser);
+        return (JsonDeserializer<Object>) new StdDelegatingDeserializer<>(conv, delegateType, deser);
     }
 
     protected Converter<Object,Object> findConverter(DeserializationContext ctxt,

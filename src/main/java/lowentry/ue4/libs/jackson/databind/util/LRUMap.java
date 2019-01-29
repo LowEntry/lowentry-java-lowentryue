@@ -32,7 +32,7 @@ public class LRUMap<K,V>
     public LRUMap(int initialEntries, int maxEntries)
     {
         // We'll use concurrency level of 4, seems reasonable
-        _map = new ConcurrentHashMap<K,V>(initialEntries, 0.8f, 4);
+        _map = new ConcurrentHashMap<>(initialEntries, 0.8f, 4);
         _maxEntries = maxEntries;
     }
 
@@ -93,6 +93,6 @@ public class LRUMap<K,V>
     }
 
     protected Object readResolve() {
-        return new LRUMap<Object,Object>(_jdkSerializeMaxEntries, _jdkSerializeMaxEntries);
+        return new LRUMap<>(_jdkSerializeMaxEntries, _jdkSerializeMaxEntries);
     }
 }

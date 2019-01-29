@@ -19,7 +19,7 @@ public class RootNameLookup implements java.io.Serializable
     protected transient LRUMap<ClassKey,PropertyName> _rootNames;
 
     public RootNameLookup() {
-        _rootNames = new LRUMap<ClassKey,PropertyName>(20, 200);
+        _rootNames = new LRUMap<>(20, 200);
    }
 
     public PropertyName findRootName(JavaType rootType, MapperConfig<?> config) {

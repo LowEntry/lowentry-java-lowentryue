@@ -973,7 +973,7 @@ public abstract class StdDeserializer<T>
                     if (existingDeserializer == null) {
                         existingDeserializer = ctxt.findContextualValueDeserializer(delegateType, prop);
                     }
-                    return new StdDelegatingDeserializer<Object>(conv, delegateType, existingDeserializer);
+                    return new StdDelegatingDeserializer<>(conv, delegateType, existingDeserializer);
                 }
             }
         }

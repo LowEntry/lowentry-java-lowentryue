@@ -220,7 +220,7 @@ public class MapEntryDeserializer
             }
             return null;
         }
-        return new AbstractMap.SimpleEntry<Object,Object>(key, value);
+        return new AbstractMap.SimpleEntry<>(key, value);
     }
 
     @Override

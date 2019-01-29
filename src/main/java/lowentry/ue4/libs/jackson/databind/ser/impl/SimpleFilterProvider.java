@@ -70,7 +70,7 @@ public class SimpleFilterProvider
     @SuppressWarnings("deprecation")
     private final static Map<String,PropertyFilter> _convert(Map<String,?> filters)
     {
-        HashMap<String,PropertyFilter> result = new HashMap<String,PropertyFilter>();
+        HashMap<String,PropertyFilter> result = new HashMap<>();
         for (Map.Entry<String, ?> entry : filters.entrySet()) {
             Object f = entry.getValue();
             if (f instanceof PropertyFilter) {

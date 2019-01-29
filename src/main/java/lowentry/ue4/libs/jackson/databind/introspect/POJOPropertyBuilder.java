@@ -560,7 +560,7 @@ public class POJOPropertyBuilder
         if (_ctorParameters == null) {
             return ClassUtil.emptyIterator();
         }
-        return new MemberIterator<AnnotatedParameter>(_ctorParameters);
+        return new MemberIterator<>(_ctorParameters);
     }
 
     @Override
@@ -726,19 +726,19 @@ public class POJOPropertyBuilder
      */
     
     public void addField(AnnotatedField a, PropertyName name, boolean explName, boolean visible, boolean ignored) {
-        _fields = new Linked<AnnotatedField>(a, _fields, name, explName, visible, ignored);
+        _fields = new Linked<>(a, _fields, name, explName, visible, ignored);
     }
 
     public void addCtor(AnnotatedParameter a, PropertyName name, boolean explName, boolean visible, boolean ignored) {
-        _ctorParameters = new Linked<AnnotatedParameter>(a, _ctorParameters, name, explName, visible, ignored);
+        _ctorParameters = new Linked<>(a, _ctorParameters, name, explName, visible, ignored);
     }
 
     public void addGetter(AnnotatedMethod a, PropertyName name, boolean explName, boolean visible, boolean ignored) {
-        _getters = new Linked<AnnotatedMethod>(a, _getters, name, explName, visible, ignored);
+        _getters = new Linked<>(a, _getters, name, explName, visible, ignored);
     }
 
     public void addSetter(AnnotatedMethod a, PropertyName name, boolean explName, boolean visible, boolean ignored) {
-        _setters = new Linked<AnnotatedMethod>(a, _setters, name, explName, visible, ignored);
+        _setters = new Linked<>(a, _setters, name, explName, visible, ignored);
     }
 
     /**
@@ -1037,7 +1037,7 @@ public class POJOPropertyBuilder
      */
     public Collection<POJOPropertyBuilder> explode(Collection<PropertyName> newNames)
     {
-        HashMap<PropertyName,POJOPropertyBuilder> props = new HashMap<PropertyName,POJOPropertyBuilder>();
+        HashMap<PropertyName,POJOPropertyBuilder> props = new HashMap<>();
         _explode(newNames, props, _fields);
         _explode(newNames, props, _getters);
         _explode(newNames, props, _setters);
@@ -1102,7 +1102,7 @@ public class POJOPropertyBuilder
                 continue;
             }
             if (renamed == null) {
-                renamed = new HashSet<PropertyName>();
+                renamed = new HashSet<>();
             }
             renamed.add(node.name);
         }
@@ -1303,21 +1303,21 @@ public class POJOPropertyBuilder
             if (next == null) {
                 return this;
             }
-            return new Linked<T>(value, null, name, isNameExplicit, isVisible, isMarkedIgnored);
+            return new Linked<>(value, null, name, isNameExplicit, isVisible, isMarkedIgnored);
         }
         
         public Linked<T> withValue(T newValue) {
             if (newValue == value) {
                 return this;
             }
-            return new Linked<T>(newValue, next, name, isNameExplicit, isVisible, isMarkedIgnored);
+            return new Linked<>(newValue, next, name, isNameExplicit, isVisible, isMarkedIgnored);
         }
         
         public Linked<T> withNext(Linked<T> newNext) {
             if (newNext == next) {
                 return this;
             }
-            return new Linked<T>(value, newNext, name, isNameExplicit, isVisible, isMarkedIgnored);
+            return new Linked<>(value, newNext, name, isNameExplicit, isVisible, isMarkedIgnored);
         }
         
         public Linked<T> withoutIgnored() {

@@ -591,7 +591,7 @@ public final class DeserializationConfig
             return this;
         }
         return new DeserializationConfig(this,
-                new LinkedNode<DeserializationProblemHandler>(h, _problemHandlers));
+                new LinkedNode<>(h, _problemHandlers));
     }
 
     /**

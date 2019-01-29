@@ -40,7 +40,7 @@ public class EnumResolver implements java.io.Serializable
             throw new IllegalArgumentException("No enum constants for class "+enumCls.getName());
         }
         String[] names = ai.findEnumValues(enumCls, enumValues, new String[enumValues.length]);
-        HashMap<String, Enum<?>> map = new HashMap<String, Enum<?>>();
+        HashMap<String, Enum<?>> map = new HashMap<>();
         for (int i = 0, len = enumValues.length; i < len; ++i) {
             String name = names[i];
             if (name == null) {
@@ -72,7 +72,7 @@ public class EnumResolver implements java.io.Serializable
             AnnotationIntrospector ai)
     {
         Enum<?>[] enumValues = enumCls.getEnumConstants();
-        HashMap<String, Enum<?>> map = new HashMap<String, Enum<?>>();
+        HashMap<String, Enum<?>> map = new HashMap<>();
         // from last to first, so that in case of duplicate values, first wins
         for (int i = enumValues.length; --i >= 0; ) {
             Enum<?> e = enumValues[i];
@@ -90,7 +90,7 @@ public class EnumResolver implements java.io.Serializable
             AnnotationIntrospector ai)
     {
         Enum<?>[] enumValues = enumCls.getEnumConstants();
-        HashMap<String, Enum<?>> map = new HashMap<String, Enum<?>>();
+        HashMap<String, Enum<?>> map = new HashMap<>();
         // from last to first, so that in case of duplicate values, first wins
         for (int i = enumValues.length; --i >= 0; ) {
             Enum<?> en = enumValues[i];
@@ -174,7 +174,7 @@ public class EnumResolver implements java.io.Serializable
     }
     
     public List<Enum<?>> getEnums() {
-        ArrayList<Enum<?>> enums = new ArrayList<Enum<?>>(_enums.length);
+        ArrayList<Enum<?>> enums = new ArrayList<>(_enums.length);
         for (Enum<?> e : _enums) {
             enums.add(e);
         }

@@ -454,7 +454,7 @@ public class BeanDeserializer
                     BeanReferring referring = handleUnresolvedReference(ctxt,
                             prop, buffer, reference);
                     if (referrings == null) {
-                        referrings = new ArrayList<BeanReferring>();
+                        referrings = new ArrayList<>();
                     }
                     referrings.add(referring);
                 }

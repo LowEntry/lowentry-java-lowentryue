@@ -33,7 +33,7 @@ public class UnresolvedForwardReference extends JsonMappingException {
      */
     public UnresolvedForwardReference(JsonParser p, String msg) {
         super(p, msg);
-        _unresolvedIds = new ArrayList<UnresolvedId>();
+        _unresolvedIds = new ArrayList<>();
     }
 
     /**
@@ -51,7 +51,7 @@ public class UnresolvedForwardReference extends JsonMappingException {
     @Deprecated // since 2.7
     public UnresolvedForwardReference(String msg) {
         super(msg);
-        _unresolvedIds = new ArrayList<UnresolvedId>();
+        _unresolvedIds = new ArrayList<>();
     }
 
     /*

@@ -183,8 +183,8 @@ public abstract class BeanSerializerBase
         final BeanPropertyWriter[] fpropsIn = src._filteredProps;
         final int len = propsIn.length;
 
-        ArrayList<BeanPropertyWriter> propsOut = new ArrayList<BeanPropertyWriter>(len);
-        ArrayList<BeanPropertyWriter> fpropsOut = (fpropsIn == null) ? null : new ArrayList<BeanPropertyWriter>(len);
+        ArrayList<BeanPropertyWriter> propsOut = new ArrayList<>(len);
+        ArrayList<BeanPropertyWriter> fpropsOut = (fpropsIn == null) ? null : new ArrayList<>(len);
 
         for (int i = 0; i < len; ++i) {
             BeanPropertyWriter bpw = propsIn[i];

@@ -52,7 +52,7 @@ public class BeanDeserializerBuilder
      * Properties to deserialize collected so far.
      */
     final protected Map<String, SettableBeanProperty> _properties
-        = new LinkedHashMap<String, SettableBeanProperty>();
+        = new LinkedHashMap<>();
 
     /**
      * Value injectors for deserialization
@@ -147,11 +147,11 @@ public class BeanDeserializerBuilder
 
     private static HashMap<String, SettableBeanProperty> _copy(HashMap<String, SettableBeanProperty> src) {
         return (src == null) ? null
-                : new HashMap<String, SettableBeanProperty>(src);
+                : new HashMap<>(src);
     }
 
     private static <T> List<T> _copy(List<T> src) {
-        return (src == null) ? null : new ArrayList<T>(src);
+        return (src == null) ? null : new ArrayList<>(src);
     }
 
     /*
@@ -188,7 +188,7 @@ public class BeanDeserializerBuilder
     public void  addBackReferenceProperty(String referenceName, SettableBeanProperty prop)
     {
         if (_backRefProperties == null) {
-            _backRefProperties = new HashMap<String, SettableBeanProperty>(4);
+            _backRefProperties = new HashMap<>(4);
         }
         // 15-Sep-2016, tatu: For some reason fixing access at point of `build()` does
         //    NOT work (2 failing unit tests). Not 100% clear why, but for now force
@@ -211,7 +211,7 @@ public class BeanDeserializerBuilder
             Object valueId)
     {
         if (_injectables == null) {
-            _injectables = new ArrayList<ValueInjector>();
+            _injectables = new ArrayList<>();
         }
         boolean fixAccess = _config.canOverrideAccessModifiers();
         boolean forceAccess = fixAccess && _config.isEnabled(MapperFeature.OVERRIDE_PUBLIC_ACCESS_MODIFIERS);
@@ -228,7 +228,7 @@ public class BeanDeserializerBuilder
     public void addIgnorable(String propName)
     {
         if (_ignorableProps == null) {
-            _ignorableProps = new HashSet<String>();
+            _ignorableProps = new HashSet<>();
         }
         _ignorableProps.add(propName);
     }

@@ -10,13 +10,13 @@ import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroException;
 
 public class ByteStream
 {
-	private final List<ByteBuffer>	queue;
+	private final List<ByteBuffer> queue;
 	
 	public ByteStream()
 	{
 		// the queue is expected to be relatively small, and iterated often.
 		// hence removing the first element will be fast, even when using an ArrayList
-		this.queue = new ArrayList<ByteBuffer>();
+		this.queue = new ArrayList<>();
 	}
 	
 	/**

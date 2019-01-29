@@ -274,7 +274,7 @@ public class MapDeserializer
                 if (ignorals != null) {
                     Set<String> ignoresToAdd = ignorals.findIgnoredForDeserialization();
                     if (!ignoresToAdd.isEmpty()) {
-                        ignored = (ignored == null) ? new HashSet<String>() : new HashSet<String>(ignored);
+                        ignored = (ignored == null) ? new HashSet<>() : new HashSet<>(ignored);
                         for (String str : ignoresToAdd) {
                             ignored.add(str);
                         }
@@ -769,7 +769,7 @@ public class MapDeserializer
         /**
          * A list of {@link MapReferring} to maintain ordering.
          */
-        private List<MapReferring> _accumulator = new ArrayList<MapReferring>();
+        private List<MapReferring> _accumulator = new ArrayList<>();
 
         public MapReferringAccumulator(Class<?> valueType, Map<Object, Object> result) {
             _valueType = valueType;
@@ -824,7 +824,7 @@ public class MapDeserializer
     static class MapReferring extends Referring {
         private final MapReferringAccumulator _parent;
 
-        public final Map<Object, Object> next = new LinkedHashMap<Object, Object>();
+        public final Map<Object, Object> next = new LinkedHashMap<>();
         public final Object key;
         
         MapReferring(MapReferringAccumulator parent, UnresolvedForwardReference ref,

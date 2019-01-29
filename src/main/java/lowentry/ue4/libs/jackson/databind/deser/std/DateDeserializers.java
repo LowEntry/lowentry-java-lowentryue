@@ -21,7 +21,7 @@ import lowentry.ue4.libs.jackson.databind.util.StdDateFormat;
 @SuppressWarnings("serial")
 public class DateDeserializers
 {
-    private final static HashSet<String> _classNames = new HashSet<String>();
+    private final static HashSet<String> _classNames = new HashSet<>();
     static {
         Class<?>[] numberTypes = new Class<?>[] {
             Calendar.class,

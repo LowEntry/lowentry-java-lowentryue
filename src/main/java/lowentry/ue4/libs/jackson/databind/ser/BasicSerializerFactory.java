@@ -60,9 +60,9 @@ public abstract class BasicSerializerFactory
 
     static {
         HashMap<String, Class<? extends JsonSerializer<?>>> concLazy
-            = new HashMap<String, Class<? extends JsonSerializer<?>>>();
+            = new HashMap<>();
         HashMap<String, JsonSerializer<?>> concrete
-            = new HashMap<String, JsonSerializer<?>>();
+            = new HashMap<>();
 
         
         /* String and string-like types (note: date types explicitly

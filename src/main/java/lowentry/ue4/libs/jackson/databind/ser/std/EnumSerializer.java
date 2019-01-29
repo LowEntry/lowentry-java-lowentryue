@@ -166,7 +166,7 @@ public class EnumSerializer
         }
         JsonStringFormatVisitor stringVisitor = visitor.expectStringFormat(typeHint);
         if (stringVisitor != null) {
-            Set<String> enums = new LinkedHashSet<String>();
+            Set<String> enums = new LinkedHashSet<>();
             
             // Use toString()?
             if ((serializers != null) && 

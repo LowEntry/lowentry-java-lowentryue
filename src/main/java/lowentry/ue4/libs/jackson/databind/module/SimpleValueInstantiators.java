@@ -28,7 +28,7 @@ public class SimpleValueInstantiators
 
     public SimpleValueInstantiators()
     {
-        _classMappings = new HashMap<ClassKey,ValueInstantiator>();        
+        _classMappings = new HashMap<>();        
     }
     
     public SimpleValueInstantiators addValueInstantiator(Class<?> forType,

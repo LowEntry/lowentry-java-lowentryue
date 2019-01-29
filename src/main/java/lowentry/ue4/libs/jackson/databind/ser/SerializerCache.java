@@ -31,13 +31,13 @@ public final class SerializerCache
      * basic {@link JavaType} used for "untyped" serializers.
      */
     private final HashMap<TypeKey, JsonSerializer<Object>> _sharedMap
-        = new HashMap<TypeKey, JsonSerializer<Object>>(64);
+        = new HashMap<>(64);
 
     /**
      * Most recent read-only instance, created from _sharedMap, if any.
      */
     private final AtomicReference<ReadOnlyClassToSerializerMap> _readOnlyMap
-        = new AtomicReference<ReadOnlyClassToSerializerMap>();
+        = new AtomicReference<>();
 
     public SerializerCache() { }
 

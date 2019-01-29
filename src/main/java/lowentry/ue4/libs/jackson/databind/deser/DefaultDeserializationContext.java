@@ -90,7 +90,7 @@ public abstract class DefaultDeserializationContext
         final ObjectIdGenerator.IdKey key = gen.key(id);
 
         if (_objectIds == null) {
-            _objectIds = new LinkedHashMap<ObjectIdGenerator.IdKey,ReadableObjectId>();
+            _objectIds = new LinkedHashMap<>();
         } else {
             ReadableObjectId entry = _objectIds.get(key);
             if (entry != null) {
@@ -102,7 +102,7 @@ public abstract class DefaultDeserializationContext
         ObjectIdResolver resolver = null;
 
         if (_objectIdResolvers == null) {
-            _objectIdResolvers = new ArrayList<ObjectIdResolver>(8);
+            _objectIdResolvers = new ArrayList<>(8);
         } else {
             for (ObjectIdResolver res : _objectIdResolvers) {
                 if (res.canUseFor(resolverType)) {

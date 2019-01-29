@@ -2032,7 +2032,7 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
         private final void assignNativeIds(int index, Object objectId, Object typeId)
         {
             if (_nativeIds == null) {
-                _nativeIds = new TreeMap<Integer,Object>();
+                _nativeIds = new TreeMap<>();
             }
             if (objectId != null) {
                 _nativeIds.put(_objectIdIndex(index), objectId);

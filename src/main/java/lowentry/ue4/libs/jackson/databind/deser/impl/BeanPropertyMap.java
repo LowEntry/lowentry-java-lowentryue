@@ -310,7 +310,7 @@ public class BeanPropertyMap
         }
         // Try to retain insertion ordering as well
         final int len = _propsInOrder.length;
-        ArrayList<SettableBeanProperty> newProps = new ArrayList<SettableBeanProperty>(len);
+        ArrayList<SettableBeanProperty> newProps = new ArrayList<>(len);
 
         for (int i = 0; i < len; ++i) {
             SettableBeanProperty prop = _propsInOrder[i];
@@ -346,7 +346,7 @@ public class BeanPropertyMap
             return this;
         }
         final int len = _propsInOrder.length;
-        ArrayList<SettableBeanProperty> newProps = new ArrayList<SettableBeanProperty>(len);
+        ArrayList<SettableBeanProperty> newProps = new ArrayList<>(len);
 
         for (int i = 0; i < len; ++i) {
             SettableBeanProperty prop = _propsInOrder[i];
@@ -407,7 +407,7 @@ public class BeanPropertyMap
      */
     public void remove(SettableBeanProperty propToRm)
     {
-        ArrayList<SettableBeanProperty> props = new ArrayList<SettableBeanProperty>(_size);
+        ArrayList<SettableBeanProperty> props = new ArrayList<>(_size);
         String key = getPropertyName(propToRm);
         boolean found = false;
 
@@ -465,7 +465,7 @@ public class BeanPropertyMap
     }
 
     private List<SettableBeanProperty> _properties() {
-        ArrayList<SettableBeanProperty> p = new ArrayList<SettableBeanProperty>(_size);
+        ArrayList<SettableBeanProperty> p = new ArrayList<>(_size);
         for (int i = 1, end = _hashArea.length; i < end; i += 2) {
             SettableBeanProperty prop = (SettableBeanProperty) _hashArea[i];
             if (prop != null) {

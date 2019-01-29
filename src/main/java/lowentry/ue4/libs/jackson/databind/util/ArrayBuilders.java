@@ -192,13 +192,13 @@ public final class ArrayBuilders
     {
         if (elements != null) {
             int len = elements.length;
-            HashSet<T> result = new HashSet<T>(len);
+            HashSet<T> result = new HashSet<>(len);
             for (int i = 0; i < len; ++i) {
                 result.add(elements[i]);
             }
             return result;
         }
-        return new HashSet<T>();
+        return new HashSet<>();
     }
 
     /**

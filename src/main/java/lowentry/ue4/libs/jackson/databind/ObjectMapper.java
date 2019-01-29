@@ -456,7 +456,7 @@ public class ObjectMapper
      * deserializers (if it is needed)
      */
     final protected ConcurrentHashMap<JavaType, JsonDeserializer<Object>> _rootDeserializers
-        = new ConcurrentHashMap<JavaType, JsonDeserializer<Object>>(64, 0.6f, 2);
+        = new ConcurrentHashMap<>(64, 0.6f, 2);
 
     /*
     /**********************************************************
@@ -520,7 +520,7 @@ public class ObjectMapper
         if (reg == null) {
             _registeredModuleTypes = null;
         } else {
-            _registeredModuleTypes = new LinkedHashSet<Object>(reg);
+            _registeredModuleTypes = new LinkedHashSet<>(reg);
         }
     }
 
@@ -725,7 +725,7 @@ public class ObjectMapper
                 if (_registeredModuleTypes == null) {
                     // plus let's keep them in order too, easier to debug or expose
                     // in registration order if that matter
-                    _registeredModuleTypes = new LinkedHashSet<Object>();
+                    _registeredModuleTypes = new LinkedHashSet<>();
                 }
                 // try adding; if already had it, should skip
                 if (!_registeredModuleTypes.add(typeId)) {
@@ -989,7 +989,7 @@ public class ObjectMapper
      */
     public static List<Module> findModules(ClassLoader classLoader)
     {
-        ArrayList<Module> modules = new ArrayList<Module>();
+        ArrayList<Module> modules = new ArrayList<>();
         ServiceLoader<Module> loader = secureGetServiceLoader(Module.class, classLoader);
         for (Module module : loader) {
             modules.add(module);
@@ -2430,7 +2430,7 @@ public class ObjectMapper
         DeserializationContext ctxt = createDeserializationContext(p, config);
         JsonDeserializer<?> deser = _findRootDeserializer(ctxt, valueType);
         // false -> do NOT close JsonParser (since caller passed it)
-        return new MappingIterator<T>(valueType, p, ctxt, deser,
+        return new MappingIterator<>(valueType, p, ctxt, deser,
                 false, null);
     }
 

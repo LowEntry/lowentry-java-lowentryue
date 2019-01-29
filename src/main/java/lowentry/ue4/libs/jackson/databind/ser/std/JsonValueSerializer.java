@@ -281,7 +281,7 @@ public class JsonValueSerializer
         // Copied from EnumSerializer#acceptJsonFormatVisitor
         JsonStringFormatVisitor stringVisitor = visitor.expectStringFormat(typeHint);
         if (stringVisitor != null) {
-            Set<String> enums = new LinkedHashSet<String>();
+            Set<String> enums = new LinkedHashSet<>();
             for (Object en : enumType.getEnumConstants()) {
                 try {
                     // 21-Apr-2016, tatu: This is convoluted to the max, but essentially we

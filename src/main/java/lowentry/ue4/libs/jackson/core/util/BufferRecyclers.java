@@ -53,7 +53,7 @@ public class BufferRecyclers
      * buffer recycling between reader and writer instances.
      */
     final protected static ThreadLocal<SoftReference<BufferRecycler>> _recyclerRef
-        = new ThreadLocal<SoftReference<BufferRecycler>>();
+        = new ThreadLocal<>();
 
     /**
      * Main accessor to call for accessing possibly recycled {@link BufferRecycler} instance.
@@ -68,7 +68,7 @@ public class BufferRecyclers
             if (_bufferRecyclerTracker != null) {
                 ref = _bufferRecyclerTracker.wrapAndTrack(br);
             } else {
-                ref = new SoftReference<BufferRecycler>(br);
+                ref = new SoftReference<>(br);
             }
             _recyclerRef.set(ref);
         }
@@ -107,7 +107,7 @@ public class BufferRecyclers
      * buffer recycling between reader and writer instances.
      */
     final protected static ThreadLocal<SoftReference<JsonStringEncoder>> _encoderRef
-        = new ThreadLocal<SoftReference<JsonStringEncoder>>();
+        = new ThreadLocal<>();
 
     public static JsonStringEncoder getJsonStringEncoder() {
         SoftReference<JsonStringEncoder> ref = _encoderRef.get();
@@ -115,7 +115,7 @@ public class BufferRecyclers
 
         if (enc == null) {
             enc = new JsonStringEncoder();
-            _encoderRef.set(new SoftReference<JsonStringEncoder>(enc));
+            _encoderRef.set(new SoftReference<>(enc));
         }
         return enc;
     }

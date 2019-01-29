@@ -614,9 +614,9 @@ public class BeanDeserializerFactory
             Set<String> ignored)
         throws JsonMappingException
     {
-        ArrayList<BeanPropertyDefinition> result = new ArrayList<BeanPropertyDefinition>(
+        ArrayList<BeanPropertyDefinition> result = new ArrayList<>(
                 Math.max(4, propDefsIn.size()));
-        HashMap<Class<?>,Boolean> ignoredTypes = new HashMap<Class<?>,Boolean>();
+        HashMap<Class<?>,Boolean> ignoredTypes = new HashMap<>();
         // These are all valid setters, but we do need to introspect bit more
         for (BeanPropertyDefinition property : propDefsIn) {
             String name = property.getName();

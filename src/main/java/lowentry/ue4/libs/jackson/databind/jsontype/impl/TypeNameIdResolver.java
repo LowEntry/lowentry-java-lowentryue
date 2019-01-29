@@ -41,13 +41,13 @@ public class TypeNameIdResolver extends TypeIdResolverBase
         Map<String, JavaType> idToType = null;
 
         if (forSer) {
-            typeToId = new HashMap<String, String>();
+            typeToId = new HashMap<>();
         }
         if (forDeser) {
-            idToType = new HashMap<String, JavaType>();
+            idToType = new HashMap<>();
             // 14-Apr-2016, tatu: Apparently needed for special case of `defaultImpl`;
             //    see [databind#1198] for details.
-            typeToId = new TreeMap<String, String>();
+            typeToId = new TreeMap<>();
         }
         if (subtypes != null) {
             for (NamedType t : subtypes) {
@@ -138,7 +138,7 @@ public class TypeNameIdResolver extends TypeIdResolverBase
 
     @Override
     public String getDescForKnownTypeIds() {
-        return new TreeSet<String>(_idToType.keySet()).toString();
+        return new TreeSet<>(_idToType.keySet()).toString();
     }
 
     @Override

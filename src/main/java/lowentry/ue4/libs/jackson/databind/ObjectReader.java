@@ -327,7 +327,7 @@ public class ObjectReader
     protected <T> MappingIterator<T> _newIterator(JsonParser p, DeserializationContext ctxt,
             JsonDeserializer<?> deser, boolean parserManaged)
     {
-        return new MappingIterator<T>(_valueType, p, ctxt,
+        return new MappingIterator<>(_valueType, p, ctxt,
                 deser, parserManaged, _valueToUpdate);
     }
 

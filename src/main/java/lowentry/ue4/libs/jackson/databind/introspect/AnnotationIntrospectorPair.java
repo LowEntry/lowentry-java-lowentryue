@@ -258,7 +258,7 @@ public class AnnotationIntrospectorPair
         List<NamedType> types2 = _secondary.findSubtypes(a);
         if (types1 == null || types1.isEmpty()) return types2;
         if (types2 == null || types2.isEmpty()) return types1;
-        ArrayList<NamedType> result = new ArrayList<NamedType>(types1.size() + types2.size());
+        ArrayList<NamedType> result = new ArrayList<>(types1.size() + types2.size());
         result.addAll(types1);
         result.addAll(types2);
         return result;

@@ -115,7 +115,7 @@ public abstract class ContextAttributes
             Map<Object,Object> m;
             // need to cover one special case, since EMPTY uses Immutable map:
             if (this == EMPTY) {
-                m = new HashMap<Object,Object>(8);
+                m = new HashMap<>(8);
             } else {
                 m = _copy(_shared);
             }
@@ -205,7 +205,7 @@ public abstract class ContextAttributes
          */
         protected ContextAttributes nonSharedInstance(Object key, Object value)
         {
-            Map<Object,Object> m = new HashMap<Object,Object>();
+            Map<Object,Object> m = new HashMap<>();
             if (value == null) {
                 value = NULL_SURROGATE;
             }
@@ -215,7 +215,7 @@ public abstract class ContextAttributes
         
         private Map<Object,Object> _copy(Map<?,?> src)
         {
-            return new HashMap<Object,Object>(src);
+            return new HashMap<>(src);
         }
     }
 }

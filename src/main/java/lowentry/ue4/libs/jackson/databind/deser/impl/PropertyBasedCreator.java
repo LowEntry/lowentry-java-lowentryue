@@ -59,7 +59,7 @@ public final class PropertyBasedCreator
         if (caseInsensitive) {
             _propertyLookup = new CaseInsensitiveMap();
         } else {
-            _propertyLookup = new HashMap<String, SettableBeanProperty>();
+            _propertyLookup = new HashMap<>();
         }
         final int len = creatorProps.length;
         _propertyCount = len;

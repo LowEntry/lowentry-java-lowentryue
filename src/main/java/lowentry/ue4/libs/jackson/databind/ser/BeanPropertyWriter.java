@@ -321,7 +321,7 @@ public class BeanPropertyWriter extends PropertyWriter // which extends
         _nullSerializer = base._nullSerializer;
         // one more thing: copy internal settings, if any
         if (base._internalSettings != null) {
-            _internalSettings = new HashMap<Object, Object>(
+            _internalSettings = new HashMap<>(
                     base._internalSettings);
         }
         _cfgSerializationType = base._cfgSerializationType;
@@ -346,7 +346,7 @@ public class BeanPropertyWriter extends PropertyWriter // which extends
         _serializer = base._serializer;
         _nullSerializer = base._nullSerializer;
         if (base._internalSettings != null) {
-            _internalSettings = new HashMap<Object, Object>(
+            _internalSettings = new HashMap<>(
                     base._internalSettings);
         }
         _cfgSerializationType = base._cfgSerializationType;
@@ -539,7 +539,7 @@ public class BeanPropertyWriter extends PropertyWriter // which extends
      */
     public Object setInternalSetting(Object key, Object value) {
         if (_internalSettings == null) {
-            _internalSettings = new HashMap<Object, Object>();
+            _internalSettings = new HashMap<>();
         }
         return _internalSettings.put(key, value);
     }

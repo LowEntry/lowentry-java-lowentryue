@@ -186,22 +186,22 @@ public class DeserializerFactoryConfig
     public boolean hasValueInstantiators() { return _valueInstantiators.length > 0; }
     
     public Iterable<Deserializers> deserializers() {
-        return new ArrayIterator<Deserializers>(_additionalDeserializers);
+        return new ArrayIterator<>(_additionalDeserializers);
     }
 
     public Iterable<KeyDeserializers> keyDeserializers() {
-        return new ArrayIterator<KeyDeserializers>(_additionalKeyDeserializers);
+        return new ArrayIterator<>(_additionalKeyDeserializers);
     }
     
     public Iterable<BeanDeserializerModifier> deserializerModifiers() {
-        return new ArrayIterator<BeanDeserializerModifier>(_modifiers);
+        return new ArrayIterator<>(_modifiers);
     }
 
     public Iterable<AbstractTypeResolver> abstractTypeResolvers() {
-        return new ArrayIterator<AbstractTypeResolver>(_abstractTypeResolvers);
+        return new ArrayIterator<>(_abstractTypeResolvers);
     }
 
     public Iterable<ValueInstantiators> valueInstantiators() {
-        return new ArrayIterator<ValueInstantiators>(_valueInstantiators);
+        return new ArrayIterator<>(_valueInstantiators);
     }
 }

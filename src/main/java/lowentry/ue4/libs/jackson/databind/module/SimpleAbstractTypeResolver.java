@@ -35,7 +35,7 @@ public class SimpleAbstractTypeResolver
     /**
      * Mappings from super types to subtypes
      */
-    protected final HashMap<ClassKey,Class<?>> _mappings = new HashMap<ClassKey,Class<?>>();
+    protected final HashMap<ClassKey,Class<?>> _mappings = new HashMap<>();
 
     /**
      * Method for adding a mapping from super type to specific subtype.

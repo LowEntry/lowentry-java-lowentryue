@@ -41,7 +41,7 @@ public final class ByteArrayBuilder extends OutputStream
 
     // Optional buffer recycler instance that we can use for allocating the first block.
     private final BufferRecycler _bufferRecycler;
-    private final LinkedList<byte[]> _pastBlocks = new LinkedList<byte[]>();
+    private final LinkedList<byte[]> _pastBlocks = new LinkedList<>();
     
     // Number of bytes within byte arrays in {@link _pastBlocks}.
     private int _pastLen;

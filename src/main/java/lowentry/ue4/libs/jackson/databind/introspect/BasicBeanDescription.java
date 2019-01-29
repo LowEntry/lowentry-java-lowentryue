@@ -492,7 +492,7 @@ anyField.getName()));
             }
             final String refName = refDef.getName();
             if (result == null) {
-                result = new ArrayList<BeanPropertyDefinition>();
+                result = new ArrayList<>();
                 names = new HashSet<>();
                 names.add(refName);
             } else {
@@ -538,7 +538,7 @@ anyField.getName()));
         for (AnnotatedMethod am : candidates) {
             if (isFactoryMethod(am)) {
                 if (result == null) {
-                    result = new ArrayList<AnnotatedMethod>();
+                    result = new ArrayList<>();
                 }
                 result.add(am);
             }
@@ -696,7 +696,7 @@ anyField.getName()));
     public LinkedHashMap<String,AnnotatedField> _findPropertyFields(
             Collection<String> ignoredProperties, boolean forSerialization)
     {
-        LinkedHashMap<String,AnnotatedField> results = new LinkedHashMap<String,AnnotatedField>();
+        LinkedHashMap<String,AnnotatedField> results = new LinkedHashMap<>();
         for (BeanPropertyDefinition property : _properties()) {
             AnnotatedField f = property.getField();
             if (f != null) {

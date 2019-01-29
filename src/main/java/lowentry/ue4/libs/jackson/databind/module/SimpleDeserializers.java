@@ -50,7 +50,7 @@ public class SimpleDeserializers
     {
         ClassKey key = new ClassKey(forClass);
         if (_classMappings == null) {
-            _classMappings = new HashMap<ClassKey,JsonDeserializer<?>>();
+            _classMappings = new HashMap<>();
         }
         _classMappings.put(key, deser);
         // [Issue#227]: generic Enum deserializer?

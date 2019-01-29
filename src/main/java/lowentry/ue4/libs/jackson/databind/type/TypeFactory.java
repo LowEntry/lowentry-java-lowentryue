@@ -151,7 +151,7 @@ public final class TypeFactory
      */
     protected TypeFactory(LRUMap<Object,JavaType> typeCache) {
         if (typeCache == null) {
-            typeCache = new LRUMap<Object,JavaType>(16, 200);
+            typeCache = new LRUMap<>(16, 200);
         }
         _typeCache = typeCache;
         _parser = new TypeParser(this);
@@ -163,7 +163,7 @@ public final class TypeFactory
             TypeModifier[] mods, ClassLoader classLoader)
     {
         if (typeCache == null) {
-            typeCache = new LRUMap<Object,JavaType>(16, 200);
+            typeCache = new LRUMap<>(16, 200);
         }
         _typeCache = typeCache;
         // As per [databind#894] must ensure we have back-linkage from TypeFactory:

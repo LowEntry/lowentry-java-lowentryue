@@ -101,7 +101,7 @@ public final class ObjectBuffer
      */
     public Object[] appendCompletedChunk(Object[] fullChunk)
     {
-        LinkedNode<Object[]> next = new LinkedNode<Object[]>(fullChunk, null);
+        LinkedNode<Object[]> next = new LinkedNode<>(fullChunk, null);
         if (_head == null) { // first chunk
             _head = _tail = next;
         } else { // have something already

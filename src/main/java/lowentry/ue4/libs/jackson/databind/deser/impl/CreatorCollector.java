@@ -172,7 +172,7 @@ public class CreatorCollector {
         if (verifyNonDup(creator, C_PROPS, explicit)) {
             // Better ensure we have no duplicate names either...
             if (properties.length > 1) {
-                HashMap<String, Integer> names = new HashMap<String, Integer>();
+                HashMap<String, Integer> names = new HashMap<>();
                 for (int i = 0, len = properties.length; i < len; ++i) {
                     String name = properties[i].getName();
                     // Need to consider Injectables, which may not have
@@ -401,7 +401,7 @@ public class CreatorCollector {
         protected final Object _construct() {
             switch (_type) {
             case TYPE_ARRAY_LIST:
-                return new ArrayList<Object>();
+                return new ArrayList<>();
             case TYPE_LINKED_HASH_MAP:
                 return new LinkedHashMap<String, Object>();
             case TYPE_HASH_MAP:

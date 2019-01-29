@@ -62,7 +62,7 @@ public class SimpleBeanPropertyFilter
     }
 
     public static SimpleBeanPropertyFilter filterOutAllExcept(String... propertyArray) {
-        HashSet<String> properties = new HashSet<String>(propertyArray.length);
+        HashSet<String> properties = new HashSet<>(propertyArray.length);
         Collections.addAll(properties, propertyArray);
         return new FilterExceptFilter(properties);
     }
@@ -72,7 +72,7 @@ public class SimpleBeanPropertyFilter
     }
 
     public static SimpleBeanPropertyFilter serializeAllExcept(String... propertyArray) {
-        HashSet<String> properties = new HashSet<String>(propertyArray.length);
+        HashSet<String> properties = new HashSet<>(propertyArray.length);
         Collections.addAll(properties, propertyArray);
         return new SerializeExceptFilter(properties);
     }

@@ -11,10 +11,10 @@ import lowentry.ue4.libs.pyronet.jawnae.pyronet.events.PyroClientAdapter;
 
 public class PyroByteSinkFeeder extends PyroClientAdapter
 {
-	private final PyroSelector			selector;
-	private final ByteBuffer			buf;
-	private final ByteStream			inbound;
-	private final LinkedList<ByteSink>	sinks;
+	private final PyroSelector         selector;
+	private final ByteBuffer           buf;
+	private final ByteStream           inbound;
+	private final LinkedList<ByteSink> sinks;
 	
 	public PyroByteSinkFeeder(PyroClient client)
 	{
@@ -31,7 +31,7 @@ public class PyroByteSinkFeeder extends PyroClientAdapter
 		this.selector = selector;
 		this.buf = ByteBuffer.allocate(bufferSize);
 		this.inbound = new ByteStream();
-		this.sinks = new LinkedList<ByteSink>();
+		this.sinks = new LinkedList<>();
 	}
 	
 	//
@@ -98,7 +98,7 @@ public class PyroByteSinkFeeder extends PyroClientAdapter
 				case ByteSink.FEED_ACCEPTED:
 					off += 1;
 					continue outer;
-					
+				
 				case ByteSink.FEED_ACCEPTED_LAST:
 					off += 1;
 					break;

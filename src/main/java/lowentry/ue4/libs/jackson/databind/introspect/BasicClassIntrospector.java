@@ -64,7 +64,7 @@ public class BasicClassIntrospector
 
     public BasicClassIntrospector() {
         // a small cache should go a long way here
-        _cachedFCA = new LRUMap<JavaType,BasicBeanDescription>(16, 64);
+        _cachedFCA = new LRUMap<>(16, 64);
     }
 
     @Override

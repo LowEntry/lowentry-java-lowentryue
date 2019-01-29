@@ -24,7 +24,7 @@ public class ObjectNode
 
     public ObjectNode(JsonNodeFactory nc) {
         super(nc);
-        _children = new LinkedHashMap<String, JsonNode>();
+        _children = new LinkedHashMap<>();
     }
 
     /**
@@ -216,7 +216,7 @@ public class ObjectNode
         for (Map.Entry<String, JsonNode> entry : _children.entrySet()) {
             if (fieldName.equals(entry.getKey())) {
                 if (foundSoFar == null) {
-                    foundSoFar = new ArrayList<JsonNode>();
+                    foundSoFar = new ArrayList<>();
                 }
                 foundSoFar.add(entry.getValue());
             } else { // only add children if parent not added
@@ -232,7 +232,7 @@ public class ObjectNode
         for (Map.Entry<String, JsonNode> entry : _children.entrySet()) {
             if (fieldName.equals(entry.getKey())) {
                 if (foundSoFar == null) {
-                    foundSoFar = new ArrayList<String>();
+                    foundSoFar = new ArrayList<>();
                 }
                 foundSoFar.add(entry.getValue().asText());
             } else { // only add children if parent not added
@@ -264,7 +264,7 @@ public class ObjectNode
         for (Map.Entry<String, JsonNode> entry : _children.entrySet()) {
             if (fieldName.equals(entry.getKey())) {
                 if (foundSoFar == null) {
-                    foundSoFar = new ArrayList<JsonNode>();
+                    foundSoFar = new ArrayList<>();
                 }
                 foundSoFar.add(this);
             } else { // only add children if parent not added

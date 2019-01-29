@@ -59,7 +59,7 @@ public abstract class BasicDeserializerFactory
      */
     @SuppressWarnings("rawtypes")
     final static HashMap<String, Class<? extends Map>> _mapFallbacks =
-        new HashMap<String, Class<? extends Map>>();
+        new HashMap<>();
     static {
         _mapFallbacks.put(Map.class.getName(), LinkedHashMap.class);
         _mapFallbacks.put(ConcurrentMap.class.getName(), ConcurrentHashMap.class);
@@ -76,7 +76,7 @@ public abstract class BasicDeserializerFactory
      */
     @SuppressWarnings("rawtypes")
     final static HashMap<String, Class<? extends Collection>> _collectionFallbacks =
-        new HashMap<String, Class<? extends Collection>>();
+        new HashMap<>();
     static {
         _collectionFallbacks.put(Collection.class.getName(), ArrayList.class);
         _collectionFallbacks.put(List.class.getName(), ArrayList.class);
@@ -356,7 +356,7 @@ public abstract class BasicDeserializerFactory
                 
                 if (defs == null) {
                     if (result.isEmpty()) { // since emptyMap is immutable need to create a 'real' one
-                        result = new LinkedHashMap<AnnotatedWithParams,BeanPropertyDefinition[]>();
+                        result = new LinkedHashMap<>();
                     }
                     defs = new BeanPropertyDefinition[owner.getParameterCount()];
                     result.put(owner, defs);

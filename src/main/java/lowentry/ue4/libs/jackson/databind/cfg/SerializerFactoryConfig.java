@@ -83,7 +83,7 @@ public final class SerializerFactoryConfig
     public boolean hasSerializers() { return _additionalSerializers.length > 0; }
     public boolean hasKeySerializers() { return _additionalKeySerializers.length > 0; }
     public boolean hasSerializerModifiers() { return _modifiers.length > 0; }
-    public Iterable<Serializers> serializers() { return new ArrayIterator<Serializers>(_additionalSerializers); }
-    public Iterable<Serializers> keySerializers() { return new ArrayIterator<Serializers>(_additionalKeySerializers); }
-    public Iterable<BeanSerializerModifier> serializerModifiers() { return new ArrayIterator<BeanSerializerModifier>(_modifiers); }
+    public Iterable<Serializers> serializers() { return new ArrayIterator<>(_additionalSerializers); }
+    public Iterable<Serializers> keySerializers() { return new ArrayIterator<>(_additionalKeySerializers); }
+    public Iterable<BeanSerializerModifier> serializerModifiers() { return new ArrayIterator<>(_modifiers); }
 }
