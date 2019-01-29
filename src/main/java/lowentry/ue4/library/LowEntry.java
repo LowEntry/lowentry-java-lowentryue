@@ -84,6 +84,143 @@ public class LowEntry
 	public static final ThreadLocal<MessageDigest> hashingDigestSha512;
 	
 	
+	public static final class Millis
+	{
+		private static final double NANOSECONDS = 0.000001;
+		private static final long   SECOND      = 1000;
+		private static final long   MINUTE      = SECOND * 60;
+		private static final long   HOUR        = MINUTE * 60;
+		private static final long   DAY         = HOUR * 24;
+		private static final long   WEEK        = DAY * 7;
+		
+		public static long NANOSECONDS(long times)
+		{
+			return (long) (NANOSECONDS * times);
+		}
+		public static long MILLISECONDS(long times)
+		{
+			return times;
+		}
+		public static long SECONDS(long times)
+		{
+			return SECOND * times;
+		}
+		public static long MINUTES(long times)
+		{
+			return MINUTE * times;
+		}
+		public static long HOURS(long times)
+		{
+			return HOUR * times;
+		}
+		public static long DAYS(long times)
+		{
+			return DAY * times;
+		}
+		public static long WEEKS(long times)
+		{
+			return WEEK * times;
+		}
+		
+		public static double NANOSECONDS(double times)
+		{
+			return NANOSECONDS * times;
+		}
+		public static double MILLISECONDS(double times)
+		{
+			return times;
+		}
+		public static double SECONDS(double times)
+		{
+			return SECOND * times;
+		}
+		public static double MINUTES(double times)
+		{
+			return MINUTE * times;
+		}
+		public static double HOURS(double times)
+		{
+			return HOUR * times;
+		}
+		public static double DAYS(double times)
+		{
+			return DAY * times;
+		}
+		public static double WEEKS(double times)
+		{
+			return WEEK * times;
+		}
+	}
+	
+	public static final class Nanos
+	{
+		private static final long MILLISECOND = 1000000;
+		private static final long SECOND      = MILLISECOND * 1000;
+		private static final long MINUTE      = SECOND * 60;
+		private static final long HOUR        = MINUTE * 60;
+		private static final long DAY         = HOUR * 24;
+		private static final long WEEK        = DAY * 7;
+		
+		public static long NANOSECONDS(long times)
+		{
+			return times;
+		}
+		public static long MILLISECONDS(long times)
+		{
+			return MILLISECOND * times;
+		}
+		public static long SECONDS(long times)
+		{
+			return SECOND * times;
+		}
+		public static long MINUTES(long times)
+		{
+			return MINUTE * times;
+		}
+		public static long HOURS(long times)
+		{
+			return HOUR * times;
+		}
+		public static long DAYS(long times)
+		{
+			return DAY * times;
+		}
+		public static long WEEKS(long times)
+		{
+			return WEEK * times;
+		}
+		
+		public static double NANOSECONDS(double times)
+		{
+			return times;
+		}
+		public static double MILLISECONDS(double times)
+		{
+			return MILLISECOND * times;
+		}
+		public static double SECONDS(double times)
+		{
+			return SECOND * times;
+		}
+		public static double MINUTES(double times)
+		{
+			return MINUTE * times;
+		}
+		public static double HOURS(double times)
+		{
+			return HOUR * times;
+		}
+		public static double DAYS(double times)
+		{
+			return DAY * times;
+		}
+		public static double WEEKS(double times)
+		{
+			return WEEK * times;
+		}
+	}
+	
+	
 	static
 	{
 		JsonFactory jsonFactory = new JsonFactory();
