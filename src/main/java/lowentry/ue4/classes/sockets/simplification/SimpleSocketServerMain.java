@@ -1,0 +1,178 @@
+package lowentry.ue4.classes.sockets.simplification;
+
+
+import java.io.File;
+
+import lowentry.ue4.classes.internal.FilePath;
+import lowentry.ue4.classes.sockets.SimpleSocketServer;
+import lowentry.ue4.library.LowEntry;
+
+
+public class SimpleSocketServerMain
+{
+	public static void run(final SimpleSocketServerMainListener listener, int port) throws Throwable
+	{
+		final File RUNNING_FILE = FilePath.getAsFile(listener.getClass(), "_STATUS__IS_RUNNING_");
+		final File SHOULD_RUN_FILE = FilePath.getAsFile(listener.getClass(), "_ACTION__SHUTDOWN_");
+		
+		try
+		{
+			SHOULD_RUN_FILE.createNewFile();
+			RUNNING_FILE.createNewFile();
+			
+			RUNNING_FILE.deleteOnExit();
+			SHOULD_RUN_FILE.deleteOnExit();
+			
+			SimpleSocketServer server = null;
+			boolean shutdown = false;
+			while(!shutdown)
+			{
+				try
+				{
+					try
+					{
+						if(server != null)
+						{
+							try
+							{
+								server.terminateImmediately();
+								server = null;
+							}
+							catch(Exception e)
+							{
+							}
+						}
+						
+						server = new SimpleSocketServer(true, port, listener);
+						listener.setServer(server);
+						listener.hasStarted();
+						
+						long time = LowEntry.millis();
+						long timeMsBeforeNextTick = listener.getTimeMsBeforeNextTick();
+						while(true)
+						{
+							server.listen(Math.min(timeMsBeforeNextTick, 1000));
+							
+							long time2 = LowEntry.millis();
+							timeMsBeforeNextTick -= (time2 - time);
+							time = time2;
+							
+							if(timeMsBeforeNextTick <= 0)
+							{
+								try
+								{
+									listener.tick();
+								}
+								catch(Exception e)
+								{
+									listener.serverErrored(e);
+								}
+								timeMsBeforeNextTick += listener.getTimeMsBeforeNextTick();
+							}
+							
+							try
+							{
+								shutdown |= !SHOULD_RUN_FILE.exists();
+							}
+							catch(Exception e)
+							{
+							}
+							shutdown |= listener.getShouldStop();
+							if(shutdown || listener.getShouldRestart())
+							{
+								listener.beforeGracefulShutdown();
+								server.close();
+								break;
+							}
+						}
+						
+						time = LowEntry.millis();
+						timeMsBeforeNextTick = listener.getTimeMsBeforeNextTick();
+						long timeMsForGracefulShutdown = listener.getMaxTimeMsForGracefulShutdown();
+						while(server.getClientCount() > 0)
+						{
+							server.listen(Math.min(timeMsBeforeNextTick, 1000));
+							
+							long time2 = LowEntry.millis();
+							timeMsBeforeNextTick -= (time2 - time);
+							timeMsForGracefulShutdown -= (time2 - time);
+							time = time2;
+							
+							if(timeMsBeforeNextTick <= 0)
+							{
+								try
+								{
+									listener.tick();
+								}
+								catch(Exception e)
+								{
+									listener.serverErrored(e);
+								}
+								timeMsBeforeNextTick += listener.getTimeMsBeforeNextTick();
+							}
+							
+							if(timeMsForGracefulShutdown <= 0)
+							{
+								server.terminateImmediately();
+								break;
+							}
+						}
+					}
+					catch(Exception e)
+					{
+						listener.serverErrored(e);
+					}
+					
+					if(server != null)
+					{
+						try
+						{
+							server.terminateImmediately();
+							server = null;
+						}
+						catch(Exception e)
+						{
+						}
+					}
+					
+					listener.hasStopped();
+					
+					for(int i = 1; i <= 10; i++)
+					{
+						LowEntry.sleep(100);
+						System.gc();
+					}
+				}
+				catch(Exception e)
+				{
+					System.out.println("Errored outside of the server try-catch block:");
+					System.out.println(LowEntry.getStackTrace(e));
+				}
+			}
+		}
+		catch(Throwable e)
+		{
+			System.out.println("FATAL ERROR:");
+			System.out.println(LowEntry.getStackTrace(e));
+			throw e;
+		}
+		finally
+		{
+			try
+			{
+				RUNNING_FILE.delete();
+			}
+			catch(Exception e)
+			{
+			}
+			
+			try
+			{
+				SHOULD_RUN_FILE.delete();
+			}
+			catch(Exception e)
+			{
+			}
+		}
+	}
+}
