@@ -11,7 +11,7 @@ import lowentry.ue4.library.LowEntry;
 /**
  * This is an example of the Simple Socket Server.
  * 
- * It automatically creates two files, one signals that it's running ("_STATUS__IS_RUNNING_"), and the other file ("_ACTION__SHUTDOWN_") can be deleted to cause the server to gracefully stop (gracefully, meaning: no new connections will be accepted anymore, but the existing connections won't be terminated by the server until the getMaxTimeMsForGracefulShutdown() amount of time has passed).
+ * It automatically creates two files, one signals that it's running ("_STATUS__IS_RUNNING_") which also contains the PID of the Java process, and the other file ("_ACTION__SHUTDOWN_") can be deleted to cause the server to gracefully stop (gracefully, meaning: no new connections will be accepted anymore, but the existing connections won't be terminated by the server until the getMaxTimeMsForGracefulShutdown() amount of time has passed).
  * 
  * These classes are great for micro services, since it's a very simple protocol, plus it supports both normal sockets as well as websockets.
  * 
@@ -24,7 +24,7 @@ public class ExampleSocket8 extends SimpleSocketServerMainListener
 {
 	public static void main(String[] args) throws Throwable
 	{
-		// SimpleSocketServer.setDebuggingEnabled();
+		SimpleSocketServer.setDebuggingEnabled(); // you probably want to comment this out
 		SimpleSocketServerMain.run(new ExampleSocket8(), 7780);
 	}
 	
@@ -106,7 +106,7 @@ public class ExampleSocket8 extends SimpleSocketServerMainListener
 	
 	
 	@Override
-	public boolean startReceivingPacket(SimpleSocketClient client, int bytes)
+	public boolean canReceivePacket(SimpleSocketClient client, int bytes)
 	{
 		return ((bytes >= 1) && (bytes <= 5000));
 	}

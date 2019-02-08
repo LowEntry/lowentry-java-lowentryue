@@ -2,6 +2,7 @@ package lowentry.ue4.classes.sockets.simplification;
 
 
 import java.io.File;
+import java.io.FileWriter;
 
 import lowentry.ue4.classes.internal.FilePath;
 import lowentry.ue4.classes.sockets.SimpleSocketServer;
@@ -12,16 +13,21 @@ public abstract class SimpleSocketServerMain
 {
 	public static void run(final SimpleSocketServerMainListener listener, int port) throws Throwable
 	{
-		final File RUNNING_FILE = FilePath.getAsFile(listener.getClass(), "_STATUS__IS_RUNNING_");
-		final File SHOULD_RUN_FILE = FilePath.getAsFile(listener.getClass(), "_ACTION__SHUTDOWN_");
+		final File FILE_STATUS_IS_RUNNING = FilePath.getAsFile(listener.getClass(), "_STATUS__IS_RUNNING_");
+		final File FILE_ACTION_SHUTDOWN = FilePath.getAsFile(listener.getClass(), "_ACTION__SHUTDOWN_");
 		
 		try
 		{
-			SHOULD_RUN_FILE.createNewFile();
-			RUNNING_FILE.createNewFile();
+			FILE_STATUS_IS_RUNNING.deleteOnExit();
+			FILE_ACTION_SHUTDOWN.deleteOnExit();
 			
-			RUNNING_FILE.deleteOnExit();
-			SHOULD_RUN_FILE.deleteOnExit();
+			FILE_STATUS_IS_RUNNING.createNewFile();
+			FILE_ACTION_SHUTDOWN.createNewFile();
+			
+			try(FileWriter writer = new FileWriter(FILE_STATUS_IS_RUNNING, false))
+			{
+				writer.write(ProcessHandle.current().pid() + "");
+			}
 			
 			SimpleSocketServer server = null;
 			boolean shutdown = false;
@@ -72,7 +78,17 @@ public abstract class SimpleSocketServerMain
 							
 							try
 							{
-								shutdown |= !SHOULD_RUN_FILE.exists();
+								if(!FILE_STATUS_IS_RUNNING.exists())
+								{
+									return;
+								}
+							}
+							catch(Exception e)
+							{
+							}
+							try
+							{
+								shutdown |= !FILE_ACTION_SHUTDOWN.exists();
 							}
 							catch(Exception e)
 							{
@@ -167,7 +183,7 @@ public abstract class SimpleSocketServerMain
 		{
 			try
 			{
-				RUNNING_FILE.delete();
+				FILE_STATUS_IS_RUNNING.delete();
 			}
 			catch(Exception e)
 			{
@@ -175,7 +191,7 @@ public abstract class SimpleSocketServerMain
 			
 			try
 			{
-				SHOULD_RUN_FILE.delete();
+				FILE_ACTION_SHUTDOWN.delete();
 			}
 			catch(Exception e)
 			{

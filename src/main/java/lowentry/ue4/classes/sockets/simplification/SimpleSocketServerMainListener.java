@@ -49,11 +49,11 @@ public abstract class SimpleSocketServerMainListener implements SimpleSocketServ
 	}
 	
 	@Override
-	public final boolean startReceivingPacket(SimpleSocketServer server, SimpleSocketClient client, int bytes)
+	public final boolean canReceivePacket(SimpleSocketServer server, SimpleSocketClient client, int bytes)
 	{
 		try
 		{
-			return startReceivingPacket(client, bytes);
+			return canReceivePacket(client, bytes);
 		}
 		catch(Exception e)
 		{
@@ -91,7 +91,7 @@ public abstract class SimpleSocketServerMainListener implements SimpleSocketServ
 	public abstract long getTimeMsBeforeNextTick();
 	public abstract void tick();
 	
-	public abstract boolean startReceivingPacket(SimpleSocketClient client, int bytes);
+	public abstract boolean canReceivePacket(SimpleSocketClient client, int bytes);
 	public abstract void receivedPacket(SimpleSocketClient client, byte[] bytes);
 	
 	

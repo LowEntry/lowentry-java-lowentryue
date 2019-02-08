@@ -2,7 +2,6 @@ package lowentry.ue4.classes.sockets;
 
 
 import java.io.PrintStream;
-import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Iterator;
@@ -36,8 +35,6 @@ public class SimpleSocketServer implements Iterable<SimpleSocketClient>
 	
 	protected long                                              lastHandshakingClientHandlerValidation = CachedTime.nanoTime();
 	protected final Collection<SimpleSocketServerClientHandler> handshakingClientHandlers              = new LinkedHashSet<>();
-	
-	protected final ByteBuffer                                  clientDataBuffer                       = ByteBuffer.allocateDirect(PyroSelector.BUFFER_SIZE);
 	
 	
 	/**

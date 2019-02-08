@@ -28,9 +28,10 @@ public interface SimpleSocketServerListener
 	
 	/**
 	 * This function is called when you start receiving a packet.<br>
+	 * For websockets this function can be called several times for a single packet, since websockets can divide packets into multiple parts, the full size of the packet won't be known until the last part starts being received. So in order to make it more useful, this function will be called at the beginning of every part, with the size of all the previous parts of the packet received so far added up to it.<br>
 	 * Return true to start receiving the packet, return false to disconnect the client.
 	 */
-	boolean startReceivingPacket(final SimpleSocketServer server, final SimpleSocketClient client, final int bytes);
+	boolean canReceivePacket(final SimpleSocketServer server, final SimpleSocketClient client, final int bytes);
 	
 	/**
 	 * This function is called when you have received a message packet.
