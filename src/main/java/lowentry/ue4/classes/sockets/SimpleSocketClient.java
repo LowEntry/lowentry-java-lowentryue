@@ -4,6 +4,8 @@ package lowentry.ue4.classes.sockets;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.ByteBuffer;
+import java.util.ArrayList;
+import java.util.Collection;
 
 import lowentry.ue4.library.LowEntry;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroClient;
@@ -18,7 +20,11 @@ public class SimpleSocketClient
 	
 	protected volatile Object          attachment;
 	
-	protected boolean                  isDisconnecting = false;
+	protected boolean                  isDisconnecting                = false;
+	
+	protected boolean                  isHandshakeCompleted           = false;
+	protected boolean                  isWebsocket                    = false;
+	protected Collection<byte[]>       bufferedPacketsDuringHandshake = null;
 	
 	protected final int                hashCode;
 	
@@ -105,6 +111,48 @@ public class SimpleSocketClient
 	
 	
 	/**
+	 * Will set flags and send pending data.
+	 */
+	protected void onHandshakeCompleted(boolean isWebsocket)
+	{
+		if(this.isHandshakeCompleted)
+		{
+			return;
+		}
+		
+		this.isHandshakeCompleted = true;
+		this.isWebsocket = isWebsocket;
+		
+		if(bufferedPacketsDuringHandshake != null)
+		{
+			for(byte[] packet : bufferedPacketsDuringHandshake)
+			{
+				sendPacket(packet);
+			}
+			bufferedPacketsDuringHandshake = null;
+		}
+	}
+	
+	/**
+	 * Returns true if a handshaking message has been received and has been responded to.
+	 */
+	protected boolean isHandshakeCompleted()
+	{
+		return isHandshakeCompleted;
+	}
+	
+	/**
+	 * Returns true if this client uses a websocket.<br>
+	 * <br>
+	 * NOTE: only works after handshaking has completed.
+	 */
+	protected boolean isWebsocket()
+	{
+		return isWebsocket;
+	}
+	
+	
+	/**
 	 * Will enqueue the bytes to send them.
 	 */
 	public void sendPacket(final byte[]... bytes)
@@ -140,11 +188,31 @@ public class SimpleSocketClient
 			return;
 		}
 		
-		ByteBuffer buffer = ByteBuffer.allocate(4);
-		buffer.put((byte) ((bytes.length >> 24)));
-		buffer.put((byte) (bytes.length >> 16));
-		buffer.put((byte) (bytes.length >> 8));
-		buffer.put((byte) (bytes.length));
+		if(!isHandshakeCompleted())
+		{
+			if(bufferedPacketsDuringHandshake == null)
+			{
+				bufferedPacketsDuringHandshake = new ArrayList<>();
+			}
+			bufferedPacketsDuringHandshake.add(bytes);
+			return;
+		}
+		
+		ByteBuffer buffer;
+		if(isWebsocket())
+		{
+			buffer = ByteBuffer.allocate(1 + SocketFunctions.websocketSizeByteCount(bytes.length));
+			buffer.put((byte) (-128 | 2)); // FIN + BINARY DATA
+			SocketFunctions.putWebsocketSizeBytes(buffer, bytes.length);
+		}
+		else
+		{
+			buffer = ByteBuffer.allocate(4);
+			buffer.put((byte) (bytes.length >> 24));
+			buffer.put((byte) (bytes.length >> 16));
+			buffer.put((byte) (bytes.length >> 8));
+			buffer.put((byte) (bytes.length));
+		}
 		buffer.flip();
 		
 		try
@@ -180,6 +248,8 @@ public class SimpleSocketClient
 				return;
 			}
 			isDisconnecting = true;
+			
+			sendCloseMessage();
 			client.shutdown();
 		}
 		else
@@ -194,6 +264,8 @@ public class SimpleSocketClient
 						return;
 					}
 					isDisconnecting = true;
+					
+					sendCloseMessage();
 					client.shutdown();
 				}
 			});
@@ -214,6 +286,8 @@ public class SimpleSocketClient
 				return;
 			}
 			isDisconnecting = true;
+			
+			sendCloseMessage();
 			client.dropConnection();
 		}
 		else
@@ -228,9 +302,40 @@ public class SimpleSocketClient
 						return;
 					}
 					isDisconnecting = true;
+					
+					sendCloseMessage();
 					client.dropConnection();
 				}
 			});
+		}
+	}
+	
+	/**
+	 * Sends a close message to the client.<br>
+	 * <br>
+	 * This is required to do so when closing the clients connection.
+	 */
+	protected void sendCloseMessage()
+	{
+		if(!isHandshakeCompleted())
+		{
+			return;
+		}
+		
+		if(isWebsocket())
+		{
+			try
+			{
+				client.write(ByteBuffer.wrap(new byte[]{-128 | 8})); // FIN + CLOSE
+			}
+			catch(PyroException e)
+			{
+				if(SocketServer.IS_DEBUGGING)
+				{
+					SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Can't send FIN + CLOSE to a client (websocket):");
+					SocketServer.DEBUGGING_PRINTSTREAM.println(LowEntry.getStackTrace(e));
+				}
+			}
 		}
 	}
 	
@@ -299,7 +404,7 @@ public class SimpleSocketClient
 	@Override
 	public String toString()
 	{
-		return client.toString();
+		return getClass().getSimpleName() + "[" + client + "]";
 	}
 	
 	@Override

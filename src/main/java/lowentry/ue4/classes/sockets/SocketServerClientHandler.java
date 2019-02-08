@@ -50,34 +50,35 @@ public class SocketServerClientHandler implements PyroClientListener
 	}
 	
 	
-	private static final String                     WEBSOCKET_KEY_STRING     = "Sec-WebSocket-Key:".toLowerCase(Locale.ENGLISH);
+	private static final String                     WEBSOCKET_KEY_STRING      = "Sec-WebSocket-Key:".toLowerCase(Locale.ENGLISH);
 	
 	
 	protected final SocketServerListener            socketListener;
 	protected final SocketServer                    socketServer;
 	protected final SocketClient                    socketClient;
 	
-	protected final HashMap<Integer,LatentResponse> latentResponses          = new HashMap<>();
+	protected final HashMap<Integer,LatentResponse> latentResponses           = new HashMap<>();
 	
-	protected boolean                               stopReceivingAnything    = false;
+	protected boolean                               stopReceivingAnything     = false;
 	
-	protected long                                  handshakingStartTime     = CachedTime.nanoTime();
-	protected ByteArrayOutputStream                 handshakingPacket        = new ByteArrayOutputStream();
-	protected byte                                  handshakingPacketStage   = 0;
+	protected long                                  handshakingStartTime      = CachedTime.nanoTime();
+	protected boolean                               handshakingPacketComplete = false;
+	protected ByteArrayOutputStream                 handshakingPacket         = null;
+	protected byte                                  handshakingPacketStage    = 0;
 	
-	protected WebsocketReceivingData                websocket                = null;
+	protected WebsocketReceivingData                websocket                 = null;
 	
-	protected boolean                               hasReceivedServerUdpPort = false;
-	protected boolean                               hasReceivedClientUdpPort = false;
+	protected boolean                               hasReceivedServerUdpPort  = false;
+	protected boolean                               hasReceivedClientUdpPort  = false;
 	
-	protected ReceivingStage                        receivingStage           = ReceivingStage.RECEIVE_TYPE;
-	protected byte                                  receivingType            = 0;
-	protected int                                   receivingFunctionCallId  = 0;
-	protected int                                   receivingPacketSize      = 0;
-	protected byte[]                                receivingPacket          = null;
-	protected int                                   receivingPacketPosition  = 0;
+	protected ReceivingStage                        receivingStage            = ReceivingStage.RECEIVE_TYPE;
+	protected byte                                  receivingType             = 0;
+	protected int                                   receivingFunctionCallId   = 0;
+	protected int                                   receivingPacketSize       = 0;
+	protected byte[]                                receivingPacket           = null;
+	protected int                                   receivingPacketPosition   = 0;
 	
-	protected ByteBuffer                            receivedIntegerBuffer    = ByteBuffer.allocate(4);
+	protected ByteBuffer                            receivedIntegerBuffer     = ByteBuffer.allocate(4);
 	
 	protected final int                             hashCode;
 	
@@ -290,81 +291,159 @@ public class SocketServerClientHandler implements PyroClientListener
 			return;
 		}
 		
-		if(handshakingPacket != null)
+		if(!handshakingPacketComplete)
 		{
 			while(data.hasRemaining())
 			{
 				{// wait for header end >>
 					byte b = data.get();
-					handshakingPacket.write(b);
-					
-					if(handshakingPacket.size() > 8192) // 8 KB
+					if(handshakingPacket == null)
 					{
-						// handshake packet too big
-						if(SocketServer.IS_DEBUGGING)
+						if(handshakingPacketStage == 0)
 						{
-							SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client has sent a handshake that is too big, handshakes can't be over 8192 bytes");
+							if(b == 13) // \r
+							{
+								handshakingPacketStage++;
+								continue;
+							}
+							else
+							{
+								handshakingPacket = new ByteArrayOutputStream(256);
+								handshakingPacket.write(b);
+								continue;
+							}
 						}
-						disconnect();
-						return;
+						if(handshakingPacketStage == 1)
+						{
+							if(b == 10) // \n
+							{
+								handshakingPacketStage++;
+								continue;
+							}
+							else
+							{
+								handshakingPacketStage = 0;
+								handshakingPacket = new ByteArrayOutputStream(256);
+								handshakingPacket.write(b);
+								continue;
+							}
+						}
+						if(handshakingPacketStage == 2)
+						{
+							if(b == 13) // \r
+							{
+								handshakingPacketStage++;
+								continue;
+							}
+							else
+							{
+								handshakingPacketStage = 0;
+								handshakingPacket = new ByteArrayOutputStream(256);
+								handshakingPacket.write(b);
+								continue;
+							}
+						}
+						if(handshakingPacketStage == 3)
+						{
+							if(b == 10) // \n
+							{
+								// done
+								handshakingPacketStage = 0;
+							}
+							else
+							{
+								handshakingPacketStage = 0;
+								handshakingPacket = new ByteArrayOutputStream(256);
+								handshakingPacket.write(b);
+								continue;
+							}
+						}
 					}
-					
-					if(handshakingPacketStage == 0)
+					else
 					{
-						if(b == 13) // \r
+						handshakingPacket.write(b);
+						if(handshakingPacket.size() > 8192) // 8 KB
 						{
-							handshakingPacketStage++;
-							continue;
+							// handshake packet too big
+							if(SocketServer.IS_DEBUGGING)
+							{
+								SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client has sent a handshake that is too big, handshakes can't be over 8192 bytes");
+							}
+							disconnect();
+							return;
 						}
-						else
+						
+						if(handshakingPacketStage == 0)
 						{
-							continue;
+							if(b == 13) // \r
+							{
+								handshakingPacketStage++;
+								continue;
+							}
+							else
+							{
+								continue;
+							}
 						}
-					}
-					if(handshakingPacketStage == 1)
-					{
-						if(b == 10) // \n
+						if(handshakingPacketStage == 1)
 						{
-							handshakingPacketStage++;
-							continue;
+							if(b == 10) // \n
+							{
+								handshakingPacketStage++;
+								continue;
+							}
+							else
+							{
+								handshakingPacketStage = 0;
+								continue;
+							}
 						}
-						else
+						if(handshakingPacketStage == 2)
 						{
-							handshakingPacketStage = 0;
-							continue;
+							if(b == 13) // \r
+							{
+								handshakingPacketStage++;
+								continue;
+							}
+							else
+							{
+								handshakingPacketStage = 0;
+								continue;
+							}
 						}
-					}
-					if(handshakingPacketStage == 2)
-					{
-						if(b == 13) // \r
+						if(handshakingPacketStage == 3)
 						{
-							handshakingPacketStage++;
-							continue;
-						}
-						else
-						{
-							handshakingPacketStage = 0;
-							continue;
-						}
-					}
-					if(handshakingPacketStage == 3)
-					{
-						if(b == 10) // \n
-						{
-							// done
-							handshakingPacketStage = 0;
-						}
-						else
-						{
-							handshakingPacketStage = 0;
-							continue;
+							if(b == 10) // \n
+							{
+								// done
+								handshakingPacketStage = 0;
+							}
+							else
+							{
+								handshakingPacketStage = 0;
+								continue;
+							}
 						}
 					}
 				}// wait for header end <<
 				
+				handshakingPacketComplete = true;
+				socketServer.handshakingClientHandlers.remove(this);
+				
+				if(handshakingPacket == null)
+				{
+					// regular socket
+					if(SocketServer.IS_DEBUGGING)
+					{
+						SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client has completed the handshake: " + LowEntry.toJsonString("\r\n\r\n"));
+						SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client is a regular socket");
+					}
+					socketClient.onHandshakeCompleted(false);
+					break;
+				}
+				
 				String header = LowEntry.bytesToStringLatin1(handshakingPacket.toByteArray());
 				handshakingPacket = null;
-				socketServer.handshakingClientHandlers.remove(this);
 				
 				if(SocketServer.IS_DEBUGGING)
 				{
@@ -372,53 +451,7 @@ public class SocketServerClientHandler implements PyroClientListener
 				}
 				
 				int websocketKeyStartIndex = header.toLowerCase(Locale.ENGLISH).indexOf(WEBSOCKET_KEY_STRING);
-				if(websocketKeyStartIndex >= 0)
-				{
-					// websocket
-					if(SocketServer.IS_DEBUGGING)
-					{
-						SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client is a websocket");
-					}
-					
-					String key;
-					
-					{// get key >>
-						websocketKeyStartIndex += WEBSOCKET_KEY_STRING.length();
-						
-						int websocketKeyEndIndex = header.indexOf('\r', websocketKeyStartIndex);
-						if(websocketKeyEndIndex < 0)
-						{
-							websocketKeyEndIndex = header.length();
-						}
-						
-						key = header.substring(websocketKeyStartIndex, websocketKeyEndIndex).trim();
-					}// get key <<
-					
-					{// send response >>
-						String responsekey = LowEntry.bytesToBase64(LowEntry.sha1(LowEntry.stringToBytesLatin1(key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11")));
-						String response = "HTTP/1.1 101 Switching Protocols\r\nUpgrade: Websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: " + responsekey + "\r\nSec-WebSocket-Protocol: binary\r\nSec-WebSocket-Extensions: \r\n\r\n";
-						
-						try
-						{
-							client.write(ByteBuffer.wrap(LowEntry.stringToBytesLatin1(response)));
-						}
-						catch(PyroException e)
-						{
-							// failed to write
-							if(SocketServer.IS_DEBUGGING)
-							{
-								SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Can't send data to a client:");
-								SocketServer.DEBUGGING_PRINTSTREAM.println(LowEntry.getStackTrace(e));
-							}
-							disconnect();
-							return;
-						}
-					}// send response <<
-					
-					websocket = new WebsocketReceivingData();
-					socketClient.onHandshakeCompleted(true);
-				}
-				else
+				if(websocketKeyStartIndex < 0)
 				{
 					// regular socket
 					if(SocketServer.IS_DEBUGGING)
@@ -428,6 +461,49 @@ public class SocketServerClientHandler implements PyroClientListener
 					socketClient.onHandshakeCompleted(false);
 				}
 				
+				// websocket
+				if(SocketServer.IS_DEBUGGING)
+				{
+					SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client is a websocket");
+				}
+				
+				String key;
+				
+				{// get key >>
+					websocketKeyStartIndex += WEBSOCKET_KEY_STRING.length();
+					
+					int websocketKeyEndIndex = header.indexOf('\r', websocketKeyStartIndex);
+					if(websocketKeyEndIndex < 0)
+					{
+						websocketKeyEndIndex = header.length();
+					}
+					
+					key = header.substring(websocketKeyStartIndex, websocketKeyEndIndex).trim();
+				}// get key <<
+				
+				{// send response >>
+					String responsekey = LowEntry.bytesToBase64(LowEntry.sha1(LowEntry.stringToBytesLatin1(key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11")));
+					String response = "HTTP/1.1 101 Switching Protocols\r\nUpgrade: Websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: " + responsekey + "\r\nSec-WebSocket-Protocol: binary\r\nSec-WebSocket-Extensions: \r\n\r\n";
+					
+					try
+					{
+						client.write(ByteBuffer.wrap(LowEntry.stringToBytesLatin1(response)));
+					}
+					catch(PyroException e)
+					{
+						// failed to write
+						if(SocketServer.IS_DEBUGGING)
+						{
+							SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Can't send data to a client:");
+							SocketServer.DEBUGGING_PRINTSTREAM.println(LowEntry.getStackTrace(e));
+						}
+						disconnect();
+						return;
+					}
+				}// send response <<
+				
+				websocket = new WebsocketReceivingData();
+				socketClient.onHandshakeCompleted(true);
 				break;
 			}
 		}

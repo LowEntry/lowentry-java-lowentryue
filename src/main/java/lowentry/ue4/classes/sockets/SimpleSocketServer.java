@@ -2,6 +2,7 @@ package lowentry.ue4.classes.sockets;
 
 
 import java.io.PrintStream;
+import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Iterator;
@@ -19,19 +20,24 @@ import lowentry.ue4.libs.pyronet.jawnae.pyronet.events.PyroServerListener;
 
 public class SimpleSocketServer implements Iterable<SimpleSocketClient>
 {
-	public static boolean                          IS_DEBUGGING               = false;
-	public static PrintStream                      DEBUGGING_PRINTSTREAM      = System.out;
+	public static boolean                                       IS_DEBUGGING                           = false;
+	public static PrintStream                                   DEBUGGING_PRINTSTREAM                  = System.out;
 	
 	
-	private static final int                       NEW_CONNECTIONS_QUEUE_SIZE = 500;
+	private static final int                                    NEW_CONNECTIONS_QUEUE_SIZE             = 500;
 	
 	
-	protected final PyroServer                     server;
-	protected final Collection<SimpleSocketClient> clients                    = new LinkedHashSet<>();
+	protected final PyroServer                                  server;
+	protected final Collection<SimpleSocketClient>              clients                                = new LinkedHashSet<>();
 	
-	protected final int                            serverPort;
+	protected final int                                         serverPort;
 	
-	protected final SimpleSocketServerListener     socketListener;
+	protected final SimpleSocketServerListener                  socketListener;
+	
+	protected long                                              lastHandshakingClientHandlerValidation = CachedTime.nanoTime();
+	protected final Collection<SimpleSocketServerClientHandler> handshakingClientHandlers              = new LinkedHashSet<>();
+	
+	protected final ByteBuffer                                  clientDataBuffer                       = ByteBuffer.allocateDirect(PyroSelector.BUFFER_SIZE);
 	
 	
 	/**
@@ -105,6 +111,7 @@ public class SimpleSocketServer implements Iterable<SimpleSocketClient>
 		if(eventTimeout <= 10) // too small for CachedTime.nanoTime()
 		{
 			pyroListen(eventTimeout);
+			handleHandshakingTimeouts();
 			return;
 		}
 		
@@ -122,6 +129,8 @@ public class SimpleSocketServer implements Iterable<SimpleSocketClient>
 				timeSpend = (lastTime - startTime) / 1000000L;
 			}
 		}
+		
+		handleHandshakingTimeouts();
 	}
 	
 	private void pyroListen(long eventTimeout)
@@ -140,6 +149,37 @@ public class SimpleSocketServer implements Iterable<SimpleSocketClient>
 					SimpleSocketServer.DEBUGGING_PRINTSTREAM.println(LowEntry.getStackTrace(e));
 				}
 			}
+		}
+	}
+	
+	
+	/**
+	 * Takes care of clients that won't handshake.
+	 */
+	protected void handleHandshakingTimeouts()
+	{
+		long time = CachedTime.nanoTime();
+		if((time - lastHandshakingClientHandlerValidation) < 5000000000L) // 5 seconds
+		{
+			return;
+		}
+		lastHandshakingClientHandlerValidation = time;
+		
+		for(Iterator<SimpleSocketServerClientHandler> iterator = handshakingClientHandlers.iterator(); iterator.hasNext();)
+		{
+			SimpleSocketServerClientHandler clientHandler = iterator.next();
+			if((time - clientHandler.handshakingStartTime) < 15000000000L) // 15 seconds
+			{
+				// this is the oldest clientHandler
+				// if this didn't timeout, the others didn't either
+				return;
+			}
+			if(SimpleSocketServer.IS_DEBUGGING)
+			{
+				SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client was disconnected because the handshake took too long, maximum time for a handshake is 15 seconds");
+			}
+			iterator.remove();
+			clientHandler.disconnect();
 		}
 	}
 	

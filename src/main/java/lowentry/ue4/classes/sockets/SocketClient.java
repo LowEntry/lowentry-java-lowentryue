@@ -911,7 +911,7 @@ public class SocketClient
 	@Override
 	public String toString()
 	{
-		return client.toString();
+		return getClass().getSimpleName() + "[" + server + "]";
 	}
 	
 	@Override

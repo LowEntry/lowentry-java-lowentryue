@@ -1,26 +1,69 @@
 package lowentry.ue4.classes.sockets;
 
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
+import java.util.Locale;
 
+import lowentry.ue4.classes.internal.CachedTime;
+import lowentry.ue4.classes.sockets.SimpleSocketServerClientHandler.WebsocketReceivingData.WebsocketPacketType;
+import lowentry.ue4.classes.sockets.SimpleSocketServerClientHandler.WebsocketReceivingData.WebsocketReceivingStage;
 import lowentry.ue4.library.LowEntry;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroClient;
+import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroException;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.events.PyroClientListener;
 
 
 public class SimpleSocketServerClientHandler implements PyroClientListener
 {
+	protected static class WebsocketReceivingData
+	{
+		protected enum WebsocketReceivingStage
+		{
+			RECEIVE_OPCODE, RECEIVE_LENGTH_1, RECEIVE_LENGTH_2, RECEIVE_LENGTH_8, RECEIVE_MASK, RECEIVE_PAYLOAD
+		}
+		
+		protected enum WebsocketPacketType
+		{
+			DATA, PING, PONG
+		}
+		
+		
+		public WebsocketReceivingStage receivingStage            = WebsocketReceivingStage.RECEIVE_OPCODE;
+		public WebsocketPacketType     receivingType             = WebsocketPacketType.DATA;
+		public final byte[]            sizePacket                = new byte[8];
+		public byte                    sizePacketIndex           = 0;
+		public boolean                 containsMask              = false;
+		public final byte[]            mask                      = new byte[4];
+		public byte                    maskIndex                 = 0;
+		public long                    payloadRemainingByteCount = 0;
+		public ByteArrayOutputStream   pingPacket                = null;
+	}
+	
+	
+	private static final String                WEBSOCKET_KEY_STRING      = "Sec-WebSocket-Key:".toLowerCase(Locale.ENGLISH);
+	
+	
 	protected final SimpleSocketServerListener socketListener;
 	protected final SimpleSocketServer         socketServer;
 	protected final SimpleSocketClient         socketClient;
 	
-	protected boolean                          stopReceivingAnything   = false;
+	protected boolean                          stopReceivingAnything     = false;
 	
-	protected byte[]                           receivingPacket         = null;
-	protected int                              receivingPacketPosition = 0;
+	protected long                             handshakingStartTime      = CachedTime.nanoTime();
+	protected boolean                          handshakingPacketComplete = false;
+	protected ByteArrayOutputStream            handshakingPacket         = null;
+	protected byte                             handshakingPacketStage    = 0;
 	
-	protected ByteBuffer                       receivedIntegerBuffer   = ByteBuffer.allocate(4);
+	protected WebsocketReceivingData           websocket                 = null;
+	
+	protected byte[]                           receivingPacket           = null;
+	protected int                              receivingPacketPosition   = 0;
+	
+	protected ByteBuffer                       receivedIntegerBuffer     = ByteBuffer.allocate(4);
+	
+	protected final int                        hashCode;
 	
 	
 	public SimpleSocketServerClientHandler(SimpleSocketServerListener socketListener, SimpleSocketServer socketServer, SimpleSocketClient socketClient)
@@ -28,6 +71,7 @@ public class SimpleSocketServerClientHandler implements PyroClientListener
 		this.socketListener = socketListener;
 		this.socketServer = socketServer;
 		this.socketClient = socketClient;
+		this.hashCode = super.hashCode();
 	}
 	
 	
@@ -51,6 +95,7 @@ public class SimpleSocketServerClientHandler implements PyroClientListener
 		{
 			socketServer.clients.add(socketClient);
 		}
+		socketServer.handshakingClientHandlers.add(this);
 		socketListener.clientConnected(socketServer, socketClient);
 	}
 	
@@ -78,6 +123,10 @@ public class SimpleSocketServerClientHandler implements PyroClientListener
 		synchronized(socketServer.clients)
 		{
 			socketServer.clients.remove(socketClient);
+		}
+		if(handshakingPacket != null)
+		{
+			socketServer.handshakingClientHandlers.remove(this);
 		}
 		
 		stopReceivingAnything = true;
@@ -107,66 +156,611 @@ public class SimpleSocketServerClientHandler implements PyroClientListener
 		{
 			return;
 		}
-
-		//SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Declined a client packet, packet size: " + receivingPacketSize + " bytes");
-		while(data.hasRemaining())
+		
+		if(!handshakingPacketComplete)
 		{
 			while(data.hasRemaining())
 			{
-				if(receivingPacket == null)
+				{// wait for header end >>
+					byte b = data.get();
+					if(handshakingPacket == null)
+					{
+						if(handshakingPacketStage == 0)
+						{
+							if(b == 13) // \r
+							{
+								handshakingPacketStage++;
+								continue;
+							}
+							else
+							{
+								handshakingPacket = new ByteArrayOutputStream(256);
+								handshakingPacket.write(b);
+								continue;
+							}
+						}
+						if(handshakingPacketStage == 1)
+						{
+							if(b == 10) // \n
+							{
+								handshakingPacketStage++;
+								continue;
+							}
+							else
+							{
+								handshakingPacketStage = 0;
+								handshakingPacket = new ByteArrayOutputStream(256);
+								handshakingPacket.write(b);
+								continue;
+							}
+						}
+						if(handshakingPacketStage == 2)
+						{
+							if(b == 13) // \r
+							{
+								handshakingPacketStage++;
+								continue;
+							}
+							else
+							{
+								handshakingPacketStage = 0;
+								handshakingPacket = new ByteArrayOutputStream(256);
+								handshakingPacket.write(b);
+								continue;
+							}
+						}
+						if(handshakingPacketStage == 3)
+						{
+							if(b == 10) // \n
+							{
+								// done
+								handshakingPacketStage = 0;
+							}
+							else
+							{
+								handshakingPacketStage = 0;
+								handshakingPacket = new ByteArrayOutputStream(256);
+								handshakingPacket.write(b);
+								continue;
+							}
+						}
+					}
+					else
+					{
+						handshakingPacket.write(b);
+						if(handshakingPacket.size() > 8192) // 8 KB
+						{
+							// handshake packet too big
+							if(SimpleSocketServer.IS_DEBUGGING)
+							{
+								SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client has sent a handshake that is too big, handshakes can't be over 8192 bytes");
+							}
+							disconnect();
+							return;
+						}
+						
+						if(handshakingPacketStage == 0)
+						{
+							if(b == 13) // \r
+							{
+								handshakingPacketStage++;
+								continue;
+							}
+							else
+							{
+								continue;
+							}
+						}
+						if(handshakingPacketStage == 1)
+						{
+							if(b == 10) // \n
+							{
+								handshakingPacketStage++;
+								continue;
+							}
+							else
+							{
+								handshakingPacketStage = 0;
+								continue;
+							}
+						}
+						if(handshakingPacketStage == 2)
+						{
+							if(b == 13) // \r
+							{
+								handshakingPacketStage++;
+								continue;
+							}
+							else
+							{
+								handshakingPacketStage = 0;
+								continue;
+							}
+						}
+						if(handshakingPacketStage == 3)
+						{
+							if(b == 10) // \n
+							{
+								// done
+								handshakingPacketStage = 0;
+							}
+							else
+							{
+								handshakingPacketStage = 0;
+								continue;
+							}
+						}
+					}
+				}// wait for header end <<
+				
+				handshakingPacketComplete = true;
+				socketServer.handshakingClientHandlers.remove(this);
+				
+				if(handshakingPacket == null)
 				{
-					while(data.hasRemaining() && (receivedIntegerBuffer.position() < 4))
+					// regular socket
+					if(SimpleSocketServer.IS_DEBUGGING)
 					{
-						receivedIntegerBuffer.put(data.get());
+						SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client has completed the handshake: " + LowEntry.toJsonString("\r\n\r\n"));
+						SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client is a regular socket");
 					}
-					if(receivedIntegerBuffer.position() < 4)
+					socketClient.onHandshakeCompleted(false);
+					break;
+				}
+				
+				String header = LowEntry.bytesToStringLatin1(handshakingPacket.toByteArray());
+				handshakingPacket = null;
+				
+				if(SimpleSocketServer.IS_DEBUGGING)
+				{
+					SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client has completed the handshake: " + LowEntry.toJsonString(header));
+				}
+				
+				int websocketKeyStartIndex = header.toLowerCase(Locale.ENGLISH).indexOf(WEBSOCKET_KEY_STRING);
+				if(websocketKeyStartIndex < 0)
+				{
+					// regular socket
+					if(SimpleSocketServer.IS_DEBUGGING)
 					{
-						// not enough bytes to get the integer
-						return;
+						SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client is a regular socket");
 					}
-					receivedIntegerBuffer.flip();
-					byte b1 = receivedIntegerBuffer.get();
-					byte b2 = receivedIntegerBuffer.get();
-					byte b3 = receivedIntegerBuffer.get();
-					byte b4 = receivedIntegerBuffer.get();
-					receivedIntegerBuffer.clear();
-					int receivingPacketSize = ((b1 & 0xFF) << 24) | ((b2 & 0xFF) << 16) | ((b3 & 0xFF) << 8) | (b4 & 0xFF);
+					socketClient.onHandshakeCompleted(false);
+					break;
+				}
+				
+				// websocket
+				if(SimpleSocketServer.IS_DEBUGGING)
+				{
+					SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client is a websocket");
+				}
+				
+				String key;
+				
+				{// get key >>
+					websocketKeyStartIndex += WEBSOCKET_KEY_STRING.length();
 					
-					if(!socketListener.startReceivingPacket(socketServer, socketClient, receivingPacketSize))
+					int websocketKeyEndIndex = header.indexOf('\r', websocketKeyStartIndex);
+					if(websocketKeyEndIndex < 0)
 					{
-						// it got declined
+						websocketKeyEndIndex = header.length();
+					}
+					
+					key = header.substring(websocketKeyStartIndex, websocketKeyEndIndex).trim();
+				}// get key <<
+				
+				{// send response >>
+					String responsekey = LowEntry.bytesToBase64(LowEntry.sha1(LowEntry.stringToBytesLatin1(key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11")));
+					String response = "HTTP/1.1 101 Switching Protocols\r\nUpgrade: Websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: " + responsekey + "\r\nSec-WebSocket-Protocol: binary\r\nSec-WebSocket-Extensions: \r\n\r\n";
+					
+					try
+					{
+						client.write(ByteBuffer.wrap(LowEntry.stringToBytesLatin1(response)));
+					}
+					catch(PyroException e)
+					{
+						// failed to write
 						if(SimpleSocketServer.IS_DEBUGGING)
 						{
-							SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Declined a client packet, packet size: " + receivingPacketSize + " bytes");
+							SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Can't send data to a client:");
+							SimpleSocketServer.DEBUGGING_PRINTSTREAM.println(LowEntry.getStackTrace(e));
 						}
 						disconnect();
 						return;
 					}
-					receivingPacket = new byte[receivingPacketSize];
-				}
-				else
+				}// send response <<
+				
+				websocket = new WebsocketReceivingData();
+				socketClient.onHandshakeCompleted(true);
+				break;
+			}
+		}
+		
+		while(data.hasRemaining())
+		{
+			if(websocket != null)
+			{
+				socketServer.clientDataBuffer.clear();
+				
+				while(data.hasRemaining())
 				{
-					int packetBytesRemaining = receivingPacket.length - receivingPacketPosition;
-					int length = data.remaining();
-					if(length <= packetBytesRemaining)
+					{// get opcode >>
+						if(websocket.receivingStage == WebsocketReceivingStage.RECEIVE_OPCODE)
+						{
+							byte opcode = data.get();
+							opcode = LowEntry.getByteWithBitSet(opcode, 8, false); // clear FIN
+							opcode = LowEntry.getByteWithBitSet(opcode, 7, false); // clear RSV1
+							opcode = LowEntry.getByteWithBitSet(opcode, 6, false); // clear RSV2
+							opcode = LowEntry.getByteWithBitSet(opcode, 5, false); // clear RSV3
+							
+							if(opcode == 8)
+							{
+								// CLOSE received
+								if(SimpleSocketServer.IS_DEBUGGING)
+								{
+									SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client has sent CLOSE (websocket)");
+								}
+								disconnect();
+								return;
+							}
+							else if(opcode == 9)
+							{
+								websocket.pingPacket = new ByteArrayOutputStream();
+								websocket.receivingType = WebsocketPacketType.PING;
+							}
+							else if(opcode == 10)
+							{
+								websocket.receivingType = WebsocketPacketType.PONG;
+							}
+							else
+							{
+								// 0 (continuation), 1 (text) or 2 (binary)
+								websocket.receivingType = WebsocketPacketType.DATA;
+							}
+							
+							websocket.receivingStage = WebsocketReceivingStage.RECEIVE_LENGTH_1;
+							
+							continue;
+						}
+					}// get opcode <<
+					
+					{// get size >>
+						{// 1 byte >>
+							if(websocket.receivingStage == WebsocketReceivingStage.RECEIVE_LENGTH_1)
+							{
+								byte b = data.get();
+								
+								websocket.containsMask = LowEntry.isBitSet(b, 8);
+								if(websocket.containsMask)
+								{
+									b = LowEntry.getByteWithBitSet(b, 8, false); // clear MASK
+								}
+								
+								websocket.sizePacket[0] = b;
+								long size = LowEntry.bytesToLong(websocket.sizePacket, 0, 1);
+								if(size == 126)
+								{
+									websocket.receivingStage = WebsocketReceivingStage.RECEIVE_LENGTH_2;
+								}
+								else if(size == 127)
+								{
+									websocket.receivingStage = WebsocketReceivingStage.RECEIVE_LENGTH_8;
+								}
+								else
+								{
+									websocket.payloadRemainingByteCount = size;
+									websocket.receivingStage = WebsocketReceivingStage.RECEIVE_MASK;
+								}
+								
+								continue;
+							}
+						}// 1 byte <<
+						
+						{// 2 bytes >>
+							if(websocket.receivingStage == WebsocketReceivingStage.RECEIVE_LENGTH_2)
+							{
+								if((websocket.sizePacketIndex == 0) && (data.remaining() >= 2))
+								{
+									data.get(websocket.sizePacket, 0, 2);
+								}
+								else
+								{
+									while(data.hasRemaining() && (websocket.sizePacketIndex < 2))
+									{
+										websocket.sizePacket[websocket.sizePacketIndex] = data.get();
+										websocket.sizePacketIndex++;
+									}
+									if(websocket.sizePacketIndex < 2)
+									{
+										return;
+									}
+								}
+								
+								websocket.payloadRemainingByteCount = LowEntry.bytesToLong(websocket.sizePacket, 0, 2);
+								websocket.sizePacketIndex = 0;
+								websocket.receivingStage = WebsocketReceivingStage.RECEIVE_MASK;
+								
+								continue;
+							}
+						}// 2 bytes <<
+						
+						{// 8 bytes >>
+							if(websocket.receivingStage == WebsocketReceivingStage.RECEIVE_LENGTH_8)
+							{
+								if((websocket.sizePacketIndex == 0) && (data.remaining() >= 8))
+								{
+									data.get(websocket.sizePacket, 0, 8);
+								}
+								else
+								{
+									while(data.hasRemaining() && (websocket.sizePacketIndex < 8))
+									{
+										websocket.sizePacket[websocket.sizePacketIndex] = data.get();
+										websocket.sizePacketIndex++;
+									}
+									if(websocket.sizePacketIndex < 8)
+									{
+										return;
+									}
+								}
+								
+								websocket.payloadRemainingByteCount = LowEntry.bytesToLong(websocket.sizePacket, 0, 8);
+								websocket.sizePacketIndex = 0;
+								websocket.receivingStage = WebsocketReceivingStage.RECEIVE_MASK;
+								
+								continue;
+							}
+						}// 8 bytes <<
+					}// get size <<
+					
+					{// get mask >>
+						if(websocket.receivingStage == WebsocketReceivingStage.RECEIVE_MASK)
+						{
+							if(!websocket.containsMask)
+							{
+								websocket.receivingStage = WebsocketReceivingStage.RECEIVE_PAYLOAD;
+							}
+							else
+							{
+								if((websocket.maskIndex == 0) && (data.remaining() >= 4))
+								{
+									data.get(websocket.mask, 0, 4);
+								}
+								else
+								{
+									while(data.hasRemaining() && (websocket.maskIndex < 4))
+									{
+										websocket.mask[websocket.maskIndex] = data.get();
+										websocket.maskIndex++;
+									}
+									if(websocket.maskIndex < 4)
+									{
+										return;
+									}
+								}
+								
+								websocket.maskIndex = 0;
+								websocket.receivingStage = WebsocketReceivingStage.RECEIVE_PAYLOAD;
+							}
+							
+							continue;
+						}
+					}// get mask <<
+					
+					{// get payload >>
+						if(websocket.receivingStage == WebsocketReceivingStage.RECEIVE_PAYLOAD)
+						{
+							{// data >>
+								if(websocket.receivingType == WebsocketPacketType.DATA)
+								{
+									if(websocket.payloadRemainingByteCount <= 0)
+									{
+										websocket.receivingStage = WebsocketReceivingStage.RECEIVE_OPCODE;
+									}
+									else
+									{
+										while(data.hasRemaining() && (websocket.payloadRemainingByteCount > 0))
+										{
+											byte b = data.get();
+											websocket.payloadRemainingByteCount--;
+											
+											if(websocket.containsMask)
+											{
+												b ^= websocket.mask[websocket.maskIndex];
+												
+												if(websocket.maskIndex == 3)
+												{
+													websocket.maskIndex = 0;
+												}
+												else
+												{
+													websocket.maskIndex++;
+												}
+											}
+											
+											socketServer.clientDataBuffer.put(b);
+										}
+										if(websocket.payloadRemainingByteCount <= 0)
+										{
+											websocket.maskIndex = 0;
+											websocket.receivingStage = WebsocketReceivingStage.RECEIVE_OPCODE;
+										}
+										break;
+									}
+									
+									continue;
+								}
+							}// data <<
+							
+							{// ping >>
+								if(websocket.receivingType == WebsocketPacketType.PING)
+								{
+									while(data.hasRemaining() && (websocket.payloadRemainingByteCount > 0))
+									{
+										byte b = data.get();
+										websocket.payloadRemainingByteCount--;
+										
+										if(websocket.containsMask)
+										{
+											b ^= websocket.mask[websocket.maskIndex];
+											
+											if(websocket.maskIndex == 3)
+											{
+												websocket.maskIndex = 0;
+											}
+											else
+											{
+												websocket.maskIndex++;
+											}
+										}
+										
+										websocket.pingPacket.write(b);
+										
+										if(websocket.pingPacket.size() > 8192) // 8 KB
+										{
+											// ping packet too big
+											if(SimpleSocketServer.IS_DEBUGGING)
+											{
+												SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client has sent a ping that is too big (websocket), pings can't be over 8192 bytes");
+											}
+											disconnect();
+											return;
+										}
+									}
+									if(websocket.payloadRemainingByteCount <= 0)
+									{
+										byte[] packet = websocket.pingPacket.toByteArray();
+										int size = packet.length;
+										byte opcode = -128 | 10; // FIN + PONG
+										
+										ByteBuffer buffer = ByteBuffer.allocate(1 + SocketFunctions.websocketSizeByteCount(size) + packet.length);
+										buffer.put(opcode);
+										SocketFunctions.putWebsocketSizeBytes(buffer, size);
+										buffer.put(packet);
+										
+										try
+										{
+											client.write(buffer);
+										}
+										catch(PyroException e)
+										{
+											// failed to write
+											if(SimpleSocketServer.IS_DEBUGGING)
+											{
+												SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Can't send data to a client:");
+												SimpleSocketServer.DEBUGGING_PRINTSTREAM.println(LowEntry.getStackTrace(e));
+											}
+											disconnect();
+											return;
+										}
+										
+										websocket.pingPacket = null;
+										websocket.maskIndex = 0;
+										websocket.receivingStage = WebsocketReceivingStage.RECEIVE_OPCODE;
+									}
+									
+									continue;
+								}
+							}// ping <<
+							
+							{// pong and everything else >>
+								if((websocket.receivingType != WebsocketPacketType.DATA) && (websocket.receivingType != WebsocketPacketType.PING)) // (websocket.receivingType == WebsocketPacketType.PONG)
+								{
+									while(data.hasRemaining() && (websocket.payloadRemainingByteCount > 0))
+									{
+										data.get();
+										websocket.payloadRemainingByteCount--;
+									}
+									if(websocket.payloadRemainingByteCount <= 0)
+									{
+										websocket.receivingStage = WebsocketReceivingStage.RECEIVE_OPCODE;
+									}
+									
+									continue;
+								}
+							}// pong and everything else <<
+							
+							continue;
+						}
+					}// get payload <<
+				}
+				
+				socketServer.clientDataBuffer.flip();
+				if(!socketServer.clientDataBuffer.hasRemaining())
+				{
+					return;
+				}
+			}
+			
+			
+			final ByteBuffer d = ((websocket == null) ? data : socketServer.clientDataBuffer);
+			
+			
+			while(d.hasRemaining())
+			{
+				while(d.hasRemaining())
+				{
+					if(receivingPacket == null)
 					{
-						data.get(receivingPacket, receivingPacketPosition, length);
-						receivingPacketPosition += length;
+						while(d.hasRemaining() && (receivedIntegerBuffer.position() < 4))
+						{
+							receivedIntegerBuffer.put(d.get());
+						}
+						if(receivedIntegerBuffer.position() < 4)
+						{
+							// not enough bytes to get the integer
+							return;
+						}
+						receivedIntegerBuffer.flip();
+						byte b1 = receivedIntegerBuffer.get();
+						byte b2 = receivedIntegerBuffer.get();
+						byte b3 = receivedIntegerBuffer.get();
+						byte b4 = receivedIntegerBuffer.get();
+						receivedIntegerBuffer.clear();
+						int receivingPacketSize = ((b1 & 0xFF) << 24) | ((b2 & 0xFF) << 16) | ((b3 & 0xFF) << 8) | (b4 & 0xFF);
+						
+						if(!socketListener.startReceivingPacket(socketServer, socketClient, receivingPacketSize))
+						{
+							// it got declined
+							if(SimpleSocketServer.IS_DEBUGGING)
+							{
+								SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Declined a client packet, packet size: " + receivingPacketSize + " bytes");
+							}
+							disconnect();
+							return;
+						}
+						receivingPacket = new byte[receivingPacketSize];
 					}
 					else
 					{
-						data.get(receivingPacket, receivingPacketPosition, packetBytesRemaining);
-						receivingPacketPosition += packetBytesRemaining;
-					}
-					
-					if(receivingPacketPosition >= receivingPacket.length) // packetBytesRemaining <= 0
-					{
-						socketListener.receivedPacket(socketServer, socketClient, receivingPacket);
-						receivingPacket = null;
-						receivingPacketPosition = 0;
+						int packetBytesRemaining = receivingPacket.length - receivingPacketPosition;
+						int length = d.remaining();
+						if(length <= packetBytesRemaining)
+						{
+							d.get(receivingPacket, receivingPacketPosition, length);
+							receivingPacketPosition += length;
+						}
+						else
+						{
+							d.get(receivingPacket, receivingPacketPosition, packetBytesRemaining);
+							receivingPacketPosition += packetBytesRemaining;
+						}
+						
+						if(receivingPacketPosition >= receivingPacket.length) // packetBytesRemaining <= 0
+						{
+							socketListener.receivedPacket(socketServer, socketClient, receivingPacket);
+							receivingPacket = null;
+							receivingPacketPosition = 0;
+						}
 					}
 				}
 			}
 		}
+	}
+	
+	
+	@Override
+	public int hashCode()
+	{
+		return hashCode;
 	}
 }

@@ -8,7 +8,7 @@ import lowentry.ue4.classes.sockets.SimpleSocketServer;
 import lowentry.ue4.library.LowEntry;
 
 
-public class SimpleSocketServerMain
+public abstract class SimpleSocketServerMain
 {
 	public static void run(final SimpleSocketServerMainListener listener, int port) throws Throwable
 	{
@@ -57,7 +57,7 @@ public class SimpleSocketServerMain
 							timeMsBeforeNextTick -= (time2 - time);
 							time = time2;
 							
-							if(timeMsBeforeNextTick <= 0)
+							if(timeMsBeforeNextTick <= 10)
 							{
 								try
 								{
@@ -98,7 +98,7 @@ public class SimpleSocketServerMain
 							timeMsForGracefulShutdown -= (time2 - time);
 							time = time2;
 							
-							if(timeMsBeforeNextTick <= 0)
+							if(timeMsBeforeNextTick <= 10)
 							{
 								try
 								{
@@ -135,7 +135,14 @@ public class SimpleSocketServerMain
 						}
 					}
 					
-					listener.hasStopped();
+					try
+					{
+						listener.hasStopped();
+					}
+					catch(Exception e)
+					{
+						listener.serverErrored(e);
+					}
 					
 					for(int i = 1; i <= 10; i++)
 					{
