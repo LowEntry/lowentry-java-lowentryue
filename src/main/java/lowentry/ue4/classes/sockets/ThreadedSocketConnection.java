@@ -18,6 +18,9 @@ import lowentry.ue4.libs.pyronet.craterstudio.util.concur.SimpleBlockingQueue;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroException;
 
 
+/**
+ * Requires you to periodically call executePendingTasks() from within the thread that has created this instance, will call the given listener from within the thread this instance has been created in.
+ */
 public class ThreadedSocketConnection
 {
 	private static int                               ID                = 1;
@@ -45,20 +48,21 @@ public class ThreadedSocketConnection
 	protected volatile boolean                       started           = false;
 	
 	
+	
 	private static final class PrivateSocketConnectionListener implements SocketConnectionListener
 	{
 		public final ThreadedSocketConnection self;
-		public AtomicBoolean                  connectedWasCalled = new AtomicBoolean(false);
+		public final AtomicBoolean            connectedWasCalled = new AtomicBoolean(false);
 		
 		
-		public PrivateSocketConnectionListener(ThreadedSocketConnection self)
+		public PrivateSocketConnectionListener(final ThreadedSocketConnection self)
 		{
 			this.self = self;
 		}
 		
 		
 		@Override
-		public void connected(SocketConnection connection)
+		public void connected(final SocketConnection connection)
 		{
 			if(!self.run)
 			{
@@ -69,7 +73,7 @@ public class ThreadedSocketConnection
 		}
 		
 		@Override
-		public void disconnected(SocketConnection connection)
+		public void disconnected(final SocketConnection connection)
 		{
 			if(!self.run)
 			{
@@ -83,7 +87,7 @@ public class ThreadedSocketConnection
 		}
 		
 		@Override
-		public void receivedUnreliableMessage(SocketConnection connection, byte[] bytes)
+		public void receivedUnreliableMessage(final SocketConnection connection, final byte[] bytes)
 		{
 			if(!self.run)
 			{
@@ -93,7 +97,7 @@ public class ThreadedSocketConnection
 		}
 		
 		@Override
-		public void receivedMessage(SocketConnection connection, byte[] bytes)
+		public void receivedMessage(final SocketConnection connection, final byte[] bytes)
 		{
 			if(!self.run)
 			{
@@ -104,7 +108,8 @@ public class ThreadedSocketConnection
 	}
 	
 	
-	public ThreadedSocketConnection(String host, int portTcp, ThreadedSocketConnectionListener listener)
+	
+	public ThreadedSocketConnection(final String host, final int portTcp, final ThreadedSocketConnectionListener listener)
 	{
 		this.networkThread = Thread.currentThread();
 		this.host = host;
@@ -112,7 +117,7 @@ public class ThreadedSocketConnection
 		this.portUdp = 0;
 		this.listener = listener;
 	}
-	public ThreadedSocketConnection(String host, int portTcp, int portUdp, ThreadedSocketConnectionListener listener)
+	public ThreadedSocketConnection(final String host, final int portTcp, final int portUdp, final ThreadedSocketConnectionListener listener)
 	{
 		this.networkThread = Thread.currentThread();
 		this.host = host;
@@ -121,7 +126,7 @@ public class ThreadedSocketConnection
 		this.listener = listener;
 	}
 	
-	public ThreadedSocketConnection(String host, int portTcp, SocketConnectionListener listener)
+	public ThreadedSocketConnection(final String host, final int portTcp, final SocketConnectionListener listener)
 	{
 		this.networkThread = Thread.currentThread();
 		this.host = host;
@@ -129,7 +134,7 @@ public class ThreadedSocketConnection
 		this.portUdp = 0;
 		this.listener = getWrappedListener(listener);
 	}
-	public ThreadedSocketConnection(String host, int portTcp, int portUdp, SocketConnectionListener listener)
+	public ThreadedSocketConnection(final String host, final int portTcp, final int portUdp, final SocketConnectionListener listener)
 	{
 		this.networkThread = Thread.currentThread();
 		this.host = host;
@@ -144,22 +149,22 @@ public class ThreadedSocketConnection
 		return new ThreadedSocketConnectionListener()
 		{
 			@Override
-			public void connected(ThreadedSocketConnection threadedConnection, SocketConnection connection)
+			public void connected(final ThreadedSocketConnection threadedConnection, final SocketConnection connection)
 			{
 				listener.connected(connection);
 			}
 			@Override
-			public void disconnected(ThreadedSocketConnection threadedConnection, SocketConnection connection)
+			public void disconnected(final ThreadedSocketConnection threadedConnection, final SocketConnection connection)
 			{
 				listener.disconnected(connection);
 			}
 			@Override
-			public void receivedUnreliableMessage(ThreadedSocketConnection threadedConnection, SocketConnection connection, byte[] bytes)
+			public void receivedUnreliableMessage(final ThreadedSocketConnection threadedConnection, final SocketConnection connection, final byte[] bytes)
 			{
 				listener.receivedUnreliableMessage(connection, bytes);
 			}
 			@Override
-			public void receivedMessage(ThreadedSocketConnection threadedConnection, SocketConnection connection, byte[] bytes)
+			public void receivedMessage(final ThreadedSocketConnection threadedConnection, final SocketConnection connection, final byte[] bytes)
 			{
 				listener.receivedMessage(connection, bytes);
 			}
@@ -185,7 +190,7 @@ public class ThreadedSocketConnection
 	 * <br>
 	 * When there is no connection, this class will keep attempting to connect once every 1000 milliseconds.
 	 */
-	public void startAsync(int threadPriority)
+	public void startAsync(final int threadPriority)
 	{
 		start(false, threadPriority);
 	}
@@ -209,7 +214,7 @@ public class ThreadedSocketConnection
 	 * <br>
 	 * When there is no connection, this class will keep attempting to connect once every 1000 milliseconds.
 	 */
-	public void start(int threadPriority)
+	public void start(final int threadPriority)
 	{
 		start(true, threadPriority);
 	}
@@ -316,6 +321,16 @@ public class ThreadedSocketConnection
 	{
 		return connected;
 	}
+	/**
+	 * Returns true if start has been called, and stop hasn't been called yet.
+	 */
+	public boolean isRunning()
+	{
+		synchronized(startSynchronizer)
+		{
+			return run;
+		}
+	}
 	
 	/**
 	 * Disconnects and stops automatically reconnecting.<br>
@@ -413,7 +428,7 @@ public class ThreadedSocketConnection
 	 * This will add a task that will be executed during the next {@link #executePendingTasks()}, <br>
 	 * which will cause the task to be executed in the same thread this object was created in.
 	 */
-	public void addTask(Runnable task)
+	public void addTask(final Runnable task)
 	{
 		if(task != null)
 		{
@@ -426,7 +441,7 @@ public class ThreadedSocketConnection
 	 * Attach any object to the connection, for example to store session information.<br>
 	 * Only one object can be attached at a time!
 	 */
-	public void setAttachment(Object attachment)
+	public void setAttachment(final Object attachment)
 	{
 		this.attachment = attachment;
 	}

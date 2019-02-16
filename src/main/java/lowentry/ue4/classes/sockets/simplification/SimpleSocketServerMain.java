@@ -7,12 +7,22 @@ import java.io.FileWriter;
 import lowentry.ue4.classes.internal.FilePath;
 import lowentry.ue4.classes.sockets.SimpleSocketServer;
 import lowentry.ue4.library.LowEntry;
+import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroException;
 
 
 public abstract class SimpleSocketServerMain
 {
-	public static void run(final SimpleSocketServerMainListener listener, int port) throws Throwable
+	private final static long MAX_TICK_TIME            = 100;
+	private final static long TIME_BETWEEN_FILE_CHECKS = 1000;
+	
+	
+	public static void run(final SimpleSocketServerMainListener listener, final int port) throws Throwable
 	{
+		if(!listener.isNetworkThread())
+		{
+			throw new PyroException("the listener was not created in the same thread as the thread that called SimpleSocketServerMain.run()");
+		}
+		
 		final File FILE_STATUS_IS_RUNNING = FilePath.getAsFile(listener.getClass(), "_STATUS__IS_RUNNING_");
 		final File FILE_ACTION_SHUTDOWN = FilePath.getAsFile(listener.getClass(), "_ACTION__SHUTDOWN_");
 		
@@ -51,16 +61,20 @@ public abstract class SimpleSocketServerMain
 						
 						server = new SimpleSocketServer(true, port, listener);
 						listener.setServer(server);
+						listener.executePendingTasks();
 						listener.hasStarted();
 						
 						long time = LowEntry.millis();
 						long timeMsBeforeNextTick = listener.getTimeMsBeforeNextTick();
+						long timeMsBeforeNextFileCheck = TIME_BETWEEN_FILE_CHECKS;
 						while(true)
 						{
-							server.listen(Math.min(timeMsBeforeNextTick, 1000));
+							server.listen(Math.min(timeMsBeforeNextTick, MAX_TICK_TIME));
+							listener.executePendingTasks();
 							
 							long time2 = LowEntry.millis();
 							timeMsBeforeNextTick -= (time2 - time);
+							timeMsBeforeNextFileCheck -= (time2 - time);
 							time = time2;
 							
 							if(timeMsBeforeNextTick <= 10)
@@ -76,29 +90,33 @@ public abstract class SimpleSocketServerMain
 								timeMsBeforeNextTick += listener.getTimeMsBeforeNextTick();
 							}
 							
-							try
+							if(timeMsBeforeNextFileCheck <= 10)
 							{
-								if(!FILE_STATUS_IS_RUNNING.exists())
+								try
 								{
-									return;
+									if(!FILE_STATUS_IS_RUNNING.exists())
+									{
+										return;
+									}
 								}
-							}
-							catch(Exception e)
-							{
-							}
-							try
-							{
-								shutdown |= !FILE_ACTION_SHUTDOWN.exists();
-							}
-							catch(Exception e)
-							{
-							}
-							shutdown |= listener.getShouldStop();
-							if(shutdown || listener.getShouldRestart())
-							{
-								listener.beforeGracefulShutdown();
-								server.close();
-								break;
+								catch(Exception e)
+								{
+								}
+								try
+								{
+									shutdown |= !FILE_ACTION_SHUTDOWN.exists();
+								}
+								catch(Exception e)
+								{
+								}
+								shutdown |= listener.getShouldStop();
+								if(shutdown || listener.getShouldRestart())
+								{
+									listener.beforeGracefulShutdown();
+									server.close();
+									break;
+								}
+								timeMsBeforeNextFileCheck += TIME_BETWEEN_FILE_CHECKS;
 							}
 						}
 						
@@ -107,7 +125,8 @@ public abstract class SimpleSocketServerMain
 						long timeMsForGracefulShutdown = listener.getMaxTimeMsForGracefulShutdown();
 						while(server.getClientCount() > 0)
 						{
-							server.listen(Math.min(timeMsBeforeNextTick, 1000));
+							server.listen(Math.min(timeMsBeforeNextTick, MAX_TICK_TIME));
+							listener.executePendingTasks();
 							
 							long time2 = LowEntry.millis();
 							timeMsBeforeNextTick -= (time2 - time);
@@ -151,6 +170,8 @@ public abstract class SimpleSocketServerMain
 						}
 					}
 					
+					listener.executePendingTasks();
+					
 					try
 					{
 						listener.hasStopped();
@@ -160,11 +181,15 @@ public abstract class SimpleSocketServerMain
 						listener.serverErrored(e);
 					}
 					
+					listener.executePendingTasks();
+					
 					for(int i = 1; i <= 10; i++)
 					{
 						LowEntry.sleep(100);
 						System.gc();
 					}
+					
+					listener.executePendingTasks();
 				}
 				catch(Exception e)
 				{
@@ -172,6 +197,8 @@ public abstract class SimpleSocketServerMain
 					System.out.println(LowEntry.getStackTrace(e));
 				}
 			}
+			
+			listener.executePendingTasks();
 		}
 		catch(Throwable e)
 		{

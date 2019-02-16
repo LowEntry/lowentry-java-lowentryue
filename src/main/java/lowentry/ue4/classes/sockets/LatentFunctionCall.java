@@ -19,12 +19,12 @@ public class LatentFunctionCall
 	protected boolean                    done         = false;
 	
 	
-	public LatentFunctionCall(SocketConnection socketConnection)
+	public LatentFunctionCall(final SocketConnection socketConnection)
 	{
 		this.socketConnection = socketConnection;
 	}
 	
-	public LatentFunctionCall(SocketConnection socketConnection, boolean failed)
+	public LatentFunctionCall(final SocketConnection socketConnection, final boolean failed)
 	{
 		this.socketConnection = socketConnection;
 		this.failed = failed;

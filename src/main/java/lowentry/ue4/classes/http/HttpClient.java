@@ -16,7 +16,7 @@ import lowentry.ue4.library.LowEntry;
 public class HttpClient
 {
 	public static final long             TIMEOUT_SECONDS       = 30;
-	public static final long             TIMEOUT_NANOS         = TIMEOUT_SECONDS * 1000000000;
+	public static final long             TIMEOUT_MS            = TIMEOUT_SECONDS * 1000;
 	
 	public static final long             MAX_CONTENT_LENGTH    = 20 * 1024;
 	
@@ -29,7 +29,7 @@ public class HttpClient
 	protected final BufferedInputStream  input;
 	protected final BufferedOutputStream output;
 	
-	protected final long                 creationTime          = CachedTime.nanoTime();
+	protected final long                 creationTime          = CachedTime.millisSinceStart();
 	
 	
 	protected ByteArrayOutputStream      headerBytes           = new ByteArrayOutputStream();
@@ -63,7 +63,7 @@ public class HttpClient
 	 */
 	protected void listen(long time) throws Exception
 	{
-		if((time - creationTime) >= TIMEOUT_NANOS)
+		if((time - creationTime) >= TIMEOUT_MS)
 		{
 			disconnect();
 			return;

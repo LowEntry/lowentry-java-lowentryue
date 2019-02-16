@@ -55,7 +55,7 @@ public class SimpleSocketServerClientHandler implements PyroClientListener
 	
 	protected boolean                          stopReceivingAnything     = false;
 	
-	protected long                             handshakingStartTime      = CachedTime.nanoTime();
+	protected long                             handshakingStartTime      = CachedTime.millisSinceStart();
 	protected boolean                          handshakingPacketComplete = false;
 	protected ByteArrayOutputStream            handshakingPacket         = null;
 	protected byte                             handshakingPacketStage    = 0;
@@ -70,7 +70,7 @@ public class SimpleSocketServerClientHandler implements PyroClientListener
 	protected final int                        hashCode;
 	
 	
-	public SimpleSocketServerClientHandler(SimpleSocketServerListener socketListener, SimpleSocketServer socketServer, SimpleSocketClient socketClient)
+	public SimpleSocketServerClientHandler(final SimpleSocketServerListener socketListener, final SimpleSocketServer socketServer, final SimpleSocketClient socketClient)
 	{
 		this.socketListener = socketListener;
 		this.socketServer = socketServer;
@@ -167,7 +167,7 @@ public class SimpleSocketServerClientHandler implements PyroClientListener
 			return true;
 		}
 		int receivingPacketSizeSoFar = (int) totalLength;
-		if(!socketListener.canReceivePacket(socketServer, socketClient, receivingPacketSizeSoFar))
+		if((receivingPacketSizeSoFar < 0) || !socketListener.canReceivePacket(socketServer, socketClient, receivingPacketSizeSoFar))
 		{
 			// it got declined
 			if(SimpleSocketServer.IS_DEBUGGING)
@@ -806,7 +806,7 @@ public class SimpleSocketServerClientHandler implements PyroClientListener
 						receivedIntegerBuffer.clear();
 						int receivingPacketSize = ((b1 & 0xFF) << 24) | ((b2 & 0xFF) << 16) | ((b3 & 0xFF) << 8) | (b4 & 0xFF);
 						
-						if(!socketListener.canReceivePacket(socketServer, socketClient, receivingPacketSize))
+						if((receivingPacketSize < 0) || !socketListener.canReceivePacket(socketServer, socketClient, receivingPacketSize))
 						{
 							// it got declined
 							if(SimpleSocketServer.IS_DEBUGGING)

@@ -74,10 +74,10 @@ public class SocketConnection
 	protected int                                               nextLatentFunctionCallId     = 0;
 	protected final HashMap<Integer,InternalLatentFunctionCall> latentFunctionCalls          = new HashMap<>();
 	
-	protected long                                              lastFunctionCallTimeoutCheck = CachedTime.nanoTime();
+	protected long                                              lastFunctionCallTimeoutCheck = CachedTime.millisSinceStart();
 	
 	
-	public SocketConnection(String host, int portTcp, SocketConnectionListener listener)
+	public SocketConnection(final String host, final int portTcp, final SocketConnectionListener listener)
 	{
 		this.socketListener = listener;
 		this.tasks = null;
@@ -87,7 +87,7 @@ public class SocketConnection
 		connectionUdpNetworkBuffer = null;
 	}
 	
-	public SocketConnection(InetSocketAddress endTcp, SocketConnectionListener listener)
+	public SocketConnection(final InetSocketAddress endTcp, final SocketConnectionListener listener)
 	{
 		this.socketListener = listener;
 		this.tasks = null;
@@ -97,7 +97,7 @@ public class SocketConnection
 		connectionUdpNetworkBuffer = null;
 	}
 	
-	public SocketConnection(String host, int portTcp, int portUdp, SocketConnectionListener listener)
+	public SocketConnection(final String host, final int portTcp, final int portUdp, final SocketConnectionListener listener)
 	{
 		this.socketListener = listener;
 		this.tasks = null;
@@ -107,7 +107,7 @@ public class SocketConnection
 		connectionUdpNetworkBuffer = ((addressUdp == null) ? null : ByteBuffer.allocate(PyroSelector.BUFFER_SIZE));
 	}
 	
-	public SocketConnection(InetSocketAddress endTcp, InetSocketAddress endUdp, SocketConnectionListener listener)
+	public SocketConnection(final InetSocketAddress endTcp, final InetSocketAddress endUdp, final SocketConnectionListener listener)
 	{
 		this.socketListener = listener;
 		this.tasks = null;
@@ -118,7 +118,7 @@ public class SocketConnection
 	}
 	
 	
-	public SocketConnection(String host, int portTcp, SocketConnectionListener listener, SimpleBlockingQueue<Runnable> tasks)
+	public SocketConnection(final String host, final int portTcp, final SocketConnectionListener listener, final SimpleBlockingQueue<Runnable> tasks)
 	{
 		this.socketListener = listener;
 		this.tasks = tasks;
@@ -128,7 +128,7 @@ public class SocketConnection
 		connectionUdpNetworkBuffer = null;
 	}
 	
-	public SocketConnection(InetSocketAddress endTcp, SocketConnectionListener listener, SimpleBlockingQueue<Runnable> tasks)
+	public SocketConnection(final InetSocketAddress endTcp, final SocketConnectionListener listener, final SimpleBlockingQueue<Runnable> tasks)
 	{
 		this.socketListener = listener;
 		this.tasks = tasks;
@@ -138,7 +138,7 @@ public class SocketConnection
 		connectionUdpNetworkBuffer = null;
 	}
 	
-	public SocketConnection(String host, int portTcp, int portUdp, SocketConnectionListener listener, SimpleBlockingQueue<Runnable> tasks)
+	public SocketConnection(final String host, final int portTcp, final int portUdp, final SocketConnectionListener listener, final SimpleBlockingQueue<Runnable> tasks)
 	{
 		this.socketListener = listener;
 		this.tasks = tasks;
@@ -148,7 +148,7 @@ public class SocketConnection
 		connectionUdpNetworkBuffer = ((addressUdp == null) ? null : ByteBuffer.allocate(PyroSelector.BUFFER_SIZE));
 	}
 	
-	public SocketConnection(InetSocketAddress endTcp, InetSocketAddress endUdp, SocketConnectionListener listener, SimpleBlockingQueue<Runnable> tasks)
+	public SocketConnection(final InetSocketAddress endTcp, final InetSocketAddress endUdp, final SocketConnectionListener listener, final SimpleBlockingQueue<Runnable> tasks)
 	{
 		this.socketListener = listener;
 		this.tasks = tasks;
@@ -262,36 +262,36 @@ public class SocketConnection
 	 * <br>
 	 * <b>WARNING:</b> Only call this on the same thread this object was created in! Use {@link #execute(Runnable)} in case of doubt.<br>
 	 */
-	public void listen(long eventTimeout)
+	public void listen(final long eventTimeout)
 	{
 		selector.checkThread();
 		
-		if(eventTimeout <= 10) // too small for CachedTime.nanoTime()
+		if(eventTimeout <= 10) // too small for CachedTime.millisSinceStart()
 		{
 			pyroListen(eventTimeout);
 			handleFunctionCallTimeouts();
 			return;
 		}
 		
-		long startTime = CachedTime.nanoTime();
+		long startTime = CachedTime.millisSinceStart();
 		pyroListen(eventTimeout);
-		long lastTime = CachedTime.nanoTime();
-		long timeSpend = (lastTime - startTime) / 1000000L;
+		long lastTime = CachedTime.millisSinceStart();
+		long timeSpend = (lastTime - startTime);
 		while(timeSpend < (eventTimeout - 10))
 		{
 			pyroListen(eventTimeout - timeSpend);
-			long newTime = CachedTime.nanoTime();
+			long newTime = CachedTime.millisSinceStart();
 			if(newTime != lastTime)
 			{
 				lastTime = newTime;
-				timeSpend = (lastTime - startTime) / 1000000L;
+				timeSpend = (lastTime - startTime);
 			}
 		}
 		
 		handleFunctionCallTimeouts();
 	}
 	
-	private void pyroListen(long eventTimeout)
+	private void pyroListen(final long eventTimeout)
 	{
 		if(connectionUdp != null)
 		{
@@ -330,7 +330,7 @@ public class SocketConnection
 	}
 	
 	
-	protected void threadSafeFailedFunctionCall(FunctionCallListener listener)
+	protected void threadSafeFailedFunctionCall(final FunctionCallListener listener)
 	{
 		if(tasks == null)
 		{
@@ -348,7 +348,7 @@ public class SocketConnection
 			tasks.put(new FailedFunctionCallListener(listener, this));
 		}
 	}
-	protected void failedFunctionCall(FunctionCallListener listener)
+	protected void failedFunctionCall(final FunctionCallListener listener)
 	{
 		if(tasks == null)
 		{
@@ -359,7 +359,7 @@ public class SocketConnection
 			tasks.put(new FailedFunctionCallListener(listener, this));
 		}
 	}
-	protected void receivedResponseFunctionCall(FunctionCallListener listener, byte[] bytes)
+	protected void receivedResponseFunctionCall(final FunctionCallListener listener, final byte[] bytes)
 	{
 		if(tasks == null)
 		{
@@ -372,7 +372,7 @@ public class SocketConnection
 	}
 	
 	
-	protected void threadSafeFailedLatentFunctionCall(LatentFunctionCallListener listener)
+	protected void threadSafeFailedLatentFunctionCall(final LatentFunctionCallListener listener)
 	{
 		if(tasks == null)
 		{
@@ -390,7 +390,7 @@ public class SocketConnection
 			tasks.put(new FailedLatentFunctionCallListener(listener, this));
 		}
 	}
-	protected void threadSafeCanceledLatentFunctionCall(LatentFunctionCallListener listener)
+	protected void threadSafeCanceledLatentFunctionCall(final LatentFunctionCallListener listener)
 	{
 		if(tasks == null)
 		{
@@ -408,7 +408,7 @@ public class SocketConnection
 			tasks.put(new CanceledLatentFunctionCallListener(listener, this));
 		}
 	}
-	protected void failedLatentFunctionCall(LatentFunctionCallListener listener)
+	protected void failedLatentFunctionCall(final LatentFunctionCallListener listener)
 	{
 		if(tasks == null)
 		{
@@ -419,7 +419,7 @@ public class SocketConnection
 			tasks.put(new FailedLatentFunctionCallListener(listener, this));
 		}
 	}
-	protected void canceledLatentFunctionCall(LatentFunctionCallListener listener)
+	protected void canceledLatentFunctionCall(final LatentFunctionCallListener listener)
 	{
 		if(tasks == null)
 		{
@@ -430,7 +430,7 @@ public class SocketConnection
 			tasks.put(new CanceledLatentFunctionCallListener(listener, this));
 		}
 	}
-	protected void receivedResponseLatentFunctionCall(LatentFunctionCallListener listener, byte[] bytes)
+	protected void receivedResponseLatentFunctionCall(final LatentFunctionCallListener listener, final byte[] bytes)
 	{
 		if(tasks == null)
 		{
@@ -448,8 +448,8 @@ public class SocketConnection
 	 */
 	protected void handleFunctionCallTimeouts()
 	{
-		long time = CachedTime.nanoTime();
-		if((time - lastFunctionCallTimeoutCheck) < 1000000000L) // 1 second
+		long time = CachedTime.millisSinceStart();
+		if((time - lastFunctionCallTimeoutCheck) < 1000) // 1 second
 		{
 			return;
 		}
@@ -573,7 +573,7 @@ public class SocketConnection
 	/**
 	 * Returns the next unused function call id.
 	 */
-	protected int reserveFunctionCallId(InternalFunctionCall functionCall)
+	protected int reserveFunctionCallId(final InternalFunctionCall functionCall)
 	{
 		synchronized(functionCalls)
 		{
@@ -597,7 +597,7 @@ public class SocketConnection
 	/**
 	 * Returns the next unused latent function call id.
 	 */
-	protected int reserveLatentFunctionCallId(InternalLatentFunctionCall functionCall)
+	protected int reserveLatentFunctionCallId(final InternalLatentFunctionCall functionCall)
 	{
 		synchronized(latentFunctionCalls)
 		{
@@ -623,7 +623,7 @@ public class SocketConnection
 	 * Attach any object to the connection, for example to store session information.<br>
 	 * Only one object can be attached at a time!
 	 */
-	public void setAttachment(Object attachment)
+	public void setAttachment(final Object attachment)
 	{
 		this.attachment = attachment;
 	}
@@ -892,7 +892,7 @@ public class SocketConnection
 		
 		InternalFunctionCall functionCall = new InternalFunctionCall();
 		functionCall.listener = functionCallListener;
-		functionCall.timeoutTime = CachedTime.nanoTime() + (long) (timeout * 1000000000.0);
+		functionCall.timeoutTime = CachedTime.millisSinceStart() + (long) (timeout * 1000.0);
 		
 		int functionCallId = reserveFunctionCallId(functionCall);
 		
@@ -938,7 +938,7 @@ public class SocketConnection
 		InternalLatentFunctionCall functionCall = new InternalLatentFunctionCall();
 		functionCall.latentAction = latentAction;
 		functionCall.listener = functionCallListener;
-		functionCall.timeoutTime = CachedTime.nanoTime() + (long) (timeout * 1000000000.0);
+		functionCall.timeoutTime = CachedTime.millisSinceStart() + (long) (timeout * 1000.0);
 		
 		latentAction.functionCallId = reserveLatentFunctionCallId(functionCall);
 		

@@ -15,7 +15,7 @@ public class SocketMessageType
 	public static final byte SIMULATED_UNRELIABLE_MESSAGE   = 10;
 	
 	
-	public static String format(byte type)
+	public static String format(final byte type)
 	{
 		String text = "UNKNOWN_TYPE";
 		switch(type)

@@ -6,12 +6,12 @@ public interface ThreadedSocketConnectionListener
 	/**
 	 * This function is called when the connection is opened.
 	 */
-	void connected(final ThreadedSocketConnection threadedConnection, final SocketConnection connection);
+	void connected(ThreadedSocketConnection threadedConnection, SocketConnection connection);
 	
 	/**
 	 * This function is called after the connection is closed.
 	 */
-	void disconnected(final ThreadedSocketConnection threadedConnection, final SocketConnection connection);
+	void disconnected(ThreadedSocketConnection threadedConnection, SocketConnection connection);
 	
 	
 	/**
@@ -19,10 +19,10 @@ public interface ThreadedSocketConnectionListener
 	 * <br>
 	 * This function can every only be called if the UDP port has been given to the connection (otherwise the connection won't listen to UDP packets).<br>
 	 */
-	void receivedUnreliableMessage(final ThreadedSocketConnection threadedConnection, final SocketConnection connection, final byte[] bytes);
+	void receivedUnreliableMessage(ThreadedSocketConnection threadedConnection, SocketConnection connection, byte[] bytes);
 	
 	/**
 	 * This function is called when you have received a message packet.
 	 */
-	void receivedMessage(final ThreadedSocketConnection threadedConnection, final SocketConnection connection, final byte[] bytes);
+	void receivedMessage(ThreadedSocketConnection threadedConnection, SocketConnection connection, byte[] bytes);
 }

@@ -12,7 +12,7 @@ public interface SimpleSocketServerListener
 	 * <code>for(SimpleSocketClient c : server)</code><br>
 	 * will not return this client yet until after this function.
 	 */
-	void clientConnected(final SimpleSocketServer server, final SimpleSocketClient client);
+	void clientConnected(SimpleSocketServer server, SimpleSocketClient client);
 	
 	/**
 	 * This function is called after a client disconnects.<br>
@@ -23,7 +23,7 @@ public interface SimpleSocketServerListener
 	 * <code>for(SimpleSocketClient c : server)</code><br>
 	 * will not return this client anymore.
 	 */
-	void clientDisconnected(final SimpleSocketServer server, final SimpleSocketClient client);
+	void clientDisconnected(SimpleSocketServer server, SimpleSocketClient client);
 	
 	
 	/**
@@ -31,10 +31,10 @@ public interface SimpleSocketServerListener
 	 * For websockets this function can be called several times for a single packet, since websockets can divide packets into multiple parts, the full size of the packet won't be known until the last part starts being received. So in order to make it more useful, this function will be called at the beginning of every part, with the size of all the previous parts of the packet received so far added up to it.<br>
 	 * Return true to start receiving the packet, return false to disconnect the client.
 	 */
-	boolean canReceivePacket(final SimpleSocketServer server, final SimpleSocketClient client, final int bytes);
+	boolean canReceivePacket(SimpleSocketServer server, SimpleSocketClient client, int bytes);
 	
 	/**
 	 * This function is called when you have received a message packet.
 	 */
-	void receivedPacket(final SimpleSocketServer server, final SimpleSocketClient client, final byte[] bytes);
+	void receivedPacket(SimpleSocketServer server, SimpleSocketClient client, byte[] bytes);
 }

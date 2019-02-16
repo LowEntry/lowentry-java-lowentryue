@@ -45,7 +45,7 @@ public class SocketConnectionHandler implements PyroClientListener, PyroClientUd
 	protected ByteBuffer                     receivedIntegerBuffer         = ByteBuffer.allocate(4);
 	
 	
-	public SocketConnectionHandler(SocketConnectionListener socketListener, SocketConnection connection)
+	public SocketConnectionHandler(final SocketConnectionListener socketListener, final SocketConnection connection)
 	{
 		this.socketListener = socketListener;
 		this.connection = connection;

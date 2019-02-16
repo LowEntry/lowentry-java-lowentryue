@@ -22,11 +22,39 @@ import lowentry.ue4.library.LowEntry;
  */
 public class ExampleSocket8 extends SimpleSocketServerMainListener
 {
-	public static void main(String[] args) throws Throwable
+	public static void main(final String[] args) throws Throwable
 	{
 		SimpleSocketServer.setDebuggingEnabled(); // you probably want to comment this out
 		SimpleSocketServerMain.run(new ExampleSocket8(), 7780);
 	}
+	
+	public ExampleSocket8()
+	{
+		// allows you to add socket conections to other SimpleSocketServer servers
+		// normally you only want to do this once, so we do this in the constructor
+		
+		// addSocketConnection("localhost", 7781, new ThreadedSimpleSocketConnectionListener()
+		// {
+		//     @Override
+		//     public final void connected(final ThreadedSimpleSocketConnection threadedConnection, final SimpleSocketConnection connection)
+		//     {
+		//     }
+		//
+		//     @Override
+		//     public final void disconnected(final ThreadedSimpleSocketConnection threadedConnection, final SimpleSocketConnection connection)
+		//     {
+		//     }
+		//
+		//     @Override
+		//     public final void receivedPacket(final ThreadedSimpleSocketConnection threadedConnection, final SimpleSocketConnection connection, final byte[] bytes)
+		//     {
+		//     }
+		// });
+	}
+	
+	
+	// -------------------------------- //
+	
 	
 	@Override
 	public void hasStarted()
@@ -53,13 +81,13 @@ public class ExampleSocket8 extends SimpleSocketServerMainListener
 	}
 	
 	@Override
-	public void serverErrored(Exception e)
+	public void serverErrored(final Exception e)
 	{
 		System.out.println(LowEntry.getStackTrace(e));
 	}
 	
 	@Override
-	public void clientErrored(Exception e)
+	public void clientErrored(final Exception e)
 	{
 		if(SimpleSocketServer.IS_DEBUGGING)
 		{
@@ -72,13 +100,13 @@ public class ExampleSocket8 extends SimpleSocketServerMainListener
 	
 	
 	@Override
-	public void clientConnected(SimpleSocketClient client)
+	public void clientConnected(final SimpleSocketClient client)
 	{
 		// client.setAttachment(new Session(client));
 	}
 	
 	@Override
-	public void clientDisconnected(SimpleSocketClient client)
+	public void clientDisconnected(final SimpleSocketClient client)
 	{
 	}
 	
@@ -106,13 +134,13 @@ public class ExampleSocket8 extends SimpleSocketServerMainListener
 	
 	
 	@Override
-	public boolean canReceivePacket(SimpleSocketClient client, int bytes)
+	public boolean canReceivePacket(final SimpleSocketClient client, final int bytes)
 	{
 		return ((bytes >= 1) && (bytes <= 5000));
 	}
 	
 	@Override
-	public void receivedPacket(SimpleSocketClient client, byte[] bytes)
+	public void receivedPacket(final SimpleSocketClient client, final byte[] bytes)
 	{
 		if(SimpleSocketServer.IS_DEBUGGING)
 		{

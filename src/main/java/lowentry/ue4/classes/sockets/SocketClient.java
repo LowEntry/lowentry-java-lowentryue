@@ -31,7 +31,7 @@ public class SocketClient
 	protected final int          hashCode;
 	
 	
-	public SocketClient(SocketServer server, PyroClient client)
+	public SocketClient(final SocketServer server, final PyroClient client)
 	{
 		this.server = server;
 		this.client = client;
@@ -42,7 +42,7 @@ public class SocketClient
 	/**
 	 * Call this after receiving the remote UDP port.
 	 */
-	protected void setRemoteUdpPort(int port)
+	protected void setRemoteUdpPort(final int port)
 	{
 		if(port <= 0)
 		{
@@ -64,7 +64,7 @@ public class SocketClient
 	 * Attach any object to a client, for example to store session information.<br>
 	 * Only one object can be attached at a time!
 	 */
-	public void setAttachment(Object attachment)
+	public void setAttachment(final Object attachment)
 	{
 		this.attachment = attachment;
 	}
@@ -156,7 +156,7 @@ public class SocketClient
 	/**
 	 * Will set flags and send pending data.
 	 */
-	protected void onHandshakeCompleted(boolean isWebsocket)
+	protected void onHandshakeCompleted(final boolean isWebsocket)
 	{
 		if(this.isHandshakeCompleted)
 		{

@@ -168,7 +168,7 @@ public class HttpServer implements Iterable<HttpClient>
 			
 			{// tick clients >>
 				// no synchronize needed here, since we don't make any changes here, and any changes made are in the same thread as this one or are placed in the removeClients collection
-				long time = CachedTime.nanoTime();
+				long time = CachedTime.millisSinceStart();
 				for(HttpClient client : clients)
 				{
 					try

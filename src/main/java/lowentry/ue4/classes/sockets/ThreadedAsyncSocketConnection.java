@@ -18,7 +18,7 @@ import lowentry.ue4.libs.pyronet.craterstudio.util.concur.SimpleBlockingQueue;
 
 
 /**
- * Will call the given listener from within the thread of the connection.
+ * Will call the given listener from within the thread of the connection, so you'll have to make sure your code is thread-safe.
  */
 public class ThreadedAsyncSocketConnection
 {
@@ -49,17 +49,17 @@ public class ThreadedAsyncSocketConnection
 	private static final class PrivateSocketConnectionListener implements SocketConnectionListener
 	{
 		public final ThreadedAsyncSocketConnection self;
-		public AtomicBoolean                       connectedWasCalled = new AtomicBoolean(false);
+		public final AtomicBoolean                 connectedWasCalled = new AtomicBoolean(false);
 		
 		
-		public PrivateSocketConnectionListener(ThreadedAsyncSocketConnection self)
+		public PrivateSocketConnectionListener(final ThreadedAsyncSocketConnection self)
 		{
 			this.self = self;
 		}
 		
 		
 		@Override
-		public void connected(SocketConnection connection)
+		public void connected(final SocketConnection connection)
 		{
 			if(!self.run)
 			{
@@ -70,7 +70,7 @@ public class ThreadedAsyncSocketConnection
 		}
 		
 		@Override
-		public void disconnected(SocketConnection connection)
+		public void disconnected(final SocketConnection connection)
 		{
 			if(!self.run)
 			{
@@ -84,7 +84,7 @@ public class ThreadedAsyncSocketConnection
 		}
 		
 		@Override
-		public void receivedUnreliableMessage(SocketConnection connection, byte[] bytes)
+		public void receivedUnreliableMessage(final SocketConnection connection, final byte[] bytes)
 		{
 			if(!self.run)
 			{
@@ -94,7 +94,7 @@ public class ThreadedAsyncSocketConnection
 		}
 		
 		@Override
-		public void receivedMessage(SocketConnection connection, byte[] bytes)
+		public void receivedMessage(final SocketConnection connection, final byte[] bytes)
 		{
 			if(!self.run)
 			{
@@ -106,14 +106,14 @@ public class ThreadedAsyncSocketConnection
 	
 	
 	
-	public ThreadedAsyncSocketConnection(String host, int portTcp, ThreadedAsyncSocketConnectionListener listener)
+	public ThreadedAsyncSocketConnection(final String host, final int portTcp, final ThreadedAsyncSocketConnectionListener listener)
 	{
 		this.host = host;
 		this.portTcp = portTcp;
 		this.portUdp = 0;
 		this.listener = listener;
 	}
-	public ThreadedAsyncSocketConnection(String host, int portTcp, int portUdp, ThreadedAsyncSocketConnectionListener listener)
+	public ThreadedAsyncSocketConnection(final String host, final int portTcp, final int portUdp, final ThreadedAsyncSocketConnectionListener listener)
 	{
 		this.host = host;
 		this.portTcp = portTcp;
@@ -121,14 +121,14 @@ public class ThreadedAsyncSocketConnection
 		this.listener = listener;
 	}
 	
-	public ThreadedAsyncSocketConnection(String host, int portTcp, SocketConnectionListener listener)
+	public ThreadedAsyncSocketConnection(final String host, final int portTcp, final SocketConnectionListener listener)
 	{
 		this.host = host;
 		this.portTcp = portTcp;
 		this.portUdp = 0;
 		this.listener = getWrappedListener(listener);
 	}
-	public ThreadedAsyncSocketConnection(String host, int portTcp, int portUdp, SocketConnectionListener listener)
+	public ThreadedAsyncSocketConnection(final String host, final int portTcp, final int portUdp, final SocketConnectionListener listener)
 	{
 		this.host = host;
 		this.portTcp = portTcp;
@@ -142,22 +142,22 @@ public class ThreadedAsyncSocketConnection
 		return new ThreadedAsyncSocketConnectionListener()
 		{
 			@Override
-			public void connected(ThreadedAsyncSocketConnection threadedConnection, SocketConnection connection)
+			public void connected(final ThreadedAsyncSocketConnection threadedConnection, final SocketConnection connection)
 			{
 				listener.connected(connection);
 			}
 			@Override
-			public void disconnected(ThreadedAsyncSocketConnection threadedConnection, SocketConnection connection)
+			public void disconnected(final ThreadedAsyncSocketConnection threadedConnection, final SocketConnection connection)
 			{
 				listener.disconnected(connection);
 			}
 			@Override
-			public void receivedUnreliableMessage(ThreadedAsyncSocketConnection threadedConnection, SocketConnection connection, byte[] bytes)
+			public void receivedUnreliableMessage(final ThreadedAsyncSocketConnection threadedConnection, final SocketConnection connection, final byte[] bytes)
 			{
 				listener.receivedUnreliableMessage(connection, bytes);
 			}
 			@Override
-			public void receivedMessage(ThreadedAsyncSocketConnection threadedConnection, SocketConnection connection, byte[] bytes)
+			public void receivedMessage(final ThreadedAsyncSocketConnection threadedConnection, final SocketConnection connection, final byte[] bytes)
 			{
 				listener.receivedMessage(connection, bytes);
 			}
@@ -183,7 +183,7 @@ public class ThreadedAsyncSocketConnection
 	 * <br>
 	 * When there is no connection, this class will keep attempting to connect once every 1000 milliseconds.
 	 */
-	public void startAsync(int threadPriority)
+	public void startAsync(final int threadPriority)
 	{
 		start(false, threadPriority);
 	}
@@ -207,7 +207,7 @@ public class ThreadedAsyncSocketConnection
 	 * <br>
 	 * When there is no connection, this class will keep attempting to connect once every 1000 milliseconds.
 	 */
-	public void start(int threadPriority)
+	public void start(final int threadPriority)
 	{
 		start(true, threadPriority);
 	}
@@ -318,7 +318,16 @@ public class ThreadedAsyncSocketConnection
 	{
 		return connected;
 	}
-	
+	/**
+	 * Returns true if start has been called, and stop hasn't been called yet.
+	 */
+	public boolean isRunning()
+	{
+		synchronized(startSynchronizer)
+		{
+			return run;
+		}
+	}
 	
 	/**
 	 * Disconnects and stops automatically reconnecting.<br>
@@ -411,7 +420,7 @@ public class ThreadedAsyncSocketConnection
 	 * This will add a task that will be executed during the next {@link #executePendingTasks()}, <br>
 	 * which will cause the task to be executed in the same thread the connection runs in.
 	 */
-	public void addTask(Runnable task)
+	public void addTask(final Runnable task)
 	{
 		if(task != null)
 		{

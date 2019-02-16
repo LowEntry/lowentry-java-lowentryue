@@ -33,7 +33,7 @@ public class SimpleSocketServer implements Iterable<SimpleSocketClient>
 	
 	protected final SimpleSocketServerListener                  socketListener;
 	
-	protected long                                              lastHandshakingClientHandlerValidation = CachedTime.nanoTime();
+	protected long                                              lastHandshakingClientHandlerValidation = CachedTime.millisSinceStart();
 	protected final Collection<SimpleSocketServerClientHandler> handshakingClientHandlers              = new LinkedHashSet<>();
 	
 	
@@ -52,14 +52,14 @@ public class SimpleSocketServer implements Iterable<SimpleSocketClient>
 	 * <br>
 	 * Only call this function if you have not yet created any SocketServers, and only call this function on the same thread you will create your SocketServers in, otherwise you might run into threading problems.
 	 */
-	public static void setDebuggingEnabled(PrintStream printstream)
+	public static void setDebuggingEnabled(final PrintStream printstream)
 	{
 		SimpleSocketServer.IS_DEBUGGING = true;
 		SimpleSocketServer.DEBUGGING_PRINTSTREAM = printstream;
 	}
 	
 	
-	public SimpleSocketServer(boolean acceptExternalConnections, int port, SimpleSocketServerListener listener) throws Exception
+	public SimpleSocketServer(final boolean acceptExternalConnections, final int port, final SimpleSocketServerListener listener) throws Exception
 	{
 		this.serverPort = port;
 		
@@ -101,36 +101,36 @@ public class SimpleSocketServer implements Iterable<SimpleSocketClient>
 	 * <br>
 	 * <b>WARNING:</b> Only call this on the same thread this object was created in! Use {@link #execute(Runnable)} in case of doubt.<br>
 	 */
-	public void listen(long eventTimeout)
+	public void listen(final long eventTimeout)
 	{
 		server.selector().checkThread();
 		
-		if(eventTimeout <= 10) // too small for CachedTime.nanoTime()
+		if(eventTimeout <= 10) // too small for CachedTime.millisSinceStart()
 		{
 			pyroListen(eventTimeout);
 			handleHandshakingTimeouts();
 			return;
 		}
 		
-		long startTime = CachedTime.nanoTime();
+		long startTime = CachedTime.millisSinceStart();
 		pyroListen(eventTimeout);
-		long lastTime = CachedTime.nanoTime();
-		long timeSpend = (lastTime - startTime) / 1000000L;
+		long lastTime = CachedTime.millisSinceStart();
+		long timeSpend = (lastTime - startTime);
 		while(timeSpend < (eventTimeout - 10))
 		{
 			pyroListen(eventTimeout - timeSpend);
-			long newTime = CachedTime.nanoTime();
+			long newTime = CachedTime.millisSinceStart();
 			if(newTime != lastTime)
 			{
 				lastTime = newTime;
-				timeSpend = (lastTime - startTime) / 1000000L;
+				timeSpend = (lastTime - startTime);
 			}
 		}
 		
 		handleHandshakingTimeouts();
 	}
 	
-	private void pyroListen(long eventTimeout)
+	private void pyroListen(final long eventTimeout)
 	{
 		for(long i = 1; i <= eventTimeout; i++)
 		{
@@ -155,8 +155,8 @@ public class SimpleSocketServer implements Iterable<SimpleSocketClient>
 	 */
 	protected void handleHandshakingTimeouts()
 	{
-		long time = CachedTime.nanoTime();
-		if((time - lastHandshakingClientHandlerValidation) < 5000000000L) // 5 seconds
+		long time = CachedTime.millisSinceStart();
+		if((time - lastHandshakingClientHandlerValidation) < 5000) // 5 seconds
 		{
 			return;
 		}
@@ -165,7 +165,7 @@ public class SimpleSocketServer implements Iterable<SimpleSocketClient>
 		for(Iterator<SimpleSocketServerClientHandler> iterator = handshakingClientHandlers.iterator(); iterator.hasNext();)
 		{
 			SimpleSocketServerClientHandler clientHandler = iterator.next();
-			if((time - clientHandler.handshakingStartTime) < 15000000000L) // 15 seconds
+			if((time - clientHandler.handshakingStartTime) < 15000) // 15 seconds
 			{
 				// this is the oldest clientHandler
 				// if this didn't timeout, the others didn't either
@@ -325,7 +325,7 @@ public class SimpleSocketServer implements Iterable<SimpleSocketClient>
 	 * performed in the order of iteration (if an iteration order is
 	 * specified). Exceptions thrown by the action are relayed to the caller.
 	 */
-	public void forEachClient(Consumer<SimpleSocketClient> action)
+	public void forEachClient(final Consumer<SimpleSocketClient> action)
 	{
 		forEach(action);
 	}
@@ -362,7 +362,7 @@ public class SimpleSocketServer implements Iterable<SimpleSocketClient>
 	/**
 	 * This function will execute the given runnable on the thread this object was created in.
 	 */
-	public void execute(Runnable runnable)
+	public void execute(final Runnable runnable)
 	{
 		if(server.selector().isNetworkThread())
 		{

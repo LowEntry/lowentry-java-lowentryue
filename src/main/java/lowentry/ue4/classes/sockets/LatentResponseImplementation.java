@@ -18,7 +18,7 @@ public class LatentResponseImplementation implements LatentResponse
 	protected volatile Runnable                     onCanceled   = null;
 	
 	
-	public LatentResponseImplementation(HashMap<Integer,LatentResponse> latentResponses, SocketClient socketClient, int functionCallId)
+	public LatentResponseImplementation(final HashMap<Integer,LatentResponse> latentResponses, final SocketClient socketClient, final int functionCallId)
 	{
 		this.latentResponses = latentResponses;
 		this.socketClient = socketClient;
@@ -80,7 +80,7 @@ public class LatentResponseImplementation implements LatentResponse
 	 * Sends a return packet.
 	 */
 	@Override
-	public void done(byte[] bytes)
+	public void done(final byte[] bytes)
 	{
 		boolean changed = false;
 		synchronized(synchronizer)
@@ -197,7 +197,7 @@ public class LatentResponseImplementation implements LatentResponse
 	 * Execute the given Runnable when the latent function call is canceled.
 	 */
 	@Override
-	public void setOnCanceled(Runnable code)
+	public void setOnCanceled(final Runnable code)
 	{
 		this.onCanceled = code;
 	}

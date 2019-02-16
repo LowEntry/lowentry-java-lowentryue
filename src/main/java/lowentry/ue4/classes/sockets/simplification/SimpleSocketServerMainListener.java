@@ -1,28 +1,37 @@
 package lowentry.ue4.classes.sockets.simplification;
 
 
+import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.function.Consumer;
 
 import lowentry.ue4.classes.sockets.SimpleSocketClient;
 import lowentry.ue4.classes.sockets.SimpleSocketServer;
 import lowentry.ue4.classes.sockets.SimpleSocketServerListener;
+import lowentry.ue4.classes.sockets.ThreadedSimpleSocketConnection;
+import lowentry.ue4.classes.sockets.ThreadedSimpleSocketConnectionListener;
+import lowentry.ue4.libs.pyronet.craterstudio.util.concur.SimpleBlockingQueue;
+import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroException;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroSelector;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroServer;
 
 
 public abstract class SimpleSocketServerMainListener implements SimpleSocketServerListener, Iterable<SimpleSocketClient>
 {
-	private SimpleSocketServer server;
-	private boolean            shouldRestart = false;
-	private boolean            shouldStop    = false;
+	private final Thread                                    networkThread     = Thread.currentThread();
+	private final SimpleBlockingQueue<Runnable>             tasks             = new SimpleBlockingQueue<>();
+	private final ArrayList<ThreadedSimpleSocketConnection> socketConnections = new ArrayList<>();
+	
+	private volatile SimpleSocketServer                     server;
+	private volatile boolean                                shouldRestart     = false;
+	private volatile boolean                                shouldStop        = false;
 	
 	
 	// -------------------------------- //
 	
 	
 	@Override
-	public final void clientConnected(SimpleSocketServer server, SimpleSocketClient client)
+	public final void clientConnected(final SimpleSocketServer server, final SimpleSocketClient client)
 	{
 		try
 		{
@@ -36,7 +45,7 @@ public abstract class SimpleSocketServerMainListener implements SimpleSocketServ
 	}
 	
 	@Override
-	public final void clientDisconnected(SimpleSocketServer server, SimpleSocketClient client)
+	public final void clientDisconnected(final SimpleSocketServer server, final SimpleSocketClient client)
 	{
 		try
 		{
@@ -49,7 +58,7 @@ public abstract class SimpleSocketServerMainListener implements SimpleSocketServ
 	}
 	
 	@Override
-	public final boolean canReceivePacket(SimpleSocketServer server, SimpleSocketClient client, int bytes)
+	public final boolean canReceivePacket(final SimpleSocketServer server, final SimpleSocketClient client, final int bytes)
 	{
 		try
 		{
@@ -64,7 +73,7 @@ public abstract class SimpleSocketServerMainListener implements SimpleSocketServ
 	}
 	
 	@Override
-	public final void receivedPacket(SimpleSocketServer server, SimpleSocketClient client, byte[] bytes)
+	public final void receivedPacket(final SimpleSocketServer server, final SimpleSocketClient client, final byte[] bytes)
 	{
 		try
 		{
@@ -98,7 +107,123 @@ public abstract class SimpleSocketServerMainListener implements SimpleSocketServ
 	// -------------------------------- //
 	
 	
-	public final void setServer(SimpleSocketServer server)
+	public final boolean isNetworkThread()
+	{
+		return (Thread.currentThread() == networkThread);
+	}
+	
+	public final Thread networkThread()
+	{
+		return networkThread;
+	}
+	
+	public final void checkThread()
+	{
+		if(!isNetworkThread())
+		{
+			throw new PyroException("call from outside the network-thread, you must schedule tasks");
+		}
+	}
+	
+	/**
+	 * This function will execute the given runnable on the thread this object was created in.
+	 */
+	public final void execute(final Runnable runnable)
+	{
+		if(runnable == null)
+		{
+			throw new NullPointerException();
+		}
+		
+		if(isNetworkThread())
+		{
+			try
+			{
+				runnable.run();
+			}
+			catch(Exception cause)
+			{
+				cause.printStackTrace();
+			}
+		}
+		else
+		{
+			tasks.put(runnable);
+		}
+	}
+	
+	
+	protected final void executePendingTasks()
+	{
+		while(true)
+		{
+			Runnable task = tasks.poll();
+			if(task == null)
+			{
+				break;
+			}
+			
+			try
+			{
+				task.run();
+			}
+			catch(Exception cause)
+			{
+				cause.printStackTrace();
+			}
+		}
+		
+		for(ThreadedSimpleSocketConnection connection : socketConnections)
+		{
+			connection.executePendingTasks();
+		}
+		
+		try
+		{
+			executePendingUserTasks();
+		}
+		catch(Exception cause)
+		{
+			cause.printStackTrace();
+		}
+	}
+	
+	protected void executePendingUserTasks()
+	{
+		// you can override this function to add your own tasks, these tasks will be executed on the network thread
+		// this function will run at least about once every 100 milliseconds, but it can run far more often than that (so make sure it's not too costly to run, else compare times yourself to figure out if to run it or not)
+	}
+	
+	
+	// -------------------------------- //
+	
+	
+	public final ThreadedSimpleSocketConnection addSocketConnection(final String host, final int port, final ThreadedSimpleSocketConnectionListener listener)
+	{
+		checkThread();
+		ThreadedSimpleSocketConnection connection = new ThreadedSimpleSocketConnection(host, port, listener);
+		connection.startAsync();
+		socketConnections.add(connection);
+		return connection;
+	}
+	
+	public final void removeSocketConnection(final ThreadedSimpleSocketConnection connection)
+	{
+		checkThread();
+		if(connection == null)
+		{
+			return;
+		}
+		connection.stop();
+		connection.executePendingTasks();
+		socketConnections.remove(connection);
+	}
+	
+	
+	// -------------------------------- //
+	
+	
+	protected final void setServer(final SimpleSocketServer server)
 	{
 		this.server = server;
 		this.shouldRestart = false;
@@ -146,7 +271,7 @@ public abstract class SimpleSocketServerMainListener implements SimpleSocketServ
 	 * performed in the order of iteration (if an iteration order is
 	 * specified). Exceptions thrown by the action are relayed to the caller.
 	 */
-	public void forEachClient(Consumer<SimpleSocketClient> action)
+	public void forEachClient(final Consumer<SimpleSocketClient> action)
 	{
 		server.forEach(action);
 	}
@@ -174,15 +299,6 @@ public abstract class SimpleSocketServerMainListener implements SimpleSocketServ
 	public PyroSelector selector()
 	{
 		return server.selector();
-	}
-	
-	
-	/**
-	 * This function will execute the given runnable on the thread this object was created in.
-	 */
-	public void execute(Runnable runnable)
-	{
-		server.execute(runnable);
 	}
 	
 	

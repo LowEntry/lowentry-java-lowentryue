@@ -29,7 +29,7 @@ public class SimpleSocketClient
 	protected final int                hashCode;
 	
 	
-	public SimpleSocketClient(SimpleSocketServer server, PyroClient client)
+	public SimpleSocketClient(final SimpleSocketServer server, final PyroClient client)
 	{
 		this.server = server;
 		this.client = client;
@@ -41,7 +41,7 @@ public class SimpleSocketClient
 	 * Attach any object to a client, for example to store session information.<br>
 	 * Only one object can be attached at a time!
 	 */
-	public void setAttachment(Object attachment)
+	public void setAttachment(final Object attachment)
 	{
 		this.attachment = attachment;
 	}
@@ -113,7 +113,7 @@ public class SimpleSocketClient
 	/**
 	 * Will set flags and send pending data.
 	 */
-	protected void onHandshakeCompleted(boolean isWebsocket)
+	protected void onHandshakeCompleted(final boolean isWebsocket)
 	{
 		if(this.isHandshakeCompleted)
 		{
@@ -380,7 +380,7 @@ public class SimpleSocketClient
 	/**
 	 * This function will execute the given runnable on the thread this object was created in.
 	 */
-	public void execute(Runnable runnable)
+	public void execute(final Runnable runnable)
 	{
 		if(client.selector().isNetworkThread())
 		{

@@ -6,12 +6,12 @@ public interface ThreadedAsyncSocketConnectionListener
 	/**
 	 * This function is called when the connection is opened.
 	 */
-	void connected(final ThreadedAsyncSocketConnection threadedConnection, final SocketConnection connection);
+	void connected(ThreadedAsyncSocketConnection threadedConnection, SocketConnection connection);
 	
 	/**
 	 * This function is called after the connection is closed.
 	 */
-	void disconnected(final ThreadedAsyncSocketConnection threadedConnection, final SocketConnection connection);
+	void disconnected(ThreadedAsyncSocketConnection threadedConnection, SocketConnection connection);
 	
 	
 	/**
@@ -19,10 +19,10 @@ public interface ThreadedAsyncSocketConnectionListener
 	 * <br>
 	 * This function can every only be called if the UDP port has been given to the connection (otherwise the connection won't listen to UDP packets).<br>
 	 */
-	void receivedUnreliableMessage(final ThreadedAsyncSocketConnection threadedConnection, final SocketConnection connection, final byte[] bytes);
+	void receivedUnreliableMessage(ThreadedAsyncSocketConnection threadedConnection, SocketConnection connection, byte[] bytes);
 	
 	/**
 	 * This function is called when you have received a message packet.
 	 */
-	void receivedMessage(final ThreadedAsyncSocketConnection threadedConnection, final SocketConnection connection, final byte[] bytes);
+	void receivedMessage(ThreadedAsyncSocketConnection threadedConnection, SocketConnection connection, byte[] bytes);
 }

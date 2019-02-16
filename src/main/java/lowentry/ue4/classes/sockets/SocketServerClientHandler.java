@@ -61,7 +61,7 @@ public class SocketServerClientHandler implements PyroClientListener
 	
 	protected boolean                               stopReceivingAnything     = false;
 	
-	protected long                                  handshakingStartTime      = CachedTime.nanoTime();
+	protected long                                  handshakingStartTime      = CachedTime.millisSinceStart();
 	protected boolean                               handshakingPacketComplete = false;
 	protected ByteArrayOutputStream                 handshakingPacket         = null;
 	protected byte                                  handshakingPacketStage    = 0;
@@ -83,7 +83,7 @@ public class SocketServerClientHandler implements PyroClientListener
 	protected final int                             hashCode;
 	
 	
-	public SocketServerClientHandler(SocketServerListener socketListener, SocketServer socketServer, SocketClient socketClient)
+	public SocketServerClientHandler(final SocketServerListener socketListener, final SocketServer socketServer, final SocketClient socketClient)
 	{
 		this.socketListener = socketListener;
 		this.socketServer = socketServer;
