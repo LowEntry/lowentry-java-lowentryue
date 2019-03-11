@@ -1,5 +1,4 @@
 /bin/
 /.project
 /target/
-/_ACTION__SHUTDOWN_
-/_STATUS__IS_RUNNING_
+/_*
