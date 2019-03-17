@@ -40,8 +40,8 @@ public abstract class SimpleSocketServerMain
 				writer.write(ProcessHandle.current().pid() + "");
 			}
 			
-			final AtomicBoolean FILE_STATUS_IS_RUNNING_EXISTS = new AtomicBoolean(true);
-			final AtomicBoolean FILE_ACTION_SHUTDOWN_EXISTS = new AtomicBoolean(true);
+			final AtomicBoolean EXIT = new AtomicBoolean(false);// forcefully stops the server, doesn't run shutdown events
+			final AtomicBoolean STOP = new AtomicBoolean(false);// gracefully stops the server
 			final Thread FILE_CHECKING_THREAD = new Thread(new Runnable()
 			{
 				@Override
@@ -53,7 +53,11 @@ public abstract class SimpleSocketServerMain
 						{
 							try
 							{
-								FILE_STATUS_IS_RUNNING_EXISTS.set(FILE_STATUS_IS_RUNNING.exists());
+								if(!FILE_STATUS_IS_RUNNING.exists())
+								{
+									EXIT.set(true);
+									STOP.set(true);
+								}
 							}
 							catch(Exception e)
 							{
@@ -61,7 +65,10 @@ public abstract class SimpleSocketServerMain
 							
 							try
 							{
-								FILE_ACTION_SHUTDOWN_EXISTS.set(FILE_ACTION_SHUTDOWN.exists());
+								if(!FILE_ACTION_SHUTDOWN.exists())
+								{
+									STOP.set(true);
+								}
 							}
 							catch(Exception e)
 							{
@@ -71,8 +78,8 @@ public abstract class SimpleSocketServerMain
 						}
 						catch(Throwable e)
 						{
-							FILE_STATUS_IS_RUNNING_EXISTS.set(false);
-							FILE_ACTION_SHUTDOWN_EXISTS.set(false);
+							EXIT.set(true);
+							STOP.set(true);
 							throw e;
 						}
 					}
@@ -82,8 +89,7 @@ public abstract class SimpleSocketServerMain
 			FILE_CHECKING_THREAD.start();
 			
 			SimpleSocketServer server = null;
-			boolean shutdown = false;
-			while(!shutdown)
+			while(!STOP.get())
 			{
 				try
 				{
@@ -101,10 +107,20 @@ public abstract class SimpleSocketServerMain
 							}
 						}
 						
+						if(EXIT.get())
+						{
+							return;
+						}
+						
 						server = new SimpleSocketServer(true, port, listener);
 						listener.setServer(server);
 						listener.executePendingTasks();
 						listener.hasStarted();
+						
+						if(EXIT.get())
+						{
+							return;
+						}
 						
 						long time = LowEntry.millis();
 						long timeMsBeforeNextTick = listener.getTimeMsBeforeNextTick();
@@ -119,8 +135,33 @@ public abstract class SimpleSocketServerMain
 							timeMsBeforeNextFileCheck -= (time2 - time);
 							time = time2;
 							
+							if(timeMsBeforeNextFileCheck <= 10)
+							{
+								timeMsBeforeNextFileCheck += TIME_BETWEEN_FILE_CHECKS;
+								
+								if(listener.getShouldStop())
+								{
+									STOP.set(true);
+								}
+								if(STOP.get() || listener.getShouldRestart())
+								{
+									if(EXIT.get())
+									{
+										return;
+									}
+									listener.beforeGracefulShutdown();
+									server.close();
+									break;
+								}
+							}
+							
 							if(timeMsBeforeNextTick <= 10)
 							{
+								if(EXIT.get())
+								{
+									return;
+								}
+								
 								try
 								{
 									listener.tick();
@@ -130,40 +171,32 @@ public abstract class SimpleSocketServerMain
 									listener.serverErrored(e);
 								}
 								timeMsBeforeNextTick += listener.getTimeMsBeforeNextTick();
-							}
-							
-							if(timeMsBeforeNextFileCheck <= 10)
-							{
-								try
+								
+								if(listener.getShouldStop())
 								{
-									if(!FILE_STATUS_IS_RUNNING_EXISTS.get())
+									STOP.set(true);
+								}
+								if(STOP.get() || listener.getShouldRestart())
+								{
+									if(EXIT.get())
 									{
 										return;
 									}
-								}
-								catch(Exception e)
-								{
-								}
-								try
-								{
-									shutdown |= !FILE_ACTION_SHUTDOWN_EXISTS.get();
-								}
-								catch(Exception e)
-								{
-								}
-								shutdown |= listener.getShouldStop();
-								if(shutdown || listener.getShouldRestart())
-								{
 									listener.beforeGracefulShutdown();
 									server.close();
 									break;
 								}
-								timeMsBeforeNextFileCheck += TIME_BETWEEN_FILE_CHECKS;
 							}
+						}
+						
+						if(EXIT.get())
+						{
+							return;
 						}
 						
 						time = LowEntry.millis();
 						timeMsBeforeNextTick = listener.getTimeMsBeforeNextTick();
+						timeMsBeforeNextFileCheck = TIME_BETWEEN_FILE_CHECKS;
 						long timeMsForGracefulShutdown = listener.getMaxTimeMsForGracefulShutdown();
 						while(server.getClientCount() > 0)
 						{
@@ -172,11 +205,26 @@ public abstract class SimpleSocketServerMain
 							
 							long time2 = LowEntry.millis();
 							timeMsBeforeNextTick -= (time2 - time);
+							timeMsBeforeNextFileCheck -= (time2 - time);
 							timeMsForGracefulShutdown -= (time2 - time);
 							time = time2;
 							
+							if(timeMsBeforeNextFileCheck <= 10)
+							{
+								if(EXIT.get())
+								{
+									return;
+								}
+								timeMsBeforeNextFileCheck += TIME_BETWEEN_FILE_CHECKS;
+							}
+							
 							if(timeMsBeforeNextTick <= 10)
 							{
+								if(EXIT.get())
+								{
+									return;
+								}
+								
 								try
 								{
 									listener.tick();
@@ -186,10 +234,19 @@ public abstract class SimpleSocketServerMain
 									listener.serverErrored(e);
 								}
 								timeMsBeforeNextTick += listener.getTimeMsBeforeNextTick();
+								
+								if(EXIT.get())
+								{
+									return;
+								}
 							}
 							
 							if(timeMsForGracefulShutdown <= 0)
 							{
+								if(EXIT.get())
+								{
+									return;
+								}
 								server.terminateImmediately();
 								break;
 							}
@@ -197,9 +254,17 @@ public abstract class SimpleSocketServerMain
 					}
 					catch(Exception e)
 					{
+						if(EXIT.get())
+						{
+							return;
+						}
 						listener.serverErrored(e);
 					}
 					
+					if(EXIT.get())
+					{
+						return;
+					}
 					if(server != null)
 					{
 						try
@@ -212,8 +277,16 @@ public abstract class SimpleSocketServerMain
 						}
 					}
 					
+					if(EXIT.get())
+					{
+						return;
+					}
 					listener.executePendingTasks();
 					
+					if(EXIT.get())
+					{
+						return;
+					}
 					try
 					{
 						listener.hasStopped();
@@ -223,14 +296,26 @@ public abstract class SimpleSocketServerMain
 						listener.serverErrored(e);
 					}
 					
+					if(EXIT.get())
+					{
+						return;
+					}
 					listener.executePendingTasks();
 					
 					for(int i = 1; i <= 10; i++)
 					{
+						if(EXIT.get())
+						{
+							return;
+						}
 						LowEntry.sleep(100);
 						System.gc();
 					}
 					
+					if(EXIT.get())
+					{
+						return;
+					}
 					listener.executePendingTasks();
 				}
 				catch(Exception e)
@@ -240,6 +325,10 @@ public abstract class SimpleSocketServerMain
 				}
 			}
 			
+			if(EXIT.get())
+			{
+				return;
+			}
 			listener.executePendingTasks();
 		}
 		catch(Throwable e)
