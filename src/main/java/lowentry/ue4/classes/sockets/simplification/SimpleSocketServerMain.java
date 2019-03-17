@@ -3,6 +3,7 @@ package lowentry.ue4.classes.sockets.simplification;
 
 import java.io.File;
 import java.io.FileWriter;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import lowentry.ue4.classes.internal.FilePath;
 import lowentry.ue4.classes.sockets.SimpleSocketServer;
@@ -38,6 +39,47 @@ public abstract class SimpleSocketServerMain
 			{
 				writer.write(ProcessHandle.current().pid() + "");
 			}
+			
+			final AtomicBoolean FILE_STATUS_IS_RUNNING_EXISTS = new AtomicBoolean(true);
+			final AtomicBoolean FILE_ACTION_SHUTDOWN_EXISTS = new AtomicBoolean(true);
+			final Thread FILE_CHECKING_THREAD = new Thread(new Runnable()
+			{
+				@Override
+				public void run()
+				{
+					while(true)
+					{
+						try
+						{
+							try
+							{
+								FILE_STATUS_IS_RUNNING_EXISTS.set(FILE_STATUS_IS_RUNNING.exists());
+							}
+							catch(Exception e)
+							{
+							}
+							
+							try
+							{
+								FILE_ACTION_SHUTDOWN_EXISTS.set(FILE_ACTION_SHUTDOWN.exists());
+							}
+							catch(Exception e)
+							{
+							}
+							
+							LowEntry.sleep(TIME_BETWEEN_FILE_CHECKS);
+						}
+						catch(Throwable e)
+						{
+							FILE_STATUS_IS_RUNNING_EXISTS.set(false);
+							FILE_ACTION_SHUTDOWN_EXISTS.set(false);
+							throw e;
+						}
+					}
+				}
+			});
+			FILE_CHECKING_THREAD.setDaemon(true);
+			FILE_CHECKING_THREAD.start();
 			
 			SimpleSocketServer server = null;
 			boolean shutdown = false;
@@ -94,7 +136,7 @@ public abstract class SimpleSocketServerMain
 							{
 								try
 								{
-									if(!FILE_STATUS_IS_RUNNING.exists())
+									if(!FILE_STATUS_IS_RUNNING_EXISTS.get())
 									{
 										return;
 									}
@@ -104,7 +146,7 @@ public abstract class SimpleSocketServerMain
 								}
 								try
 								{
-									shutdown |= !FILE_ACTION_SHUTDOWN.exists();
+									shutdown |= !FILE_ACTION_SHUTDOWN_EXISTS.get();
 								}
 								catch(Exception e)
 								{
