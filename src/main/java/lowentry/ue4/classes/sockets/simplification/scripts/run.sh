@@ -1,4 +1,5 @@
 #!/bin/bash
+cd "$(dirname "$(realpath "$0")")"
 {
 	# should run this script once every minute or so, as well as on boot
 	
@@ -24,7 +25,7 @@
 		flock -w 60 "$LOCK_UPDATE" || { echo "The update is already pulling..."; exit 0; }
 		{
 			git fetch origin $BRANCH
-			if [ "$(git rev-parse HEAD)" = "$(git rev-parse @{u})" ]; then
+			if [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/$BRANCH)" ]; then
 				echo "Up-to-date!"
 				
 				sleep 5
@@ -52,6 +53,7 @@
 				
 				echo "Update is available, pulling it..."
 				git reset --hard origin/$BRANCH
+				chmod -R 777 .
 				
 				sleep 5
 				if [ -f "./_STATUS__IS_RUNNING_" ]; then

@@ -1,4 +1,5 @@
 #!/bin/bash
+cd "$(dirname "$(realpath "$0")")"
 {
 	# should run this script when you want it to be able to update (like during late hours, or perhaps just once every hour if downtime during the day doesn't matter much)
 	
@@ -10,7 +11,7 @@
 	flock -n "$LOCK_UPDATE" || { echo "The update is already pulling..."; exit 0; }
 	{
 		git fetch origin $BRANCH
-		if [ "$(git rev-parse HEAD)" = "$(git rev-parse @{u})" ]; then
+		if [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/$BRANCH)" ]; then
 			echo "Up-to-date!"
 		else
 			echo "Update is available, shutting down the server..."
