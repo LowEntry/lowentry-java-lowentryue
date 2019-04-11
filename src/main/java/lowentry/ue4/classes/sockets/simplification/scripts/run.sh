@@ -1,6 +1,6 @@
 #!/bin/bash
 {
-	# should run this script once every 30 seconds or so, as well as on boot
+	# should run this script once every minute or so, as well as on boot
 	
 	
 	BRANCH=release-prod
