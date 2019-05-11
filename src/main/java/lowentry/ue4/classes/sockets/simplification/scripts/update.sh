@@ -10,7 +10,7 @@ cd "$(dirname "$(realpath "$0")")"
 	exec {LOCK_UPDATE}>./_LOCKER__UPDATE_ || exit 0
 	flock -n "$LOCK_UPDATE" || { echo "The update is already pulling..."; exit 0; }
 	{
-		git fetch origin $BRANCH
+		git fetch origin "$BRANCH"
 		if [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/$BRANCH)" ]; then
 			echo "Up-to-date!"
 		else

@@ -12,7 +12,7 @@ cd "$(dirname "$(realpath "$0")")"
 	flock -n "$LOCK_RUN" || { echo "Server is still running..."; exit 0; }
 	{
 		if [ -f "./_STATUS__IS_RUNNING_" ]; then
-			PID=$(cat ./_STATUS__IS_RUNNING_)
+			PID="$(cat ./_STATUS__IS_RUNNING_)"
 			if [ "$(ps -p $PID -o comm=)" = "java" ]; then
 				echo "Server is still running..."
 				exit 0
@@ -24,13 +24,13 @@ cd "$(dirname "$(realpath "$0")")"
 		exec {LOCK_UPDATE}>./_LOCKER__UPDATE_ || exit 0
 		flock -w 60 "$LOCK_UPDATE" || { echo "The update is already pulling..."; exit 0; }
 		{
-			git fetch origin $BRANCH
+			git fetch origin "$BRANCH"
 			if [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/$BRANCH)" ]; then
 				echo "Up-to-date!"
 				
 				sleep 5
 				if [ -f "./_STATUS__IS_RUNNING_" ]; then
-					PID=$(cat ./_STATUS__IS_RUNNING_)
+					PID="$(cat ./_STATUS__IS_RUNNING_)"
 					if [ "$(ps -p $PID -o comm=)" = "java" ]; then
 						echo "Server is still running..."
 						exit 0
@@ -41,7 +41,7 @@ cd "$(dirname "$(realpath "$0")")"
 			else
 				sleep 5
 				if [ -f "./_STATUS__IS_RUNNING_" ]; then
-					PID=$(cat ./_STATUS__IS_RUNNING_)
+					PID="$(cat ./_STATUS__IS_RUNNING_)"
 					if [ "$(ps -p $PID -o comm=)" = "java" ]; then
 						echo "Update is available, shutting down the server..."
 						rm ./_ACTION__SHUTDOWN_
@@ -52,12 +52,12 @@ cd "$(dirname "$(realpath "$0")")"
 				fi
 				
 				echo "Update is available, pulling it..."
-				git reset --hard origin/$BRANCH
+				git reset --hard "origin/$BRANCH"
 				chmod -R 777 .
 				
 				sleep 5
 				if [ -f "./_STATUS__IS_RUNNING_" ]; then
-					PID=$(cat ./_STATUS__IS_RUNNING_)
+					PID="$(cat ./_STATUS__IS_RUNNING_)"
 					if [ "$(ps -p $PID -o comm=)" = "java" ]; then
 						echo "Update is available, shutting down the server..."
 						rm ./_ACTION__SHUTDOWN_
