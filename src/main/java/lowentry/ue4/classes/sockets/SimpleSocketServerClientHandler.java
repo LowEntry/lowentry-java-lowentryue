@@ -816,6 +816,11 @@ public class SimpleSocketServerClientHandler implements PyroClientListener
 							disconnect();
 							return;
 						}
+						if(receivingPacketSize == 0)
+						{
+							// skip receiving empty packets
+							continue;
+						}
 						receivingPacket = new byte[receivingPacketSize];
 					}
 					else
@@ -835,6 +840,7 @@ public class SimpleSocketServerClientHandler implements PyroClientListener
 						
 						if(receivingPacketPosition >= receivingPacket.length) // packetBytesRemaining <= 0
 						{
+							socketClient.sendPacket(new byte[0]);
 							socketListener.receivedPacket(socketServer, socketClient, receivingPacket);
 							receivingPacket = null;
 							receivingPacketPosition = 0;

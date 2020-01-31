@@ -138,6 +138,11 @@ public class SimpleSocketConnectionHandler implements PyroClientListener
 					disconnect();
 					return;
 				}
+				if(receivingPacketSize == 0)
+				{
+					// skip receiving empty packets
+					continue;
+				}
 				receivingPacket = new byte[receivingPacketSize];
 			}
 			else
