@@ -53,7 +53,7 @@ cd "$(dirname "$(realpath "$0")")"
 				
 				echo "Update is available, pulling it..."
 				git reset --hard "origin/$BRANCH"
-				chmod -R 777 .
+				chmod -R 0777 .
 				
 				sleep 5
 				if [ -f "./_STATUS__IS_RUNNING_" ]; then
