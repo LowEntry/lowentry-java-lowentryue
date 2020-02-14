@@ -1,14 +1,14 @@
 package lowentry.ue4.libs.pyronet.jawnae.pyronet.addon;
 
 
-import java.nio.channels.SocketChannel;
-
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroSelector;
+
+import java.nio.channels.SocketChannel;
 
 
 public class PyroSingletonSelectorProvider implements PyroSelectorProvider
 {
-	private final PyroSelector	selector;
+	private final PyroSelector selector;
 	
 	public PyroSingletonSelectorProvider(PyroSelector selector)
 	{

@@ -1,6 +1,9 @@
 package lowentry.ue4.classes.internal;
 
 
+import lowentry.ue4.classes.ParsedHashcash;
+import lowentry.ue4.library.LowEntry;
+
 import java.nio.ByteBuffer;
 import java.security.DigestException;
 import java.security.MessageDigest;
@@ -11,19 +14,16 @@ import java.util.Base64;
 import java.util.Date;
 import java.util.TimeZone;
 
-import lowentry.ue4.classes.ParsedHashcash;
-import lowentry.ue4.library.LowEntry;
-
 
 public class HashingHashcash
 {
-	private static final int                     VERSION              = 1;
-	private static final int                     MAX_COUNTER          = 1048576;
-	private static final String                  DATE_FORMAT_STRING   = "yyMMddHHmmss";
-	private static final String                  DATE_FORMAT_STRING_B = "yyMMdd";
-	private static final String                  DATE_FORMAT_STRING_C = "yyMMddHHmm";
+	private static final int    VERSION              = 1;
+	private static final int    MAX_COUNTER          = 1048576;
+	private static final String DATE_FORMAT_STRING   = "yyMMddHHmmss";
+	private static final String DATE_FORMAT_STRING_B = "yyMMdd";
+	private static final String DATE_FORMAT_STRING_C = "yyMMddHHmm";
 	
-	private static final byte[][]                BASE_64_CACHE        = new byte[MAX_COUNTER][];
+	private static final byte[][] BASE_64_CACHE = new byte[MAX_COUNTER][];
 	
 	private static final ThreadLocal<DateFormat> dateFormat;
 	private static final ThreadLocal<DateFormat> dateFormatB;
@@ -37,41 +37,29 @@ public class HashingHashcash
 			BASE_64_CACHE[i] = base64WithoutLeadingZeroBytes(i);
 		}
 		
-		dateFormat = new ThreadLocal<>()
+		dateFormat = ThreadLocal.withInitial(() ->
 		{
-			@Override
-			protected DateFormat initialValue()
-			{
-				DateFormat dateFormat = new SimpleDateFormat(DATE_FORMAT_STRING);
-				dateFormat.setTimeZone(TimeZone.getTimeZone("UTC"));
-				dateFormat.setLenient(false);
-				return dateFormat;
-			}
-		};
+			DateFormat dateFormat = new SimpleDateFormat(DATE_FORMAT_STRING);
+			dateFormat.setTimeZone(TimeZone.getTimeZone("UTC"));
+			dateFormat.setLenient(false);
+			return dateFormat;
+		});
 		
-		dateFormatB = new ThreadLocal<>()
+		dateFormatB = ThreadLocal.withInitial(() ->
 		{
-			@Override
-			protected DateFormat initialValue()
-			{
-				DateFormat dateFormat = new SimpleDateFormat(DATE_FORMAT_STRING_B);
-				dateFormat.setTimeZone(TimeZone.getTimeZone("UTC"));
-				dateFormat.setLenient(false);
-				return dateFormat;
-			}
-		};
+			DateFormat dateFormat = new SimpleDateFormat(DATE_FORMAT_STRING_B);
+			dateFormat.setTimeZone(TimeZone.getTimeZone("UTC"));
+			dateFormat.setLenient(false);
+			return dateFormat;
+		});
 		
-		dateFormatC = new ThreadLocal<>()
+		dateFormatC = ThreadLocal.withInitial(() ->
 		{
-			@Override
-			protected DateFormat initialValue()
-			{
-				DateFormat dateFormat = new SimpleDateFormat(DATE_FORMAT_STRING_C);
-				dateFormat.setTimeZone(TimeZone.getTimeZone("UTC"));
-				dateFormat.setLenient(false);
-				return dateFormat;
-			}
-		};
+			DateFormat dateFormat = new SimpleDateFormat(DATE_FORMAT_STRING_C);
+			dateFormat.setTimeZone(TimeZone.getTimeZone("UTC"));
+			dateFormat.setLenient(false);
+			return dateFormat;
+		});
 	}
 	
 	
@@ -326,10 +314,6 @@ public class HashingHashcash
 		{
 			return 2;
 		}
-		if(v < 128)
-		{
-			return 1;
-		}
-		return 0;
+		return 1;
 	}
 }

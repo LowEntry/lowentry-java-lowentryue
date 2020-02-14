@@ -23,6 +23,7 @@ public class HttpTasks
 		}
 	}
 	
+	
 	public static class ClientDisconnectedHttpServer implements Runnable
 	{
 		private final HttpServerListener listener;
@@ -42,6 +43,7 @@ public class HttpTasks
 			listener.clientDisconnected(server, client);
 		}
 	}
+	
 	
 	public static class ReceivedRequestHttpServer implements Runnable
 	{
@@ -91,6 +93,7 @@ public class HttpTasks
 		}
 	}
 	
+	
 	public static class ClientDisconnectedThreadedHttpServer implements Runnable
 	{
 		private final ThreadedHttpServer         thread;
@@ -112,6 +115,7 @@ public class HttpTasks
 			listener.clientDisconnected(thread, server, client);
 		}
 	}
+	
 	
 	public static class ReceivedRequestThreadedHttpServer implements Runnable
 	{

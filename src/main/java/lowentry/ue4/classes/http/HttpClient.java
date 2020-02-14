@@ -1,6 +1,9 @@
 package lowentry.ue4.classes.http;
 
 
+import lowentry.ue4.classes.internal.CachedTime;
+import lowentry.ue4.library.LowEntry;
+
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
 import java.io.ByteArrayOutputStream;
@@ -9,36 +12,33 @@ import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.nio.ByteBuffer;
 
-import lowentry.ue4.classes.internal.CachedTime;
-import lowentry.ue4.library.LowEntry;
-
 
 public class HttpClient
 {
-	public static final long             TIMEOUT_SECONDS       = 30;
-	public static final long             TIMEOUT_MS            = TIMEOUT_SECONDS * 1000;
+	public static final long TIMEOUT_SECONDS = 30;
+	public static final long TIMEOUT_MS      = TIMEOUT_SECONDS * 1000;
 	
-	public static final long             MAX_CONTENT_LENGTH    = 20 * 1024;
+	public static final long MAX_CONTENT_LENGTH = 20 * 1024;
 	
-	public static final int              DEFAULT_SO_TIMEOUT    = 100;
+	public static final int DEFAULT_SO_TIMEOUT = 100;
 	
 	
-	protected final HttpServer           server;
-	protected final Socket               client;
+	protected final HttpServer server;
+	protected final Socket     client;
 	
 	protected final BufferedInputStream  input;
 	protected final BufferedOutputStream output;
 	
-	protected final long                 creationTime          = CachedTime.millisSinceStart();
+	protected final long creationTime = CachedTime.millisSinceStart();
 	
 	
-	protected ByteArrayOutputStream      headerBytes           = new ByteArrayOutputStream();
-	protected byte                       headerBytesStage      = 0;
-	protected ByteArrayOutputStream      contentBytes          = null;
-	protected int                        contentBytesRemaining = 0;
-	protected HttpRequest                request;
+	protected ByteArrayOutputStream headerBytes           = new ByteArrayOutputStream();
+	protected byte                  headerBytesStage      = 0;
+	protected ByteArrayOutputStream contentBytes          = null;
+	protected int                   contentBytesRemaining = 0;
+	protected HttpRequest           request;
 	
-	protected int                        currentSoTimeout;
+	protected int currentSoTimeout;
 	
 	
 	public HttpClient(HttpServer server, Socket client) throws Exception
@@ -145,6 +145,7 @@ public class HttpClient
 	/**
 	 * Process the received data.
 	 */
+	@SuppressWarnings("RedundantThrows")
 	protected void receivedData(final ByteBuffer data) throws Exception
 	{
 		if(request == null)
@@ -173,49 +174,42 @@ public class HttpClient
 						if(b == 13) // \r
 						{
 							headerBytesStage++;
-							continue;
 						}
-						else
-						{
-							continue;
-						}
+						continue;
 					}
 					if(headerBytesStage == 1)
 					{
 						if(b == 10) // \n
 						{
 							headerBytesStage++;
-							continue;
 						}
 						else
 						{
 							headerBytesStage = 0;
-							continue;
 						}
+						continue;
 					}
 					if(headerBytesStage == 2)
 					{
 						if(b == 13) // \r
 						{
 							headerBytesStage++;
-							continue;
 						}
 						else
 						{
 							headerBytesStage = 0;
-							continue;
 						}
+						continue;
 					}
 					if(headerBytesStage == 3)
 					{
+						headerBytesStage = 0;
 						if(b == 10) // \n
 						{
 							// done
-							headerBytesStage = 0;
 						}
 						else
 						{
-							headerBytesStage = 0;
 							continue;
 						}
 					}

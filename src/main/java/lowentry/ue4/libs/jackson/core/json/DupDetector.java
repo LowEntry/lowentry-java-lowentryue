@@ -1,8 +1,13 @@
 package lowentry.ue4.libs.jackson.core.json;
 
-import java.util.*;
 
-import lowentry.ue4.libs.jackson.core.*;
+import lowentry.ue4.libs.jackson.core.JsonGenerator;
+import lowentry.ue4.libs.jackson.core.JsonLocation;
+import lowentry.ue4.libs.jackson.core.JsonParseException;
+import lowentry.ue4.libs.jackson.core.JsonParser;
+
+import java.util.HashSet;
+
 
 /**
  * Helper class used if
@@ -14,84 +19,97 @@ import lowentry.ue4.libs.jackson.core.*;
  * scopes with large number of entries). Another consideration is trying to limit
  * actual number of compiled classes as it contributes significantly to overall
  * jar size (due to linkage etc).
- * 
+ *
  * @since 2.3
  */
 public class DupDetector
 {
-    /**
-     * We need to store a back-reference here to parser/generator.
-     */
-    protected final Object _source;
+	/**
+	 * We need to store a back-reference here to parser/generator.
+	 */
+	protected final Object _source;
 
-    protected String _firstName;
+	protected String _firstName;
 
-    protected String _secondName;
-    
-    /**
-     * Lazily constructed set of names already seen within this context.
-     */
-    protected HashSet<String> _seen;
+	protected String _secondName;
 
-    private DupDetector(Object src) {
-        _source = src;
-    }
+	/**
+	 * Lazily constructed set of names already seen within this context.
+	 */
+	protected HashSet<String> _seen;
 
-    public static DupDetector rootDetector(JsonParser p) {
-        return new DupDetector(p);
-    }
+	private DupDetector(Object src)
+	{
+		_source = src;
+	}
 
-    public static DupDetector rootDetector(JsonGenerator g) {
-        return new DupDetector(g);
-    }
-    
-    public DupDetector child() {
-        return new DupDetector(_source);
-    }
+	public static DupDetector rootDetector(JsonParser p)
+	{
+		return new DupDetector(p);
+	}
 
-    public void reset() {
-        _firstName = null;
-        _secondName = null;
-        _seen = null;
-    }
+	public static DupDetector rootDetector(JsonGenerator g)
+	{
+		return new DupDetector(g);
+	}
 
-    public JsonLocation findLocation() {
-        // ugly but:
-        if (_source instanceof JsonParser) {
-            return ((JsonParser)_source).getCurrentLocation();
-        }
-        // do generators have a way to provide Location? Apparently not...
-        return null;
-    }
+	public DupDetector child()
+	{
+		return new DupDetector(_source);
+	}
 
-    /**
-     * @since 2.7
-     */
-    public Object getSource() {
-        return _source;
-    }
+	public void reset()
+	{
+		_firstName = null;
+		_secondName = null;
+		_seen = null;
+	}
 
-    public boolean isDup(String name) throws JsonParseException
-    {
-        if (_firstName == null) {
-            _firstName = name;
-            return false;
-        }
-        if (name.equals(_firstName)) {
-            return true;
-        }
-        if (_secondName == null) {
-            _secondName = name;
-            return false;
-        }
-        if (name.equals(_secondName)) {
-            return true;
-        }
-        if (_seen == null) {
-            _seen = new HashSet<>(16); // 16 is default, seems reasonable
-            _seen.add(_firstName);
-            _seen.add(_secondName);
-        }
-        return !_seen.add(name);
-    }
+	public JsonLocation findLocation()
+	{
+		// ugly but:
+		if(_source instanceof JsonParser)
+		{
+			return ((JsonParser) _source).getCurrentLocation();
+		}
+		// do generators have a way to provide Location? Apparently not...
+		return null;
+	}
+
+	/**
+	 * @since 2.7
+	 */
+	public Object getSource()
+	{
+		return _source;
+	}
+
+	public boolean isDup(String name) throws JsonParseException
+	{
+		if(_firstName == null)
+		{
+			_firstName = name;
+			return false;
+		}
+		if(name.equals(_firstName))
+		{
+			return true;
+		}
+		if(_secondName == null)
+		{
+			_secondName = name;
+			return false;
+		}
+		if(name.equals(_secondName))
+		{
+			return true;
+		}
+		if(_seen == null)
+		{
+			_seen = new HashSet<>(16); // 16 is default, seems reasonable
+			_seen.add(_firstName);
+			_seen.add(_secondName);
+		}
+		return !_seen.add(name);
+	}
 }

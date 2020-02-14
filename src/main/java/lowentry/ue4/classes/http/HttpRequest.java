@@ -1,20 +1,21 @@
 package lowentry.ue4.classes.http;
 
 
-import java.net.URLDecoder;
-import java.util.HashMap;
-import java.util.Locale;
-
 import lowentry.ue4.library.LowEntry;
 import lowentry.ue4.libs.jackson.databind.JsonNode;
+
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.Locale;
 
 
 public class HttpRequest
 {
 	protected final boolean                secure;
-	protected String                       method;
-	protected String                       path;
-	protected byte[]                       content;
+	protected       String                 method;
+	protected       String                 path;
+	protected       byte[]                 content;
 	protected final HashMap<String,String> headers          = new HashMap<>();
 	protected final HashMap<String,String> getVariables     = new HashMap<>();
 	protected final HashMap<String,String> postVariables    = new HashMap<>();
@@ -56,7 +57,7 @@ public class HttpRequest
 		}
 		try
 		{
-			this.path = URLDecoder.decode(path, "UTF-8");
+			this.path = URLDecoder.decode(path, StandardCharsets.UTF_8);
 		}
 		catch(Exception e)
 		{
@@ -100,7 +101,7 @@ public class HttpRequest
 	{
 		try
 		{
-			this.getVariables.put(URLDecoder.decode(name, "UTF-8"), URLDecoder.decode(value, "UTF-8"));
+			this.getVariables.put(URLDecoder.decode(name, StandardCharsets.UTF_8), URLDecoder.decode(value, StandardCharsets.UTF_8));
 		}
 		catch(Exception e)
 		{
@@ -114,7 +115,7 @@ public class HttpRequest
 	{
 		try
 		{
-			this.postVariables.put(URLDecoder.decode(name, "UTF-8"), URLDecoder.decode(value, "UTF-8"));
+			this.postVariables.put(URLDecoder.decode(name, StandardCharsets.UTF_8), URLDecoder.decode(value, StandardCharsets.UTF_8));
 		}
 		catch(Exception e)
 		{
@@ -244,7 +245,7 @@ public class HttpRequest
 					contentTypeInfo = contentTypeInfo.trim();
 					if(contentTypeInfo.toLowerCase(Locale.ENGLISH).startsWith("charset="))
 					{
-						charset = contentTypeInfo.substring("charset=".length(), contentTypeInfo.length()).trim();
+						charset = contentTypeInfo.substring("charset=".length()).trim();
 					}
 				}
 			}

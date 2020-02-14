@@ -1,55 +1,47 @@
 package lowentry.ue4.classes.http;
 
 
-import java.net.InetAddress;
-import java.net.ServerSocket;
-import java.net.Socket;
-import java.net.SocketTimeoutException;
-import java.nio.ByteBuffer;
-import java.text.SimpleDateFormat;
-import java.util.ArrayList;
-import java.util.Calendar;
-import java.util.Collection;
-import java.util.Iterator;
-import java.util.List;
-import java.util.Locale;
-import java.util.TimeZone;
-import java.util.function.Consumer;
-
-import javax.net.ServerSocketFactory;
-import javax.net.ssl.SSLServerSocket;
-import javax.net.ssl.SSLServerSocketFactory;
-
 import lowentry.ue4.classes.internal.CachedTime;
 import lowentry.ue4.libs.pyronet.craterstudio.util.concur.SimpleBlockingQueue;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroException;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroSelector;
 
+import javax.net.ServerSocketFactory;
+import javax.net.ssl.SSLServerSocket;
+import javax.net.ssl.SSLServerSocketFactory;
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.nio.ByteBuffer;
+import java.text.SimpleDateFormat;
+import java.util.*;
+import java.util.function.Consumer;
+
 
 public class HttpServer implements Iterable<HttpClient>
 {
-	private static final int                             NEW_CONNECTIONS_QUEUE_SIZE = 500;
+	private static final int NEW_CONNECTIONS_QUEUE_SIZE = 500;
 	
 	
-	protected static final ThreadLocal<SimpleDateFormat> serverTimeFormat           = createServerTimeFormat();
+	protected static final ThreadLocal<SimpleDateFormat> serverTimeFormat = createServerTimeFormat();
 	
 	
-	protected final Thread                               networkThread;
+	protected final Thread networkThread;
 	
-	protected final boolean                              secure;
-	protected final int                                  port;
-	protected final HttpServerListener                   listener;
+	protected final boolean            secure;
+	protected final int                port;
+	protected final HttpServerListener listener;
 	
-	protected final ServerSocket                         server;
-	protected final Collection<HttpClient>               clients                    = new ArrayList<>();
-	protected final Collection<HttpClient>               removeClients              = new ArrayList<>();
+	protected final ServerSocket           server;
+	protected final Collection<HttpClient> clients       = new ArrayList<>();
+	protected final Collection<HttpClient> removeClients = new ArrayList<>();
 	
-	protected final ByteBuffer                           networkBuffer              = ByteBuffer.allocate(PyroSelector.BUFFER_SIZE);
+	protected final ByteBuffer networkBuffer = ByteBuffer.allocate(PyroSelector.BUFFER_SIZE);
 	
-	protected volatile boolean                           run                        = true;
+	protected volatile boolean run = true;
 	
 	
-	protected final SimpleBlockingQueue<Runnable>        tasks                      = new SimpleBlockingQueue<>();
+	protected final SimpleBlockingQueue<Runnable> tasks = new SimpleBlockingQueue<>();
 	
 	
 	public HttpServer(boolean secure, boolean acceptExternalConnections, int port, HttpServerListener listener) throws Exception
@@ -64,16 +56,12 @@ public class HttpServer implements Iterable<HttpClient>
 	
 	protected static ThreadLocal<SimpleDateFormat> createServerTimeFormat()
 	{
-		return new ThreadLocal<>()
+		return ThreadLocal.withInitial(() ->
 		{
-			@Override
-			protected SimpleDateFormat initialValue()
-			{
-				SimpleDateFormat dateFormat = new SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss z", Locale.US);
-				dateFormat.setTimeZone(TimeZone.getTimeZone("GMT"));
-				return dateFormat;
-			}
-		};
+			SimpleDateFormat dateFormat = new SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss z", Locale.US);
+			dateFormat.setTimeZone(TimeZone.getTimeZone("GMT"));
+			return dateFormat;
+		});
 	}
 	
 	
@@ -208,7 +196,6 @@ public class HttpServer implements Iterable<HttpClient>
 			{// accept new clients >>
 				try
 				{
-					@SuppressWarnings("resource")
 					Socket s = server.accept();
 					try
 					{
@@ -222,11 +209,7 @@ public class HttpServer implements Iterable<HttpClient>
 					catch(Exception e)
 					{
 						s.close();
-						throw e;
 					}
-				}
-				catch(SocketTimeoutException e)
-				{
 				}
 				catch(Exception e)
 				{

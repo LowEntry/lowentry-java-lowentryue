@@ -1,10 +1,10 @@
 package lowentry.ue4.libs.pyronet.jawnae.pyronet.events;
 
 
-import java.io.IOException;
-
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroClient;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroServer;
+
+import java.io.IOException;
 
 
 public class PyroSelectorAdapter implements PyroSelectorListener

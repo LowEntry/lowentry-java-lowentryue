@@ -1,9 +1,9 @@
 package lowentry.ue4.libs.pyronet.jawnae.pyronet.traffic;
 
 
-import java.nio.ByteBuffer;
-
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroClient;
+
+import java.nio.ByteBuffer;
 
 
 public abstract class ByteSinkPacket32 implements ByteSink
@@ -16,7 +16,7 @@ public abstract class ByteSinkPacket32 implements ByteSink
 		wrapped[0] = (byte) (payload.length >> 24);
 		wrapped[1] = (byte) (payload.length >> 16);
 		wrapped[2] = (byte) (payload.length >> 8);
-		wrapped[3] = (byte) (payload.length >> 0);
+		wrapped[3] = (byte) (payload.length);
 		
 		if(!isExtreme)
 		{
@@ -33,7 +33,7 @@ public abstract class ByteSinkPacket32 implements ByteSink
 	
 	//
 	
-	ByteSinkLength	current;
+	ByteSinkLength current;
 	
 	public ByteSinkPacket32()
 	{

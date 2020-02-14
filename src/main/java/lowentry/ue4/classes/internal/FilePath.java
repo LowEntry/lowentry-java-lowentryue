@@ -17,7 +17,7 @@ public class FilePath
 		try
 		{
 			String path = new File(c.getProtectionDomain().getCodeSource().getLocation().toURI().getPath()).getAbsolutePath();
-			if((path == null) || (path.length() <= 0))
+			if(path.length() <= 0)
 			{
 				return "";
 			}

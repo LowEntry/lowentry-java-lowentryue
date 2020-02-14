@@ -1,16 +1,16 @@
 package lowentry.ue4.classes.sockets;
 
 
+import lowentry.ue4.library.LowEntry;
+import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroClient;
+import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroException;
+import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroSelector;
+
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.Collection;
-
-import lowentry.ue4.library.LowEntry;
-import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroClient;
-import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroException;
-import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroSelector;
 
 
 public class SimpleSocketClient
@@ -18,15 +18,15 @@ public class SimpleSocketClient
 	protected final SimpleSocketServer server;
 	protected final PyroClient         client;
 	
-	protected volatile Object          attachment;
+	protected volatile Object attachment;
 	
-	protected boolean                  isDisconnecting                = false;
+	protected boolean isDisconnecting = false;
 	
-	protected boolean                  isHandshakeCompleted           = false;
-	protected boolean                  isWebsocket                    = false;
-	protected Collection<byte[]>       bufferedPacketsDuringHandshake = null;
+	protected boolean            isHandshakeCompleted           = false;
+	protected boolean            isWebsocket                    = false;
+	protected Collection<byte[]> bufferedPacketsDuringHandshake = null;
 	
-	protected final int                hashCode;
+	protected final int hashCode;
 	
 	
 	public SimpleSocketClient(final SimpleSocketServer server, final PyroClient client)
@@ -171,14 +171,7 @@ public class SimpleSocketClient
 		}
 		else
 		{
-			client.selector().scheduleTask(new Runnable()
-			{
-				@Override
-				public void run()
-				{
-					sendPacketCode(b);
-				}
-			});
+			client.selector().scheduleTask(() -> sendPacketCode(b));
 		}
 	}
 	protected void sendPacketCode(final byte[] bytes)
@@ -254,20 +247,16 @@ public class SimpleSocketClient
 		}
 		else
 		{
-			client.selector().scheduleTask(new Runnable()
+			client.selector().scheduleTask(() ->
 			{
-				@Override
-				public void run()
+				if(isDisconnecting)
 				{
-					if(isDisconnecting)
-					{
-						return;
-					}
-					isDisconnecting = true;
-					
-					sendCloseMessage();
-					client.shutdown();
+					return;
 				}
+				isDisconnecting = true;
+				
+				sendCloseMessage();
+				client.shutdown();
 			});
 		}
 	}
@@ -292,20 +281,16 @@ public class SimpleSocketClient
 		}
 		else
 		{
-			client.selector().scheduleTask(new Runnable()
+			client.selector().scheduleTask(() ->
 			{
-				@Override
-				public void run()
+				if(isDisconnecting)
 				{
-					if(isDisconnecting)
-					{
-						return;
-					}
-					isDisconnecting = true;
-					
-					sendCloseMessage();
-					client.dropConnection();
+					return;
 				}
+				isDisconnecting = true;
+				
+				sendCloseMessage();
+				client.dropConnection();
 			});
 		}
 	}

@@ -1,9 +1,9 @@
 package lowentry.ue4.classes.bitdata.writer;
 
 
-import java.nio.ByteBuffer;
-
 import lowentry.ue4.classes.BitDataWriter;
+
+import java.nio.ByteBuffer;
 
 
 public class BitBufferDataWriter extends BitDataWriter

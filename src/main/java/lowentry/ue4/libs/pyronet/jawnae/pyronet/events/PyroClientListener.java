@@ -1,10 +1,10 @@
 package lowentry.ue4.libs.pyronet.jawnae.pyronet.events;
 
 
+import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroClient;
+
 import java.io.IOException;
 import java.nio.ByteBuffer;
-
-import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroClient;
 
 
 public interface PyroClientListener

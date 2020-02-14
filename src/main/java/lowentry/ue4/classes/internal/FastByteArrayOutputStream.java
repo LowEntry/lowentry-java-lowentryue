@@ -17,8 +17,8 @@ public class FastByteArrayOutputStream
 	private static final int MAX_ARRAY_SIZE = Integer.MAX_VALUE - 8;
 	
 	
-	public byte[]            buf;
-	public int               count;
+	public byte[] buf;
+	public int    count;
 	
 	
 	/**
@@ -112,7 +112,7 @@ public class FastByteArrayOutputStream
 	 * Writes <code>b.length</code> bytes from the specified byte array
 	 * to this output stream. The general contract for <code>write(b)</code> is that it should have exactly the same effect as the call <code>write(b, 0, b.length)</code>.
 	 */
-	public void write(byte b[])
+	public void write(byte[] b)
 	{
 		ensureCapacity(count + b.length);
 		System.arraycopy(b, 0, buf, count, b.length);
@@ -127,12 +127,12 @@ public class FastByteArrayOutputStream
 	 * buf[count] = b;
 	 * count += 1;
 	 * }
-	 * 
+	 *
 	 * /**
 	 * Writes <code>len</code> bytes from the specified byte array
 	 * starting at offset <code>off</code> to this byte array output stream.
 	 */
-	public void write(byte b[], int off, int len)
+	public void write(byte[] b, int off, int len)
 	{
 		if((off < 0) || (off > b.length) || (len < 0) || (((off + len) - b.length) > 0))
 		{
@@ -158,7 +158,7 @@ public class FastByteArrayOutputStream
 	 * Writes <code>b.length</code> bytes from the specified byte array
 	 * to this output stream. The general contract for <code>write(b)</code> is that it should have exactly the same effect as the call <code>write(b, 0, b.length)</code>.
 	 */
-	public void writeUnsafe(byte b[])
+	public void writeUnsafe(byte[] b)
 	{
 		//ensureCapacity(count + b.length);
 		System.arraycopy(b, 0, buf, count, b.length);
@@ -173,12 +173,12 @@ public class FastByteArrayOutputStream
 	 * buf[count] = b;
 	 * count += 1;
 	 * }
-	 * 
+	 *
 	 * /**
 	 * Writes <code>len</code> bytes from the specified byte array
 	 * starting at offset <code>off</code> to this byte array output stream.
 	 */
-	public void writeUnsafe(byte b[], int off, int len)
+	public void writeUnsafe(byte[] b, int off, int len)
 	{
 		if((off < 0) || (off > b.length) || (len < 0) || (((off + len) - b.length) > 0))
 		{
@@ -223,7 +223,7 @@ public class FastByteArrayOutputStream
 	 * @return the current contents of this output stream, as a byte array.
 	 * @see java.io.ByteArrayOutputStream#size()
 	 */
-	public byte toByteArray()[]
+	public byte[] toByteArray()
 	{
 		return Arrays.copyOf(buf, count);
 	}

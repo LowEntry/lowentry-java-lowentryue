@@ -1,9 +1,11 @@
 package lowentry.ue4.libs.jackson.annotation;
 
+
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
+
 
 /**
  * Meta-annotation (annotations used on other annotations)
@@ -13,7 +15,7 @@ import java.lang.annotation.Target;
  * This can be useful in creating "combo-annotations" by having
  * a container annotation, which needs to be annotated with this
  * annotation as well as all annotations it 'contains'.
- * 
+ *
  * @since 2.0
  */
 @Target({ElementType.ANNOTATION_TYPE})

@@ -6,16 +6,16 @@ import java.util.Arrays;
 
 class RsaMutableBigInteger
 {
-	private int[]                             value;
-	public int                                intLen;
-	private int                               offset                  = 0;
+	private int[] value;
+	public  int   intLen;
+	private int   offset = 0;
 	
-	private static final RsaMutableBigInteger ONE                     = new RsaMutableBigInteger(1);
+	private static final RsaMutableBigInteger ONE = new RsaMutableBigInteger(1);
 	
-	private static final int                  KNUTH_POW2_THRESH_LEN   = 6;
-	private static final int                  KNUTH_POW2_THRESH_ZEROS = 3;
+	private static final int KNUTH_POW2_THRESH_LEN   = 6;
+	private static final int KNUTH_POW2_THRESH_ZEROS = 3;
 	
-	private final static long                 LONG_MASK               = 0xffffffffL;
+	private final static long LONG_MASK = 0xffffffffL;
 	
 	
 	public RsaMutableBigInteger()
@@ -52,6 +52,7 @@ class RsaMutableBigInteger
 		value = Arrays.copyOf(b.mag, intLen);
 	}
 	
+	@SuppressWarnings("CopyConstructorMissesField")
 	public RsaMutableBigInteger(RsaMutableBigInteger val)
 	{
 		if(val == null)
@@ -239,6 +240,7 @@ class RsaMutableBigInteger
 	public int[] toIntArray()
 	{
 		int[] result = new int[intLen];
+		//noinspection ManualArrayCopy
 		for(int i = 0; i < intLen; i++)
 		{
 			result[i] = value[offset + i];
@@ -290,7 +292,7 @@ class RsaMutableBigInteger
 	
 	private boolean isOdd()
 	{
-		return isZero() ? false : ((value[(offset + intLen) - 1] & 1) == 1);
+		return !isZero() && ((value[(offset + intLen) - 1] & 1) == 1);
 	}
 	
 	private void safeRightShift(int n)
@@ -362,6 +364,7 @@ class RsaMutableBigInteger
 		if(value.length < newLen)
 		{
 			int[] result = new int[newLen];
+			//noinspection ManualArrayCopy
 			for(int i = 0; i < intLen; i++)
 			{
 				result[i] = value[offset + i];
@@ -377,6 +380,7 @@ class RsaMutableBigInteger
 		}
 		else
 		{
+			//noinspection ManualArrayCopy
 			for(int i = 0; i < intLen; i++)
 			{
 				value[i] = value[offset + i];
@@ -569,7 +573,7 @@ class RsaMutableBigInteger
 			resultLen++;
 			if(result.length < resultLen)
 			{
-				int temp[] = new int[resultLen];
+				int[] temp = new int[resultLen];
 				System.arraycopy(result, 0, temp, 1, result.length);
 				temp[0] = 1;
 				result = temp;
@@ -577,7 +581,6 @@ class RsaMutableBigInteger
 			else
 			{
 				result[rstart] = 1;
-				rstart--;
 			}
 		}
 		
@@ -645,7 +648,7 @@ class RsaMutableBigInteger
 			resultLen++;
 			if(result.length < resultLen)
 			{
-				int temp[] = new int[resultLen];
+				int[] temp = new int[resultLen];
 				System.arraycopy(result, 0, temp, 1, result.length);
 				temp[0] = 1;
 				result = temp;
@@ -653,7 +656,6 @@ class RsaMutableBigInteger
 			else
 			{
 				result[rstart] = 1;
-				rstart--;
 			}
 		}
 		
@@ -691,6 +693,7 @@ class RsaMutableBigInteger
 		int rstart = result.length - 1;
 		
 		System.arraycopy(value, offset, result, (rstart + 1) - x, x);
+		//noinspection SuspiciousNameCombination
 		y -= x;
 		rstart -= x;
 		
@@ -1199,16 +1202,16 @@ class RsaMutableBigInteger
 			}
 			
 			RsaMutableBigInteger a1 = aShifted.getBlock(t - 1, t, n);
-			if(a1 == null)
-			{
-				return null;
-			}
+//			if(a1 == null)
+//			{
+//				return null;
+//			}
 			
 			RsaMutableBigInteger z = aShifted.getBlock(t - 2, t, n);
-			if(z == null)
-			{
-				return null;
-			}
+//			if(z == null)
+//			{
+//				return null;
+//			}
 			z.addDisjoint(a1, n);
 			
 			RsaMutableBigInteger qi = new RsaMutableBigInteger();
@@ -1222,10 +1225,10 @@ class RsaMutableBigInteger
 				}
 				
 				z = aShifted.getBlock(i - 1, t, n);
-				if(z == null)
-				{
-					return null;
-				}
+//				if(z == null)
+//				{
+//					return null;
+//				}
 				z.addDisjoint(ri, n);
 				quotient.addShifted(qi, i * n);
 			}
@@ -1458,7 +1461,7 @@ class RsaMutableBigInteger
 		int[] q = quotient.value;
 		
 		
-		if(rem.intLen == nlen)
+		//if(rem.intLen == nlen)
 		{
 			rem.offset = 0;
 			rem.value[0] = 0;
@@ -1471,8 +1474,8 @@ class RsaMutableBigInteger
 		
 		for(int j = 0; j < (limit - 1); j++)
 		{
-			int qhat = 0;
-			int qrem = 0;
+			int qhat;
+			int qrem;
 			boolean skipCorrection = false;
 			int nh = rem.value[j + rem.offset];
 			int nh2 = addSignedInts(nh, 0x80000000);
@@ -1538,8 +1541,8 @@ class RsaMutableBigInteger
 			
 			q[j] = qhat;
 		}
-		int qhat = 0;
-		int qrem = 0;
+		int qhat;
+		int qrem;
 		boolean skipCorrection = false;
 		int nh = rem.value[(limit - 1) + rem.offset];
 		int nh2 = addSignedInts(nh, 0x80000000);
@@ -1721,10 +1724,12 @@ class RsaMutableBigInteger
 			t.rightShift(lb);
 			if(tsign > 0)
 			{
+				//noinspection ConstantConditions
 				u = t;
 			}
 			else
 			{
+				//noinspection ConstantConditions
 				v = t;
 			}
 			
@@ -1926,8 +1931,8 @@ class RsaMutableBigInteger
 		RsaMutableBigInteger g = new RsaMutableBigInteger(p);
 		RsaSignedMutableBigInteger c = new RsaSignedMutableBigInteger(1);
 		RsaSignedMutableBigInteger d = new RsaSignedMutableBigInteger();
-		RsaMutableBigInteger temp = null;
-		RsaSignedMutableBigInteger sTemp = null;
+		RsaMutableBigInteger temp;
+		RsaSignedMutableBigInteger sTemp;
 		
 		int k = 0;
 		if(f.isEven())
@@ -2024,16 +2029,14 @@ class RsaMutableBigInteger
 		
 		RsaMutableBigInteger a = new RsaMutableBigInteger(this);
 		RsaMutableBigInteger q = new RsaMutableBigInteger();
-		RsaMutableBigInteger r = b.divide(a, q);
-		
-		RsaMutableBigInteger swapper = b;
-		b = r;
-		r = swapper;
+		b = b.divide(a, q);
 		
 		RsaMutableBigInteger t1 = new RsaMutableBigInteger(q);
 		RsaMutableBigInteger t0 = new RsaMutableBigInteger(1);
 		RsaMutableBigInteger temp = new RsaMutableBigInteger();
 		
+		RsaMutableBigInteger swapper;
+		RsaMutableBigInteger r;
 		while(!b.isOne())
 		{
 			r = a.divide(b, q);
@@ -2048,8 +2051,7 @@ class RsaMutableBigInteger
 				return null;
 			}
 			
-			swapper = r;
-			a = swapper;
+			a = r;
 			
 			if(q.intLen == 1)
 			{
@@ -2081,7 +2083,6 @@ class RsaMutableBigInteger
 				return null;
 			}
 			
-			swapper = b;
 			b = r;
 			
 			if(q.intLen == 1)

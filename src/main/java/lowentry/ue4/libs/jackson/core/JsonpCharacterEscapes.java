@@ -1,7 +1,9 @@
 package lowentry.ue4.libs.jackson.core;
 
+
 import lowentry.ue4.libs.jackson.core.io.CharacterEscapes;
 import lowentry.ue4.libs.jackson.core.io.SerializedString;
+
 
 /**
  * Convenience {@link CharacterEscapes} implementation that escapes
@@ -14,33 +16,36 @@ import lowentry.ue4.libs.jackson.core.io.SerializedString;
  */
 public class JsonpCharacterEscapes extends CharacterEscapes
 {
-    private static final long serialVersionUID = 1L;
-
-    private static final int[] asciiEscapes = CharacterEscapes.standardAsciiEscapesForJSON();
-    private static final SerializedString escapeFor2028 = new SerializedString("\\u2028");
-    private static final SerializedString escapeFor2029 = new SerializedString("\\u2029");
-
-    private static final JsonpCharacterEscapes sInstance = new JsonpCharacterEscapes();
-
-    public static JsonpCharacterEscapes instance() {
-        return sInstance;
-    }
-
-    @Override
-    public SerializableString getEscapeSequence(int ch)
-    {
-        switch (ch) {
-        case 0x2028:
-            return escapeFor2028;
-        case 0x2029:
-            return escapeFor2029;
-        default:
-            return null;
-        }
-    }
-
-    @Override
-    public int[] getEscapeCodesForAscii() {
-        return asciiEscapes;
-    }
+	private static final long serialVersionUID = 1L;
+	
+	private static final int[]            asciiEscapes  = CharacterEscapes.standardAsciiEscapesForJSON();
+	private static final SerializedString escapeFor2028 = new SerializedString("\\u2028");
+	private static final SerializedString escapeFor2029 = new SerializedString("\\u2029");
+	
+	private static final JsonpCharacterEscapes sInstance = new JsonpCharacterEscapes();
+	
+	public static JsonpCharacterEscapes instance()
+	{
+		return sInstance;
+	}
+	
+	@Override
+	public SerializableString getEscapeSequence(int ch)
+	{
+		switch(ch)
+		{
+			case 0x2028:
+				return escapeFor2028;
+			case 0x2029:
+				return escapeFor2029;
+			default:
+				return null;
+		}
+	}
+	
+	@Override
+	public int[] getEscapeCodesForAscii()
+	{
+		return asciiEscapes;
+	}
 }

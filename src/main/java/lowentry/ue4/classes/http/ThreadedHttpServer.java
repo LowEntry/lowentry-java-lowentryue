@@ -1,10 +1,6 @@
 package lowentry.ue4.classes.http;
 
 
-import java.util.Iterator;
-import java.util.NoSuchElementException;
-import java.util.function.Consumer;
-
 import lowentry.ue4.classes.ThreadSleeper;
 import lowentry.ue4.classes.http.HttpTasks.ClientConnectedThreadedHttpServer;
 import lowentry.ue4.classes.http.HttpTasks.ClientDisconnectedThreadedHttpServer;
@@ -13,29 +9,33 @@ import lowentry.ue4.classes.sockets.SocketConnection;
 import lowentry.ue4.libs.pyronet.craterstudio.util.concur.SimpleBlockingQueue;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroException;
 
+import java.util.Iterator;
+import java.util.NoSuchElementException;
+import java.util.function.Consumer;
+
 
 public class ThreadedHttpServer implements Iterable<HttpClient>
 {
-	protected static final Iterator<HttpClient>   nullIterator;
+	protected static final Iterator<HttpClient> nullIterator;
 	
 	
-	private static int                            ID             = 1;
-	private static final Object                   idSynchronizer = new Object();
+	private static       int    ID             = 1;
+	private static final Object idSynchronizer = new Object();
 	
-	protected final ThreadSleeper                 startSleeper   = new ThreadSleeper();
+	protected final ThreadSleeper startSleeper = new ThreadSleeper();
 	
-	protected final Thread                        networkThread;
+	protected final Thread networkThread;
 	
-	protected final boolean                       secure;
-	protected final boolean                       acceptExternalConnections;
-	protected final int                           port;
-	protected final ThreadedHttpServerListener    listener;
+	protected final boolean                    secure;
+	protected final boolean                    acceptExternalConnections;
+	protected final int                        port;
+	protected final ThreadedHttpServerListener listener;
 	
-	protected volatile HttpServer                 server;
+	protected volatile HttpServer server;
 	
-	protected final SimpleBlockingQueue<Runnable> tasks          = new SimpleBlockingQueue<>();
-	protected volatile Exception                  startException = null;
-	protected volatile boolean                    started        = false;
+	protected final    SimpleBlockingQueue<Runnable> tasks          = new SimpleBlockingQueue<>();
+	protected volatile Exception                     startException = null;
+	protected volatile boolean                       started        = false;
 	
 	
 	static
@@ -122,57 +122,53 @@ public class ThreadedHttpServer implements Iterable<HttpClient>
 	 */
 	protected void start() throws Exception
 	{
-		Thread thread = new Thread(new Runnable()
+		Thread thread = new Thread(() ->
 		{
-			@Override
-			public void run()
+			final HttpServerListener list = new HttpServerListener()
 			{
-				final HttpServerListener list = new HttpServerListener()
+				@Override
+				public void clientConnected(HttpServer server, HttpClient client)
 				{
-					@Override
-					public void clientConnected(HttpServer server, HttpClient client)
-					{
-						tasks.put(new ClientConnectedThreadedHttpServer(ThreadedHttpServer.this, listener, server, client));
-					}
-					
-					@Override
-					public void clientDisconnected(HttpServer server, HttpClient client)
-					{
-						tasks.put(new ClientDisconnectedThreadedHttpServer(ThreadedHttpServer.this, listener, server, client));
-					}
-					
-					@Override
-					public void receivedRequest(HttpServer server, HttpClient client, HttpRequest request, HttpResponse response)
-					{
-						tasks.put(new ReceivedRequestThreadedHttpServer(ThreadedHttpServer.this, listener, server, client, request, response));
-					}
-				};
-				
-				
-				Exception exception = null;
-				try
-				{
-					server = new HttpServer(secure, acceptExternalConnections, port, list);
-				}
-				catch(Exception e)
-				{
-					exception = e;
-					startException = e;
+					tasks.put(new ClientConnectedThreadedHttpServer(ThreadedHttpServer.this, listener, server, client));
 				}
 				
-				started = true;
-				startSleeper.wakeup();
-				
-				if(exception != null)
+				@Override
+				public void clientDisconnected(HttpServer server, HttpClient client)
 				{
-					return;
+					tasks.put(new ClientDisconnectedThreadedHttpServer(ThreadedHttpServer.this, listener, server, client));
 				}
 				
-				
-				while(server.run)
+				@Override
+				public void receivedRequest(HttpServer server, HttpClient client, HttpRequest request, HttpResponse response)
 				{
-					server.listen();
+					tasks.put(new ReceivedRequestThreadedHttpServer(ThreadedHttpServer.this, listener, server, client, request, response));
 				}
+			};
+			
+			
+			Exception exception = null;
+			try
+			{
+				server = new HttpServer(secure, acceptExternalConnections, port, list);
+			}
+			catch(Exception e)
+			{
+				exception = e;
+				startException = e;
+			}
+			
+			started = true;
+			startSleeper.wakeup();
+			
+			if(exception != null)
+			{
+				return;
+			}
+			
+			
+			while(server.run)
+			{
+				server.listen();
 			}
 		}, "Threaded-Http-Server-" + getNextId());
 		thread.setDaemon(true);

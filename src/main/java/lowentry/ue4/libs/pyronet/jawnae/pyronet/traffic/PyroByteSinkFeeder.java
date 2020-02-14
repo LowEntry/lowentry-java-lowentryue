@@ -1,12 +1,12 @@
 package lowentry.ue4.libs.pyronet.jawnae.pyronet.traffic;
 
 
-import java.nio.ByteBuffer;
-import java.util.LinkedList;
-
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroClient;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroSelector;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.events.PyroClientAdapter;
+
+import java.nio.ByteBuffer;
+import java.util.LinkedList;
 
 
 public class PyroByteSinkFeeder extends PyroClientAdapter
@@ -91,7 +91,8 @@ public class PyroByteSinkFeeder extends PyroClientAdapter
 		
 		ByteSink currentSink = this.sinks.removeFirst();
 		
-		outer: while(off < end)
+		outer:
+		while(off < end)
 		{
 			switch(currentSink.feed(this.buf.get(off)))
 			{

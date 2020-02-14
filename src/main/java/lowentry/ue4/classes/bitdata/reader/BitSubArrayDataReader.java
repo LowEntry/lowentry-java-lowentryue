@@ -9,8 +9,8 @@ public class BitSubArrayDataReader extends BitDataReader
 {
 	protected final byte[] bytes;
 	
-	protected final int    subIndex;
-	protected final int    subLength;
+	protected final int subIndex;
+	protected final int subLength;
 	
 	
 	public BitSubArrayDataReader(byte[] bytes, int index, int length)

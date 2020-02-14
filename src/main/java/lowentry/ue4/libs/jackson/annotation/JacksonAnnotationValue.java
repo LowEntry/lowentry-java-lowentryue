@@ -1,6 +1,8 @@
 package lowentry.ue4.libs.jackson.annotation;
 
+
 import java.lang.annotation.Annotation;
+
 
 /**
  * Marker interface used by value classes like {@link JsonFormat.Value} that are used
@@ -14,9 +16,9 @@ import java.lang.annotation.Annotation;
  */
 public interface JacksonAnnotationValue<A extends Annotation>
 {
-    /**
-     * Introspection method that may be used to find actual annotation that may be used
-     * as the source for value instance.
-     */
-    public Class<A> valueFor();
+	/**
+	 * Introspection method that may be used to find actual annotation that may be used
+	 * as the source for value instance.
+	 */
+	public Class<A> valueFor();
 }

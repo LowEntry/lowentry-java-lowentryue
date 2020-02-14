@@ -6,11 +6,11 @@ import java.nio.ByteBuffer;
 
 public abstract class ByteSinkEndsWith implements ByteSink
 {
-	private final ByteBuffer	result;
-	private final byte[]		endsWith;
-	private final boolean		includeEndsWith;
-	private int					matchCount;
-	private int					filled;
+	private final ByteBuffer result;
+	private final byte[]     endsWith;
+	private final boolean    includeEndsWith;
+	private       int        matchCount;
+	private       int        filled;
 	
 	public ByteSinkEndsWith(byte[] endsWith, int capacity, boolean includeEndsWith)
 	{

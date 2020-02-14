@@ -1,9 +1,8 @@
 package lowentry.ue4.libs.jackson.databind.ser.impl;
 
-import java.io.IOException;
-import java.util.*;
 
-import lowentry.ue4.libs.jackson.core.*;
+import lowentry.ue4.libs.jackson.core.JsonGenerator;
+import lowentry.ue4.libs.jackson.core.JsonToken;
 import lowentry.ue4.libs.jackson.core.type.WritableTypeId;
 import lowentry.ue4.libs.jackson.databind.*;
 import lowentry.ue4.libs.jackson.databind.annotation.JacksonStdImpl;
@@ -11,6 +10,10 @@ import lowentry.ue4.libs.jackson.databind.jsonFormatVisitors.JsonArrayFormatVisi
 import lowentry.ue4.libs.jackson.databind.jsonFormatVisitors.JsonFormatTypes;
 import lowentry.ue4.libs.jackson.databind.jsontype.TypeSerializer;
 import lowentry.ue4.libs.jackson.databind.ser.std.StaticListSerializerBase;
+
+import java.io.IOException;
+import java.util.Collection;
+
 
 /**
  * Efficient implement for serializing {@link Collection}s that contain Strings.
@@ -21,96 +24,99 @@ import lowentry.ue4.libs.jackson.databind.ser.std.StaticListSerializerBase;
  */
 @JacksonStdImpl
 @SuppressWarnings("serial")
-public class StringCollectionSerializer
-    extends StaticListSerializerBase<Collection<String>>
+public class StringCollectionSerializer extends StaticListSerializerBase<Collection<String>>
 {
-    public final static StringCollectionSerializer instance = new StringCollectionSerializer();
+	public final static StringCollectionSerializer instance = new StringCollectionSerializer();
 
     /*
     /**********************************************************
     /* Life-cycle
     /**********************************************************
      */
-    
-    protected StringCollectionSerializer() {
-        super(Collection.class);
-    }
 
-    protected StringCollectionSerializer(StringCollectionSerializer src,
-            Boolean unwrapSingle)
-    {
-        super(src, unwrapSingle);
-    }        
+	protected StringCollectionSerializer()
+	{
+		super(Collection.class);
+	}
 
-    @Override
-    public JsonSerializer<?> _withResolved(BeanProperty prop, Boolean unwrapSingle) {
-        return new StringCollectionSerializer(this, unwrapSingle);
-    }
+	protected StringCollectionSerializer(StringCollectionSerializer src, Boolean unwrapSingle)
+	{
+		super(src, unwrapSingle);
+	}
 
-    @Override protected JsonNode contentSchema() {
-        return createSchemaNode("string", true);
-    }
-    
-    @Override
-    protected void acceptContentVisitor(JsonArrayFormatVisitor visitor) throws JsonMappingException
-    {
-        visitor.itemsFormat(JsonFormatTypes.STRING);
-    }
+	@Override
+	public JsonSerializer<?> _withResolved(BeanProperty prop, Boolean unwrapSingle)
+	{
+		return new StringCollectionSerializer(this, unwrapSingle);
+	}
+
+	@Override
+	protected JsonNode contentSchema()
+	{
+		return createSchemaNode("string", true);
+	}
+
+	@Override
+	protected void acceptContentVisitor(JsonArrayFormatVisitor visitor) throws JsonMappingException
+	{
+		visitor.itemsFormat(JsonFormatTypes.STRING);
+	}
 
     /*
     /**********************************************************
     /* Actual serialization
     /**********************************************************
      */
-    
-    @Override
-    public void serialize(Collection<String> value, JsonGenerator g,
-            SerializerProvider provider) throws IOException
-    {
-        g.setCurrentValue(value);
-        final int len = value.size();
-        if (len == 1) {
-            if (((_unwrapSingle == null) &&
-                    provider.isEnabled(SerializationFeature.WRITE_SINGLE_ELEM_ARRAYS_UNWRAPPED))
-                    || (_unwrapSingle == Boolean.TRUE)) {
-                serializeContents(value, g, provider);
-                return;
-            }
-        }
-        g.writeStartArray(len);
-        serializeContents(value, g, provider);
-        g.writeEndArray();
-    }
 
-    @Override
-    public void serializeWithType(Collection<String> value, JsonGenerator g,
-            SerializerProvider provider, TypeSerializer typeSer)
-        throws IOException
-    {
-        g.setCurrentValue(value);
-        WritableTypeId typeIdDef = typeSer.writeTypePrefix(g,
-                typeSer.typeId(value, JsonToken.START_ARRAY));
-        serializeContents(value, g, provider);
-        typeSer.writeTypeSuffix(g, typeIdDef);
-    }
+	@Override
+	public void serialize(Collection<String> value, JsonGenerator g, SerializerProvider provider) throws IOException
+	{
+		g.setCurrentValue(value);
+		final int len = value.size();
+		if(len == 1)
+		{
+			if(((_unwrapSingle == null) && provider.isEnabled(SerializationFeature.WRITE_SINGLE_ELEM_ARRAYS_UNWRAPPED)) || (_unwrapSingle == Boolean.TRUE))
+			{
+				serializeContents(value, g, provider);
+				return;
+			}
+		}
+		g.writeStartArray(len);
+		serializeContents(value, g, provider);
+		g.writeEndArray();
+	}
 
-    private final void serializeContents(Collection<String> value, JsonGenerator g,
-            SerializerProvider provider)
-        throws IOException
-    {
-        int i = 0;
+	@Override
+	public void serializeWithType(Collection<String> value, JsonGenerator g, SerializerProvider provider, TypeSerializer typeSer) throws IOException
+	{
+		g.setCurrentValue(value);
+		WritableTypeId typeIdDef = typeSer.writeTypePrefix(g, typeSer.typeId(value, JsonToken.START_ARRAY));
+		serializeContents(value, g, provider);
+		typeSer.writeTypeSuffix(g, typeIdDef);
+	}
 
-        try {
-            for (String str : value) {
-                if (str == null) {
-                    provider.defaultSerializeNull(g);
-                } else {
-                    g.writeString(str);
-                }
-                ++i;
-            }
-        } catch (Exception e) {
-            wrapAndThrow(provider, e, value, i);
-        }
-    }
+	private final void serializeContents(Collection<String> value, JsonGenerator g, SerializerProvider provider) throws IOException
+	{
+		int i = 0;
+
+		try
+		{
+			for(String str : value)
+			{
+				if(str == null)
+				{
+					provider.defaultSerializeNull(g);
+				}
+				else
+				{
+					g.writeString(str);
+				}
+				++i;
+			}
+		}
+		catch(Exception e)
+		{
+			wrapAndThrow(provider, e, value, i);
+		}
+	}
 }

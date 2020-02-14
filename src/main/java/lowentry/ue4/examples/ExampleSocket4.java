@@ -1,22 +1,22 @@
 package lowentry.ue4.examples;
 
 
-import java.util.ArrayList;
-import java.util.Iterator;
-import java.util.List;
-
 import lowentry.ue4.classes.sockets.SocketConnection;
 import lowentry.ue4.classes.sockets.SocketConnection.FunctionCallListener;
 import lowentry.ue4.classes.sockets.SocketConnectionListener;
 import lowentry.ue4.library.LowEntry;
+
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
 
 
 public class ExampleSocket4
 {
 	public static void main(final String[] args) throws Throwable
 	{
-		/**
-		 * This examples tries to overload your server by making up to 5.000 connections and massively sending the packet defined below.
+		/*
+		  This examples tries to overload your server by making up to 5.000 connections and massively sending the packet defined below.
 		 */
 		byte[] packet = LowEntry.mergeBytes(LowEntry.integerToBytes(301), LowEntry.integerToBytes(5));
 		

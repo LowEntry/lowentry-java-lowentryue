@@ -1,11 +1,11 @@
 package lowentry.ue4.classes.sockets;
 
 
-import java.io.IOException;
-import java.nio.ByteBuffer;
-
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroClient;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.events.PyroClientListener;
+
+import java.io.IOException;
+import java.nio.ByteBuffer;
 
 
 public class SimpleSocketConnectionHandler implements PyroClientListener
@@ -19,18 +19,18 @@ public class SimpleSocketConnectionHandler implements PyroClientListener
 	protected final SimpleSocketConnectionListener socketListener;
 	protected final SimpleSocketConnection         connection;
 	
-	protected ConnectingStage                      connectingStage               = ConnectingStage.WAITING;
+	protected ConnectingStage connectingStage = ConnectingStage.WAITING;
 	
 	
-	protected boolean                              socketListenerCalledConnected = false;
+	protected boolean socketListenerCalledConnected = false;
 	
 	
-	protected boolean                              stopReceivingAnything         = false;
+	protected boolean stopReceivingAnything = false;
 	
-	protected byte[]                               receivingPacket               = null;
-	protected int                                  receivingPacketPosition       = 0;
+	protected byte[] receivingPacket         = null;
+	protected int    receivingPacketPosition = 0;
 	
-	protected ByteBuffer                           receivedIntegerBuffer         = ByteBuffer.allocate(4);
+	protected ByteBuffer receivedIntegerBuffer = ByteBuffer.allocate(4);
 	
 	
 	public SimpleSocketConnectionHandler(final SimpleSocketConnectionListener socketListener, final SimpleSocketConnection connection)

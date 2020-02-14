@@ -1,6 +1,10 @@
 package lowentry.ue4.libs.pyronet.lowentry.pyronet.udp;
 
 
+import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroException;
+import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroSelector;
+import lowentry.ue4.libs.pyronet.lowentry.pyronet.udp.event.PyroServerUdpListener;
+
 import java.net.DatagramSocket;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -8,16 +12,12 @@ import java.net.SocketAddress;
 import java.nio.ByteBuffer;
 import java.nio.channels.DatagramChannel;
 
-import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroException;
-import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroSelector;
-import lowentry.ue4.libs.pyronet.lowentry.pyronet.udp.event.PyroServerUdpListener;
-
 
 public class PyroServerUdp
 {
-	protected final DatagramChannel     channel;
-	private final Thread                networkThread;
-	private final PyroServerUdpListener listener;
+	protected final DatagramChannel       channel;
+	private final   Thread                networkThread;
+	private final   PyroServerUdpListener listener;
 	
 	
 	public PyroServerUdp(InetSocketAddress end, PyroServerUdpListener listener) throws Exception

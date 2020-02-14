@@ -128,10 +128,6 @@ public class EncryptionRsa
 		if((privateKey.c2 == null) || privateKey.dp.equals(RsaBigInteger.ZERO) || privateKey.dq.equals(RsaBigInteger.ZERO))
 		{
 			integer = integer.modPow(privateKey.d, privateKey.n);
-			if(integer == null)
-			{
-				return new byte[0];
-			}
 		}
 		else
 		{
@@ -174,10 +170,10 @@ public class EncryptionRsa
 				return new byte[0];
 			}
 			integer = cdp.add(integer);
-			if(integer == null)
-			{
-				return new byte[0];
-			}
+		}
+		if(integer == null)
+		{
+			return new byte[0];
 		}
 		byte[] padded = integer.toByteArray();
 		return PaddingOaep.unpad(padded);

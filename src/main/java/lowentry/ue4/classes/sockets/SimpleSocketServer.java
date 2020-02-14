@@ -1,39 +1,34 @@
 package lowentry.ue4.classes.sockets;
 
 
-import java.io.PrintStream;
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.Iterator;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.function.Consumer;
-
 import lowentry.ue4.classes.internal.CachedTime;
 import lowentry.ue4.library.LowEntry;
-import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroClient;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroSelector;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroServer;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.events.PyroServerListener;
 
+import java.io.PrintStream;
+import java.util.*;
+import java.util.function.Consumer;
+
 
 public class SimpleSocketServer implements Iterable<SimpleSocketClient>
 {
-	public static boolean                                       IS_DEBUGGING                           = false;
-	public static PrintStream                                   DEBUGGING_PRINTSTREAM                  = System.out;
+	public static boolean     IS_DEBUGGING          = false;
+	public static PrintStream DEBUGGING_PRINTSTREAM = System.out;
 	
 	
-	private static final int                                    NEW_CONNECTIONS_QUEUE_SIZE             = 500;
+	private static final int NEW_CONNECTIONS_QUEUE_SIZE = 500;
 	
 	
-	protected final PyroServer                                  server;
-	protected final Collection<SimpleSocketClient>              clients                                = new LinkedHashSet<>();
+	protected final PyroServer                     server;
+	protected final Collection<SimpleSocketClient> clients = new LinkedHashSet<>();
 	
-	protected final int                                         serverPort;
+	protected final int serverPort;
 	
-	protected final SimpleSocketServerListener                  socketListener;
+	protected final SimpleSocketServerListener socketListener;
 	
-	protected long                                              lastHandshakingClientHandlerValidation = CachedTime.millisSinceStart();
+	protected       long                                        lastHandshakingClientHandlerValidation = CachedTime.millisSinceStart();
 	protected final Collection<SimpleSocketServerClientHandler> handshakingClientHandlers              = new LinkedHashSet<>();
 	
 	
@@ -71,17 +66,13 @@ public class SimpleSocketServer implements Iterable<SimpleSocketClient>
 	
 	protected PyroServerListener createServerListener()
 	{
-		return new PyroServerListener()
+		return client ->
 		{
-			@Override
-			public void acceptedClient(final PyroClient client)
-			{
-				SimpleSocketServer socketServer = SimpleSocketServer.this;
-				SimpleSocketClient socketClient = new SimpleSocketClient(socketServer, client);
-				SimpleSocketServerClientHandler clientHandler = new SimpleSocketServerClientHandler(socketListener, socketServer, socketClient);
-				client.setListener(clientHandler);
-				clientHandler.connectedClient(client);
-			}
+			SimpleSocketServer socketServer = SimpleSocketServer.this;
+			SimpleSocketClient socketClient = new SimpleSocketClient(socketServer, client);
+			SimpleSocketServerClientHandler clientHandler = new SimpleSocketServerClientHandler(socketListener, socketServer, socketClient);
+			client.setListener(clientHandler);
+			clientHandler.connectedClient(client);
 		};
 	}
 	
@@ -162,7 +153,7 @@ public class SimpleSocketServer implements Iterable<SimpleSocketClient>
 		}
 		lastHandshakingClientHandlerValidation = time;
 		
-		for(Iterator<SimpleSocketServerClientHandler> iterator = handshakingClientHandlers.iterator(); iterator.hasNext();)
+		for(Iterator<SimpleSocketServerClientHandler> iterator = handshakingClientHandlers.iterator(); iterator.hasNext(); )
 		{
 			SimpleSocketServerClientHandler clientHandler = iterator.next();
 			if((time - clientHandler.handshakingStartTime) < 15000) // 15 seconds
@@ -173,7 +164,8 @@ public class SimpleSocketServer implements Iterable<SimpleSocketClient>
 			}
 			if(SimpleSocketServer.IS_DEBUGGING)
 			{
-				SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client was disconnected because the handshake took too long, maximum time for a handshake is 15 seconds");
+				byte[] handshake = (clientHandler.handshakingPacket == null) ? null : clientHandler.handshakingPacket.toByteArray();
+				SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client was disconnected because the handshake took too long, maximum time for a handshake is 15 seconds" + ((handshake == null) ? "" : ", handshake so far was: " + LowEntry.bytesToHex(handshake) + " => " + LowEntry.bytesToStringLatin1(handshake).replaceAll("[\\p{C}]", "?")));
 			}
 			iterator.remove();
 			clientHandler.disconnect();
@@ -198,18 +190,14 @@ public class SimpleSocketServer implements Iterable<SimpleSocketClient>
 		}
 		else
 		{
-			server.selector().scheduleTask(new Runnable()
+			server.selector().scheduleTask(() ->
 			{
-				@Override
-				public void run()
+				try
 				{
-					try
-					{
-						server.close();
-					}
-					catch(Exception e)
-					{
-					}
+					server.close();
+				}
+				catch(Exception e)
+				{
 				}
 			});
 		}
@@ -237,23 +225,19 @@ public class SimpleSocketServer implements Iterable<SimpleSocketClient>
 		}
 		else
 		{
-			server.selector().scheduleTask(new Runnable()
+			server.selector().scheduleTask(() ->
 			{
-				@Override
-				public void run()
+				try
 				{
-					try
-					{
-						server.close();
-					}
-					catch(Exception e)
-					{
-					}
-					
-					for(SimpleSocketClient client : SimpleSocketServer.this)
-					{
-						client.disconnect();
-					}
+					server.close();
+				}
+				catch(Exception e)
+				{
+				}
+				
+				for(SimpleSocketClient client : SimpleSocketServer.this)
+				{
+					client.disconnect();
 				}
 			});
 		}
@@ -281,23 +265,19 @@ public class SimpleSocketServer implements Iterable<SimpleSocketClient>
 		}
 		else
 		{
-			server.selector().scheduleTask(new Runnable()
+			server.selector().scheduleTask(() ->
 			{
-				@Override
-				public void run()
+				try
 				{
-					try
-					{
-						server.close();
-					}
-					catch(Exception e)
-					{
-					}
-					
-					for(SimpleSocketClient client : SimpleSocketServer.this)
-					{
-						client.disconnectImmediately();
-					}
+					server.close();
+				}
+				catch(Exception e)
+				{
+				}
+				
+				for(SimpleSocketClient client : SimpleSocketServer.this)
+				{
+					client.disconnectImmediately();
 				}
 			});
 		}

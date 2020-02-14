@@ -1,6 +1,11 @@
 package lowentry.ue4.libs.pyronet.jawnae.pyronet;
 
 
+import lowentry.ue4.classes.sockets.SocketServer;
+import lowentry.ue4.library.LowEntry;
+import lowentry.ue4.libs.pyronet.jawnae.pyronet.events.PyroClientListener;
+import lowentry.ue4.libs.pyronet.jawnae.pyronet.traffic.ByteStream;
+
 import java.io.EOFException;
 import java.io.IOException;
 import java.net.ConnectException;
@@ -12,11 +17,6 @@ import java.nio.channels.NotYetConnectedException;
 import java.nio.channels.SelectionKey;
 import java.nio.channels.SocketChannel;
 
-import lowentry.ue4.classes.sockets.SocketServer;
-import lowentry.ue4.library.LowEntry;
-import lowentry.ue4.libs.pyronet.jawnae.pyronet.events.PyroClientListener;
-import lowentry.ue4.libs.pyronet.jawnae.pyronet.traffic.ByteStream;
-
 
 public class PyroClient
 {
@@ -24,7 +24,7 @@ public class PyroClient
 	protected final SelectionKey key;
 	protected final ByteStream   outbound;
 	
-	private PyroClientListener   listener;
+	private PyroClientListener listener;
 	
 	
 	// called by PyroSelector.connect()
@@ -143,9 +143,8 @@ public class PyroClient
 	 * 1. when the selector is ready to write, if eagerWrite is disabled (default)<br>
 	 * 2. immediately, if eagerWrite is enabled<br>
 	 * The ByteBuffer instance is kept, not copied, and thus should not be modified
-	 * 
-	 * @throws PyroException
-	 *             when shutdown() has been called.
+	 *
+	 * @throws PyroException when shutdown() has been called.
 	 */
 	public void write(ByteBuffer data) throws PyroException
 	{
@@ -221,8 +220,7 @@ public class PyroClient
 	 * Makes an attempt to write all outbound
 	 * bytes, fails on failure.
 	 *
-	 * @throws PyroException
-	 *             on failure
+	 * @throws PyroException on failure
 	 */
 	public int flushOrDie() throws PyroException
 	{

@@ -1,20 +1,15 @@
 package lowentry.ue4.classes.sockets;
 
 
-import java.net.InetSocketAddress;
-import java.nio.ByteBuffer;
-import java.util.concurrent.atomic.AtomicBoolean;
-
 import lowentry.ue4.classes.ThreadSleeper;
 import lowentry.ue4.classes.sockets.SocketConnection.FunctionCallListener;
 import lowentry.ue4.classes.sockets.SocketConnection.LatentFunctionCallListener;
-import lowentry.ue4.classes.sockets.SocketTasks.ConnectedThreadedAsyncSocketConnection;
-import lowentry.ue4.classes.sockets.SocketTasks.DisconnectedThreadedAsyncSocketConnection;
-import lowentry.ue4.classes.sockets.SocketTasks.FailedFunctionCallListener;
-import lowentry.ue4.classes.sockets.SocketTasks.FailedLatentFunctionCallListener;
-import lowentry.ue4.classes.sockets.SocketTasks.ReceivedMessageThreadedAsyncSocketConnection;
-import lowentry.ue4.classes.sockets.SocketTasks.ReceivedUnreliableMessageThreadedAsyncSocketConnection;
+import lowentry.ue4.classes.sockets.SocketTasks.*;
 import lowentry.ue4.libs.pyronet.craterstudio.util.concur.SimpleBlockingQueue;
+
+import java.net.InetSocketAddress;
+import java.nio.ByteBuffer;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 
 /**
@@ -22,27 +17,27 @@ import lowentry.ue4.libs.pyronet.craterstudio.util.concur.SimpleBlockingQueue;
  */
 public class ThreadedAsyncSocketConnection
 {
-	private static int                                    ID                = 1;
-	private static final Object                           idSynchronizer    = new Object();
+	private static       int    ID             = 1;
+	private static final Object idSynchronizer = new Object();
 	
-	protected final Object                                startSynchronizer = new Object();
+	protected final Object startSynchronizer = new Object();
 	
-	protected final ThreadSleeper                         reconnectSleeper  = new ThreadSleeper();
-	protected final ThreadSleeper                         startSleeper      = new ThreadSleeper();
-	protected final ThreadSleeper                         stopSleeper       = new ThreadSleeper();
+	protected final ThreadSleeper reconnectSleeper = new ThreadSleeper();
+	protected final ThreadSleeper startSleeper     = new ThreadSleeper();
+	protected final ThreadSleeper stopSleeper      = new ThreadSleeper();
 	
 	protected final String                                host;
 	protected final int                                   portTcp;
 	protected final int                                   portUdp;
 	protected final ThreadedAsyncSocketConnectionListener listener;
 	
-	protected volatile SocketConnection                   connection;
-	protected volatile Object                             attachment;
-	protected volatile boolean                            connected         = false;
-	protected volatile boolean                            run               = true;
+	protected volatile SocketConnection connection;
+	protected volatile Object           attachment;
+	protected volatile boolean          connected = false;
+	protected volatile boolean          run       = true;
 	
-	protected final SimpleBlockingQueue<Runnable>         tasks             = new SimpleBlockingQueue<>();
-	protected volatile boolean                            started           = false;
+	protected final    SimpleBlockingQueue<Runnable> tasks   = new SimpleBlockingQueue<>();
+	protected volatile boolean                       started = false;
 	
 	
 	
@@ -231,64 +226,60 @@ public class ThreadedAsyncSocketConnection
 			run = true;
 			
 			started = false;
-			Thread thread = new Thread(new Runnable()
+			Thread thread = new Thread(() ->
 			{
-				@Override
-				public void run()
+				PrivateSocketConnectionListener listenerWrapper = new PrivateSocketConnectionListener(ThreadedAsyncSocketConnection.this);
+				connection = new SocketConnection(host, portTcp, portUdp, listenerWrapper);
+				connected = connection.connect();
+				started = true;
+				startSleeper.wakeup();
+				
+				while(run)
 				{
-					PrivateSocketConnectionListener listenerWrapper = new PrivateSocketConnectionListener(ThreadedAsyncSocketConnection.this);
-					connection = new SocketConnection(host, portTcp, portUdp, listenerWrapper);
-					connected = connection.connect();
-					started = true;
-					startSleeper.wakeup();
-					
-					while(run)
+					if(!connected)
 					{
-						if(!connected)
+						reconnectSleeper.sleep(1000);
+						if(!run)
 						{
-							reconnectSleeper.sleep(1000);
-							if(!run)
-							{
-								break;
-							}
-							connected = connection.connect();
+							break;
+						}
+						connected = connection.connect();
+					}
+					else
+					{
+						if(connection.isConnected())
+						{
+							connection.listen();
 						}
 						else
 						{
-							if(connection.isConnected())
-							{
-								connection.listen();
-							}
-							else
-							{
-								connected = false;
-							}
-						}
-						executePendingTasks();
-					}
-					
-					while(connection.isConnected() && connection.pyro().hasDataEnqueued())
-					{
-						connection.listen(10);
-					}
-					executePendingTasks();
-					
-					if(connected)
-					{
-						connection.disconnect();
-						
-						connected = false;
-						if(listenerWrapper.connectedWasCalled.getAndSet(false))
-						{
-							listener.disconnected(ThreadedAsyncSocketConnection.this, connection);
+							connected = false;
 						}
 					}
-					
 					executePendingTasks();
-					
-					connection = null;
-					stopSleeper.wakeup();
 				}
+				
+				while(connection.isConnected() && connection.pyro().hasDataEnqueued())
+				{
+					connection.listen(10);
+				}
+				executePendingTasks();
+				
+				if(connected)
+				{
+					connection.disconnect();
+					
+					connected = false;
+					if(listenerWrapper.connectedWasCalled.getAndSet(false))
+					{
+						listener.disconnected(ThreadedAsyncSocketConnection.this, connection);
+					}
+				}
+				
+				executePendingTasks();
+				
+				connection = null;
+				stopSleeper.wakeup();
 			}, "Threaded-Socket-Connection-Async-" + getNextId());
 			thread.setDaemon(true);
 			thread.setPriority(threadPriority);

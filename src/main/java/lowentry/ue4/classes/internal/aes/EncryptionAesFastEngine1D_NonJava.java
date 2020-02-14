@@ -19,20 +19,20 @@ public class EncryptionAesFastEngine1D_NonJava
 	private final int[] EW;
 	private final int[] DW;
 	
-	public int          C0       = 0;
-	public int          C1       = 0;
-	public int          C2       = 0;
-	public int          C3       = 0;
+	public int C0 = 0;
+	public int C1 = 0;
+	public int C2 = 0;
+	public int C3 = 0;
 	
-	public int          C0store1 = 0;
-	public int          C1store1 = 0;
-	public int          C2store1 = 0;
-	public int          C3store1 = 0;
+	public int C0store1 = 0;
+	public int C1store1 = 0;
+	public int C2store1 = 0;
+	public int C3store1 = 0;
 	
-	public int          C0store2 = 0;
-	public int          C1store2 = 0;
-	public int          C2store2 = 0;
-	public int          C3store2 = 0;
+	public int C0store2 = 0;
+	public int C1store2 = 0;
+	public int C2store2 = 0;
+	public int C3store2 = 0;
 	
 	
 	public EncryptionAesFastEngine1D_NonJava(final AesKey1D key)
@@ -202,7 +202,7 @@ public class EncryptionAesFastEngine1D_NonJava
 				int t7 = EncryptionAesFastEngineGeneral_NonJava.littleEndianToInt(key, 28);
 				ew[7] = t7;
 				
-				int u = 0;
+				int u;
 				int rcon = 1;
 				
 				for(int i = 2; i < 14; i += 2)
@@ -376,14 +376,14 @@ public class EncryptionAesFastEngine1D_NonJava
 		
 		int r = 1;
 		int rx = 4;
-		int r0 = 0;
-		int r1 = 0;
-		int r2 = 0;
+		int r0;
+		int r1;
+		int r2;
 		int r3 = C3 ^ EW[3];
-		int i0 = 0;
-		int i1 = 0;
-		int i2 = 0;
-		int i3 = 0;
+		int i0;
+		int i1;
+		int i2;
+		int i3;
 		
 		while(r < (ROUNDS - 1))
 		{
@@ -511,7 +511,6 @@ public class EncryptionAesFastEngine1D_NonJava
 		i2 &= 255;
 		i3 &= 255;
 		r3 = EncryptionAesFastEngineGeneral_NonJava.T[i0] ^ EncryptionAesFastEngineGeneral_NonJava.T[256 + i1] ^ EncryptionAesFastEngineGeneral_NonJava.T[512 + i2] ^ EncryptionAesFastEngineGeneral_NonJava.T[768 + i3] ^ EW[rx + 3];
-		r++;
 		rx += 4;
 		
 		i0 = r0;
@@ -565,14 +564,14 @@ public class EncryptionAesFastEngine1D_NonJava
 		
 		int r = ROUNDS - 1;
 		int rx = ROUNDSx4 - 4;
-		int r0 = 0;
-		int r1 = 0;
-		int r2 = 0;
+		int r0;
+		int r1;
+		int r2;
 		int r3 = C3 ^ DW[ROUNDSx4 + 3];
-		int i0 = 0;
-		int i1 = 0;
-		int i2 = 0;
-		int i3 = 0;
+		int i0;
+		int i1;
+		int i2;
+		int i3;
 		
 		while(r > 1)
 		{

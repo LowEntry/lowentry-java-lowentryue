@@ -1,12 +1,12 @@
 package lowentry.ue4.libs.pyronet.jawnae.pyronet.events;
 
 
+import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroClient;
+import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroServer;
+
 import java.io.EOFException;
 import java.io.IOException;
 import java.nio.ByteBuffer;
-
-import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroClient;
-import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroServer;
 
 
 public class PyroLazyBastardAdapter implements PyroSelectorListener, PyroServerListener, PyroClientListener

@@ -9,8 +9,8 @@ public class ByteSubArrayDataReader extends ByteDataReader
 {
 	protected final byte[] bytes;
 	
-	protected final int    subIndex;
-	protected final int    subLength;
+	protected final int subIndex;
+	protected final int subLength;
 	
 	
 	public ByteSubArrayDataReader(byte[] bytes, int index, int length)

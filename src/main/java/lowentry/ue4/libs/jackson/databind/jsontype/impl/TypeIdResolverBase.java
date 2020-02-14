@@ -1,11 +1,13 @@
 package lowentry.ue4.libs.jackson.databind.jsontype.impl;
 
-import java.io.IOException;
 
 import lowentry.ue4.libs.jackson.databind.DatabindContext;
 import lowentry.ue4.libs.jackson.databind.JavaType;
 import lowentry.ue4.libs.jackson.databind.jsontype.TypeIdResolver;
 import lowentry.ue4.libs.jackson.databind.type.TypeFactory;
+
+import java.io.IOException;
+
 
 /**
  * Partial base implementation of {@link TypeIdResolver}: all custom implementations
@@ -14,59 +16,64 @@ import lowentry.ue4.libs.jackson.databind.type.TypeFactory;
  * Note that ALL sub-class need to re-implement
  * {@link #typeFromId(DatabindContext, String)} method; otherwise implementation
  * will not work.
- *<p>
+ * <p>
  * Note that instances created to be constructed from annotations
  * ({@link lowentry.ue4.libs.jackson.databind.annotation.JsonTypeIdResolver})
  * are always created using no-arguments constructor; protected constructor
  * is only used sub-classes.
  */
-public abstract class TypeIdResolverBase
-    implements TypeIdResolver
+public abstract class TypeIdResolverBase implements TypeIdResolver
 {
-    protected final TypeFactory _typeFactory;
-
-    /**
-     * Common base type for all polymorphic instances handled.
-     */
-    protected final JavaType _baseType;
-
-    protected TypeIdResolverBase() {
-        this(null, null);
-    }
-    
-    protected TypeIdResolverBase(JavaType baseType, TypeFactory typeFactory) {
-        _baseType = baseType;
-        _typeFactory = typeFactory;
-    }
-
-    // Standard type id resolvers do not need this: only useful for custom ones.
-    @Override
-    public void init(JavaType bt) { }
-
-    @Override
-    public String idFromBaseType() {
-        /* By default we will just defer to regular handling, handing out the
-         * base type; and since there is no value, must just pass null here
-         * assuming that implementations can deal with it.
-         * Alternative would be to pass a bogus Object, but that does not seem right.
-         */
-        return idFromValueAndType(null, _baseType.getRawClass());
-    }
-
-    @Override
-    public JavaType typeFromId(DatabindContext context, String id)  throws IOException {
-        // 22-Dec-2015, tatu: Must be overridden by sub-classes, so let's throw
-        //    an exception if not
-        throw new IllegalStateException("Sub-class "+getClass().getName()+" MUST implement "
-                +"`typeFromId(DatabindContext,String)");
-    }
-
-    /**
-     * Helper method used to get a simple description of all known type ids,
-     * for use in error messages.
-     */
-    @Override
-    public String getDescForKnownTypeIds() {
-        return null;
-    }
+	protected final TypeFactory _typeFactory;
+	
+	/**
+	 * Common base type for all polymorphic instances handled.
+	 */
+	protected final JavaType _baseType;
+	
+	protected TypeIdResolverBase()
+	{
+		this(null, null);
+	}
+	
+	protected TypeIdResolverBase(JavaType baseType, TypeFactory typeFactory)
+	{
+		_baseType = baseType;
+		_typeFactory = typeFactory;
+	}
+	
+	// Standard type id resolvers do not need this: only useful for custom ones.
+	@Override
+	public void init(JavaType bt)
+	{
+	}
+	
+	@Override
+	public String idFromBaseType()
+	{
+		/* By default we will just defer to regular handling, handing out the
+		 * base type; and since there is no value, must just pass null here
+		 * assuming that implementations can deal with it.
+		 * Alternative would be to pass a bogus Object, but that does not seem right.
+		 */
+		return idFromValueAndType(null, _baseType.getRawClass());
+	}
+	
+	@Override
+	public JavaType typeFromId(DatabindContext context, String id) throws IOException
+	{
+		// 22-Dec-2015, tatu: Must be overridden by sub-classes, so let's throw
+		//    an exception if not
+		throw new IllegalStateException("Sub-class " + getClass().getName() + " MUST implement " + "`typeFromId(DatabindContext,String)");
+	}
+	
+	/**
+	 * Helper method used to get a simple description of all known type ids,
+	 * for use in error messages.
+	 */
+	@Override
+	public String getDescForKnownTypeIds()
+	{
+		return null;
+	}
 }

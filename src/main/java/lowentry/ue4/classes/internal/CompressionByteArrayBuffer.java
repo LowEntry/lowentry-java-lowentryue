@@ -6,7 +6,7 @@ import java.util.Arrays;
 
 public class CompressionByteArrayBuffer
 {
-	protected byte[] buffer = null;
+	protected byte[] buffer;
 	protected int    length = 0;
 	
 	

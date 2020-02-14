@@ -1,5 +1,6 @@
 package lowentry.ue4.libs.jackson.core.async;
 
+
 /**
  * Interface used by non-blocking {@link lowentry.ue4.libs.jackson.core.JsonParser}
  * implementations to feed input to parse.
@@ -14,18 +15,18 @@ package lowentry.ue4.libs.jackson.core.async;
  */
 public interface NonBlockingInputFeeder
 {
-    /**
-     * Method called to check whether it is ok to feed more data: parser returns true
-     * if it has no more content to parse (and it is ok to feed more); otherwise false
-     * (and no data should yet be fed).
-     */
-    public boolean needMoreInput();
-
-    /**
-     * Method that should be called after last chunk of data to parse has been fed
-     * (with <code>feedInput</code> in sub-class); can be called regardless of what {@link #needMoreInput}
-     * returns. After calling this method, no more data can be fed; and parser assumes
-     * no more data will be available.
-     */
-    public void endOfInput();
+	/**
+	 * Method called to check whether it is ok to feed more data: parser returns true
+	 * if it has no more content to parse (and it is ok to feed more); otherwise false
+	 * (and no data should yet be fed).
+	 */
+	public boolean needMoreInput();
+	
+	/**
+	 * Method that should be called after last chunk of data to parse has been fed
+	 * (with <code>feedInput</code> in sub-class); can be called regardless of what {@link #needMoreInput}
+	 * returns. After calling this method, no more data can be fed; and parser assumes
+	 * no more data will be available.
+	 */
+	public void endOfInput();
 }

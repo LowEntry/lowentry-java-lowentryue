@@ -7,44 +7,44 @@ import java.util.Arrays;
 
 public class RsaBigInteger
 {
-	private static final SecureRandom    SECURE_RANDOM                 = new SecureRandom();
+	private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 	
 	
-	public final int                     signum;
-	public final int[]                   mag;
+	public final int   signum;
+	public final int[] mag;
 	
 	
-	private int                          bitLength                     = 0;
-	private int                          lowestSetBit                  = 0;
-	private int                          firstNonzeroIntNum            = 0;
+	private int bitLength          = 0;
+	private int lowestSetBit       = 0;
+	private int firstNonzeroIntNum = 0;
 	
 	
-	private final static long            LONG_MASK                     = 0xffffffffL;
-	private static final int             MAX_MAG_LENGTH                = (0x7fffffff / 32) + 1;
-	private static final int             PRIME_SEARCH_BIT_LENGTH_LIMIT = 500000000;
-	private static final int             KARATSUBA_THRESHOLD           = 80;
-	private static final int             TOOM_COOK_THRESHOLD           = 240;
-	private static final int             KARATSUBA_SQUARE_THRESHOLD    = 128;
-	private static final int             TOOM_COOK_SQUARE_THRESHOLD    = 216;
-	public static final int              BURNIKEL_ZIEGLER_THRESHOLD    = 80;
-	public static final int              BURNIKEL_ZIEGLER_OFFSET       = 40;
-	private static final int             MULTIPLY_SQUARE_THRESHOLD     = 20;
+	private final static long LONG_MASK                     = 0xffffffffL;
+	private static final int  MAX_MAG_LENGTH                = (0x7fffffff / 32) + 1;
+	private static final int  PRIME_SEARCH_BIT_LENGTH_LIMIT = 500000000;
+	private static final int  KARATSUBA_THRESHOLD           = 80;
+	private static final int  TOOM_COOK_THRESHOLD           = 240;
+	private static final int  KARATSUBA_SQUARE_THRESHOLD    = 128;
+	private static final int  TOOM_COOK_SQUARE_THRESHOLD    = 216;
+	public static final  int  BURNIKEL_ZIEGLER_THRESHOLD    = 80;
+	public static final  int  BURNIKEL_ZIEGLER_OFFSET       = 40;
+	private static final int  MULTIPLY_SQUARE_THRESHOLD     = 20;
 	
 	
-	private static final int             DEFAULT_PRIME_CERTAINTY       = 100;
+	private static final int DEFAULT_PRIME_CERTAINTY = 100;
 	
 	
-	private static final RsaBigInteger[] cache_positive                = new RsaBigInteger[256];
-	private static final RsaBigInteger[] cache_negative                = new RsaBigInteger[32];
+	private static final RsaBigInteger[] cache_positive = new RsaBigInteger[256];
+	private static final RsaBigInteger[] cache_negative = new RsaBigInteger[32];
 	
-	public static final RsaBigInteger    ZERO                          = new RsaBigInteger(new int[0], 0);
-	public static final RsaBigInteger    NEGATIVE_ONE                  = valueOf(-1);
-	public static final RsaBigInteger    ONE                           = valueOf(1);
-	public static final RsaBigInteger    TWO                           = valueOf(2);
-	public static final RsaBigInteger    TEN                           = valueOf(10);
+	public static final RsaBigInteger ZERO         = new RsaBigInteger(new int[0], 0);
+	public static final RsaBigInteger NEGATIVE_ONE = valueOf(-1);
+	public static final RsaBigInteger ONE          = valueOf(1);
+	public static final RsaBigInteger TWO          = valueOf(2);
+	public static final RsaBigInteger TEN          = valueOf(10);
 	
 	
-	private static int[]                 bnExpModThreshTable           = {7, 25, 81, 241, 673, 1793, 0x7fffffff};
+	private static final int[] bnExpModThreshTable = {7, 25, 81, 241, 673, 1793, 0x7fffffff};
 	
 	
 	private RsaBigInteger(int[] val)
@@ -291,7 +291,7 @@ public class RsaBigInteger
 	
 	public boolean primeToCertainty(int certainty)
 	{
-		int rounds = 0;
+		int rounds;
 		int n = (Math.min(certainty, 0x7fffffff - 1) + 1) / 2;
 		
 		int sizeInBits = this.bitLength();
@@ -639,12 +639,8 @@ public class RsaBigInteger
 	
 	private static boolean checkRange(int[] mag)
 	{
-		if((mag == null) || (mag.length > MAX_MAG_LENGTH) || ((mag.length == MAX_MAG_LENGTH) && (mag[0] < 0)))
-		{
-			//throw new ArithmeticException("BigInteger would overflow supported range");
-			return false;
-		}
-		return true;
+		//throw new ArithmeticException("BigInteger would overflow supported range");
+		return (mag != null) && (mag.length <= MAX_MAG_LENGTH) && ((mag.length != MAX_MAG_LENGTH) || (mag[0] >= 0));
 	}
 	
 	
@@ -683,7 +679,7 @@ public class RsaBigInteger
 		return new RsaBigInteger(val);
 	}
 	
-	private static RsaBigInteger valueOf(int val[])
+	private static RsaBigInteger valueOf(int[] val)
 	{
 		if((val == null) || (val.length <= 0))
 		{
@@ -733,13 +729,14 @@ public class RsaBigInteger
 		if(x.length < y.length)
 		{
 			int[] tmp = x;
+			//noinspection SuspiciousNameCombination
 			x = y;
 			y = tmp;
 		}
 		
 		int xIndex = x.length;
 		int yIndex = y.length;
-		int result[] = new int[xIndex];
+		int[] result = new int[xIndex];
 		long sum = 0;
 		if(yIndex == 1)
 		{
@@ -818,7 +815,7 @@ public class RsaBigInteger
 		}
 		
 		int bigIndex = big.length;
-		int result[] = new int[bigIndex];
+		int[] result = new int[bigIndex];
 		int littleIndex = little.length;
 		long difference = 0;
 		
@@ -1312,10 +1309,10 @@ public class RsaBigInteger
 			return null;
 		}
 		t2 = t2.exactDivideBy3();
-		if(t2 == null)
-		{
-			return null;
-		}
+//		if(t2 == null)
+//		{
+//			return null;
+//		}
 		
 		tm1 = v1.subtract(vm1);
 		if(tm1 == null)
@@ -1436,7 +1433,7 @@ public class RsaBigInteger
 		
 		if(slice == 0)
 		{
-			start = 0 - offset;
+			start = -offset;
 			end = upperSize - 1 - offset;
 		}
 		else
@@ -1466,7 +1463,7 @@ public class RsaBigInteger
 			return this.abs();
 		}
 		
-		int intSlice[] = new int[sliceSize];
+		int[] intSlice = new int[sliceSize];
 		System.arraycopy(mag, start, intSlice, 0, sliceSize);
 		
 		return new RsaBigInteger(trustedStripLeadingZeroInts(intSlice), 1);
@@ -1516,7 +1513,7 @@ public class RsaBigInteger
 			return abs();
 		}
 		
-		int lowerInts[] = new int[n];
+		int[] lowerInts = new int[n];
 		System.arraycopy(mag, len - n, lowerInts, 0, n);
 		
 		return new RsaBigInteger(trustedStripLeadingZeroInts(lowerInts), 1);
@@ -1532,7 +1529,7 @@ public class RsaBigInteger
 		}
 		
 		int upperLen = len - n;
-		int upperInts[] = new int[upperLen];
+		int[] upperInts = new int[upperLen];
 		System.arraycopy(mag, 0, upperInts, 0, upperLen);
 		
 		return new RsaBigInteger(trustedStripLeadingZeroInts(upperInts), 1);
@@ -1771,10 +1768,10 @@ public class RsaBigInteger
 			return null;
 		}
 		t2 = t2.exactDivideBy3();
-		if(t2 == null)
-		{
-			return null;
-		}
+//		if(t2 == null)
+//		{
+//			return null;
+//		}
 		
 		tm1 = v1.subtract(vm1);
 		if(tm1 == null)
@@ -1915,7 +1912,7 @@ public class RsaBigInteger
 			return null;
 		}
 		RsaBigInteger[] result = divideAndRemainderBurnikelZiegler(val);
-		if((result == null) || (result.length <= 1))
+		if(/* (result == null) || */ result.length <= 1)
 		{
 			return null;
 		}
@@ -1997,14 +1994,14 @@ public class RsaBigInteger
 		{
 			if(nBits <= (32 - bitsInHighWord))
 			{
-				int result[] = new int[nInts + len];
+				int[] result = new int[nInts + len];
 				System.arraycopy(a, 0, result, 0, len);
 				primitiveLeftShift(result, result.length, nBits);
 				return result;
 			}
 			else
 			{
-				int result[] = new int[nInts + len + 1];
+				int[] result = new int[nInts + len + 1];
 				System.arraycopy(a, 0, result, 0, len);
 				primitiveRightShift(result, result.length, 32 - nBits);
 				return result;
@@ -2141,10 +2138,10 @@ public class RsaBigInteger
 		if(invertResult)
 		{
 			exponent = exponent.negate();
-			if(exponent == null)
-			{
-				return null;
-			}
+//			if(exponent == null)
+//			{
+//				return null;
+//			}
 		}
 		
 		RsaBigInteger base = ((this.signum < 0) || (this.compareTo(m) >= 0) ? this.mod(m) : this);
@@ -2321,6 +2318,7 @@ public class RsaBigInteger
 		{
 			int offset = modLen - table[0].length;
 			int[] t2 = new int[modLen];
+			//noinspection ManualArrayCopy
 			for(int i = 0; i < table[0].length; i++)
 			{
 				t2[i + offset] = table[0][i];
@@ -2356,12 +2354,10 @@ public class RsaBigInteger
 			}
 		}
 		
-		int multpos = ebits;
-		
 		ebits--;
 		boolean isone = true;
 		
-		multpos = ebits - wbits;
+		int multpos = ebits - wbits;
 		if(buf == 0)
 		{
 			return null;
@@ -2745,7 +2741,7 @@ public class RsaBigInteger
 		int nInts = si(n, 5);
 		int nBits = n & 0x1f;
 		int magLen = mag.length;
-		int newMag[] = null;
+		int[] newMag;
 		
 		if(nBits == 0)
 		{
@@ -2809,7 +2805,7 @@ public class RsaBigInteger
 		int nInts = si(n, 5);
 		int nBits = n & 0x1f;
 		int magLen = mag.length;
-		int newMag[] = null;
+		int[] newMag;
 		
 		if(nInts >= magLen)
 		{
@@ -2935,7 +2931,7 @@ public class RsaBigInteger
 				int i, b;
 				for(i = 0; (b = getInt(i)) == 0; i++)
 				{
-					
+					// run till b != 0
 				}
 				lsb += (i << 5) + integerNumberOfTrailingZeros(b);
 			}
@@ -2949,8 +2945,7 @@ public class RsaBigInteger
 		int n = bitLength - 1;
 		if(n == -1)
 		{
-			int[] m = mag;
-			int len = m.length;
+			int len = mag.length;
 			if(len == 0)
 			{
 				n = 0;
@@ -3062,7 +3057,7 @@ public class RsaBigInteger
 	
 	public int intValue()
 	{
-		int result = 0;
+		int result;
 		result = getInt(0);
 		return result;
 	}
@@ -3080,7 +3075,7 @@ public class RsaBigInteger
 		
 		for(keep = 0; (keep < vlen) && (val[keep] == 0); keep++)
 		{
-			
+			// run till keep finds a non-zero value
 		}
 		return Arrays.copyOfRange(val, keep, vlen);
 	}
@@ -3097,7 +3092,7 @@ public class RsaBigInteger
 		
 		for(keep = 0; (keep < vlen) && (val[keep] == 0); keep++)
 		{
-			
+			// run till keep finds a non-zero value
 		}
 		return keep == 0 ? val : Arrays.copyOfRange(val, keep, vlen);
 	}
@@ -3114,7 +3109,7 @@ public class RsaBigInteger
 		
 		for(keep = 0; (keep < byteLength) && (a[keep] == 0); keep++)
 		{
-			
+			// run till keep finds a non-zero value
 		}
 		
 		int intLength = si(((byteLength - keep) + 3), 2);
@@ -3135,7 +3130,7 @@ public class RsaBigInteger
 		return result;
 	}
 	
-	private static int[] makePositive(int a[])
+	private static int[] makePositive(int[] a)
 	{
 		if(a == null)
 		{
@@ -3146,12 +3141,12 @@ public class RsaBigInteger
 		
 		for(keep = 0; (keep < a.length) && (a[keep] == -1); keep++)
 		{
-			
+			// run till keep finds a non-minus-one value
 		}
 		
 		for(j = keep; (j < a.length) && (a[j] == 0); j++)
 		{
-			
+			// run till j finds a non-zero value
 		}
 		int extraInt = (j == a.length ? 1 : 0);
 		int[] result = new int[(a.length - keep) + extraInt];
@@ -3195,7 +3190,7 @@ public class RsaBigInteger
 		}
 		
 		int index = mag.length - n - 1;
-		if((index < 0) || (index >= mag.length))
+		if(/* (index < 0) || */ index >= mag.length)
 		{
 			return 0;
 		}
@@ -3210,13 +3205,11 @@ public class RsaBigInteger
 		int fn = firstNonzeroIntNum - 2;
 		if(fn == -2)
 		{
-			fn = 0;
-			
 			int i;
 			int mlen = mag.length;
 			for(i = mlen - 1; (i >= 0) && (mag[i] == 0); i--)
 			{
-				
+				// run till i finds a non-zero value
 			}
 			fn = mlen - i - 1;
 			firstNonzeroIntNum = fn + 2;
@@ -3272,6 +3265,7 @@ public class RsaBigInteger
 	public int hashCode()
 	{
 		int hashCode = 0;
+		//noinspection ForLoopReplaceableByForEach
 		for(int i = 0; i < mag.length; i++)
 		{
 			hashCode = (int) ((31 * hashCode) + (mag[i] & LONG_MASK));

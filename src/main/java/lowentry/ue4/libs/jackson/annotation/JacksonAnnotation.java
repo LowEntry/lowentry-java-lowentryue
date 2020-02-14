@@ -1,9 +1,11 @@
 package lowentry.ue4.libs.jackson.annotation;
 
+
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
+
 
 /**
  * Meta-annotation (annotations used on other annotations)
@@ -16,5 +18,5 @@ import java.lang.annotation.Target;
 @Retention(RetentionPolicy.RUNTIME)
 public @interface JacksonAnnotation
 {
-    // for now, a pure tag annotation, no parameters
+	// for now, a pure tag annotation, no parameters
 }

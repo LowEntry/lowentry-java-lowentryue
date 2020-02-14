@@ -3,10 +3,10 @@ package lowentry.ue4.classes.internal.rsa;
 
 class RsaBitSieve
 {
-	private long[]             bits;
-	private int                length;
+	private long[] bits;
+	private int    length;
 	
-	private static RsaBitSieve smallSieve = new RsaBitSieve();
+	private static final RsaBitSieve smallSieve = new RsaBitSieve();
 	
 	
 	private RsaBitSieve()
@@ -143,6 +143,7 @@ class RsaBitSieve
 		}
 		
 		long offset = 1;
+		//noinspection ForLoopReplaceableByForEach
 		for(int i = 0; i < bits.length; i++)
 		{
 			long nextLong = ~bits[i];

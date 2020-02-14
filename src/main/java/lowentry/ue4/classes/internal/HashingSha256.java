@@ -12,19 +12,19 @@ public class HashingSha256
 	private static final int   BLOCK_SIZE = 64;
 	
 	
-	private int[]              w          = null;
+	private int[] w = null;
 	
-	private int                h0         = 0x6a09e667;
-	private int                h1         = 0xbb67ae85;
-	private int                h2         = 0x3c6ef372;
-	private int                h3         = 0xa54ff53a;
-	private int                h4         = 0x510e527f;
-	private int                h5         = 0x9b05688c;
-	private int                h6         = 0x1f83d9ab;
-	private int                h7         = 0x5be0cd19;
+	private int h0 = 0x6a09e667;
+	private int h1 = 0xbb67ae85;
+	private int h2 = 0x3c6ef372;
+	private int h3 = 0xa54ff53a;
+	private int h4 = 0x510e527f;
+	private int h5 = 0x9b05688c;
+	private int h6 = 0x1f83d9ab;
+	private int h7 = 0x5be0cd19;
 	
-	private int                count      = 0;
-	private byte[]             buffer     = null;
+	private int    count  = 0;
+	private byte[] buffer = null;
 	
 	
 	private void initialize()
@@ -72,7 +72,7 @@ public class HashingSha256
 		//Arrays.fill(result, (byte) 0);
 		result[0] = (byte) 0x80;
 		long bits = count << 3;
-		result[padding + 0] = (byte) (bits >> 56);
+		result[padding] = (byte) (bits >> 56);
 		result[padding + 1] = (byte) (bits >> 48);
 		result[padding + 2] = (byte) (bits >> 40);
 		result[padding + 3] = (byte) (bits >> 32);

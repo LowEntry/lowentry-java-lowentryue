@@ -1,9 +1,11 @@
 package lowentry.ue4.libs.jackson.annotation;
 
+
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
+
 
 /**
  * Optional annotation that can be used for customizing details of a reference
@@ -14,22 +16,21 @@ import java.lang.annotation.Target;
  *
  * @since 2.1
  */
-@Target({ElementType.ANNOTATION_TYPE, ElementType.TYPE,
-    ElementType.FIELD, ElementType.METHOD, ElementType.PARAMETER})
+@Target({ElementType.ANNOTATION_TYPE, ElementType.TYPE, ElementType.FIELD, ElementType.METHOD, ElementType.PARAMETER})
 @Retention(RetentionPolicy.RUNTIME)
 @JacksonAnnotation
 public @interface JsonIdentityReference
 {
-    /**
-     * Marker to indicate whether all referenced values are to
-     * be serialized as ids (true); or by serializing the
-     * first encountered reference as POJO and only then as id (false).
-     *<p>
-     * Note that if value of 'true' is used, deserialization may require
-     * additional contextual information, and possibly using a custom
-     * id resolver -- the default handling may not be sufficient.
-     * 
-     * @since 2.1
-     */
-    public boolean alwaysAsId() default false;
+	/**
+	 * Marker to indicate whether all referenced values are to
+	 * be serialized as ids (true); or by serializing the
+	 * first encountered reference as POJO and only then as id (false).
+	 * <p>
+	 * Note that if value of 'true' is used, deserialization may require
+	 * additional contextual information, and possibly using a custom
+	 * id resolver -- the default handling may not be sufficient.
+	 *
+	 * @since 2.1
+	 */
+	public boolean alwaysAsId() default false;
 }

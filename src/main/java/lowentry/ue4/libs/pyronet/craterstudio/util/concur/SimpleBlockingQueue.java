@@ -9,10 +9,10 @@ import java.util.concurrent.TimeUnit;
 
 public class SimpleBlockingQueue<T>
 {
-	private static final Object		NULL_VALUE	= new Object();
+	private static final Object NULL_VALUE = new Object();
 	
-	private final BlockingQueue<T>	backing;
-	private final int				capacity;
+	private final BlockingQueue<T> backing;
+	private final int              capacity;
 	
 	public SimpleBlockingQueue()
 	{
@@ -60,7 +60,7 @@ public class SimpleBlockingQueue<T>
 			item = (T) NULL_VALUE;
 		}
 		
-		for(;;)
+		for(; ; )
 		{
 			try
 			{
@@ -99,7 +99,7 @@ public class SimpleBlockingQueue<T>
 	
 	public T take()
 	{
-		for(;;)
+		for(; ; )
 		{
 			try
 			{

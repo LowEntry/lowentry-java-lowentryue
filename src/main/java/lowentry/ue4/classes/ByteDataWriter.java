@@ -1,11 +1,10 @@
 package lowentry.ue4.classes;
 
 
+import lowentry.ue4.library.LowEntry;
+
 import java.nio.ByteBuffer;
 import java.util.Collection;
-import java.util.Iterator;
-
-import lowentry.ue4.library.LowEntry;
 
 
 /**
@@ -317,10 +316,8 @@ public abstract class ByteDataWriter
 			return this;
 		}
 		
-		Iterator<?> iterator = value.iterator();
-		while(iterator.hasNext())
+		for(Object object : value)
 		{
-			Object object = iterator.next();
 			if(object == null)
 			{
 				continue;

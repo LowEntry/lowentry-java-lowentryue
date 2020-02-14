@@ -10,12 +10,12 @@ public class LatentResponseImplementation implements LatentResponse
 	protected final SocketClient                    socketClient;
 	protected final int                             functionCallId;
 	
-	protected final Object                          synchronizer = new Object();
+	protected final Object synchronizer = new Object();
 	
-	protected boolean                               canceled     = false;
-	protected boolean                               done         = false;
+	protected boolean canceled = false;
+	protected boolean done     = false;
 	
-	protected volatile Runnable                     onCanceled   = null;
+	protected volatile Runnable onCanceled = null;
 	
 	
 	public LatentResponseImplementation(final HashMap<Integer,LatentResponse> latentResponses, final SocketClient socketClient, final int functionCallId)

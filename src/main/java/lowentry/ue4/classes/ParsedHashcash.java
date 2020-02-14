@@ -9,11 +9,11 @@ public final class ParsedHashcash
 {
 	protected final boolean valid;
 	
-	protected final String  resource;
-	protected final Date    date;
-	protected final int     bits;
+	protected final String resource;
+	protected final Date   date;
+	protected final int    bits;
 	
-	protected Integer       hashCode = null;
+	protected Integer hashCode = null;
 	
 	
 	public ParsedHashcash(boolean valid, String resource, Date date, int bits)
@@ -71,7 +71,7 @@ public final class ParsedHashcash
 	@Override
 	public boolean equals(Object obj)
 	{
-		if((obj == null) || !(obj instanceof ParsedHashcash))
+		if(!(obj instanceof ParsedHashcash))
 		{
 			return false;
 		}
@@ -93,16 +93,12 @@ public final class ParsedHashcash
 		}
 		if(date == null)
 		{
-			if(o.date != null)
-			{
-				return false;
-			}
+			return (o.date == null);
 		}
-		else if((o.date == null) || !date.equals(o.date))
+		else
 		{
-			return false;
+			return ((o.date != null) && date.equals(o.date));
 		}
-		return true;
 	}
 	
 	@Override

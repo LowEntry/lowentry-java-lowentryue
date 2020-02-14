@@ -1,11 +1,10 @@
 package lowentry.ue4.classes;
 
 
+import lowentry.ue4.library.LowEntry;
+
 import java.nio.ByteBuffer;
 import java.util.Collection;
-import java.util.Iterator;
-
-import lowentry.ue4.library.LowEntry;
 
 
 /**
@@ -13,10 +12,10 @@ import lowentry.ue4.library.LowEntry;
  */
 public abstract class BitDataWriter
 {
-	protected static final byte[] mask                = new byte[]{(byte) 0x00, (byte) 0x01, (byte) 0x03, (byte) 0x07, (byte) 0x0F, (byte) 0x1F, (byte) 0x3F, (byte) 0x7F, (byte) 0xFF};
+	protected static final byte[] mask = new byte[]{(byte) 0x00, (byte) 0x01, (byte) 0x03, (byte) 0x07, (byte) 0x0F, (byte) 0x1F, (byte) 0x3F, (byte) 0x7F, (byte) 0xFF};
 	
-	protected byte                currentByte         = 0;
-	protected int                 currentBytePosition = 0;
+	protected byte currentByte         = 0;
+	protected int  currentBytePosition = 0;
 	
 	
 	protected abstract byte[] getBytesImplementation();
@@ -545,10 +544,8 @@ public abstract class BitDataWriter
 			return this;
 		}
 		
-		Iterator<?> iterator = value.iterator();
-		while(iterator.hasNext())
+		for(Object object : value)
 		{
-			Object object = iterator.next();
 			if(object == null)
 			{
 				continue;
@@ -1133,7 +1130,7 @@ public abstract class BitDataWriter
 		}
 		else
 		{
-			addRawBit(value.booleanValue());
+			addRawBit(value);
 		}
 		return this;
 	}

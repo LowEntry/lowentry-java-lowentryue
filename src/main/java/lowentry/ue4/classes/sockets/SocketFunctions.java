@@ -54,16 +54,15 @@ public class SocketFunctions
 		}
 		else
 		{
-			long v = value;
 			buffer.put((byte) 127);
-			buffer.put((byte) (v >> 56));
-			buffer.put((byte) (v >> 48));
-			buffer.put((byte) (v >> 40));
-			buffer.put((byte) (v >> 32));
-			buffer.put((byte) (v >> 24));
-			buffer.put((byte) (v >> 16));
-			buffer.put((byte) (v >> 8));
-			buffer.put((byte) (v));
+			buffer.put((byte) ((long) value >> 56));
+			buffer.put((byte) ((long) value >> 48));
+			buffer.put((byte) ((long) value >> 40));
+			buffer.put((byte) ((long) value >> 32));
+			buffer.put((byte) ((long) value >> 24));
+			buffer.put((byte) ((long) value >> 16));
+			buffer.put((byte) ((long) value >> 8));
+			buffer.put((byte) ((long) value));
 		}
 	}
 }

@@ -1,10 +1,12 @@
 package lowentry.ue4.libs.jackson.databind.introspect;
 
-import java.lang.reflect.Type;
 
 import lowentry.ue4.libs.jackson.databind.JavaType;
 import lowentry.ue4.libs.jackson.databind.type.TypeBindings;
 import lowentry.ue4.libs.jackson.databind.type.TypeFactory;
+
+import java.lang.reflect.Type;
+
 
 /**
  * Interface that defines API used by members (like {@link AnnotatedMethod})
@@ -12,23 +14,25 @@ import lowentry.ue4.libs.jackson.databind.type.TypeFactory;
  *
  * @since 2.7
  */
-public interface TypeResolutionContext {
-    public JavaType resolveType(Type t);
-
-    public static class Basic
-        implements TypeResolutionContext
-    {
-        private final TypeFactory _typeFactory;
-        private final TypeBindings _bindings;
-
-        public Basic(TypeFactory tf, TypeBindings b) {
-            _typeFactory = tf;
-            _bindings = b;
-        }
-
-        @Override
-        public JavaType resolveType(Type type) {
-            return _typeFactory.constructType(type, _bindings);
-        }
-    }
+public interface TypeResolutionContext
+{
+	public JavaType resolveType(Type t);
+	
+	public static class Basic implements TypeResolutionContext
+	{
+		private final TypeFactory  _typeFactory;
+		private final TypeBindings _bindings;
+		
+		public Basic(TypeFactory tf, TypeBindings b)
+		{
+			_typeFactory = tf;
+			_bindings = b;
+		}
+		
+		@Override
+		public JavaType resolveType(Type type)
+		{
+			return _typeFactory.constructType(type, _bindings);
+		}
+	}
 }

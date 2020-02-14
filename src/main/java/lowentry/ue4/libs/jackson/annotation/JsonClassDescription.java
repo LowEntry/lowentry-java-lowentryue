@@ -1,10 +1,8 @@
 package lowentry.ue4.libs.jackson.annotation;
 
-import java.lang.annotation.Documented;
-import java.lang.annotation.ElementType;
-import java.lang.annotation.Retention;
-import java.lang.annotation.RetentionPolicy;
-import java.lang.annotation.Target;
+
+import java.lang.annotation.*;
+
 
 /**
  * Annotation used to define a human readable description for annotated
@@ -20,8 +18,8 @@ import java.lang.annotation.Target;
 @JacksonAnnotation
 public @interface JsonClassDescription
 {
-    /**
-     * Defines a human readable description of the class.
-     */
-    String value() default "";
+	/**
+	 * Defines a human readable description of the class.
+	 */
+	String value() default "";
 }

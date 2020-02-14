@@ -1,16 +1,16 @@
 package lowentry.ue4.libs.pyronet.jawnae.pyronet.addon;
 
 
+import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroSelector;
+
 import java.nio.channels.SocketChannel;
 import java.util.Arrays;
-
-import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroSelector;
 
 
 public class PyroRoundrobinSelectorProvider implements PyroSelectorProvider
 {
-	private final PyroSelector[]	selectors;
-	private int						index;
+	private final PyroSelector[] selectors;
+	private       int            index;
 	
 	public PyroRoundrobinSelectorProvider(PyroSelector[] selectors)
 	{

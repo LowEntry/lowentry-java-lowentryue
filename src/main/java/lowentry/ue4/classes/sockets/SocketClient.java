@@ -1,16 +1,16 @@
 package lowentry.ue4.classes.sockets;
 
 
+import lowentry.ue4.library.LowEntry;
+import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroClient;
+import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroException;
+import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroSelector;
+
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.Collection;
-
-import lowentry.ue4.library.LowEntry;
-import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroClient;
-import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroException;
-import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroSelector;
 
 
 public class SocketClient
@@ -18,17 +18,17 @@ public class SocketClient
 	protected final SocketServer server;
 	protected final PyroClient   client;
 	
-	protected InetSocketAddress  clientUdpAddress;
+	protected InetSocketAddress clientUdpAddress;
 	
-	protected volatile Object    attachment;
+	protected volatile Object attachment;
 	
-	protected boolean            isDisconnecting                 = false;
+	protected boolean isDisconnecting = false;
 	
 	protected boolean            isHandshakeCompleted            = false;
 	protected boolean            isWebsocket                     = false;
 	protected Collection<byte[]> bufferedMessagesDuringHandshake = null;
 	
-	protected final int          hashCode;
+	protected final int hashCode;
 	
 	
 	public SocketClient(final SocketServer server, final PyroClient client)
@@ -222,25 +222,11 @@ public class SocketClient
 		{
 			if(bytes == null)
 			{
-				client.selector().scheduleTask(new Runnable()
-				{
-					@Override
-					public void run()
-					{
-						sendUnreliableMessageCode(ByteBuffer.allocate(0), true);
-					}
-				});
+				client.selector().scheduleTask(() -> sendUnreliableMessageCode(ByteBuffer.allocate(0), true));
 			}
 			else
 			{
-				client.selector().scheduleTask(new Runnable()
-				{
-					@Override
-					public void run()
-					{
-						sendUnreliableMessageCode(ByteBuffer.wrap(bytes), true);
-					}
-				});
+				client.selector().scheduleTask(() -> sendUnreliableMessageCode(ByteBuffer.wrap(bytes), true));
 			}
 		}
 	}
@@ -264,26 +250,12 @@ public class SocketClient
 		{
 			if(bytes == null)
 			{
-				client.selector().scheduleTask(new Runnable()
-				{
-					@Override
-					public void run()
-					{
-						sendUnreliableMessageCode(ByteBuffer.allocate(0), true);
-					}
-				});
+				client.selector().scheduleTask(() -> sendUnreliableMessageCode(ByteBuffer.allocate(0), true));
 			}
 			else
 			{
 				final ByteBuffer b = LowEntry.cloneByteBuffer(bytes, false);
-				client.selector().scheduleTask(new Runnable()
-				{
-					@Override
-					public void run()
-					{
-						sendUnreliableMessageCode(b, true);
-					}
-				});
+				client.selector().scheduleTask(() -> sendUnreliableMessageCode(b, true));
 			}
 		}
 	}
@@ -381,14 +353,7 @@ public class SocketClient
 		}
 		else
 		{
-			client.selector().scheduleTask(new Runnable()
-			{
-				@Override
-				public void run()
-				{
-					sendMessageCode(b);
-				}
-			});
+			client.selector().scheduleTask(() -> sendMessageCode(b));
 		}
 	}
 	protected void sendMessageCode(final byte[] bytes)
@@ -417,15 +382,13 @@ public class SocketClient
 			buffer = ByteBuffer.allocate(1 + SocketFunctions.websocketSizeByteCount(size) + 1 + SocketFunctions.uintByteCount(bytes.length));
 			buffer.put(opcode);
 			SocketFunctions.putWebsocketSizeBytes(buffer, size);
-			buffer.put(SocketMessageType.MESSAGE);
-			SocketFunctions.putUint(buffer, bytes.length);
 		}
 		else
 		{
 			buffer = ByteBuffer.allocate(1 + SocketFunctions.uintByteCount(bytes.length));
-			buffer.put(SocketMessageType.MESSAGE);
-			SocketFunctions.putUint(buffer, bytes.length);
 		}
+		buffer.put(SocketMessageType.MESSAGE);
+		SocketFunctions.putUint(buffer, bytes.length);
 		buffer.flip();
 		
 		try
@@ -458,14 +421,7 @@ public class SocketClient
 		}
 		else
 		{
-			client.selector().scheduleTask(new Runnable()
-			{
-				@Override
-				public void run()
-				{
-					sendFunctionCallResponseCode(functionCallId, b);
-				}
-			});
+			client.selector().scheduleTask(() -> sendFunctionCallResponseCode(functionCallId, b));
 		}
 	}
 	protected void sendFunctionCallResponseCode(final int functionCallId, final byte[] bytes)
@@ -490,17 +446,14 @@ public class SocketClient
 			buffer = ByteBuffer.allocate(1 + SocketFunctions.websocketSizeByteCount(size) + 1 + SocketFunctions.uintByteCount(functionCallId) + SocketFunctions.uintByteCount(bytes.length));
 			buffer.put(opcode);
 			SocketFunctions.putWebsocketSizeBytes(buffer, size);
-			buffer.put(SocketMessageType.FUNCTION_CALL_RESPONSE);
-			SocketFunctions.putUint(buffer, functionCallId);
-			SocketFunctions.putUint(buffer, bytes.length);
 		}
 		else
 		{
 			buffer = ByteBuffer.allocate(1 + SocketFunctions.uintByteCount(functionCallId) + SocketFunctions.uintByteCount(bytes.length));
-			buffer.put(SocketMessageType.FUNCTION_CALL_RESPONSE);
-			SocketFunctions.putUint(buffer, functionCallId);
-			SocketFunctions.putUint(buffer, bytes.length);
 		}
+		buffer.put(SocketMessageType.FUNCTION_CALL_RESPONSE);
+		SocketFunctions.putUint(buffer, functionCallId);
+		SocketFunctions.putUint(buffer, bytes.length);
 		buffer.flip();
 		
 		try
@@ -533,14 +486,7 @@ public class SocketClient
 		}
 		else
 		{
-			client.selector().scheduleTask(new Runnable()
-			{
-				@Override
-				public void run()
-				{
-					sendLatentFunctionCallResponseCode(functionCallId, b);
-				}
-			});
+			client.selector().scheduleTask(() -> sendLatentFunctionCallResponseCode(functionCallId, b));
 		}
 	}
 	protected void sendLatentFunctionCallResponseCode(final int functionCallId, final byte[] bytes)
@@ -565,17 +511,14 @@ public class SocketClient
 			buffer = ByteBuffer.allocate(1 + SocketFunctions.websocketSizeByteCount(size) + 1 + SocketFunctions.uintByteCount(functionCallId) + SocketFunctions.uintByteCount(bytes.length));
 			buffer.put(opcode);
 			SocketFunctions.putWebsocketSizeBytes(buffer, size);
-			buffer.put(SocketMessageType.LATENT_FUNCTION_CALL_RESPONSE);
-			SocketFunctions.putUint(buffer, functionCallId);
-			SocketFunctions.putUint(buffer, bytes.length);
 		}
 		else
 		{
 			buffer = ByteBuffer.allocate(1 + SocketFunctions.uintByteCount(functionCallId) + SocketFunctions.uintByteCount(bytes.length));
-			buffer.put(SocketMessageType.LATENT_FUNCTION_CALL_RESPONSE);
-			SocketFunctions.putUint(buffer, functionCallId);
-			SocketFunctions.putUint(buffer, bytes.length);
 		}
+		buffer.put(SocketMessageType.LATENT_FUNCTION_CALL_RESPONSE);
+		SocketFunctions.putUint(buffer, functionCallId);
+		SocketFunctions.putUint(buffer, bytes.length);
 		buffer.flip();
 		
 		try
@@ -607,14 +550,7 @@ public class SocketClient
 		}
 		else
 		{
-			client.selector().scheduleTask(new Runnable()
-			{
-				@Override
-				public void run()
-				{
-					sendLatentFunctionCallCancelCode(functionCallId);
-				}
-			});
+			client.selector().scheduleTask(() -> sendLatentFunctionCallCancelCode(functionCallId));
 		}
 	}
 	protected void sendLatentFunctionCallCancelCode(final int functionCallId)
@@ -639,15 +575,13 @@ public class SocketClient
 			buffer = ByteBuffer.allocate(1 + SocketFunctions.websocketSizeByteCount(size) + 1 + SocketFunctions.uintByteCount(functionCallId));
 			buffer.put(opcode);
 			SocketFunctions.putWebsocketSizeBytes(buffer, size);
-			buffer.put(SocketMessageType.LATENT_FUNCTION_CALL_CANCELED);
-			SocketFunctions.putUint(buffer, functionCallId);
 		}
 		else
 		{
 			buffer = ByteBuffer.allocate(1 + SocketFunctions.uintByteCount(functionCallId));
-			buffer.put(SocketMessageType.LATENT_FUNCTION_CALL_CANCELED);
-			SocketFunctions.putUint(buffer, functionCallId);
 		}
+		buffer.put(SocketMessageType.LATENT_FUNCTION_CALL_CANCELED);
+		SocketFunctions.putUint(buffer, functionCallId);
 		buffer.flip();
 		
 		try
@@ -675,14 +609,7 @@ public class SocketClient
 		}
 		else
 		{
-			client.selector().scheduleTask(new Runnable()
-			{
-				@Override
-				public void run()
-				{
-					sendConnectionValidationResponseCode(functionCallId);
-				}
-			});
+			client.selector().scheduleTask(() -> sendConnectionValidationResponseCode(functionCallId));
 		}
 	}
 	protected void sendConnectionValidationResponseCode(final int functionCallId)
@@ -707,15 +634,13 @@ public class SocketClient
 			buffer = ByteBuffer.allocate(1 + SocketFunctions.websocketSizeByteCount(size) + 1 + SocketFunctions.uintByteCount(functionCallId));
 			buffer.put(opcode);
 			SocketFunctions.putWebsocketSizeBytes(buffer, size);
-			buffer.put(SocketMessageType.CONNECTION_VALIDATION_RESPONSE);
-			SocketFunctions.putUint(buffer, functionCallId);
 		}
 		else
 		{
 			buffer = ByteBuffer.allocate(1 + SocketFunctions.uintByteCount(functionCallId));
-			buffer.put(SocketMessageType.CONNECTION_VALIDATION_RESPONSE);
-			SocketFunctions.putUint(buffer, functionCallId);
 		}
+		buffer.put(SocketMessageType.CONNECTION_VALIDATION_RESPONSE);
+		SocketFunctions.putUint(buffer, functionCallId);
 		buffer.flip();
 		
 		try
@@ -753,20 +678,16 @@ public class SocketClient
 		}
 		else
 		{
-			client.selector().scheduleTask(new Runnable()
+			client.selector().scheduleTask(() ->
 			{
-				@Override
-				public void run()
+				if(isDisconnecting)
 				{
-					if(isDisconnecting)
-					{
-						return;
-					}
-					isDisconnecting = true;
-					
-					sendCloseMessage();
-					client.shutdown();
+					return;
 				}
+				isDisconnecting = true;
+				
+				sendCloseMessage();
+				client.shutdown();
 			});
 		}
 	}
@@ -791,20 +712,16 @@ public class SocketClient
 		}
 		else
 		{
-			client.selector().scheduleTask(new Runnable()
+			client.selector().scheduleTask(() ->
 			{
-				@Override
-				public void run()
+				if(isDisconnecting)
 				{
-					if(isDisconnecting)
-					{
-						return;
-					}
-					isDisconnecting = true;
-					
-					sendCloseMessage();
-					client.dropConnection();
+					return;
 				}
+				isDisconnecting = true;
+				
+				sendCloseMessage();
+				client.dropConnection();
 			});
 		}
 	}

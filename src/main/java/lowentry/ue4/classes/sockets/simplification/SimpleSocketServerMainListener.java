@@ -1,19 +1,15 @@
 package lowentry.ue4.classes.sockets.simplification;
 
 
-import java.util.ArrayList;
-import java.util.Iterator;
-import java.util.function.Consumer;
-
-import lowentry.ue4.classes.sockets.SimpleSocketClient;
-import lowentry.ue4.classes.sockets.SimpleSocketServer;
-import lowentry.ue4.classes.sockets.SimpleSocketServerListener;
-import lowentry.ue4.classes.sockets.ThreadedSimpleSocketConnection;
-import lowentry.ue4.classes.sockets.ThreadedSimpleSocketConnectionListener;
+import lowentry.ue4.classes.sockets.*;
 import lowentry.ue4.libs.pyronet.craterstudio.util.concur.SimpleBlockingQueue;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroException;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroSelector;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroServer;
+
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.function.Consumer;
 
 
 public abstract class SimpleSocketServerMainListener implements SimpleSocketServerListener, Iterable<SimpleSocketClient>
@@ -22,9 +18,9 @@ public abstract class SimpleSocketServerMainListener implements SimpleSocketServ
 	private final SimpleBlockingQueue<Runnable>             tasks             = new SimpleBlockingQueue<>();
 	private final ArrayList<ThreadedSimpleSocketConnection> socketConnections = new ArrayList<>();
 	
-	private volatile SimpleSocketServer                     server;
-	private volatile boolean                                shouldRestart     = false;
-	private volatile boolean                                shouldStop        = false;
+	private volatile SimpleSocketServer server;
+	private volatile boolean            shouldRestart = false;
+	private volatile boolean            shouldStop    = false;
 	
 	
 	// -------------------------------- //

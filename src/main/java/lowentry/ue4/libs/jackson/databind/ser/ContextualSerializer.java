@@ -1,6 +1,11 @@
 package lowentry.ue4.libs.jackson.databind.ser;
 
-import lowentry.ue4.libs.jackson.databind.*;
+
+import lowentry.ue4.libs.jackson.databind.BeanProperty;
+import lowentry.ue4.libs.jackson.databind.JsonMappingException;
+import lowentry.ue4.libs.jackson.databind.JsonSerializer;
+import lowentry.ue4.libs.jackson.databind.SerializerProvider;
+
 
 /**
  * Add-on interface that {@link JsonSerializer}s can implement to get a callback
@@ -8,7 +13,7 @@ import lowentry.ue4.libs.jackson.databind.*;
  * handling properties of supported type. This can be useful
  * for serializers that can be configured by annotations, or should otherwise
  * have differing behavior depending on what kind of property is being serialized.
- *<p>
+ * <p>
  * Note that in cases where serializer needs both contextualization and
  * resolution -- that is, implements both this interface and {@link ResolvableSerializer}
  * -- resolution via {@link ResolvableSerializer} occurs first, and contextual
@@ -16,25 +21,23 @@ import lowentry.ue4.libs.jackson.databind.*;
  */
 public interface ContextualSerializer
 {
-    /**
-     * Method called to see if a different (or differently configured) serializer
-     * is needed to serialize values of specified property.
-     * Note that instance that this method is called on is typically shared one and
-     * as a result method should <b>NOT</b> modify this instance but rather construct
-     * and return a new instance. This instance should only be returned as-is, in case
-     * it is already suitable for use.
-     * 
-     * @param prov Serializer provider to use for accessing config, other serializers
-     * @param property Method or field that represents the property
-     *   (and is used to access value to serialize).
-     *   Should be available; but there may be cases where caller cannot provide it and
-     *   null is passed instead (in which case impls usually pass 'this' serializer as is)
-     * 
-     * @return Serializer to use for serializing values of specified property;
-     *   may be this instance or a new instance.
-     * 
-     * @throws JsonMappingException
-     */
-    public JsonSerializer<?> createContextual(SerializerProvider prov, BeanProperty property)
-        throws JsonMappingException;
+	/**
+	 * Method called to see if a different (or differently configured) serializer
+	 * is needed to serialize values of specified property.
+	 * Note that instance that this method is called on is typically shared one and
+	 * as a result method should <b>NOT</b> modify this instance but rather construct
+	 * and return a new instance. This instance should only be returned as-is, in case
+	 * it is already suitable for use.
+	 *
+	 * @param prov     Serializer provider to use for accessing config, other serializers
+	 * @param property Method or field that represents the property
+	 *                 (and is used to access value to serialize).
+	 *                 Should be available; but there may be cases where caller cannot provide it and
+	 *                 null is passed instead (in which case impls usually pass 'this' serializer as is)
+	 *
+	 * @return Serializer to use for serializing values of specified property;
+	 * may be this instance or a new instance.
+	 * @throws JsonMappingException
+	 */
+	public JsonSerializer<?> createContextual(SerializerProvider prov, BeanProperty property) throws JsonMappingException;
 }

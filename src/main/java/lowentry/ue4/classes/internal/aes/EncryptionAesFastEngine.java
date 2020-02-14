@@ -1,9 +1,9 @@
 package lowentry.ue4.classes.internal.aes;
 
 
-import java.util.Arrays;
-
 import lowentry.ue4.classes.AesKey;
+
+import java.util.Arrays;
 
 
 /**
@@ -19,20 +19,20 @@ public class EncryptionAesFastEngine
 	private final int[][] EW;
 	private final int[][] DW;
 	
-	public int            C0       = 0;
-	public int            C1       = 0;
-	public int            C2       = 0;
-	public int            C3       = 0;
+	public int C0 = 0;
+	public int C1 = 0;
+	public int C2 = 0;
+	public int C3 = 0;
 	
-	public int            C0store1 = 0;
-	public int            C1store1 = 0;
-	public int            C2store1 = 0;
-	public int            C3store1 = 0;
+	public int C0store1 = 0;
+	public int C1store1 = 0;
+	public int C2store1 = 0;
+	public int C3store1 = 0;
 	
-	public int            C0store2 = 0;
-	public int            C1store2 = 0;
-	public int            C2store2 = 0;
-	public int            C3store2 = 0;
+	public int C0store2 = 0;
+	public int C1store2 = 0;
+	public int C2store2 = 0;
+	public int C3store2 = 0;
 	
 	
 	public EncryptionAesFastEngine(final AesKey key)
@@ -199,7 +199,7 @@ public class EncryptionAesFastEngine
 				int t7 = EncryptionAesFastEngineGeneral.littleEndianToInt(key, 28);
 				ew[1][3] = t7;
 				
-				int u = 0;
+				int u;
 				int rcon = 1;
 				
 				for(int i = 2; i < 14; i += 2)
@@ -378,14 +378,14 @@ public class EncryptionAesFastEngine
 		int t2 = C2 ^ EW[0][2];
 		
 		int r = 1;
-		int r0 = 0;
-		int r1 = 0;
-		int r2 = 0;
+		int r0;
+		int r1;
+		int r2;
 		int r3 = C3 ^ EW[0][3];
-		int i0 = 0;
-		int i1 = 0;
-		int i2 = 0;
-		int i3 = 0;
+		int i0;
+		int i1;
+		int i2;
+		int i3;
 		
 		while(r < (ROUNDS - 1))
 		{
@@ -561,14 +561,14 @@ public class EncryptionAesFastEngine
 		int t2 = C2 ^ DW[ROUNDS][2];
 		
 		int r = ROUNDS - 1;
-		int r0 = 0;
-		int r1 = 0;
-		int r2 = 0;
+		int r0;
+		int r1;
+		int r2;
 		int r3 = C3 ^ DW[ROUNDS][3];
-		int i0 = 0;
-		int i1 = 0;
-		int i2 = 0;
-		int i3 = 0;
+		int i0;
+		int i1;
+		int i2;
+		int i3;
 		
 		while(r > 1)
 		{

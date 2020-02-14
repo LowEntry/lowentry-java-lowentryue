@@ -9,7 +9,7 @@ public class BitArrayDataReader extends BitDataReader
 {
 	protected final byte[] bytes;
 	
-	protected final int    subLength;
+	protected final int subLength;
 	
 	
 	public BitArrayDataReader(byte[] bytes)

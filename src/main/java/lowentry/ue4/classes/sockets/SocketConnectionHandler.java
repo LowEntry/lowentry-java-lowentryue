@@ -1,14 +1,14 @@
 package lowentry.ue4.classes.sockets;
 
 
-import java.io.IOException;
-import java.nio.ByteBuffer;
-
 import lowentry.ue4.classes.sockets.SocketConnection.InternalFunctionCall;
 import lowentry.ue4.classes.sockets.SocketConnection.InternalLatentFunctionCall;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroClient;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.events.PyroClientListener;
 import lowentry.ue4.libs.pyronet.lowentry.pyronet.udp.event.PyroClientUdpListener;
+
+import java.io.IOException;
+import java.nio.ByteBuffer;
 
 
 public class SocketConnectionHandler implements PyroClientListener, PyroClientUdpListener
@@ -17,6 +17,7 @@ public class SocketConnectionHandler implements PyroClientListener, PyroClientUd
 	{
 		WAITING, UNCONNECTABLE, CONNECTED
 	}
+	
 	
 	protected enum ReceivingStage
 	{
@@ -27,22 +28,22 @@ public class SocketConnectionHandler implements PyroClientListener, PyroClientUd
 	protected final SocketConnectionListener socketListener;
 	protected final SocketConnection         connection;
 	
-	protected ConnectingStage                connectingStage               = ConnectingStage.WAITING;
+	protected ConnectingStage connectingStage = ConnectingStage.WAITING;
 	
 	
-	protected boolean                        socketListenerCalledConnected = false;
+	protected boolean socketListenerCalledConnected = false;
 	
 	
-	protected boolean                        stopReceivingAnything         = false;
+	protected boolean stopReceivingAnything = false;
 	
-	protected ReceivingStage                 receivingStage                = ReceivingStage.RECEIVE_TYPE;
-	protected byte                           receivingType                 = 0;
-	protected int                            receivingFunctionCallId       = 0;
-	protected int                            receivingPacketSize           = 0;
-	protected byte[]                         receivingPacket               = null;
-	protected int                            receivingPacketPosition       = 0;
+	protected ReceivingStage receivingStage          = ReceivingStage.RECEIVE_TYPE;
+	protected byte           receivingType           = 0;
+	protected int            receivingFunctionCallId = 0;
+	protected int            receivingPacketSize     = 0;
+	protected byte[]         receivingPacket         = null;
+	protected int            receivingPacketPosition = 0;
 	
-	protected ByteBuffer                     receivedIntegerBuffer         = ByteBuffer.allocate(4);
+	protected ByteBuffer receivedIntegerBuffer = ByteBuffer.allocate(4);
 	
 	
 	public SocketConnectionHandler(final SocketConnectionListener socketListener, final SocketConnection connection)
@@ -223,7 +224,7 @@ public class SocketConnectionHandler implements PyroClientListener, PyroClientUd
 					
 					if(receivingType == SocketMessageType.LATENT_FUNCTION_CALL_CANCELED)
 					{
-						InternalLatentFunctionCall functionCall = null;
+						InternalLatentFunctionCall functionCall;
 						synchronized(connection.latentFunctionCalls)
 						{
 							functionCall = connection.latentFunctionCalls.remove(receivingFunctionCallId);
@@ -281,9 +282,8 @@ public class SocketConnectionHandler implements PyroClientListener, PyroClientUd
 					}
 					else
 					{
-						int length = packetBytesRemaining;
-						data.get(receivingPacket, receivingPacketPosition, length);
-						receivingPacketPosition += length;
+						data.get(receivingPacket, receivingPacketPosition, packetBytesRemaining);
+						receivingPacketPosition += packetBytesRemaining;
 					}
 					
 					if(receivingPacketPosition >= receivingPacketSize) // packetBytesRemaining <= 0
@@ -294,7 +294,7 @@ public class SocketConnectionHandler implements PyroClientListener, PyroClientUd
 						}
 						else if(receivingType == SocketMessageType.FUNCTION_CALL_RESPONSE)
 						{
-							InternalFunctionCall functionCall = null;
+							InternalFunctionCall functionCall;
 							synchronized(connection.functionCalls)
 							{
 								functionCall = connection.functionCalls.remove(receivingFunctionCallId);
@@ -306,7 +306,7 @@ public class SocketConnectionHandler implements PyroClientListener, PyroClientUd
 						}
 						else if(receivingType == SocketMessageType.LATENT_FUNCTION_CALL_RESPONSE)
 						{
-							InternalLatentFunctionCall functionCall = null;
+							InternalLatentFunctionCall functionCall;
 							synchronized(connection.latentFunctionCalls)
 							{
 								functionCall = connection.latentFunctionCalls.remove(receivingFunctionCallId);

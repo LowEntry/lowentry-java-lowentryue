@@ -1,21 +1,21 @@
 package lowentry.ue4.examples;
 
 
-import java.nio.ByteBuffer;
-
 import lowentry.ue4.classes.sockets.LatentResponse;
 import lowentry.ue4.classes.sockets.SocketClient;
 import lowentry.ue4.classes.sockets.SocketServer;
 import lowentry.ue4.classes.sockets.SocketServerListener;
 import lowentry.ue4.library.LowEntry;
 
+import java.nio.ByteBuffer;
+
 
 public class ExampleSocket5
 {
 	public static void main(final String[] args) throws Throwable
 	{
-		/**
-		 * This examples shows you how to set up latent function calls.
+		/*
+		  This examples shows you how to set up latent function calls.
 		 */
 		
 		SocketServerListener listener = new SocketServerListener()
@@ -80,50 +80,42 @@ public class ExampleSocket5
 			{
 				System.out.println("received a latent function call: \"" + LowEntry.bytesToStringUtf8(bytes) + "\"");
 				
-				response.setOnCanceled(new Runnable()
+				response.setOnCanceled(() ->
 				{
-					@Override
-					public void run()
-					{
-						/**
-						 * This code will be executed if the latent function call gets canceled before reponse.done() has been called.
-						 * 
-						 * When the latent function call has been canceled, response.done() won't do anything.
-						 */
-						
-						System.out.println("the latent function call has been canceled!");
-					}
+					/*
+					  This code will be executed if the latent function call gets canceled before response.done() has been called.
+					 
+					  When the latent function call has been canceled, response.done() won't do anything.
+					 */
+					
+					System.out.println("the latent function call has been canceled!");
 				});
 				
-				new Thread()
+				new Thread(() ->
 				{
-					@Override
-					public void run()
+					/*
+					  This thread will sleep for 5 seconds, then the server will send a reply to the client, existing of a string with the value "success!".
+					 
+					  This is just an example of a delayed response.done() action, it doesn't necessarily have to happen in another thread.
+					  You could also, for example, run response.done() immediately, or in the main loop, etc.
+					 
+					  One last thing, canceling is primarily for the client side, so that clients can interrupt latent function calls.
+					  Normally there is no reason to use this on the server side, since a latent function call either succeeds or fails then.
+					  But you can, if you can find any reason to, cancel latent function calls on the server side as well, you can do this by calling response.cancel().
+					 */
+					
+					LowEntry.sleep(5 * 1000); // 5 seconds
+					response.done(LowEntry.stringToBytesUtf8("success!"));
+					
+					if(response.isDone())
 					{
-						/**
-						 * This thread will sleep for 5 seconds, then the server will send a reply to the client, existing of a string with the value "success!".
-						 * 
-						 * This is just an example of a delayed response.done() action, it doesn't necessarily have to happen in another thread.
-						 * You could also, for example, run response.done() immediately, or in the main loop, etc.
-						 * 
-						 * One last thing, canceling is primarily for the client side, so that clients can interrupt latent function calls.
-						 * Normally there is no reason to use this on the server side, since a latent function call either succeeds or fails then.
-						 * But you can, if you can find any reason to, cancel latent function calls on the server side as well, you can do this by calling response.cancel().
-						 */
-						
-						LowEntry.sleep(5 * 1000); // 5 seconds
-						response.done(LowEntry.stringToBytesUtf8("success!"));
-						
-						if(response.isDone())
-						{
-							System.out.println("the latent function call has been completed!");
-						}
-						else
-						{
-							System.out.println("the latent function call has already been canceled!");
-						}
+						System.out.println("the latent function call has been completed!");
 					}
-				}.start();
+					else
+					{
+						System.out.println("the latent function call has already been canceled!");
+					}
+				}).start();
 			}
 		};
 		

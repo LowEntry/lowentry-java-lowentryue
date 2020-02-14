@@ -1,12 +1,12 @@
 package lowentry.ue4.examples;
 
 
-import java.nio.ByteBuffer;
-
 import lowentry.ue4.classes.sockets.LatentResponse;
 import lowentry.ue4.classes.sockets.SocketClient;
 import lowentry.ue4.classes.sockets.SocketServer;
 import lowentry.ue4.classes.sockets.SocketServerListener;
+
+import java.nio.ByteBuffer;
 
 
 public class ExampleSocket2
@@ -14,7 +14,7 @@ public class ExampleSocket2
 	/**
 	 * This is the class of the object that will be attached to every client.
 	 * With this you can keep track of data specific to each client.
-	 * 
+	 *
 	 * Usually you would put this in a separate file by the way,
 	 * and usually you would use getters and setters instead of public variables.
 	 */

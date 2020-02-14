@@ -1,9 +1,11 @@
 package lowentry.ue4.libs.jackson.annotation;
 
+
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
+
 
 /**
  * Marker annotation that can be used to define a non-static,
@@ -14,7 +16,7 @@ import java.lang.annotation.Target;
  * to "any setter" mutators (see {@link JsonAnySetter}).
  * Note that the return type of annotated methods <b>must</b> be
  * {@link java.util.Map}).
- *<p>
+ * <p>
  * As with {@link JsonAnySetter}, only one property should be annotated
  * with this annotation; if multiple methods are annotated, an exception
  * may be thrown.
@@ -24,15 +26,15 @@ import java.lang.annotation.Target;
 @JacksonAnnotation
 public @interface JsonAnyGetter
 {
-    /**
-     * Optional argument that defines whether this annotation is active
-     * or not. The only use for value 'false' if for overriding purposes.
-     * Overriding may be necessary when used
-     * with "mix-in annotations" (aka "annotation overrides").
-     * For most cases, however, default value of "true" is just fine
-     * and should be omitted.
-     *
-     * @since 2.9
-     */
-    boolean enabled() default true;
+	/**
+	 * Optional argument that defines whether this annotation is active
+	 * or not. The only use for value 'false' if for overriding purposes.
+	 * Overriding may be necessary when used
+	 * with "mix-in annotations" (aka "annotation overrides").
+	 * For most cases, however, default value of "true" is just fine
+	 * and should be omitted.
+	 *
+	 * @since 2.9
+	 */
+	boolean enabled() default true;
 }

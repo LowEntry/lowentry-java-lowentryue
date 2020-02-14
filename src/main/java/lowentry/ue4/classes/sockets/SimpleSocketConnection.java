@@ -1,15 +1,15 @@
 package lowentry.ue4.classes.sockets;
 
 
-import java.net.InetSocketAddress;
-import java.nio.ByteBuffer;
-
 import lowentry.ue4.classes.internal.CachedTime;
 import lowentry.ue4.classes.sockets.SimpleSocketConnectionHandler.ConnectingStage;
 import lowentry.ue4.library.LowEntry;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroClient;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroException;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroSelector;
+
+import java.net.InetSocketAddress;
+import java.nio.ByteBuffer;
 
 
 public class SimpleSocketConnection
@@ -18,9 +18,9 @@ public class SimpleSocketConnection
 	protected final InetSocketAddress              address;
 	protected final SimpleSocketConnectionListener socketListener;
 	
-	protected PyroClient                           connection;
-	protected volatile Object                      attachment;
-	protected boolean                              isDisconnecting;
+	protected          PyroClient connection;
+	protected volatile Object     attachment;
+	protected          boolean    isDisconnecting;
 	
 	
 	public SimpleSocketConnection(final String host, final int port, final SimpleSocketConnectionListener listener)
@@ -239,14 +239,7 @@ public class SimpleSocketConnection
 		}
 		else
 		{
-			selector.scheduleTask(new Runnable()
-			{
-				@Override
-				public void run()
-				{
-					sendPacketCode(b);
-				}
-			});
+			selector.scheduleTask(() -> sendPacketCode(b));
 		}
 	}
 	protected void sendPacketCode(final byte[] bytes)
@@ -292,37 +285,29 @@ public class SimpleSocketConnection
 			}
 			isDisconnecting = true;
 			
-			selector.scheduleTask(new Runnable()
+			selector.scheduleTask(() ->
 			{
-				@Override
-				public void run()
+				if(connection != null)
 				{
-					if(connection != null)
-					{
-						connection.shutdown();
-						connection = null;
-					}
+					connection.shutdown();
+					connection = null;
 				}
 			});
 		}
 		else
 		{
-			selector.scheduleTask(new Runnable()
+			selector.scheduleTask(() ->
 			{
-				@Override
-				public void run()
+				if(isDisconnecting)
 				{
-					if(isDisconnecting)
-					{
-						return;
-					}
-					isDisconnecting = true;
-					
-					if(connection != null)
-					{
-						connection.shutdown();
-						connection = null;
-					}
+					return;
+				}
+				isDisconnecting = true;
+				
+				if(connection != null)
+				{
+					connection.shutdown();
+					connection = null;
 				}
 			});
 		}
@@ -343,37 +328,29 @@ public class SimpleSocketConnection
 			}
 			isDisconnecting = true;
 			
-			selector.scheduleTask(new Runnable()
+			selector.scheduleTask(() ->
 			{
-				@Override
-				public void run()
+				if(connection != null)
 				{
-					if(connection != null)
-					{
-						connection.dropConnection();
-						connection = null;
-					}
+					connection.dropConnection();
+					connection = null;
 				}
 			});
 		}
 		else
 		{
-			selector.scheduleTask(new Runnable()
+			selector.scheduleTask(() ->
 			{
-				@Override
-				public void run()
+				if(isDisconnecting)
 				{
-					if(isDisconnecting)
-					{
-						return;
-					}
-					isDisconnecting = true;
-					
-					if(connection != null)
-					{
-						connection.dropConnection();
-						connection = null;
-					}
+					return;
+				}
+				isDisconnecting = true;
+				
+				if(connection != null)
+				{
+					connection.dropConnection();
+					connection = null;
 				}
 			});
 		}

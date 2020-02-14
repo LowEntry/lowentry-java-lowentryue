@@ -6,9 +6,9 @@ import java.nio.ByteBuffer;
 
 public interface ByteSink
 {
-	public static int	FEED_ACCEPTED		= 1;
-	public static int	FEED_ACCEPTED_LAST	= 2;
-	public static int	FEED_REJECTED		= 3;
+	public static int FEED_ACCEPTED      = 1;
+	public static int FEED_ACCEPTED_LAST = 2;
+	public static int FEED_REJECTED      = 3;
 	
 	/**
 	 * determines what to do with the specified byte: accept, accept as final byte, reject

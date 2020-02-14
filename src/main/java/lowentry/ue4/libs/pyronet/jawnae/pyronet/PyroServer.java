@@ -1,6 +1,9 @@
 package lowentry.ue4.libs.pyronet.jawnae.pyronet;
 
 
+import lowentry.ue4.libs.pyronet.jawnae.pyronet.addon.PyroSelectorProvider;
+import lowentry.ue4.libs.pyronet.jawnae.pyronet.events.PyroServerListener;
+
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -10,15 +13,12 @@ import java.nio.channels.Selector;
 import java.nio.channels.ServerSocketChannel;
 import java.nio.channels.SocketChannel;
 
-import lowentry.ue4.libs.pyronet.jawnae.pyronet.addon.PyroSelectorProvider;
-import lowentry.ue4.libs.pyronet.jawnae.pyronet.events.PyroServerListener;
-
 
 public class PyroServer
 {
-	protected final PyroSelector		selector;
-	public final SelectionKey			serverKey;
-	private final PyroServerListener	listener;
+	protected final PyroSelector       selector;
+	public final    SelectionKey       serverKey;
+	private final   PyroServerListener listener;
 	
 	
 	@SuppressWarnings("resource")
@@ -61,7 +61,7 @@ public class PyroServer
 	
 	//
 	
-	private PyroSelectorProvider	selectorProvider;
+	private PyroSelectorProvider selectorProvider;
 	
 	/**
 	 * By installing a PyroSelectorProvider you alter the

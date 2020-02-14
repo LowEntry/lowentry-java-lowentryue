@@ -1,9 +1,7 @@
 package lowentry.ue4.libs.jackson.databind.ser.std;
 
-import java.io.IOException;
-import java.lang.reflect.Type;
 
-import lowentry.ue4.libs.jackson.core.*;
+import lowentry.ue4.libs.jackson.core.JsonGenerator;
 import lowentry.ue4.libs.jackson.databind.JavaType;
 import lowentry.ue4.libs.jackson.databind.JsonMappingException;
 import lowentry.ue4.libs.jackson.databind.JsonNode;
@@ -12,9 +10,13 @@ import lowentry.ue4.libs.jackson.databind.annotation.JacksonStdImpl;
 import lowentry.ue4.libs.jackson.databind.jsonFormatVisitors.JsonFormatVisitorWrapper;
 import lowentry.ue4.libs.jackson.databind.jsontype.TypeSerializer;
 
+import java.io.IOException;
+import java.lang.reflect.Type;
+
+
 /**
  * This is the special serializer for regular {@link java.lang.String}s.
- *<p>
+ * <p>
  * Since this is one of "native" types, no type information is ever
  * included on serialization (unlike for most scalar types as of 1.5)
  */
@@ -23,38 +25,44 @@ public final class StringSerializer
 // NOTE: generic parameter changed from String to Object in 2.6, to avoid
 //   use of bridge methods
 // In 2.9, removed use of intermediate type `NonTypedScalarSerializerBase`
-    extends StdScalarSerializer<Object>
+		extends StdScalarSerializer<Object>
 {
-    private static final long serialVersionUID = 1L;
+	private static final long serialVersionUID = 1L;
 
-    public StringSerializer() { super(String.class, false); }
+	public StringSerializer()
+	{
+		super(String.class, false);
+	}
 
-    @Override
-    public boolean isEmpty(SerializerProvider prov, Object value) {
-        String str = (String) value;
-        return str.length() == 0;
-    }
+	@Override
+	public boolean isEmpty(SerializerProvider prov, Object value)
+	{
+		String str = (String) value;
+		return str.length() == 0;
+	}
 
-    @Override
-    public void serialize(Object value, JsonGenerator gen, SerializerProvider provider) throws IOException {
-        gen.writeString((String) value);
-    }
+	@Override
+	public void serialize(Object value, JsonGenerator gen, SerializerProvider provider) throws IOException
+	{
+		gen.writeString((String) value);
+	}
 
-    @Override
-    public final void serializeWithType(Object value, JsonGenerator gen, SerializerProvider provider,
-            TypeSerializer typeSer) throws IOException
-    {
-        // no type info, just regular serialization
-        gen.writeString((String) value);
-    }
+	@Override
+	public final void serializeWithType(Object value, JsonGenerator gen, SerializerProvider provider, TypeSerializer typeSer) throws IOException
+	{
+		// no type info, just regular serialization
+		gen.writeString((String) value);
+	}
 
-    @Override
-    public JsonNode getSchema(SerializerProvider provider, Type typeHint) {
-        return createSchemaNode("string", true);
-    }
+	@Override
+	public JsonNode getSchema(SerializerProvider provider, Type typeHint)
+	{
+		return createSchemaNode("string", true);
+	}
 
-    @Override
-    public void acceptJsonFormatVisitor(JsonFormatVisitorWrapper visitor, JavaType typeHint) throws JsonMappingException {
-        visitStringFormat(visitor, typeHint);
-    }
+	@Override
+	public void acceptJsonFormatVisitor(JsonFormatVisitorWrapper visitor, JavaType typeHint) throws JsonMappingException
+	{
+		visitStringFormat(visitor, typeHint);
+	}
 }

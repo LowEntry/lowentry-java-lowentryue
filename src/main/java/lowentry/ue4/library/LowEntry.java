@@ -1,40 +1,7 @@
 package lowentry.ue4.library;
 
 
-import java.io.BufferedReader;
-import java.io.ByteArrayOutputStream;
-import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.io.PrintStream;
-import java.lang.reflect.Array;
-import java.net.URL;
-import java.net.URLConnection;
-import java.nio.ByteBuffer;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.security.SecureRandom;
-import java.text.DateFormat;
-import java.text.SimpleDateFormat;
-import java.util.ArrayList;
-import java.util.Base64;
-import java.util.Collection;
-import java.util.Date;
-import java.util.Iterator;
-import java.util.Map.Entry;
-import java.util.TimeZone;
-import java.util.concurrent.ThreadLocalRandom;
-
-import lowentry.ue4.classes.AesKey;
-import lowentry.ue4.classes.BitDataReader;
-import lowentry.ue4.classes.BitDataWriter;
-import lowentry.ue4.classes.ByteDataReader;
-import lowentry.ue4.classes.ByteDataWriter;
-import lowentry.ue4.classes.JsonArrayItem;
-import lowentry.ue4.classes.JsonObjectItem;
-import lowentry.ue4.classes.ParsedHashcash;
-import lowentry.ue4.classes.RsaKeys;
-import lowentry.ue4.classes.RsaPrivateKey;
-import lowentry.ue4.classes.RsaPublicKey;
+import lowentry.ue4.classes.*;
 import lowentry.ue4.classes.bitdata.reader.BitArrayDataReader;
 import lowentry.ue4.classes.bitdata.reader.BitBufferDataReader;
 import lowentry.ue4.classes.bitdata.reader.BitSubArrayDataReader;
@@ -47,36 +14,41 @@ import lowentry.ue4.classes.bytedata.reader.ByteSubArrayDataReader;
 import lowentry.ue4.classes.bytedata.reader.ByteSubBufferDataReader;
 import lowentry.ue4.classes.bytedata.writer.ByteBufferDataWriter;
 import lowentry.ue4.classes.bytedata.writer.ByteStreamDataWriter;
-import lowentry.ue4.classes.internal.CachedTime;
-import lowentry.ue4.classes.internal.CompressionLzf;
-import lowentry.ue4.classes.internal.EncryptionAes;
-import lowentry.ue4.classes.internal.EncryptionRsa;
-import lowentry.ue4.classes.internal.HashingBCrypt;
-import lowentry.ue4.classes.internal.HashingHashcash;
-import lowentry.ue4.classes.internal.HashingPearson;
+import lowentry.ue4.classes.internal.*;
 import lowentry.ue4.libs.jackson.annotation.JsonInclude;
 import lowentry.ue4.libs.jackson.core.JsonFactory;
-import lowentry.ue4.libs.jackson.databind.JsonNode;
-import lowentry.ue4.libs.jackson.databind.ObjectMapper;
-import lowentry.ue4.libs.jackson.databind.ObjectReader;
-import lowentry.ue4.libs.jackson.databind.ObjectWriter;
-import lowentry.ue4.libs.jackson.databind.SerializationFeature;
+import lowentry.ue4.libs.jackson.databind.*;
+
+import java.io.*;
+import java.lang.reflect.Array;
+import java.net.URL;
+import java.net.URLConnection;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
+import java.text.DateFormat;
+import java.text.SimpleDateFormat;
+import java.util.*;
+import java.util.Map.Entry;
+import java.util.concurrent.ThreadLocalRandom;
 
 
 public class LowEntry
 {
-	public static final SecureRandom               SECURE_RANDOM      = new SecureRandom();
+	public static final SecureRandom SECURE_RANDOM = new SecureRandom();
 	
-	public static final ObjectReader               JSON_READER;
-	public static final ObjectWriter               JSON_WRITER_PERFORMANCE;
-	public static final ObjectWriter               JSON_WRITER_READABILITY;
+	public static final ObjectReader JSON_READER;
+	public static final ObjectWriter JSON_WRITER_PERFORMANCE;
+	public static final ObjectWriter JSON_WRITER_READABILITY;
 	
-	public static final char[]                     HEX_CHARS          = "0123456789ABCDEF".toCharArray();
-	public static byte                             BOOLEAN_TRUE_BYTE  = 0x01;
-	public static byte                             BOOLEAN_FALSE_BYTE = 0x00;
+	public static final char[] HEX_CHARS          = "0123456789ABCDEF".toCharArray();
+	public static final byte   BOOLEAN_TRUE_BYTE  = 0x01;
+	public static final byte   BOOLEAN_FALSE_BYTE = 0x00;
 	
 	
-	public static final ThreadLocal<DateFormat>    dateformatIso8601;
+	public static final ThreadLocal<DateFormat> dateformatIso8601;
 	
 	public static final ThreadLocal<MessageDigest> hashingDigestMd5;
 	public static final ThreadLocal<MessageDigest> hashingDigestSha1;
@@ -151,6 +123,7 @@ public class LowEntry
 			return WEEK * times;
 		}
 	}
+	
 	
 	public static final class Nanos
 	{
@@ -238,84 +211,64 @@ public class LowEntry
 		JSON_WRITER_READABILITY = mapper.writer();
 		
 		
-		dateformatIso8601 = new ThreadLocal<>()
+		dateformatIso8601 = ThreadLocal.withInitial(() ->
 		{
-			@Override
-			protected DateFormat initialValue()
-			{
-				DateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm.ss.SSS'Z'");
-				dateFormat.setTimeZone(TimeZone.getTimeZone("UTC"));
-				return dateFormat;
-			}
-		};
+			DateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm.ss.SSS'Z'");
+			dateFormat.setTimeZone(TimeZone.getTimeZone("UTC"));
+			return dateFormat;
+		});
 		
-		hashingDigestMd5 = new ThreadLocal<>()
+		hashingDigestMd5 = ThreadLocal.withInitial(() ->
 		{
-			@Override
-			protected MessageDigest initialValue()
+			try
 			{
-				try
-				{
-					return MessageDigest.getInstance("MD5");
-				}
-				catch(NoSuchAlgorithmException e)
-				{
-					// can never happen
-					throw new RuntimeException(e);
-				}
+				return MessageDigest.getInstance("MD5");
 			}
-		};
+			catch(NoSuchAlgorithmException e)
+			{
+				// can never happen
+				throw new RuntimeException(e);
+			}
+		});
 		
-		hashingDigestSha1 = new ThreadLocal<>()
+		hashingDigestSha1 = ThreadLocal.withInitial(() ->
 		{
-			@Override
-			protected MessageDigest initialValue()
+			try
 			{
-				try
-				{
-					return MessageDigest.getInstance("SHA1");
-				}
-				catch(NoSuchAlgorithmException e)
-				{
-					// can never happen
-					throw new RuntimeException(e);
-				}
+				return MessageDigest.getInstance("SHA1");
 			}
-		};
+			catch(NoSuchAlgorithmException e)
+			{
+				// can never happen
+				throw new RuntimeException(e);
+			}
+		});
 		
-		hashingDigestSha256 = new ThreadLocal<>()
+		hashingDigestSha256 = ThreadLocal.withInitial(() ->
 		{
-			@Override
-			protected MessageDigest initialValue()
+			try
 			{
-				try
-				{
-					return MessageDigest.getInstance("SHA-256");
-				}
-				catch(NoSuchAlgorithmException e)
-				{
-					// can never happen
-					throw new RuntimeException(e);
-				}
+				return MessageDigest.getInstance("SHA-256");
 			}
-		};
+			catch(NoSuchAlgorithmException e)
+			{
+				// can never happen
+				throw new RuntimeException(e);
+			}
+		});
 		
-		hashingDigestSha512 = new ThreadLocal<>()
+		hashingDigestSha512 = ThreadLocal.withInitial(() ->
 		{
-			@Override
-			protected MessageDigest initialValue()
+			try
 			{
-				try
-				{
-					return MessageDigest.getInstance("SHA-512");
-				}
-				catch(NoSuchAlgorithmException e)
-				{
-					// can never happen
-					throw new RuntimeException(e);
-				}
+				return MessageDigest.getInstance("SHA-512");
 			}
-		};
+			catch(NoSuchAlgorithmException e)
+			{
+				// can never happen
+				throw new RuntimeException(e);
+			}
+		});
 	}
 	
 	
@@ -334,48 +287,20 @@ public class LowEntry
 	/**
 	 * Gets the stack trace from the Exception.
 	 */
-	@SuppressWarnings("resource")
 	public static String getStackTrace(Throwable e)
 	{
 		if(e == null)
 		{
 			return "";
 		}
-		ByteArrayOutputStream baos = null;
-		PrintStream ps = null;
-		try
+		try(ByteArrayOutputStream baos = new ByteArrayOutputStream(); PrintStream ps = new PrintStream(baos))
 		{
-			baos = new ByteArrayOutputStream();
-			ps = new PrintStream(baos);
 			e.printStackTrace(ps);
 			return baos.toString();
 		}
 		catch(Exception e2)
 		{
 			return "";
-		}
-		finally
-		{
-			try
-			{
-				if(ps != null)
-				{
-					ps.close();
-				}
-			}
-			catch(Exception e2)
-			{
-			}
-			try
-			{
-				if(baos != null)
-				{
-					baos.close();
-				}
-			}
-			catch(Exception e2)
-			{
-			}
 		}
 	}
 	
@@ -543,9 +468,9 @@ public class LowEntry
 	 * <br>
 	 * Access the return values as such:<br>
 	 * <code>
-	 *  byte[][] split = LowEntry.splitBytes(bytes, 4);<br>
-	 *  byte[] a = split[0];<br>
-	 *  byte[] b = split[1];<br>
+	 * byte[][] split = LowEntry.splitBytes(bytes, 4);<br>
+	 * byte[] a = split[0];<br>
+	 * byte[] b = split[1];<br>
 	 * </code><br>
 	 * Mimics the UE4 blueprint.
 	 */
@@ -729,8 +654,8 @@ public class LowEntry
 			maxLength = 0;
 		}
 		
-		int diff = 0;
-		int min = 0;
+		int diff;
+		int min;
 		if(maxLength >= minLength)
 		{
 			diff = maxLength - minLength;
@@ -741,14 +666,14 @@ public class LowEntry
 			diff = minLength - maxLength;
 			min = maxLength;
 		}
-		if(min < 0)
-		{
-			min = 0;
-		}
-		if(diff < 0)
-		{
-			diff = 0;
-		}
+//		if(min < 0)
+//		{
+//			min = 0;
+//		}
+//		if(diff < 0)
+//		{
+//			diff = 0;
+//		}
 		
 		if((min == 0) && (diff == 0))
 		{
@@ -796,8 +721,8 @@ public class LowEntry
 			maxLength = 0;
 		}
 		
-		int diff = 0;
-		int min = 0;
+		int diff;
+		int min;
 		if(maxLength >= minLength)
 		{
 			diff = maxLength - minLength;
@@ -808,14 +733,14 @@ public class LowEntry
 			diff = minLength - maxLength;
 			min = maxLength;
 		}
-		if(min < 0)
-		{
-			min = 0;
-		}
-		if(diff < 0)
-		{
-			diff = 0;
-		}
+//		if(min < 0)
+//		{
+//			min = 0;
+//		}
+//		if(diff < 0)
+//		{
+//			diff = 0;
+//		}
 		
 		if((min == 0) && (diff == 0))
 		{
@@ -904,7 +829,7 @@ public class LowEntry
 		}
 		try
 		{
-			return new String(bytes, "UTF-8");
+			return new String(bytes, StandardCharsets.UTF_8);
 		}
 		catch(Exception e)
 		{
@@ -940,7 +865,7 @@ public class LowEntry
 		
 		try
 		{
-			return new String(bytes, index, length, "UTF-8");
+			return new String(bytes, index, length, StandardCharsets.UTF_8);
 		}
 		catch(Exception e)
 		{
@@ -961,7 +886,7 @@ public class LowEntry
 		}
 		try
 		{
-			return string.getBytes("UTF-8");
+			return string.getBytes(StandardCharsets.UTF_8);
 		}
 		catch(Exception e)
 		{
@@ -982,7 +907,7 @@ public class LowEntry
 		}
 		try
 		{
-			return new String(bytes, "ISO-8859-1");
+			return new String(bytes, StandardCharsets.ISO_8859_1);
 		}
 		catch(Exception e)
 		{
@@ -1016,7 +941,7 @@ public class LowEntry
 		
 		try
 		{
-			return new String(bytes, index, length, "ISO-8859-1");
+			return new String(bytes, index, length, StandardCharsets.ISO_8859_1);
 		}
 		catch(Exception e)
 		{
@@ -1035,7 +960,7 @@ public class LowEntry
 		}
 		try
 		{
-			return string.getBytes("ISO-8859-1");
+			return string.getBytes(StandardCharsets.ISO_8859_1);
 		}
 		catch(Exception e)
 		{
@@ -1188,7 +1113,6 @@ public class LowEntry
 			return "";
 		}
 		
-		String hex = null;
 		if((index != 0) || (length != bytes.length))
 		{
 			bytes = bytesSubArray(bytes, index, length);
@@ -1201,7 +1125,7 @@ public class LowEntry
 			hexChars[i * 2] = HEX_CHARS[v >>> 4];
 			hexChars[(i * 2) + 1] = HEX_CHARS[v & 0x0F];
 		}
-		hex = new String(hexChars);
+		String hex = new String(hexChars);
 		
 		if(!addSpaces)
 		{
@@ -1391,7 +1315,7 @@ public class LowEntry
 			{
 				if(bits[i + j] == '0')
 				{
-					continue;
+//					continue;
 				}
 				else if(bits[i + j] == '1')
 				{
@@ -1547,7 +1471,7 @@ public class LowEntry
 			{
 				if(bitss[i + j] == '0')
 				{
-					continue;
+//					continue;
 				}
 				else if(bitss[i + j] == '1')
 				{
@@ -1717,17 +1641,17 @@ public class LowEntry
 		
 		if(length <= 1)
 		{
-			return (bytes[index + 0] & 0xFF);
+			return (bytes[index] & 0xFF);
 		}
 		if(length <= 2)
 		{
-			return ((bytes[index + 0] & 0xFF) << 8) | (bytes[index + 1] & 0xFF);
+			return ((bytes[index] & 0xFF) << 8) | (bytes[index + 1] & 0xFF);
 		}
 		if(length <= 3)
 		{
-			return ((bytes[index + 0] & 0xFF) << 16) | ((bytes[index + 1] & 0xFF) << 8) | (bytes[index + 2] & 0xFF);
+			return ((bytes[index] & 0xFF) << 16) | ((bytes[index + 1] & 0xFF) << 8) | (bytes[index + 2] & 0xFF);
 		}
-		return ((bytes[index + 0] & 0xFF) << 24) | ((bytes[index + 1] & 0xFF) << 16) | ((bytes[index + 2] & 0xFF) << 8) | (bytes[index + 3] & 0xFF);
+		return ((bytes[index] & 0xFF) << 24) | ((bytes[index + 1] & 0xFF) << 16) | ((bytes[index + 2] & 0xFF) << 8) | (bytes[index + 3] & 0xFF);
 	}
 	
 	/**
@@ -1848,33 +1772,33 @@ public class LowEntry
 		
 		if(length <= 1)
 		{
-			return ((long) bytes[index + 0] & 0xFF);
+			return ((long) bytes[index] & 0xFF);
 		}
 		if(length <= 2)
 		{
-			return (((long) bytes[index + 0] & 0xFF) << 8) | ((long) bytes[index + 1] & 0xFF);
+			return (((long) bytes[index] & 0xFF) << 8) | ((long) bytes[index + 1] & 0xFF);
 		}
 		if(length <= 3)
 		{
-			return (((long) bytes[index + 0] & 0xFF) << 16) | (((long) bytes[index + 1] & 0xFF) << 8) | ((long) bytes[index + 2] & 0xFF);
+			return (((long) bytes[index] & 0xFF) << 16) | (((long) bytes[index + 1] & 0xFF) << 8) | ((long) bytes[index + 2] & 0xFF);
 		}
 		if(length <= 4)
 		{
-			return (((long) bytes[index + 0] & 0xFF) << 24) | (((long) bytes[index + 1] & 0xFF) << 16) | (((long) bytes[index + 2] & 0xFF) << 8) | ((long) bytes[index + 3] & 0xFF);
+			return (((long) bytes[index] & 0xFF) << 24) | (((long) bytes[index + 1] & 0xFF) << 16) | (((long) bytes[index + 2] & 0xFF) << 8) | ((long) bytes[index + 3] & 0xFF);
 		}
 		if(length <= 5)
 		{
-			return (((long) bytes[index + 0] & 0xFF) << 32) | (((long) bytes[index + 1] & 0xFF) << 24) | (((long) bytes[index + 2] & 0xFF) << 16) | (((long) bytes[index + 3] & 0xFF) << 8) | ((long) bytes[index + 4] & 0xFF);
+			return (((long) bytes[index] & 0xFF) << 32) | (((long) bytes[index + 1] & 0xFF) << 24) | (((long) bytes[index + 2] & 0xFF) << 16) | (((long) bytes[index + 3] & 0xFF) << 8) | ((long) bytes[index + 4] & 0xFF);
 		}
 		if(length <= 6)
 		{
-			return (((long) bytes[index + 0] & 0xFF) << 40) | (((long) bytes[index + 1] & 0xFF) << 32) | (((long) bytes[index + 2] & 0xFF) << 24) | (((long) bytes[index + 3] & 0xFF) << 16) | (((long) bytes[index + 4] & 0xFF) << 8) | ((long) bytes[index + 5] & 0xFF);
+			return (((long) bytes[index] & 0xFF) << 40) | (((long) bytes[index + 1] & 0xFF) << 32) | (((long) bytes[index + 2] & 0xFF) << 24) | (((long) bytes[index + 3] & 0xFF) << 16) | (((long) bytes[index + 4] & 0xFF) << 8) | ((long) bytes[index + 5] & 0xFF);
 		}
 		if(length <= 7)
 		{
-			return (((long) bytes[index + 0] & 0xFF) << 48) | (((long) bytes[index + 1] & 0xFF) << 40) | (((long) bytes[index + 2] & 0xFF) << 32) | (((long) bytes[index + 3] & 0xFF) << 24) | (((long) bytes[index + 4] & 0xFF) << 16) | (((long) bytes[index + 5] & 0xFF) << 8) | ((long) bytes[index + 6] & 0xFF);
+			return (((long) bytes[index] & 0xFF) << 48) | (((long) bytes[index + 1] & 0xFF) << 40) | (((long) bytes[index + 2] & 0xFF) << 32) | (((long) bytes[index + 3] & 0xFF) << 24) | (((long) bytes[index + 4] & 0xFF) << 16) | (((long) bytes[index + 5] & 0xFF) << 8) | ((long) bytes[index + 6] & 0xFF);
 		}
-		return (((long) bytes[index + 0] & 0xFF) << 56) | (((long) bytes[index + 1] & 0xFF) << 48) | (((long) bytes[index + 2] & 0xFF) << 40) | (((long) bytes[index + 3] & 0xFF) << 32) | (((long) bytes[index + 4] & 0xFF) << 24) | (((long) bytes[index + 5] & 0xFF) << 16) | (((long) bytes[index + 6] & 0xFF) << 8) | ((long) bytes[index + 7] & 0xFF);
+		return (((long) bytes[index] & 0xFF) << 56) | (((long) bytes[index + 1] & 0xFF) << 48) | (((long) bytes[index + 2] & 0xFF) << 40) | (((long) bytes[index + 3] & 0xFF) << 32) | (((long) bytes[index + 4] & 0xFF) << 24) | (((long) bytes[index + 5] & 0xFF) << 16) | (((long) bytes[index + 6] & 0xFF) << 8) | ((long) bytes[index + 7] & 0xFF);
 	}
 	
 	/**
@@ -2764,7 +2688,7 @@ public class LowEntry
 			{
 				stringBuilder.append(filler);
 			}
-			stringBuilder.append(filler.substring(0, (steps - overflow)));
+			stringBuilder.append(filler, 0, (steps - overflow));
 		}
 		return stringBuilder.toString();
 	}
@@ -3628,7 +3552,7 @@ public class LowEntry
 		{
 			return new String[0];
 		}
-		return collection.toArray(new String[collection.size()]);
+		return collection.toArray(new String[0]);
 	}
 	/**
 	 * Might as well, for consistency.
@@ -3651,59 +3575,14 @@ public class LowEntry
 	 * <br>
 	 * Returns null if the external IP address could not be determined.
 	 */
-	@SuppressWarnings("resource")
 	public static String getExternalIp()
 	{
 		try
 		{
 			URLConnection connection = new URL("http://checkip.amazonaws.com").openConnection();
-			InputStream in = connection.getInputStream();
-			InputStreamReader isr = null;
-			BufferedReader br = null;
-			try
+			try(InputStream in = connection.getInputStream(); InputStreamReader isr = new InputStreamReader(in); BufferedReader br = new BufferedReader(isr))
 			{
-				isr = new InputStreamReader(in);
-				br = new BufferedReader(isr);
 				return br.readLine();
-			}
-			catch(Exception e)
-			{
-				return null;
-			}
-			finally
-			{
-				try
-				{
-					if(br != null)
-					{
-						br.close();
-					}
-				}
-				catch(Exception e)
-				{
-				}
-				
-				try
-				{
-					if(isr != null)
-					{
-						isr.close();
-					}
-				}
-				catch(Exception e)
-				{
-				}
-				
-				try
-				{
-					if(in != null)
-					{
-						in.close();
-					}
-				}
-				catch(Exception e)
-				{
-				}
 			}
 		}
 		catch(Exception e)
@@ -3728,20 +3607,13 @@ public class LowEntry
 	 * <br>
 	 * Returns null on fail.
 	 */
-	@SuppressWarnings("resource")
 	public static String getHttpContent(String url, String lineSeperator)
 	{
 		try
 		{
 			URLConnection connection = new URL(url).openConnection();
-			InputStream in = connection.getInputStream();
-			InputStreamReader isr = null;
-			BufferedReader br = null;
-			try
+			try(InputStream in = connection.getInputStream(); InputStreamReader isr = new InputStreamReader(in); BufferedReader br = new BufferedReader(isr))
 			{
-				isr = new InputStreamReader(in);
-				br = new BufferedReader(isr);
-				
 				int contentLength = connection.getContentLength();
 				if(contentLength < 0)
 				{
@@ -3760,45 +3632,6 @@ public class LowEntry
 					content.append(inputLine);
 				}
 				return content.toString();
-			}
-			catch(Exception e)
-			{
-				return null;
-			}
-			finally
-			{
-				try
-				{
-					if(br != null)
-					{
-						br.close();
-					}
-				}
-				catch(Exception e)
-				{
-				}
-				
-				try
-				{
-					if(isr != null)
-					{
-						isr.close();
-					}
-				}
-				catch(Exception e)
-				{
-				}
-				
-				try
-				{
-					if(in != null)
-					{
-						in.close();
-					}
-				}
-				catch(Exception e)
-				{
-				}
 			}
 		}
 		catch(Exception e)

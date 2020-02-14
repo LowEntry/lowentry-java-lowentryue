@@ -1,9 +1,9 @@
 package lowentry.ue4.classes.bytedata.writer;
 
 
-import java.nio.ByteBuffer;
-
 import lowentry.ue4.classes.ByteDataWriter;
+
+import java.nio.ByteBuffer;
 
 
 public class ByteBufferDataWriter extends ByteDataWriter

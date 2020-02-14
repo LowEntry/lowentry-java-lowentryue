@@ -1,18 +1,18 @@
 package lowentry.ue4.classes.bitdata.reader;
 
 
-import java.nio.ByteBuffer;
-
 import lowentry.ue4.classes.BitDataReader;
 import lowentry.ue4.library.LowEntry;
+
+import java.nio.ByteBuffer;
 
 
 public class BitSubBufferDataReader extends BitDataReader
 {
 	protected final ByteBuffer bytes;
 	
-	protected final int        subIndex;
-	protected final int        subLength;
+	protected final int subIndex;
+	protected final int subLength;
 	
 	
 	public BitSubBufferDataReader(ByteBuffer bytes, int index, int length)

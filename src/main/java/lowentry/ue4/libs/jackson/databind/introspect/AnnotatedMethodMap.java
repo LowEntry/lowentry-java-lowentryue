@@ -1,46 +1,55 @@
 package lowentry.ue4.libs.jackson.databind.introspect;
 
+
 import java.lang.reflect.Method;
-import java.util.*;
+import java.util.Collections;
+import java.util.Iterator;
+import java.util.Map;
+
 
 /**
  * Simple helper class used to keep track of collection of
  * {@link AnnotatedMethod}s, accessible by lookup. Lookup
  * is usually needed for augmenting and overriding annotations.
  */
-public final class AnnotatedMethodMap
-    implements Iterable<AnnotatedMethod>
+public final class AnnotatedMethodMap implements Iterable<AnnotatedMethod>
 {
-    protected Map<MemberKey,AnnotatedMethod> _methods;
+	protected Map<MemberKey,AnnotatedMethod> _methods;
 
-    public AnnotatedMethodMap() { }
+	public AnnotatedMethodMap()
+	{
+	}
 
-    /**
-     * @since 2.9
-     */
-    public AnnotatedMethodMap(Map<MemberKey,AnnotatedMethod> m) {
-        _methods = m;
-    }
+	/**
+	 * @since 2.9
+	 */
+	public AnnotatedMethodMap(Map<MemberKey,AnnotatedMethod> m)
+	{
+		_methods = m;
+	}
 
-    public int size() {
-        return (_methods == null) ? 0 : _methods.size();
-    }
+	public int size()
+	{
+		return (_methods == null) ? 0 : _methods.size();
+	}
 
-    public AnnotatedMethod find(String name, Class<?>[] paramTypes)
-    {
-        if (_methods == null) {
-            return null;
-        }
-        return _methods.get(new MemberKey(name, paramTypes));
-    }
+	public AnnotatedMethod find(String name, Class<?>[] paramTypes)
+	{
+		if(_methods == null)
+		{
+			return null;
+		}
+		return _methods.get(new MemberKey(name, paramTypes));
+	}
 
-    public AnnotatedMethod find(Method m)
-    {
-        if (_methods == null) {
-            return null;
-        }
-        return _methods.get(new MemberKey(m));
-    }
+	public AnnotatedMethod find(Method m)
+	{
+		if(_methods == null)
+		{
+			return null;
+		}
+		return _methods.get(new MemberKey(m));
+	}
 
     /*
     /**********************************************************
@@ -48,12 +57,13 @@ public final class AnnotatedMethodMap
     /**********************************************************
      */
 
-    @Override
-    public Iterator<AnnotatedMethod> iterator()
-    {
-        if (_methods == null) {
-            return Collections.emptyIterator();
-        }
-        return _methods.values().iterator();
-    }
+	@Override
+	public Iterator<AnnotatedMethod> iterator()
+	{
+		if(_methods == null)
+		{
+			return Collections.emptyIterator();
+		}
+		return _methods.values().iterator();
+	}
 }

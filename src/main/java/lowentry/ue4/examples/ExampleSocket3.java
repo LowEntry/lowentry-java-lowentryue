@@ -100,14 +100,10 @@ public class ExampleSocket3
 			}
 		});
 		
-		new Thread(new Runnable()
+		new Thread(() ->
 		{
-			@Override
-			public void run()
-			{
-				LowEntry.sleep(10 * 1000); // 10 seconds
-				latentFunctionCall.cancel();
-			}
+			LowEntry.sleep(10 * 1000); // 10 seconds
+			latentFunctionCall.cancel();
 		}).start();
 		
 		

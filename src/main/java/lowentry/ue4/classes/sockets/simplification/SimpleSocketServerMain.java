@@ -1,14 +1,14 @@
 package lowentry.ue4.classes.sockets.simplification;
 
 
-import java.io.File;
-import java.io.FileWriter;
-import java.util.concurrent.atomic.AtomicBoolean;
-
 import lowentry.ue4.classes.internal.FilePath;
 import lowentry.ue4.classes.sockets.SimpleSocketServer;
 import lowentry.ue4.library.LowEntry;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroException;
+
+import java.io.File;
+import java.io.FileWriter;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 
 public abstract class SimpleSocketServerMain
@@ -32,7 +32,9 @@ public abstract class SimpleSocketServerMain
 			FILE_STATUS_IS_RUNNING.deleteOnExit();
 			FILE_ACTION_SHUTDOWN.deleteOnExit();
 			
+			//noinspection ResultOfMethodCallIgnored
 			FILE_STATUS_IS_RUNNING.createNewFile();
+			//noinspection ResultOfMethodCallIgnored
 			FILE_ACTION_SHUTDOWN.createNewFile();
 			
 			try(FileWriter writer = new FileWriter(FILE_STATUS_IS_RUNNING, false))
@@ -42,46 +44,42 @@ public abstract class SimpleSocketServerMain
 			
 			final AtomicBoolean EXIT = new AtomicBoolean(false);// forcefully stops the server, doesn't run shutdown events
 			final AtomicBoolean STOP = new AtomicBoolean(false);// gracefully stops the server
-			final Thread FILE_CHECKING_THREAD = new Thread(new Runnable()
+			final Thread FILE_CHECKING_THREAD = new Thread(() ->
 			{
-				@Override
-				public void run()
+				while(true)
 				{
-					while(true)
+					try
 					{
 						try
 						{
-							try
+							if(!FILE_STATUS_IS_RUNNING.exists())
 							{
-								if(!FILE_STATUS_IS_RUNNING.exists())
-								{
-									EXIT.set(true);
-									STOP.set(true);
-								}
+								EXIT.set(true);
+								STOP.set(true);
 							}
-							catch(Exception e)
-							{
-							}
-							
-							try
-							{
-								if(!FILE_ACTION_SHUTDOWN.exists())
-								{
-									STOP.set(true);
-								}
-							}
-							catch(Exception e)
-							{
-							}
-							
-							LowEntry.sleep(TIME_BETWEEN_FILE_CHECKS);
 						}
-						catch(Throwable e)
+						catch(Exception e)
 						{
-							EXIT.set(true);
-							STOP.set(true);
-							throw e;
 						}
+						
+						try
+						{
+							if(!FILE_ACTION_SHUTDOWN.exists())
+							{
+								STOP.set(true);
+							}
+						}
+						catch(Exception e)
+						{
+						}
+						
+						LowEntry.sleep(TIME_BETWEEN_FILE_CHECKS);
+					}
+					catch(Throwable e)
+					{
+						EXIT.set(true);
+						STOP.set(true);
+						throw e;
 					}
 				}
 			});
@@ -341,6 +339,7 @@ public abstract class SimpleSocketServerMain
 		{
 			try
 			{
+				//noinspection ResultOfMethodCallIgnored
 				FILE_STATUS_IS_RUNNING.delete();
 			}
 			catch(Exception e)
@@ -349,6 +348,7 @@ public abstract class SimpleSocketServerMain
 			
 			try
 			{
+				//noinspection ResultOfMethodCallIgnored
 				FILE_ACTION_SHUTDOWN.delete();
 			}
 			catch(Exception e)

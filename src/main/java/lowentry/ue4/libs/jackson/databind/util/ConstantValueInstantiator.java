@@ -1,9 +1,11 @@
 package lowentry.ue4.libs.jackson.databind.util;
 
-import java.io.IOException;
 
 import lowentry.ue4.libs.jackson.databind.DeserializationContext;
 import lowentry.ue4.libs.jackson.databind.deser.ValueInstantiator;
+
+import java.io.IOException;
+
 
 /**
  * Trivial {@link ValueInstantiator} implementation that will simply return constant
@@ -14,25 +16,34 @@ import lowentry.ue4.libs.jackson.databind.deser.ValueInstantiator;
  */
 public class ConstantValueInstantiator extends ValueInstantiator
 {
-    protected final Object _value;
-
-    public ConstantValueInstantiator(Object value) {
-        _value = value;
-    }
-
-    @Override
-    public Class<?> getValueClass() {
-        return _value.getClass();
-    }
-
-    @Override // yes, since default ctor works
-    public boolean canInstantiate() { return true; }
-
-    @Override
-    public boolean canCreateUsingDefault() {  return true; }
-
-    @Override
-    public Object createUsingDefault(DeserializationContext ctxt) throws IOException {
-        return _value;
-    }
+	protected final Object _value;
+	
+	public ConstantValueInstantiator(Object value)
+	{
+		_value = value;
+	}
+	
+	@Override
+	public Class<?> getValueClass()
+	{
+		return _value.getClass();
+	}
+	
+	@Override // yes, since default ctor works
+	public boolean canInstantiate()
+	{
+		return true;
+	}
+	
+	@Override
+	public boolean canCreateUsingDefault()
+	{
+		return true;
+	}
+	
+	@Override
+	public Object createUsingDefault(DeserializationContext ctxt) throws IOException
+	{
+		return _value;
+	}
 }

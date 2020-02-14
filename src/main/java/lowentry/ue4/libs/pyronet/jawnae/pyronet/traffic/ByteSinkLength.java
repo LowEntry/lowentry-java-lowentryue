@@ -6,8 +6,8 @@ import java.nio.ByteBuffer;
 
 public abstract class ByteSinkLength implements ByteSink
 {
-	private final ByteBuffer	result;
-	private int					filled;
+	private final ByteBuffer result;
+	private       int        filled;
 	
 	public ByteSinkLength(int size)
 	{

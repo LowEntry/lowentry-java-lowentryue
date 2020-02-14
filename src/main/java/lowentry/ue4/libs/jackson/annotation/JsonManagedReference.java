@@ -1,9 +1,11 @@
 package lowentry.ue4.libs.jackson.annotation;
 
+
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
+
 
 /**
  * Annotation used to indicate that annotated property is part of
@@ -13,17 +15,17 @@ import java.lang.annotation.Target;
  * annotated with this annotation is handled normally (serialized normally, no
  * special handling for deserialization); it is the matching back reference
  * that requires special handling
- *<p>
+ * <p>
  * All references have logical name to allow handling multiple linkages; typical case
  * would be that where nodes have both parent/child and sibling linkages. If so,
  * pairs of references should be named differently.
  * It is an error for a class too have multiple managed references with same name,
  * even if types pointed are different.
- *<p>
+ * <p>
  * Note: only methods and fields can be annotated with this annotation: constructor
  * arguments should NOT be annotated, as they can not be either managed or back
  * references.
- * 
+ *
  * @author tatu
  */
 @Target({ElementType.ANNOTATION_TYPE, ElementType.FIELD, ElementType.METHOD})
@@ -31,11 +33,11 @@ import java.lang.annotation.Target;
 @JacksonAnnotation
 public @interface JsonManagedReference
 {
-    /**
-     * Logical have for the reference property pair; used to link managed and
-     * back references. Default name can be used if there is just single
-     * reference pair (for example, node class that just has parent/child linkage,
-     * consisting of one managed reference and matching back reference)
-     */
-    public String value() default "defaultReference";
+	/**
+	 * Logical have for the reference property pair; used to link managed and
+	 * back references. Default name can be used if there is just single
+	 * reference pair (for example, node class that just has parent/child linkage,
+	 * consisting of one managed reference and matching back reference)
+	 */
+	public String value() default "defaultReference";
 }

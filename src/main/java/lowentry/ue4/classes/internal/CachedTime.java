@@ -3,7 +3,7 @@ package lowentry.ue4.classes.internal;
 
 public class CachedTime
 {
-	private final static Thread  thread;
+	private final static Thread thread;
 	
 	private static volatile long currentTimeMillis = System.currentTimeMillis();
 	private static volatile long nanoTime          = System.nanoTime();
@@ -12,34 +12,30 @@ public class CachedTime
 	
 	static
 	{
-		thread = new Thread(new Runnable()
+		thread = new Thread(() ->
 		{
-			@Override
-			public void run()
+			long millisStartNanoTime = System.nanoTime();
+			long millisTimeAdd = 0;
+			while(true)
 			{
-				long millisStartNanoTime = System.nanoTime();
-				long millisTimeAdd = 0;
-				while(true)
+				currentTimeMillis = System.currentTimeMillis();
+				nanoTime = System.nanoTime();
+				
+				long millisTimeDif = (nanoTime - millisStartNanoTime) / 1000000L;
+				if(millisTimeDif >= 86400000) // 24 * 60 * 60 * 1000 = 1 day in millis
 				{
-					currentTimeMillis = System.currentTimeMillis();
-					nanoTime = System.nanoTime();
-					
-					long millisTimeDif = (nanoTime - millisStartNanoTime) / 1000000L;
-					if(millisTimeDif >= 86400000) // 24 * 60 * 60 * 1000 = 1 day in millis
-					{
-						millisStartNanoTime = nanoTime;
-						millisTimeAdd += millisTimeDif;
-						millisTimeDif = 0;
-					}
-					millisSinceStart = millisTimeAdd + millisTimeDif;
-					
-					try
-					{
-						Thread.sleep(10);
-					}
-					catch(InterruptedException e)
-					{
-					}
+					millisStartNanoTime = nanoTime;
+					millisTimeAdd += millisTimeDif;
+					millisTimeDif = 0;
+				}
+				millisSinceStart = millisTimeAdd + millisTimeDif;
+				
+				try
+				{
+					Thread.sleep(10);
+				}
+				catch(InterruptedException e)
+				{
 				}
 			}
 		}, "Cached-Time-Updater-Thread");

@@ -3,7 +3,7 @@
  * custom extension {@link lowentry.ue4.libs.jackson.databind.Module}s
  * (which are registered using
  * {@link lowentry.ue4.libs.jackson.databind.ObjectMapper#registerModule}.
- *<p>
+ * <p>
  * Note that classes in the package only support registering
  * handlers for non-generic types (types without type
  * parameterization) -- hence "simple" -- which works for

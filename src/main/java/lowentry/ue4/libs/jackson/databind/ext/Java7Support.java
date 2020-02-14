@@ -1,11 +1,13 @@
 package lowentry.ue4.libs.jackson.databind.ext;
 
+
 import lowentry.ue4.libs.jackson.databind.JsonDeserializer;
 import lowentry.ue4.libs.jackson.databind.JsonSerializer;
 import lowentry.ue4.libs.jackson.databind.PropertyName;
 import lowentry.ue4.libs.jackson.databind.introspect.Annotated;
 import lowentry.ue4.libs.jackson.databind.introspect.AnnotatedParameter;
 import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
+
 
 /**
  * To support Java7-incomplete platforms, we will offer support for JDK 7
@@ -16,34 +18,39 @@ import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
  */
 public abstract class Java7Support
 {
-    private final static Java7Support IMPL;
-    
-    static {
-        Java7Support impl = null;
-        try {
-            Class<?> cls = Class.forName("com.fasterxml.jackson.databind.ext.Java7SupportImpl");
-            impl = (Java7Support) ClassUtil.createInstance(cls, false);
-        } catch (Throwable t) {
-            // 24-Nov-2015, tatu: Should we log or not?
+	private final static Java7Support IMPL;
+
+	static
+	{
+		Java7Support impl = null;
+		try
+		{
+			Class<?> cls = Class.forName("lowentry.ue4.libs.jackson.databind.ext.Java7SupportImpl");
+			impl = (Java7Support) ClassUtil.createInstance(cls, false);
+		}
+		catch(Throwable t)
+		{
+			// 24-Nov-2015, tatu: Should we log or not?
 //            java.util.logging.Logger.getLogger(Java7Support.class.getName())
 //                .warning("Unable to load JDK7 types (annotations, java.nio.file.Path): no Java7 support added");
-        }
-        IMPL = impl;
-    }
+		}
+		IMPL = impl;
+	}
 
-    public static Java7Support instance() {
-        return IMPL;
-    }
-    
-    public abstract Boolean findTransient(Annotated a);
+	public static Java7Support instance()
+	{
+		return IMPL;
+	}
 
-    public abstract Boolean hasCreatorAnnotation(Annotated a);
+	public abstract Boolean findTransient(Annotated a);
 
-    public abstract PropertyName findConstructorName(AnnotatedParameter p);
+	public abstract Boolean hasCreatorAnnotation(Annotated a);
 
-    public abstract Class<?> getClassJavaNioFilePath();
+	public abstract PropertyName findConstructorName(AnnotatedParameter p);
 
-    public abstract JsonDeserializer<?> getDeserializerForJavaNioFilePath(Class<?> rawType);
+	public abstract Class<?> getClassJavaNioFilePath();
 
-    public abstract JsonSerializer<?> getSerializerForJavaNioFilePath(Class<?> rawType);
+	public abstract JsonDeserializer<?> getDeserializerForJavaNioFilePath(Class<?> rawType);
+
+	public abstract JsonSerializer<?> getSerializerForJavaNioFilePath(Class<?> rawType);
 }

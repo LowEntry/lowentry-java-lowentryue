@@ -1,6 +1,8 @@
 package lowentry.ue4.libs.jackson.databind;
 
+
 import java.io.IOException;
+
 
 /**
  * Abstract class that defines API used for deserializing JSON content
@@ -9,19 +11,19 @@ import java.io.IOException;
  */
 public abstract class KeyDeserializer
 {
-    /**
-     * Method called to deserialize a {@link java.util.Map} key from JSON property name.
-     */
-    public abstract Object deserializeKey(String key, DeserializationContext ctxt)
-        throws IOException;
-
-    /**
-     * This marker class is only to be used with annotations, to
-     * indicate that <b>no deserializer is configured</b>.
-     *<p>
-     * Specifically, this class is to be used as the marker for
-     * annotation {@link lowentry.ue4.libs.jackson.databind.annotation.JsonDeserialize}.
-     */
-    public abstract static class None
-        extends KeyDeserializer { }
+	/**
+	 * Method called to deserialize a {@link java.util.Map} key from JSON property name.
+	 */
+	public abstract Object deserializeKey(String key, DeserializationContext ctxt) throws IOException;
+	
+	/**
+	 * This marker class is only to be used with annotations, to
+	 * indicate that <b>no deserializer is configured</b>.
+	 * <p>
+	 * Specifically, this class is to be used as the marker for
+	 * annotation {@link lowentry.ue4.libs.jackson.databind.annotation.JsonDeserialize}.
+	 */
+	public abstract static class None extends KeyDeserializer
+	{
+	}
 }

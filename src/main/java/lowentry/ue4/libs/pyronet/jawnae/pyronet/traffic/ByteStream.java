@@ -1,11 +1,11 @@
 package lowentry.ue4.libs.pyronet.jawnae.pyronet.traffic;
 
 
+import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroException;
+
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.List;
-
-import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroException;
 
 
 public class ByteStream
@@ -99,10 +99,9 @@ public class ByteStream
 	
 	/**
 	 * Discards the specified amount of bytes from the stream.
-	 * 
-	 * @throws PyroException
-	 *             if it failed to discard the
-	 *             specified number of bytes
+	 *
+	 * @throws PyroException if it failed to discard the
+	 *                       specified number of bytes
 	 */
 	
 	public void discard(int count)

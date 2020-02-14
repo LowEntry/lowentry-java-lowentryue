@@ -1,52 +1,46 @@
 package lowentry.ue4.classes.sockets;
 
 
-import java.io.PrintStream;
-import java.net.SocketAddress;
-import java.nio.ByteBuffer;
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.HashMap;
-import java.util.Iterator;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.function.Consumer;
-
 import lowentry.ue4.classes.internal.CachedTime;
 import lowentry.ue4.library.LowEntry;
-import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroClient;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroSelector;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroServer;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.events.PyroServerListener;
 import lowentry.ue4.libs.pyronet.lowentry.pyronet.udp.PyroServerUdp;
 import lowentry.ue4.libs.pyronet.lowentry.pyronet.udp.event.PyroServerUdpListener;
 
+import java.io.PrintStream;
+import java.net.SocketAddress;
+import java.nio.ByteBuffer;
+import java.util.*;
+import java.util.function.Consumer;
+
 
 public class SocketServer implements Iterable<SocketClient>
 {
-	public static boolean                                            IS_DEBUGGING                           = false;
-	public static PrintStream                                        DEBUGGING_PRINTSTREAM                  = System.out;
+	public static boolean     IS_DEBUGGING          = false;
+	public static PrintStream DEBUGGING_PRINTSTREAM = System.out;
 	
 	
-	private static final int                                         NEW_CONNECTIONS_QUEUE_SIZE             = 500;
+	private static final int NEW_CONNECTIONS_QUEUE_SIZE = 500;
 	
 	
-	protected final PyroServer                                       server;
-	protected final Collection<SocketClient>                         clients                                = new LinkedHashSet<>();
+	protected final PyroServer               server;
+	protected final Collection<SocketClient> clients = new LinkedHashSet<>();
 	
 	protected final PyroServerUdp                                    serverUdp;
-	protected final HashMap<SocketAddress,SocketServerClientHandler> serverUdpClientHandlers                = new HashMap<>();
+	protected final HashMap<SocketAddress,SocketServerClientHandler> serverUdpClientHandlers = new HashMap<>();
 	protected final ByteBuffer                                       serverUdpNetworkBuffer;
 	
-	protected final int                                              serverPortTcp;
-	protected final int                                              serverPortUdp;
+	protected final int serverPortTcp;
+	protected final int serverPortUdp;
 	
-	protected final SocketServerListener                             socketListener;
+	protected final SocketServerListener socketListener;
 	
-	protected long                                                   lastHandshakingClientHandlerValidation = CachedTime.millisSinceStart();
-	protected final Collection<SocketServerClientHandler>            handshakingClientHandlers              = new LinkedHashSet<>();
+	protected       long                                  lastHandshakingClientHandlerValidation = CachedTime.millisSinceStart();
+	protected final Collection<SocketServerClientHandler> handshakingClientHandlers              = new LinkedHashSet<>();
 	
-	protected final ByteBuffer                                       clientDataBuffer                       = ByteBuffer.allocateDirect(PyroSelector.BUFFER_SIZE);
+	protected final ByteBuffer clientDataBuffer = ByteBuffer.allocateDirect(PyroSelector.BUFFER_SIZE);
 	
 	
 	/**
@@ -98,32 +92,24 @@ public class SocketServer implements Iterable<SocketClient>
 	
 	protected PyroServerListener createServerListener()
 	{
-		return new PyroServerListener()
+		return client ->
 		{
-			@Override
-			public void acceptedClient(final PyroClient client)
-			{
-				SocketServer socketServer = SocketServer.this;
-				SocketClient socketClient = new SocketClient(socketServer, client);
-				SocketServerClientHandler clientHandler = new SocketServerClientHandler(socketListener, socketServer, socketClient);
-				client.setListener(clientHandler);
-				clientHandler.connectedClient(client);
-			}
+			SocketServer socketServer = SocketServer.this;
+			SocketClient socketClient = new SocketClient(socketServer, client);
+			SocketServerClientHandler clientHandler = new SocketServerClientHandler(socketListener, socketServer, socketClient);
+			client.setListener(clientHandler);
+			clientHandler.connectedClient(client);
 		};
 	}
 	
 	protected PyroServerUdpListener createServerUdpListener()
 	{
-		return new PyroServerUdpListener()
+		return (client, data) ->
 		{
-			@Override
-			public void receivedDataUdp(SocketAddress client, ByteBuffer data)
+			SocketServerClientHandler clientHandler = serverUdpClientHandlers.get(client);
+			if(clientHandler != null)
 			{
-				SocketServerClientHandler clientHandler = serverUdpClientHandlers.get(client);
-				if(clientHandler != null)
-				{
-					clientHandler.receivedDataUdp(client, data);
-				}
+				clientHandler.receivedDataUdp(client, data);
 			}
 		};
 	}
@@ -258,7 +244,7 @@ public class SocketServer implements Iterable<SocketClient>
 		}
 		lastHandshakingClientHandlerValidation = time;
 		
-		for(Iterator<SocketServerClientHandler> iterator = handshakingClientHandlers.iterator(); iterator.hasNext();)
+		for(Iterator<SocketServerClientHandler> iterator = handshakingClientHandlers.iterator(); iterator.hasNext(); )
 		{
 			SocketServerClientHandler clientHandler = iterator.next();
 			if((time - clientHandler.handshakingStartTime) < 15000) // 15 seconds
@@ -269,7 +255,8 @@ public class SocketServer implements Iterable<SocketClient>
 			}
 			if(SocketServer.IS_DEBUGGING)
 			{
-				SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client was disconnected because the handshake took too long, maximum time for a handshake is 15 seconds");
+				byte[] handshake = (clientHandler.handshakingPacket == null) ? null : clientHandler.handshakingPacket.toByteArray();
+				SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client was disconnected because the handshake took too long, maximum time for a handshake is 15 seconds" + ((handshake == null) ? "" : ", handshake so far was: " + LowEntry.bytesToHex(handshake) + " => " + LowEntry.bytesToStringLatin1(handshake).replaceAll("[\\p{C}]", "?")));
 			}
 			iterator.remove();
 			clientHandler.disconnect();
@@ -302,26 +289,22 @@ public class SocketServer implements Iterable<SocketClient>
 		}
 		else
 		{
-			server.selector().scheduleTask(new Runnable()
+			server.selector().scheduleTask(() ->
 			{
-				@Override
-				public void run()
+				try
 				{
-					try
-					{
-						serverUdp.shutdown();
-					}
-					catch(Exception e)
-					{
-					}
-					
-					try
-					{
-						server.close();
-					}
-					catch(Exception e)
-					{
-					}
+					serverUdp.shutdown();
+				}
+				catch(Exception e)
+				{
+				}
+				
+				try
+				{
+					server.close();
+				}
+				catch(Exception e)
+				{
 				}
 			});
 		}
@@ -357,31 +340,27 @@ public class SocketServer implements Iterable<SocketClient>
 		}
 		else
 		{
-			server.selector().scheduleTask(new Runnable()
+			server.selector().scheduleTask(() ->
 			{
-				@Override
-				public void run()
+				try
 				{
-					try
-					{
-						serverUdp.shutdown();
-					}
-					catch(Exception e)
-					{
-					}
-					
-					try
-					{
-						server.close();
-					}
-					catch(Exception e)
-					{
-					}
-					
-					for(SocketClient client : SocketServer.this)
-					{
-						client.disconnect();
-					}
+					serverUdp.shutdown();
+				}
+				catch(Exception e)
+				{
+				}
+				
+				try
+				{
+					server.close();
+				}
+				catch(Exception e)
+				{
+				}
+				
+				for(SocketClient client : SocketServer.this)
+				{
+					client.disconnect();
 				}
 			});
 		}
@@ -417,31 +396,27 @@ public class SocketServer implements Iterable<SocketClient>
 		}
 		else
 		{
-			server.selector().scheduleTask(new Runnable()
+			server.selector().scheduleTask(() ->
 			{
-				@Override
-				public void run()
+				try
 				{
-					try
-					{
-						serverUdp.shutdown();
-					}
-					catch(Exception e)
-					{
-					}
-					
-					try
-					{
-						server.close();
-					}
-					catch(Exception e)
-					{
-					}
-					
-					for(SocketClient client : SocketServer.this)
-					{
-						client.disconnectImmediately();
-					}
+					serverUdp.shutdown();
+				}
+				catch(Exception e)
+				{
+				}
+				
+				try
+				{
+					server.close();
+				}
+				catch(Exception e)
+				{
+				}
+				
+				for(SocketClient client : SocketServer.this)
+				{
+					client.disconnectImmediately();
 				}
 			});
 		}

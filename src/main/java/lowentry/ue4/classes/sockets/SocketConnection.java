@@ -1,6 +1,16 @@
 package lowentry.ue4.classes.sockets;
 
 
+import lowentry.ue4.classes.internal.CachedTime;
+import lowentry.ue4.classes.sockets.SocketConnectionHandler.ConnectingStage;
+import lowentry.ue4.classes.sockets.SocketTasks.*;
+import lowentry.ue4.library.LowEntry;
+import lowentry.ue4.libs.pyronet.craterstudio.util.concur.SimpleBlockingQueue;
+import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroClient;
+import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroException;
+import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroSelector;
+import lowentry.ue4.libs.pyronet.lowentry.pyronet.udp.PyroClientUdp;
+
 import java.net.InetSocketAddress;
 import java.nio.ByteBuffer;
 import java.util.HashMap;
@@ -8,20 +18,6 @@ import java.util.Iterator;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map.Entry;
-
-import lowentry.ue4.classes.internal.CachedTime;
-import lowentry.ue4.classes.sockets.SocketConnectionHandler.ConnectingStage;
-import lowentry.ue4.classes.sockets.SocketTasks.CanceledLatentFunctionCallListener;
-import lowentry.ue4.classes.sockets.SocketTasks.FailedFunctionCallListener;
-import lowentry.ue4.classes.sockets.SocketTasks.FailedLatentFunctionCallListener;
-import lowentry.ue4.classes.sockets.SocketTasks.ReceivedResponseFunctionCallListener;
-import lowentry.ue4.classes.sockets.SocketTasks.ReceivedResponseLatentFunctionCallListener;
-import lowentry.ue4.library.LowEntry;
-import lowentry.ue4.libs.pyronet.craterstudio.util.concur.SimpleBlockingQueue;
-import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroClient;
-import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroException;
-import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroSelector;
-import lowentry.ue4.libs.pyronet.lowentry.pyronet.udp.PyroClientUdp;
 
 
 public class SocketConnection
@@ -31,6 +27,7 @@ public class SocketConnection
 		FunctionCallListener listener;
 		long                 timeoutTime;
 	}
+	
 	
 	public interface FunctionCallListener
 	{
@@ -46,6 +43,7 @@ public class SocketConnection
 		long                       timeoutTime;
 	}
 	
+	
 	public interface LatentFunctionCallListener
 	{
 		void receivedResponse(final SocketConnection connection, final byte[] bytes);
@@ -54,27 +52,27 @@ public class SocketConnection
 	}
 	
 	
-	protected final PyroSelector                                selector;
-	protected final InetSocketAddress                           address;
-	protected final InetSocketAddress                           addressUdp;
-	protected final SocketConnectionListener                    socketListener;
+	protected final PyroSelector             selector;
+	protected final InetSocketAddress        address;
+	protected final InetSocketAddress        addressUdp;
+	protected final SocketConnectionListener socketListener;
 	
-	protected final SimpleBlockingQueue<Runnable>               tasks;
+	protected final SimpleBlockingQueue<Runnable> tasks;
 	
-	protected PyroClient                                        connection;
-	protected volatile Object                                   attachment;
-	protected boolean                                           isDisconnecting;
+	protected          PyroClient connection;
+	protected volatile Object     attachment;
+	protected          boolean    isDisconnecting;
 	
-	protected PyroClientUdp                                     connectionUdp;
-	protected final ByteBuffer                                  connectionUdpNetworkBuffer;
+	protected       PyroClientUdp connectionUdp;
+	protected final ByteBuffer    connectionUdpNetworkBuffer;
 	
-	protected int                                               nextFunctionCallId           = 0;
-	protected final HashMap<Integer,InternalFunctionCall>       functionCalls                = new HashMap<>();
+	protected       int                                   nextFunctionCallId = 0;
+	protected final HashMap<Integer,InternalFunctionCall> functionCalls      = new HashMap<>();
 	
-	protected int                                               nextLatentFunctionCallId     = 0;
-	protected final HashMap<Integer,InternalLatentFunctionCall> latentFunctionCalls          = new HashMap<>();
+	protected       int                                         nextLatentFunctionCallId = 0;
+	protected final HashMap<Integer,InternalLatentFunctionCall> latentFunctionCalls      = new HashMap<>();
 	
-	protected long                                              lastFunctionCallTimeoutCheck = CachedTime.millisSinceStart();
+	protected long lastFunctionCallTimeoutCheck = CachedTime.millisSinceStart();
 	
 	
 	public SocketConnection(final String host, final int portTcp, final SocketConnectionListener listener)
@@ -460,7 +458,7 @@ public class SocketConnection
 			List<FunctionCallListener> functionCallListeners = new LinkedList<>();
 			synchronized(functionCalls)
 			{
-				for(Iterator<Entry<Integer,InternalFunctionCall>> iterator = functionCalls.entrySet().iterator(); iterator.hasNext();)
+				for(Iterator<Entry<Integer,InternalFunctionCall>> iterator = functionCalls.entrySet().iterator(); iterator.hasNext(); )
 				{
 					Entry<Integer,InternalFunctionCall> entry = iterator.next();
 					InternalFunctionCall functionCall = entry.getValue();
@@ -485,7 +483,7 @@ public class SocketConnection
 			List<InternalLatentFunctionCall> functionCallListeners = new LinkedList<>();
 			synchronized(latentFunctionCalls)
 			{
-				for(Iterator<Entry<Integer,InternalLatentFunctionCall>> iterator = latentFunctionCalls.entrySet().iterator(); iterator.hasNext();)
+				for(Iterator<Entry<Integer,InternalLatentFunctionCall>> iterator = latentFunctionCalls.entrySet().iterator(); iterator.hasNext(); )
 				{
 					Entry<Integer,InternalLatentFunctionCall> entry = iterator.next();
 					InternalLatentFunctionCall functionCall = entry.getValue();
@@ -522,9 +520,8 @@ public class SocketConnection
 			List<FunctionCallListener> functionCallListeners = new LinkedList<>();
 			synchronized(functionCalls)
 			{
-				for(Iterator<Entry<Integer,InternalFunctionCall>> iterator = functionCalls.entrySet().iterator(); iterator.hasNext();)
+				for(Entry<Integer,InternalFunctionCall> entry : functionCalls.entrySet())
 				{
-					Entry<Integer,InternalFunctionCall> entry = iterator.next();
 					InternalFunctionCall functionCall = entry.getValue();
 					if(functionCall.listener != null)
 					{
@@ -544,9 +541,8 @@ public class SocketConnection
 			List<InternalLatentFunctionCall> functionCallListeners = new LinkedList<>();
 			synchronized(latentFunctionCalls)
 			{
-				for(Iterator<Entry<Integer,InternalLatentFunctionCall>> iterator = latentFunctionCalls.entrySet().iterator(); iterator.hasNext();)
+				for(Entry<Integer,InternalLatentFunctionCall> entry : latentFunctionCalls.entrySet())
 				{
-					Entry<Integer,InternalLatentFunctionCall> entry = iterator.next();
 					InternalLatentFunctionCall functionCall = entry.getValue();
 					if(functionCall.listener != null)
 					{
@@ -718,25 +714,11 @@ public class SocketConnection
 		{
 			if(bytes == null)
 			{
-				selector.scheduleTask(new Runnable()
-				{
-					@Override
-					public void run()
-					{
-						sendUnreliableMessageCode(ByteBuffer.allocate(0), true);
-					}
-				});
+				selector.scheduleTask(() -> sendUnreliableMessageCode(ByteBuffer.allocate(0), true));
 			}
 			else
 			{
-				selector.scheduleTask(new Runnable()
-				{
-					@Override
-					public void run()
-					{
-						sendUnreliableMessageCode(ByteBuffer.wrap(bytes), true);
-					}
-				});
+				selector.scheduleTask(() -> sendUnreliableMessageCode(ByteBuffer.wrap(bytes), true));
 			}
 		}
 	}
@@ -760,26 +742,12 @@ public class SocketConnection
 		{
 			if(bytes == null)
 			{
-				selector.scheduleTask(new Runnable()
-				{
-					@Override
-					public void run()
-					{
-						sendUnreliableMessageCode(ByteBuffer.allocate(0), true);
-					}
-				});
+				selector.scheduleTask(() -> sendUnreliableMessageCode(ByteBuffer.allocate(0), true));
 			}
 			else
 			{
 				final ByteBuffer b = LowEntry.cloneByteBuffer(bytes, false);
-				selector.scheduleTask(new Runnable()
-				{
-					@Override
-					public void run()
-					{
-						sendUnreliableMessageCode(b, true);
-					}
-				});
+				selector.scheduleTask(() -> sendUnreliableMessageCode(b, true));
 			}
 		}
 	}
@@ -813,14 +781,7 @@ public class SocketConnection
 		}
 		else
 		{
-			selector.scheduleTask(new Runnable()
-			{
-				@Override
-				public void run()
-				{
-					sendMessageCode(b);
-				}
-			});
+			selector.scheduleTask(() -> sendMessageCode(b));
 		}
 	}
 	protected void sendMessageCode(final byte[] bytes)
@@ -871,14 +832,7 @@ public class SocketConnection
 		}
 		else
 		{
-			selector.scheduleTask(new Runnable()
-			{
-				@Override
-				public void run()
-				{
-					sendFunctionCallCode(b, timeout, functionCallListener);
-				}
-			});
+			selector.scheduleTask(() -> sendFunctionCallCode(b, timeout, functionCallListener));
 		}
 	}
 	protected void sendFunctionCallCode(final byte[] bytes, final float timeout, final FunctionCallListener functionCallListener)
@@ -950,14 +904,7 @@ public class SocketConnection
 			}
 			else
 			{
-				selector.scheduleTask(new Runnable()
-				{
-					@Override
-					public void run()
-					{
-						sendLatentFunctionCallCode(latentAction, b, timeout, functionCallListener);
-					}
-				});
+				selector.scheduleTask(() -> sendLatentFunctionCallCode(latentAction, b, timeout, functionCallListener));
 			}
 		}// send latent function call <<
 		
@@ -1007,14 +954,7 @@ public class SocketConnection
 		}
 		else
 		{
-			selector.scheduleTask(new Runnable()
-			{
-				@Override
-				public void run()
-				{
-					sendLatentFunctionCallCancelCode(functionCallId);
-				}
-			});
+			selector.scheduleTask(() -> sendLatentFunctionCallCancelCode(functionCallId));
 		}
 	}
 	protected void sendLatentFunctionCallCancelCode(final int functionCallId)
@@ -1054,47 +994,39 @@ public class SocketConnection
 			}
 			isDisconnecting = true;
 			
-			selector.scheduleTask(new Runnable()
+			selector.scheduleTask(() ->
 			{
-				@Override
-				public void run()
+				if(connectionUdp != null)
 				{
-					if(connectionUdp != null)
-					{
-						connectionUdp.shutdown();
-						connectionUdp = null;
-					}
-					if(connection != null)
-					{
-						connection.shutdown();
-						connection = null;
-					}
+					connectionUdp.shutdown();
+					connectionUdp = null;
+				}
+				if(connection != null)
+				{
+					connection.shutdown();
+					connection = null;
 				}
 			});
 		}
 		else
 		{
-			selector.scheduleTask(new Runnable()
+			selector.scheduleTask(() ->
 			{
-				@Override
-				public void run()
+				if(isDisconnecting)
 				{
-					if(isDisconnecting)
-					{
-						return;
-					}
-					isDisconnecting = true;
-					
-					if(connectionUdp != null)
-					{
-						connectionUdp.shutdown();
-						connectionUdp = null;
-					}
-					if(connection != null)
-					{
-						connection.shutdown();
-						connection = null;
-					}
+					return;
+				}
+				isDisconnecting = true;
+				
+				if(connectionUdp != null)
+				{
+					connectionUdp.shutdown();
+					connectionUdp = null;
+				}
+				if(connection != null)
+				{
+					connection.shutdown();
+					connection = null;
 				}
 			});
 		}
@@ -1115,47 +1047,39 @@ public class SocketConnection
 			}
 			isDisconnecting = true;
 			
-			selector.scheduleTask(new Runnable()
+			selector.scheduleTask(() ->
 			{
-				@Override
-				public void run()
+				if(connectionUdp != null)
 				{
-					if(connectionUdp != null)
-					{
-						connectionUdp.shutdown();
-						connectionUdp = null;
-					}
-					if(connection != null)
-					{
-						connection.dropConnection();
-						connection = null;
-					}
+					connectionUdp.shutdown();
+					connectionUdp = null;
+				}
+				if(connection != null)
+				{
+					connection.dropConnection();
+					connection = null;
 				}
 			});
 		}
 		else
 		{
-			selector.scheduleTask(new Runnable()
+			selector.scheduleTask(() ->
 			{
-				@Override
-				public void run()
+				if(isDisconnecting)
 				{
-					if(isDisconnecting)
-					{
-						return;
-					}
-					isDisconnecting = true;
-					
-					if(connectionUdp != null)
-					{
-						connectionUdp.shutdown();
-						connectionUdp = null;
-					}
-					if(connection != null)
-					{
-						connection.dropConnection();
-						connection = null;
-					}
+					return;
+				}
+				isDisconnecting = true;
+				
+				if(connectionUdp != null)
+				{
+					connectionUdp.shutdown();
+					connectionUdp = null;
+				}
+				if(connection != null)
+				{
+					connection.dropConnection();
+					connection = null;
 				}
 			});
 		}

@@ -1,23 +1,23 @@
 package lowentry.ue4.classes.http;
 
 
+import lowentry.ue4.library.LowEntry;
+import lowentry.ue4.libs.jackson.databind.JsonNode;
+
 import java.io.ByteArrayOutputStream;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map.Entry;
 
-import lowentry.ue4.library.LowEntry;
-import lowentry.ue4.libs.jackson.databind.JsonNode;
-
 
 public class HttpResponse
 {
-	protected final HttpClient             client;
-	protected final HttpRequest            request;
+	protected final HttpClient  client;
+	protected final HttpRequest request;
 	
-	protected volatile int                 responseCode = 200;
-	protected final HashMap<String,String> headers      = new HashMap<>();
-	protected final ByteArrayOutputStream  content      = new ByteArrayOutputStream();
+	protected volatile int                    responseCode = 200;
+	protected final    HashMap<String,String> headers      = new HashMap<>();
+	protected final    ByteArrayOutputStream  content      = new ByteArrayOutputStream();
 	
 	
 	public HttpResponse(HttpClient client, HttpRequest request)

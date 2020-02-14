@@ -25,6 +25,7 @@ public class SocketTasks
 		}
 	}
 	
+	
 	public static class DisconnectedSocketConnection implements Runnable
 	{
 		private final SocketConnectionListener listener;
@@ -42,6 +43,7 @@ public class SocketTasks
 			listener.disconnected(connection);
 		}
 	}
+	
 	
 	public static class ReceivedUnreliableMessageSocketConnection implements Runnable
 	{
@@ -62,6 +64,7 @@ public class SocketTasks
 			listener.receivedUnreliableMessage(connection, bytes);
 		}
 	}
+	
 	
 	public static class ReceivedMessageSocketConnection implements Runnable
 	{
@@ -104,6 +107,7 @@ public class SocketTasks
 		}
 	}
 	
+	
 	public static class DisconnectedThreadedSocketConnection implements Runnable
 	{
 		private final ThreadedSocketConnection         thread;
@@ -123,6 +127,7 @@ public class SocketTasks
 			listener.disconnected(thread, connection);
 		}
 	}
+	
 	
 	public static class ReceivedUnreliableMessageThreadedSocketConnection implements Runnable
 	{
@@ -145,6 +150,7 @@ public class SocketTasks
 			listener.receivedUnreliableMessage(thread, connection, bytes);
 		}
 	}
+	
 	
 	public static class ReceivedMessageThreadedSocketConnection implements Runnable
 	{
@@ -189,6 +195,7 @@ public class SocketTasks
 		}
 	}
 	
+	
 	public static class DisconnectedThreadedSimpleSocketConnection implements Runnable
 	{
 		private final ThreadedSimpleSocketConnection         thread;
@@ -208,6 +215,7 @@ public class SocketTasks
 			listener.disconnected(thread, connection);
 		}
 	}
+	
 	
 	public static class ReceivedPacketThreadedSimpleSocketConnection implements Runnable
 	{
@@ -252,6 +260,7 @@ public class SocketTasks
 		}
 	}
 	
+	
 	public static class DisconnectedThreadedAsyncSocketConnection implements Runnable
 	{
 		private final ThreadedAsyncSocketConnection         thread;
@@ -271,6 +280,7 @@ public class SocketTasks
 			listener.disconnected(thread, connection);
 		}
 	}
+	
 	
 	public static class ReceivedUnreliableMessageThreadedAsyncSocketConnection implements Runnable
 	{
@@ -293,6 +303,7 @@ public class SocketTasks
 			listener.receivedUnreliableMessage(thread, connection, bytes);
 		}
 	}
+	
 	
 	public static class ReceivedMessageThreadedAsyncSocketConnection implements Runnable
 	{
@@ -337,6 +348,7 @@ public class SocketTasks
 		}
 	}
 	
+	
 	public static class DisconnectedThreadedAsyncSimpleSocketConnection implements Runnable
 	{
 		private final ThreadedAsyncSimpleSocketConnection         thread;
@@ -356,6 +368,7 @@ public class SocketTasks
 			listener.disconnected(thread, connection);
 		}
 	}
+	
 	
 	public static class ReceivedPacketThreadedAsyncSimpleSocketConnection implements Runnable
 	{
@@ -398,6 +411,7 @@ public class SocketTasks
 		}
 	}
 	
+	
 	public static class ReceivedResponseFunctionCallListener implements Runnable
 	{
 		private final FunctionCallListener listener;
@@ -437,6 +451,7 @@ public class SocketTasks
 		}
 	}
 	
+	
 	public static class CanceledLatentFunctionCallListener implements Runnable
 	{
 		private final LatentFunctionCallListener listener;
@@ -454,6 +469,7 @@ public class SocketTasks
 			listener.canceled(connection);
 		}
 	}
+	
 	
 	public static class ReceivedResponseLatentFunctionCallListener implements Runnable
 	{

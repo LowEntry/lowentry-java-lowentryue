@@ -1,8 +1,10 @@
 package lowentry.ue4.libs.jackson.core.io;
 
+
 import lowentry.ue4.libs.jackson.core.JsonParseException;
 import lowentry.ue4.libs.jackson.core.JsonParser;
 import lowentry.ue4.libs.jackson.core.JsonToken;
+
 
 /**
  * Specialized {@link JsonParseException} that is thrown when end-of-input
@@ -14,24 +16,26 @@ import lowentry.ue4.libs.jackson.core.JsonToken;
  */
 public class JsonEOFException extends JsonParseException
 {
-    private static final long serialVersionUID = 1L;
+	private static final long serialVersionUID = 1L;
 
-    /**
-     * Type of token that was being decoded, if parser had enough information
-     * to recognize type (such as starting double-quote for Strings)
-     */
-    protected final JsonToken _token;
-    
-    public JsonEOFException(JsonParser p, JsonToken token, String msg) {
-        super(p, msg);
-        _token = token;
-    }
+	/**
+	 * Type of token that was being decoded, if parser had enough information
+	 * to recognize type (such as starting double-quote for Strings)
+	 */
+	protected final JsonToken _token;
 
-    /**
-     * Accessor for possibly available information about token that was being
-     * decoded while encountering end of input.
-     */
-    public JsonToken getTokenBeingDecoded() {
-        return _token;
-    }
+	public JsonEOFException(JsonParser p, JsonToken token, String msg)
+	{
+		super(p, msg);
+		_token = token;
+	}
+
+	/**
+	 * Accessor for possibly available information about token that was being
+	 * decoded while encountering end of input.
+	 */
+	public JsonToken getTokenBeingDecoded()
+	{
+		return _token;
+	}
 }

@@ -1,13 +1,13 @@
 package lowentry.ue4.examples;
 
 
-import java.nio.ByteBuffer;
-
 import lowentry.ue4.classes.sockets.LatentResponse;
 import lowentry.ue4.classes.sockets.SocketClient;
 import lowentry.ue4.classes.sockets.SocketServer;
 import lowentry.ue4.classes.sockets.SocketServerListener;
 import lowentry.ue4.library.LowEntry;
+
+import java.nio.ByteBuffer;
 
 
 public class ExampleSocket1
@@ -58,7 +58,7 @@ public class ExampleSocket1
 				// this function is called when you start receiving an unreliable (UDP) message packet
 				// return true to start receiving the packet, return false to disconnect the client
 				System.out.println("[" + Thread.currentThread().getName() + "] Start Receiving Unreliable Message");
-				return (bytes <= (1 * 1024));
+				return (bytes <= 1024);
 			}
 			
 			@Override

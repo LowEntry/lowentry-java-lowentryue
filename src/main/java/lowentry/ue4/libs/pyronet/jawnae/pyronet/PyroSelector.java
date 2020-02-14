@@ -1,33 +1,28 @@
 package lowentry.ue4.libs.pyronet.jawnae.pyronet;
 
 
-import java.io.IOException;
-import java.net.InetAddress;
-import java.net.InetSocketAddress;
-import java.nio.ByteBuffer;
-import java.nio.channels.CancelledKeyException;
-import java.nio.channels.SelectableChannel;
-import java.nio.channels.SelectionKey;
-import java.nio.channels.Selector;
-import java.nio.channels.ServerSocketChannel;
-import java.nio.channels.SocketChannel;
-import java.util.Iterator;
-
 import lowentry.ue4.libs.pyronet.craterstudio.util.concur.SimpleBlockingQueue;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.events.PyroClientListener;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.events.PyroSelectorListener;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.events.PyroServerListener;
 
+import java.io.IOException;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.nio.ByteBuffer;
+import java.nio.channels.*;
+import java.util.Iterator;
+
 
 public class PyroSelector
 {
-	public static final boolean        DO_NOT_CHECK_NETWORK_THREAD = false;
+	public static final boolean DO_NOT_CHECK_NETWORK_THREAD = false;
 	
-	public static final int            BUFFER_SIZE                 = 512 * 1024;
+	public static final int BUFFER_SIZE = 512 * 1024;
 	
-	private Thread                     networkThread;
+	private       Thread               networkThread;
 	private final Selector             nioSelector;
-	public final ByteBuffer            networkBuffer;
+	public final  ByteBuffer           networkBuffer;
 	private final PyroSelectorListener listener;
 	
 	public PyroSelector()

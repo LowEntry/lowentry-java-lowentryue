@@ -1,17 +1,17 @@
 package lowentry.ue4.classes.bytedata.reader;
 
 
-import java.nio.ByteBuffer;
-
 import lowentry.ue4.classes.ByteDataReader;
 import lowentry.ue4.library.LowEntry;
+
+import java.nio.ByteBuffer;
 
 
 public class ByteBufferDataReader extends ByteDataReader
 {
 	protected final ByteBuffer bytes;
 	
-	protected final int        subLength;
+	protected final int subLength;
 	
 	
 	public ByteBufferDataReader(ByteBuffer bytes)

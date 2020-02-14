@@ -5,6 +5,7 @@
 
 package lowentry.ue4.libs.jackson.core;
 
+
 /**
  * Interface that those Jackson components that are explicitly versioned will implement.
  * Intention is to allow both plug-in components (custom extensions) and applications and
@@ -13,11 +14,12 @@ package lowentry.ue4.libs.jackson.core;
  * (beyond mechanisms that deployment system may have), as well as for possible
  * workarounds.
  */
-public interface Versioned {
-    /**
-     * Method called to detect version of the component that implements this interface;
-     * returned version should never be null, but may return specific "not available"
-     * instance (see {@link Version} for details).
-     */
-    Version version();
+public interface Versioned
+{
+	/**
+	 * Method called to detect version of the component that implements this interface;
+	 * returned version should never be null, but may return specific "not available"
+	 * instance (see {@link Version} for details).
+	 */
+	Version version();
 }

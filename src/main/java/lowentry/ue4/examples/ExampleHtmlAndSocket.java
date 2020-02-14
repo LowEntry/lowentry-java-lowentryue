@@ -1,19 +1,14 @@
 package lowentry.ue4.examples;
 
 
-import java.nio.ByteBuffer;
-
-import lowentry.ue4.classes.http.HttpClient;
-import lowentry.ue4.classes.http.HttpRequest;
-import lowentry.ue4.classes.http.HttpResponse;
-import lowentry.ue4.classes.http.HttpServer;
-import lowentry.ue4.classes.http.HttpServerListener;
-import lowentry.ue4.classes.http.ThreadedHttpServer;
+import lowentry.ue4.classes.http.*;
 import lowentry.ue4.classes.sockets.LatentResponse;
 import lowentry.ue4.classes.sockets.SocketClient;
 import lowentry.ue4.classes.sockets.SocketServer;
 import lowentry.ue4.classes.sockets.SocketServerListener;
 import lowentry.ue4.library.LowEntry;
+
+import java.nio.ByteBuffer;
 
 
 public class ExampleHtmlAndSocket
@@ -73,7 +68,7 @@ public class ExampleHtmlAndSocket
 			public boolean startReceivingUnreliableMessage(SocketServer server, SocketClient client, int bytes)
 			{
 				System.out.println("[" + Thread.currentThread().getName() + "] Start Receiving Unreliable Message");
-				return (bytes <= (1 * 1024));
+				return (bytes <= 1024);
 			}
 			
 			@Override
