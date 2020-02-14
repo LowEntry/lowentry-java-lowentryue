@@ -5,7 +5,13 @@ import lowentry.ue4.libs.jackson.annotation.JsonTypeInfo.As;
 import lowentry.ue4.libs.jackson.core.JsonGenerator;
 import lowentry.ue4.libs.jackson.core.JsonToken;
 import lowentry.ue4.libs.jackson.core.type.WritableTypeId;
-import lowentry.ue4.libs.jackson.databind.*;
+import lowentry.ue4.libs.jackson.databind.BeanProperty;
+import lowentry.ue4.libs.jackson.databind.JavaType;
+import lowentry.ue4.libs.jackson.databind.JsonMappingException;
+import lowentry.ue4.libs.jackson.databind.JsonNode;
+import lowentry.ue4.libs.jackson.databind.JsonSerializer;
+import lowentry.ue4.libs.jackson.databind.MapperFeature;
+import lowentry.ue4.libs.jackson.databind.SerializerProvider;
 import lowentry.ue4.libs.jackson.databind.annotation.JacksonStdImpl;
 import lowentry.ue4.libs.jackson.databind.introspect.AnnotatedMember;
 import lowentry.ue4.libs.jackson.databind.jsonFormatVisitors.JsonFormatVisitable;
@@ -45,11 +51,11 @@ public class JsonValueSerializer extends StdSerializer<Object> implements Contex
 	 * @since 2.9
 	 */
 	protected final AnnotatedMember _accessor;
-	
+
 	protected final JsonSerializer<Object> _valueSerializer;
-	
+
 	protected final BeanProperty _property;
-	
+
 	/**
 	 * This is a flag that is set in rare (?) cases where this serializer
 	 * is used for "natural" types (boolean, int, String, double); and where
@@ -57,13 +63,13 @@ public class JsonValueSerializer extends StdSerializer<Object> implements Contex
 	 * one would not normally be added.
 	 */
 	protected final boolean _forceTypeInformation;
-    
+
     /*
     /**********************************************************
     /* Life-cycle
     /**********************************************************
      */
-	
+
 	/**
 	 * @param ser Explicit serializer to use, if caller knows it (which
 	 *            occurs if and only if the "value method" was annotated with
@@ -82,7 +88,7 @@ public class JsonValueSerializer extends StdSerializer<Object> implements Contex
 		_property = null;
 		_forceTypeInformation = true; // gets reconsidered when we are contextualized
 	}
-	
+
 	@SuppressWarnings("unchecked")
 	public JsonValueSerializer(JsonValueSerializer src, BeanProperty property, JsonSerializer<?> ser, boolean forceTypeInfo)
 	{
@@ -92,13 +98,13 @@ public class JsonValueSerializer extends StdSerializer<Object> implements Contex
 		_property = property;
 		_forceTypeInformation = forceTypeInfo;
 	}
-	
+
 	@SuppressWarnings("unchecked")
 	private final static Class<Object> _notNullClass(Class<?> cls)
 	{
 		return (cls == null) ? Object.class : (Class<Object>) cls;
 	}
-	
+
 	public JsonValueSerializer withResolved(BeanProperty property, JsonSerializer<?> ser, boolean forceTypeInfo)
 	{
 		if(_property == property && _valueSerializer == ser && forceTypeInfo == _forceTypeInformation)
@@ -107,13 +113,13 @@ public class JsonValueSerializer extends StdSerializer<Object> implements Contex
 		}
 		return new JsonValueSerializer(this, property, ser, forceTypeInfo);
 	}
-    
+
     /*
     /**********************************************************
     /* Post-processing
     /**********************************************************
      */
-	
+
 	/**
 	 * We can try to find the actual serializer for value, if we can
 	 * statically figure out what the result type must be.
@@ -154,13 +160,13 @@ public class JsonValueSerializer extends StdSerializer<Object> implements Contex
 		}
 		return this;
 	}
-    
+
     /*
     /**********************************************************
     /* Actual serialization
     /**********************************************************
      */
-	
+
 	@Override
 	public void serialize(Object bean, JsonGenerator gen, SerializerProvider prov) throws IOException
 	{
@@ -190,7 +196,7 @@ public class JsonValueSerializer extends StdSerializer<Object> implements Contex
 			wrapAndThrow(prov, e, bean, _accessor.getName() + "()");
 		}
 	}
-	
+
 	@Override
 	public void serializeWithType(Object bean, JsonGenerator gen, SerializerProvider provider, TypeSerializer typeSer0) throws IOException
 	{
@@ -220,7 +226,7 @@ public class JsonValueSerializer extends StdSerializer<Object> implements Contex
 					WritableTypeId typeIdDef = typeSer0.writeTypePrefix(gen, typeSer0.typeId(bean, JsonToken.VALUE_STRING));
 					ser.serialize(value, gen, provider);
 					typeSer0.writeTypeSuffix(gen, typeIdDef);
-					
+
 					return;
 				}
 			}
@@ -235,7 +241,7 @@ public class JsonValueSerializer extends StdSerializer<Object> implements Contex
 			wrapAndThrow(provider, e, bean, _accessor.getName() + "()");
 		}
 	}
-	
+
 	@SuppressWarnings("deprecation")
 	@Override
 	public JsonNode getSchema(SerializerProvider provider, Type typeHint) throws JsonMappingException
@@ -246,7 +252,7 @@ public class JsonValueSerializer extends StdSerializer<Object> implements Contex
 		}
 		return lowentry.ue4.libs.jackson.databind.jsonschema.JsonSchema.getDefaultSchemaNode();
 	}
-	
+
 	@Override
 	public void acceptJsonFormatVisitor(JsonFormatVisitorWrapper visitor, JavaType typeHint) throws JsonMappingException
 	{
@@ -280,7 +286,7 @@ public class JsonValueSerializer extends StdSerializer<Object> implements Contex
 		}
 		ser.acceptJsonFormatVisitor(visitor, type);
 	}
-	
+
 	/**
 	 * Overridable helper method used for special case handling of schema information for
 	 * Enums.
@@ -320,7 +326,7 @@ public class JsonValueSerializer extends StdSerializer<Object> implements Contex
 		}
 		return true;
 	}
-	
+
 	protected boolean isNaturalTypeWithStdHandling(Class<?> rawType, JsonSerializer<?> ser)
 	{
 		// First: do we have a natural type being handled?
@@ -346,7 +352,7 @@ public class JsonValueSerializer extends StdSerializer<Object> implements Contex
     /* Other methods
     /**********************************************************
      */
-	
+
 	@Override
 	public String toString()
 	{
@@ -358,8 +364,8 @@ public class JsonValueSerializer extends StdSerializer<Object> implements Contex
     /* Helper class
     /**********************************************************
      */
-	
-	
+
+
 	/**
 	 * Silly little wrapper class we need to re-route type serialization so that we can
 	 * override Object to use for type id (logical type) even when asking serialization
@@ -369,39 +375,39 @@ public class JsonValueSerializer extends StdSerializer<Object> implements Contex
 	{
 		protected final TypeSerializer _typeSerializer;
 		protected final Object         _forObject;
-		
+
 		public TypeSerializerRerouter(TypeSerializer ts, Object ob)
 		{
 			_typeSerializer = ts;
 			_forObject = ob;
 		}
-		
+
 		@Override
 		public TypeSerializer forProperty(BeanProperty prop)
 		{ // should never get called
 			throw new UnsupportedOperationException();
 		}
-		
+
 		@Override
 		public As getTypeInclusion()
 		{
 			return _typeSerializer.getTypeInclusion();
 		}
-		
+
 		@Override
 		public String getPropertyName()
 		{
 			return _typeSerializer.getPropertyName();
 		}
-		
+
 		@Override
 		public TypeIdResolver getTypeIdResolver()
 		{
 			return _typeSerializer.getTypeIdResolver();
 		}
-		
+
 		// // // New Write API, 2.9+
-		
+
 		@Override // since 2.9
 		public WritableTypeId writeTypePrefix(JsonGenerator g, WritableTypeId typeId) throws IOException
 		{
@@ -409,72 +415,72 @@ public class JsonValueSerializer extends StdSerializer<Object> implements Contex
 			typeId.forValue = _forObject;
 			return _typeSerializer.writeTypePrefix(g, typeId);
 		}
-		
+
 		@Override // since 2.9
 		public WritableTypeId writeTypeSuffix(JsonGenerator g, WritableTypeId typeId) throws IOException
 		{
 			// NOTE: already overwrote value object so:
 			return _typeSerializer.writeTypeSuffix(g, typeId);
 		}
-		
+
 		// // // Old Write API, pre-2.9
-		
+
 		@Override
 		@Deprecated
 		public void writeTypePrefixForScalar(Object value, JsonGenerator gen) throws IOException
 		{
 			_typeSerializer.writeTypePrefixForScalar(_forObject, gen);
 		}
-		
+
 		@Override
 		@Deprecated
 		public void writeTypePrefixForObject(Object value, JsonGenerator gen) throws IOException
 		{
 			_typeSerializer.writeTypePrefixForObject(_forObject, gen);
 		}
-		
+
 		@Override
 		@Deprecated
 		public void writeTypePrefixForArray(Object value, JsonGenerator gen) throws IOException
 		{
 			_typeSerializer.writeTypePrefixForArray(_forObject, gen);
 		}
-		
+
 		@Override
 		@Deprecated
 		public void writeTypeSuffixForScalar(Object value, JsonGenerator gen) throws IOException
 		{
 			_typeSerializer.writeTypeSuffixForScalar(_forObject, gen);
 		}
-		
+
 		@Override
 		@Deprecated
 		public void writeTypeSuffixForObject(Object value, JsonGenerator gen) throws IOException
 		{
 			_typeSerializer.writeTypeSuffixForObject(_forObject, gen);
 		}
-		
+
 		@Override
 		@Deprecated
 		public void writeTypeSuffixForArray(Object value, JsonGenerator gen) throws IOException
 		{
 			_typeSerializer.writeTypeSuffixForArray(_forObject, gen);
 		}
-		
+
 		@Override
 		@Deprecated
 		public void writeTypePrefixForScalar(Object value, JsonGenerator gen, Class<?> type) throws IOException
 		{
 			_typeSerializer.writeTypePrefixForScalar(_forObject, gen, type);
 		}
-		
+
 		@Override
 		@Deprecated
 		public void writeTypePrefixForObject(Object value, JsonGenerator gen, Class<?> type) throws IOException
 		{
 			_typeSerializer.writeTypePrefixForObject(_forObject, gen, type);
 		}
-		
+
 		@Override
 		@Deprecated
 		public void writeTypePrefixForArray(Object value, JsonGenerator gen, Class<?> type) throws IOException
@@ -487,42 +493,42 @@ public class JsonValueSerializer extends StdSerializer<Object> implements Contex
         /* Deprecated methods (since 2.9)
         /**********************************************************
          */
-		
+
 		@Override
 		@Deprecated
 		public void writeCustomTypePrefixForScalar(Object value, JsonGenerator gen, String typeId) throws IOException
 		{
 			_typeSerializer.writeCustomTypePrefixForScalar(_forObject, gen, typeId);
 		}
-		
+
 		@Override
 		@Deprecated
 		public void writeCustomTypePrefixForObject(Object value, JsonGenerator gen, String typeId) throws IOException
 		{
 			_typeSerializer.writeCustomTypePrefixForObject(_forObject, gen, typeId);
 		}
-		
+
 		@Override
 		@Deprecated
 		public void writeCustomTypePrefixForArray(Object value, JsonGenerator gen, String typeId) throws IOException
 		{
 			_typeSerializer.writeCustomTypePrefixForArray(_forObject, gen, typeId);
 		}
-		
+
 		@Override
 		@Deprecated
 		public void writeCustomTypeSuffixForScalar(Object value, JsonGenerator gen, String typeId) throws IOException
 		{
 			_typeSerializer.writeCustomTypeSuffixForScalar(_forObject, gen, typeId);
 		}
-		
+
 		@Override
 		@Deprecated
 		public void writeCustomTypeSuffixForObject(Object value, JsonGenerator gen, String typeId) throws IOException
 		{
 			_typeSerializer.writeCustomTypeSuffixForObject(_forObject, gen, typeId);
 		}
-		
+
 		@Override
 		@Deprecated
 		public void writeCustomTypeSuffixForArray(Object value, JsonGenerator gen, String typeId) throws IOException

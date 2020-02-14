@@ -9,7 +9,11 @@ import lowentry.ue4.libs.jackson.databind.deser.std.StdDelegatingDeserializer;
 import lowentry.ue4.libs.jackson.databind.type.TypeFactory;
 import lowentry.ue4.libs.jackson.databind.util.Converter;
 
-import java.util.*;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 
 /**
@@ -25,44 +29,44 @@ public abstract class JavaUtilCollectionsDeserializers
 	private final static int TYPE_SINGLETON_SET  = 1;
 	private final static int TYPE_SINGLETON_LIST = 2;
 	private final static int TYPE_SINGLETON_MAP  = 3;
-	
+
 	private final static int TYPE_UNMODIFIABLE_SET  = 4;
 	private final static int TYPE_UNMODIFIABLE_LIST = 5;
 	private final static int TYPE_UNMODIFIABLE_MAP  = 6;
-	
+
 	public final static int TYPE_AS_LIST = 7;
-	
+
 	// 10-Jan-2018, tatu: There are a few "well-known" special containers in JDK too:
-	
+
 	private final static Class<?> CLASS_AS_ARRAYS_LIST = Arrays.asList(null, null).getClass();
-	
+
 	private final static Class<?> CLASS_SINGLETON_SET;
 	private final static Class<?> CLASS_SINGLETON_LIST;
 	private final static Class<?> CLASS_SINGLETON_MAP;
-	
+
 	private final static Class<?> CLASS_UNMODIFIABLE_SET;
 	private final static Class<?> CLASS_UNMODIFIABLE_LIST;
 	private final static Class<?> CLASS_UNMODIFIABLE_MAP;
-	
+
 	static
 	{
 		Set<?> set = Collections.singleton(Boolean.TRUE);
 		CLASS_SINGLETON_SET = set.getClass();
 		CLASS_UNMODIFIABLE_SET = Collections.unmodifiableSet(set).getClass();
-		
+
 		List<?> list = Collections.singletonList(Boolean.TRUE);
 		CLASS_SINGLETON_LIST = list.getClass();
 		CLASS_UNMODIFIABLE_LIST = Collections.unmodifiableList(list).getClass();
-		
+
 		Map<?,?> map = Collections.singletonMap("a", "b");
 		CLASS_SINGLETON_MAP = map.getClass();
 		CLASS_UNMODIFIABLE_MAP = Collections.unmodifiableMap(map).getClass();
 	}
-	
+
 	public static JsonDeserializer<?> findForCollection(DeserializationContext ctxt, JavaType type) throws JsonMappingException
 	{
 		JavaUtilCollectionsConverter conv;
-		
+
 		// 10-Jan-2017, tatu: Some types from `java.util.Collections`/`java.util.Arrays` need bit of help...
 		if(type.hasRawClass(CLASS_AS_ARRAYS_LIST))
 		{
@@ -90,11 +94,11 @@ public abstract class JavaUtilCollectionsDeserializers
 		}
 		return new StdDelegatingDeserializer<>(conv);
 	}
-	
+
 	public static JsonDeserializer<?> findForMap(DeserializationContext ctxt, JavaType type) throws JsonMappingException
 	{
 		JavaUtilCollectionsConverter conv;
-		
+
 		// 10-Jan-2017, tatu: Some types from `java.util.Collections`/`java.util.Arrays` need bit of help...
 		if(type.hasRawClass(CLASS_SINGLETON_MAP))
 		{
@@ -110,12 +114,12 @@ public abstract class JavaUtilCollectionsDeserializers
 		}
 		return new StdDelegatingDeserializer<>(conv);
 	}
-	
+
 	static JavaUtilCollectionsConverter converter(int kind, JavaType concreteType, Class<?> rawSuper)
 	{
 		return new JavaUtilCollectionsConverter(kind, concreteType.findSuperType(rawSuper));
 	}
-	
+
 	/**
 	 * Implementation used for converting from various generic container
 	 * types ({@link java.util.Set}, {@link java.util.List}, {@link java.util.Map})
@@ -124,15 +128,15 @@ public abstract class JavaUtilCollectionsDeserializers
 	private static class JavaUtilCollectionsConverter implements Converter<Object,Object>
 	{
 		private final JavaType _inputType;
-		
+
 		private final int _kind;
-		
+
 		private JavaUtilCollectionsConverter(int kind, JavaType inputType)
 		{
 			_inputType = inputType;
 			_kind = kind;
 		}
-		
+
 		@Override
 		public Object convert(Object value)
 		{
@@ -140,7 +144,7 @@ public abstract class JavaUtilCollectionsDeserializers
 			{ // is this legal to get?
 				return null;
 			}
-			
+
 			switch(_kind)
 			{
 				case TYPE_SINGLETON_SET:
@@ -162,34 +166,34 @@ public abstract class JavaUtilCollectionsDeserializers
 					Map.Entry<?,?> entry = map.entrySet().iterator().next();
 					return Collections.singletonMap(entry.getKey(), entry.getValue());
 				}
-				
+
 				case TYPE_UNMODIFIABLE_SET:
 					return Collections.unmodifiableSet((Set<?>) value);
 				case TYPE_UNMODIFIABLE_LIST:
 					return Collections.unmodifiableList((List<?>) value);
 				case TYPE_UNMODIFIABLE_MAP:
 					return Collections.unmodifiableMap((Map<?,?>) value);
-				
+
 				case TYPE_AS_LIST:
 				default:
 					// Here we do not actually care about impl type, just return List as-is:
 					return value;
 			}
 		}
-		
+
 		@Override
 		public JavaType getInputType(TypeFactory typeFactory)
 		{
 			return _inputType;
 		}
-		
+
 		@Override
 		public JavaType getOutputType(TypeFactory typeFactory)
 		{
 			// we don't actually care, so:
 			return _inputType;
 		}
-		
+
 		private void _checkSingleton(int size)
 		{
 			if(size != 1)
@@ -199,5 +203,5 @@ public abstract class JavaUtilCollectionsDeserializers
 			}
 		}
 	}
-	
+
 }

@@ -19,7 +19,12 @@ import java.sql.Timestamp;
 import java.text.DateFormat;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
-import java.util.*;
+import java.util.Calendar;
+import java.util.Date;
+import java.util.GregorianCalendar;
+import java.util.HashSet;
+import java.util.Locale;
+import java.util.TimeZone;
 
 
 /**
@@ -37,7 +42,7 @@ public class DateDeserializers
 			_classNames.add(cls.getName());
 		}
 	}
-	
+
 	public static JsonDeserializer<?> find(Class<?> rawType, String clsName)
 	{
 		if(_classNames.contains(clsName))
@@ -72,8 +77,8 @@ public class DateDeserializers
     /* Intermediate class for Date-based ones
     /**********************************************************
      */
-	
-	
+
+
 	protected abstract static class DateBasedDeserializer<T> extends StdScalarDeserializer<T> implements ContextualDeserializer
 	{
 		/**
@@ -81,38 +86,38 @@ public class DateDeserializers
 		 * just use default format.
 		 */
 		protected final DateFormat _customFormat;
-		
+
 		/**
 		 * Let's also keep format String for reference, to use for error messages
 		 */
 		protected final String _formatString;
-		
+
 		protected DateBasedDeserializer(Class<?> clz)
 		{
 			super(clz);
 			_customFormat = null;
 			_formatString = null;
 		}
-		
+
 		protected DateBasedDeserializer(DateBasedDeserializer<T> base, DateFormat format, String formatStr)
 		{
 			super(base._valueClass);
 			_customFormat = format;
 			_formatString = formatStr;
 		}
-		
+
 		protected abstract DateBasedDeserializer<T> withDateFormat(DateFormat df, String formatStr);
-		
+
 		@Override
 		public JsonDeserializer<?> createContextual(DeserializationContext ctxt, BeanProperty property) throws JsonMappingException
 		{
 			final JsonFormat.Value format = findFormatOverrides(ctxt, property, handledType());
-			
+
 			if(format != null)
 			{
 				TimeZone tz = format.getTimeZone();
 				final Boolean lenient = format.getLenient();
-				
+
 				// First: fully custom pattern?
 				if(format.hasPattern())
 				{
@@ -191,7 +196,7 @@ public class DateDeserializers
 			}
 			return this;
 		}
-		
+
 		@Override
 		protected java.util.Date _parseDate(JsonParser p, DeserializationContext ctxt) throws IOException
 		{
@@ -226,8 +231,8 @@ public class DateDeserializers
     /* Deserializer implementations for Date types
     /**********************************************************
      */
-	
-	
+
+
 	@JacksonStdImpl
 	public static class CalendarDeserializer extends DateBasedDeserializer<Calendar>
 	{
@@ -238,32 +243,32 @@ public class DateDeserializers
 		 * @since 2.9
 		 */
 		protected final Constructor<Calendar> _defaultCtor;
-		
+
 		public CalendarDeserializer()
 		{
 			super(Calendar.class);
 			_defaultCtor = null;
 		}
-		
+
 		@SuppressWarnings("unchecked")
 		public CalendarDeserializer(Class<? extends Calendar> cc)
 		{
 			super(cc);
 			_defaultCtor = (Constructor<Calendar>) ClassUtil.findConstructor(cc, false);
 		}
-		
+
 		public CalendarDeserializer(CalendarDeserializer src, DateFormat df, String formatString)
 		{
 			super(src, df, formatString);
 			_defaultCtor = src._defaultCtor;
 		}
-		
+
 		@Override
 		protected CalendarDeserializer withDateFormat(DateFormat df, String formatString)
 		{
 			return new CalendarDeserializer(this, df, formatString);
 		}
-		
+
 		@Override
 		public Calendar deserialize(JsonParser p, DeserializationContext ctxt) throws IOException
 		{
@@ -293,8 +298,8 @@ public class DateDeserializers
 			}
 		}
 	}
-	
-	
+
+
 	/**
 	 * Simple deserializer for handling {@link java.util.Date} values.
 	 * <p>
@@ -306,7 +311,7 @@ public class DateDeserializers
 	public static class DateDeserializer extends DateBasedDeserializer<Date>
 	{
 		public final static DateDeserializer instance = new DateDeserializer();
-		
+
 		public DateDeserializer()
 		{
 			super(Date.class);
@@ -315,21 +320,21 @@ public class DateDeserializers
 		{
 			super(base, df, formatString);
 		}
-		
+
 		@Override
 		protected DateDeserializer withDateFormat(DateFormat df, String formatString)
 		{
 			return new DateDeserializer(this, df, formatString);
 		}
-		
+
 		@Override
 		public java.util.Date deserialize(JsonParser p, DeserializationContext ctxt) throws IOException
 		{
 			return _parseDate(p, ctxt);
 		}
 	}
-	
-	
+
+
 	/**
 	 * Compared to plain old {@link java.util.Date}, SQL version is easier
 	 * to deal with: mostly because it is more limited.
@@ -344,13 +349,13 @@ public class DateDeserializers
 		{
 			super(src, df, formatString);
 		}
-		
+
 		@Override
 		protected SqlDateDeserializer withDateFormat(DateFormat df, String formatString)
 		{
 			return new SqlDateDeserializer(this, df, formatString);
 		}
-		
+
 		@Override
 		public java.sql.Date deserialize(JsonParser p, DeserializationContext ctxt) throws IOException
 		{
@@ -358,8 +363,8 @@ public class DateDeserializers
 			return (d == null) ? null : new java.sql.Date(d.getTime());
 		}
 	}
-	
-	
+
+
 	/**
 	 * Simple deserializer for handling {@link java.sql.Timestamp} values.
 	 * <p>
@@ -377,13 +382,13 @@ public class DateDeserializers
 		{
 			super(src, df, formatString);
 		}
-		
+
 		@Override
 		protected TimestampDeserializer withDateFormat(DateFormat df, String formatString)
 		{
 			return new TimestampDeserializer(this, df, formatString);
 		}
-		
+
 		@Override
 		public java.sql.Timestamp deserialize(JsonParser p, DeserializationContext ctxt) throws IOException
 		{

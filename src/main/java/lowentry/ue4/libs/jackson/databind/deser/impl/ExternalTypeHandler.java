@@ -11,7 +11,12 @@ import lowentry.ue4.libs.jackson.databind.jsontype.TypeDeserializer;
 import lowentry.ue4.libs.jackson.databind.util.TokenBuffer;
 
 import java.io.IOException;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.LinkedList;
+import java.util.List;
+import java.util.Map;
 
 
 /**
@@ -24,9 +29,9 @@ import java.util.*;
 public class ExternalTypeHandler
 {
 	private final JavaType _beanType;
-	
+
 	private final ExtTypedProperty[] _properties;
-	
+
 	/**
 	 * Mapping from external property ids to one or more indexes;
 	 * in most cases single index as <code>Integer</code>, but
@@ -34,10 +39,10 @@ public class ExternalTypeHandler
 	 * <code>List&lt;Integer&gt;</code>.
 	 */
 	private final Map<String,Object> _nameToPropertyIndex;
-	
+
 	private final String[]      _typeIds;
 	private final TokenBuffer[] _tokens;
-	
+
 	protected ExternalTypeHandler(JavaType beanType, ExtTypedProperty[] properties, Map<String,Object> nameToPropertyIndex, String[] typeIds, TokenBuffer[] tokens)
 	{
 		_beanType = beanType;
@@ -46,7 +51,7 @@ public class ExternalTypeHandler
 		_typeIds = typeIds;
 		_tokens = tokens;
 	}
-	
+
 	protected ExternalTypeHandler(ExternalTypeHandler h)
 	{
 		_beanType = h._beanType;
@@ -56,7 +61,7 @@ public class ExternalTypeHandler
 		_typeIds = new String[len];
 		_tokens = new TokenBuffer[len];
 	}
-	
+
 	/**
 	 * @since 2.9
 	 */
@@ -64,7 +69,7 @@ public class ExternalTypeHandler
 	{
 		return new Builder(beanType);
 	}
-	
+
 	/**
 	 * Method called to start collection process by creating non-blueprint
 	 * instances.
@@ -73,7 +78,7 @@ public class ExternalTypeHandler
 	{
 		return new ExternalTypeHandler(this);
 	}
-	
+
 	/**
 	 * Method called to see if given property/value pair is an external type
 	 * id; and if so handle it. This is <b>only</b> to be called in case
@@ -105,7 +110,7 @@ public class ExternalTypeHandler
 		}
 		return _handleTypePropertyValue(p, ctxt, propName, bean, typeId, ((Integer) ob).intValue());
 	}
-	
+
 	private final boolean _handleTypePropertyValue(JsonParser p, DeserializationContext ctxt, String propName, Object bean, String typeId, int index) throws IOException
 	{
 		ExtTypedProperty prop = _properties[index];
@@ -128,7 +133,7 @@ public class ExternalTypeHandler
 		}
 		return true;
 	}
-	
+
 	/**
 	 * Method called to ask handler to handle value of given property,
 	 * at point where parser points to the first token of the value.
@@ -150,7 +155,7 @@ public class ExternalTypeHandler
 		{
 			Iterator<Integer> it = ((List<Integer>) ob).iterator();
 			Integer index = it.next();
-			
+
 			ExtTypedProperty prop = _properties[index];
 			// For now, let's assume it's same type (either type id OR value)
 			// for all mappings, so we'll only check first one
@@ -177,7 +182,7 @@ public class ExternalTypeHandler
 			}
 			return true;
 		}
-		
+
 		// Otherwise only maps to a single value, in which case we can
 		// handle things in bit more optimal way...
 		int index = ((Integer) ob).intValue();
@@ -209,7 +214,7 @@ public class ExternalTypeHandler
 		}
 		return true;
 	}
-	
+
 	/**
 	 * Method called after JSON Object closes, and has to ensure that all external
 	 * type ids have been handled.
@@ -258,7 +263,7 @@ public class ExternalTypeHandler
 			else if(_tokens[i] == null)
 			{
 				SettableBeanProperty prop = _properties[i].getProperty();
-				
+
 				if(prop.isRequired() || ctxt.isEnabled(DeserializationFeature.FAIL_ON_MISSING_EXTERNAL_TYPE_ID_PROPERTY))
 				{
 					ctxt.reportInputMismatch(bean.getClass(), "Missing property '%s' for external type id '%s'", prop.getName(), _properties[i].getTypePropertyName());
@@ -269,7 +274,7 @@ public class ExternalTypeHandler
 		}
 		return bean;
 	}
-	
+
 	/**
 	 * Variant called when creation of the POJO involves buffering of creator properties
 	 * as well as property-based creator.
@@ -307,13 +312,13 @@ public class ExternalTypeHandler
 				ctxt.reportInputMismatch(_beanType, "Missing property '%s' for external type id '%s'", prop.getName(), _properties[i].getTypePropertyName());
 			}
 			values[i] = _deserialize(p, ctxt, i, typeId);
-			
+
 			final SettableBeanProperty prop = extProp.getProperty();
 			// also: if it's creator prop, fill in
 			if(prop.getCreatorIndex() >= 0)
 			{
 				buffer.assignParameter(prop, values[i]);
-				
+
 				// [databind#999] And maybe there's creator property for type id too?
 				SettableBeanProperty typeProp = extProp.getTypeProperty();
 				// for now, should only be needed for creator properties, too
@@ -350,7 +355,7 @@ public class ExternalTypeHandler
 		}
 		return bean;
 	}
-	
+
 	@SuppressWarnings("resource")
 	protected final Object _deserialize(JsonParser p, DeserializationContext ctxt, int index, String typeId) throws IOException
 	{
@@ -366,13 +371,13 @@ public class ExternalTypeHandler
 		merged.writeString(typeId);
 		merged.copyCurrentStructure(p2);
 		merged.writeEndArray();
-		
+
 		// needs to point to START_OBJECT (or whatever first token is)
 		JsonParser mp = merged.asParser(p);
 		mp.nextToken();
 		return _properties[index].getProperty().deserialize(mp, ctxt);
 	}
-	
+
 	@SuppressWarnings("resource")
 	protected final void _deserializeAndSet(JsonParser p, DeserializationContext ctxt, Object bean, int index, String typeId) throws IOException
 	{
@@ -390,7 +395,7 @@ public class ExternalTypeHandler
 		TokenBuffer merged = new TokenBuffer(p, ctxt);
 		merged.writeStartArray();
 		merged.writeString(typeId);
-		
+
 		merged.copyCurrentStructure(p2);
 		merged.writeEndArray();
 		// needs to point to START_OBJECT (or whatever first token is)
@@ -404,20 +409,20 @@ public class ExternalTypeHandler
     /* Helper classes
     /**********************************************************
      */
-	
-	
+
+
 	public static class Builder
 	{
 		private final JavaType _beanType;
-		
+
 		private final List<ExtTypedProperty> _properties          = new ArrayList<>();
 		private final Map<String,Object>     _nameToPropertyIndex = new HashMap<>();
-		
+
 		protected Builder(JavaType t)
 		{
 			_beanType = t;
 		}
-		
+
 		public void addExternal(SettableBeanProperty property, TypeDeserializer typeDeser)
 		{
 			Integer index = _properties.size();
@@ -425,7 +430,7 @@ public class ExternalTypeHandler
 			_addPropertyIndex(property.getName(), index);
 			_addPropertyIndex(typeDeser.getPropertyName(), index);
 		}
-		
+
 		private void _addPropertyIndex(String name, Integer index)
 		{
 			Object ob = _nameToPropertyIndex.get(name);
@@ -447,7 +452,7 @@ public class ExternalTypeHandler
 				_nameToPropertyIndex.put(name, list);
 			}
 		}
-		
+
 		/**
 		 * Method called after all external properties have been assigned, to further
 		 * link property with polymorphic value with possible property for type id
@@ -474,26 +479,26 @@ public class ExternalTypeHandler
 			return new ExternalTypeHandler(_beanType, extProps, _nameToPropertyIndex, null, null);
 		}
 	}
-	
-	
+
+
 	private final static class ExtTypedProperty
 	{
 		private final SettableBeanProperty _property;
 		private final TypeDeserializer     _typeDeserializer;
 		private final String               _typePropertyName;
-		
+
 		/**
 		 * @since 2.8
 		 */
 		private SettableBeanProperty _typeProperty;
-		
+
 		public ExtTypedProperty(SettableBeanProperty property, TypeDeserializer typeDeser)
 		{
 			_property = property;
 			_typeDeserializer = typeDeser;
 			_typePropertyName = typeDeser.getPropertyName();
 		}
-		
+
 		/**
 		 * @since 2.8
 		 */
@@ -501,17 +506,17 @@ public class ExternalTypeHandler
 		{
 			_typeProperty = p;
 		}
-		
+
 		public boolean hasTypePropertyName(String n)
 		{
 			return n.equals(_typePropertyName);
 		}
-		
+
 		public boolean hasDefaultType()
 		{
 			return _typeDeserializer.getDefaultImpl() != null;
 		}
-		
+
 		/**
 		 * Specialized called when we need to expose type id of `defaultImpl` when
 		 * serializing: we may need to expose it for assignment to a property, or
@@ -526,17 +531,17 @@ public class ExternalTypeHandler
 			}
 			return _typeDeserializer.getTypeIdResolver().idFromValueAndType(null, defaultType);
 		}
-		
+
 		public String getTypePropertyName()
 		{
 			return _typePropertyName;
 		}
-		
+
 		public SettableBeanProperty getProperty()
 		{
 			return _property;
 		}
-		
+
 		/**
 		 * @since 2.8
 		 */

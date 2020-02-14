@@ -25,16 +25,16 @@ import java.util.List;
 public class AnnotatedClassResolver
 {
 	private final static Annotations NO_ANNOTATIONS = AnnotationCollector.emptyAnnotations();
-
+	
 	private final MapperConfig<?>        _config;
 	private final AnnotationIntrospector _intr;
 	private final MixInResolver          _mixInResolver;
 	private final TypeBindings           _bindings;
-
+	
 	private final JavaType _type;
 	private final Class<?> _class;
 	private final Class<?> _primaryMixin;
-
+	
 	AnnotatedClassResolver(MapperConfig<?> config, JavaType type, MixInResolver r)
 	{
 		_config = config;
@@ -45,7 +45,7 @@ public class AnnotatedClassResolver
 		_intr = config.isAnnotationProcessingEnabled() ? config.getAnnotationIntrospector() : null;
 		_primaryMixin = _config.findMixInClassFor(_class);
 	}
-
+	
 	AnnotatedClassResolver(MapperConfig<?> config, Class<?> cls, MixInResolver r)
 	{
 		_config = config;
@@ -64,7 +64,7 @@ public class AnnotatedClassResolver
 			_primaryMixin = _config.findMixInClassFor(_class);
 		}
 	}
-
+	
 	public static AnnotatedClass resolve(MapperConfig<?> config, JavaType forType, MixInResolver r)
 	{
 		if(forType.isArrayType() && skippableArray(config, forType.getRawClass()))
@@ -73,12 +73,12 @@ public class AnnotatedClassResolver
 		}
 		return new AnnotatedClassResolver(config, forType, r).resolveFully();
 	}
-
+	
 	public static AnnotatedClass resolveWithoutSuperTypes(MapperConfig<?> config, Class<?> forType)
 	{
 		return resolveWithoutSuperTypes(config, forType, config);
 	}
-
+	
 	public static AnnotatedClass resolveWithoutSuperTypes(MapperConfig<?> config, JavaType forType, MixInResolver r)
 	{
 		if(forType.isArrayType() && skippableArray(config, forType.getRawClass()))
@@ -87,7 +87,7 @@ public class AnnotatedClassResolver
 		}
 		return new AnnotatedClassResolver(config, forType, r).resolveWithoutSuperTypes();
 	}
-
+	
 	public static AnnotatedClass resolveWithoutSuperTypes(MapperConfig<?> config, Class<?> forType, MixInResolver r)
 	{
 		if(forType.isArray() && skippableArray(config, forType))
@@ -96,13 +96,13 @@ public class AnnotatedClassResolver
 		}
 		return new AnnotatedClassResolver(config, forType, r).resolveWithoutSuperTypes();
 	}
-
+	
 	private static boolean skippableArray(MapperConfig<?> config, Class<?> type)
 	{
 		return (config == null) || (config.findMixInClassFor(type) == null);
-
+		
 	}
-
+	
 	/**
 	 * Internal helper method used for resolving a small set of "primordial" types for which
 	 * we do not accept any annotation information or overrides.
@@ -111,7 +111,7 @@ public class AnnotatedClassResolver
 	{
 		return new AnnotatedClass(raw);
 	}
-
+	
 	/**
 	 * Internal helper method used for resolving array types, unless they happen
 	 * to have associated mix-in to apply.
@@ -120,14 +120,14 @@ public class AnnotatedClassResolver
 	{
 		return new AnnotatedClass(raw);
 	}
-
+	
 	AnnotatedClass resolveFully()
 	{
 		List<JavaType> superTypes = ClassUtil.findSuperTypes(_type, null, false);
 		return new AnnotatedClass(_type, _class, superTypes, _primaryMixin, resolveClassAnnotations(superTypes), _bindings, _intr, _mixInResolver, _config.getTypeFactory());
-
+		
 	}
-
+	
 	AnnotatedClass resolveWithoutSuperTypes()
 	{
 		List<JavaType> superTypes = Collections.<JavaType>emptyList();
@@ -139,7 +139,7 @@ public class AnnotatedClassResolver
     /* Class annotation resolution
     /**********************************************************
      */
-
+	
 	/**
 	 * Initialization method that will recursively collect Jackson
 	 * annotations for this class and all super classes and
@@ -160,7 +160,7 @@ public class AnnotatedClassResolver
 		}
 		// then annotations from the class itself:
 		resolvedCA = _addAnnotationsIfNotPresent(resolvedCA, ClassUtil.findClassAnnotations(_class));
-
+		
 		// and then from super types
 		for(JavaType type : superTypes)
 		{
@@ -184,14 +184,14 @@ public class AnnotatedClassResolver
 		}
 		return resolvedCA.asAnnotations();
 	}
-
+	
 	private AnnotationCollector _addClassMixIns(AnnotationCollector annotations, Class<?> target, Class<?> mixin)
 	{
 		if(mixin != null)
 		{
 			// Ok, first: annotations from mix-in class itself:
 			annotations = _addAnnotationsIfNotPresent(annotations, ClassUtil.findClassAnnotations(mixin));
-
+			
 			// And then from its supertypes, if any. But note that we will only consider
 			// super-types up until reaching the masked class (if found); this because
 			// often mix-in class is a sub-class (for convenience reasons).
@@ -204,7 +204,7 @@ public class AnnotatedClassResolver
 		}
 		return annotations;
 	}
-
+	
 	private AnnotationCollector _addAnnotationsIfNotPresent(AnnotationCollector c, Annotation[] anns)
 	{
 		if(anns != null)
@@ -224,7 +224,7 @@ public class AnnotatedClassResolver
 		}
 		return c;
 	}
-
+	
 	private AnnotationCollector _addFromBundleIfNotPresent(AnnotationCollector c, Annotation bundle)
 	{
 		for(Annotation ann : ClassUtil.findClassAnnotations(bundle.annotationType()))

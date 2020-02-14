@@ -5,7 +5,12 @@ import lowentry.ue4.libs.jackson.annotation.JsonInclude;
 import lowentry.ue4.libs.jackson.core.JsonGenerator;
 import lowentry.ue4.libs.jackson.core.JsonToken;
 import lowentry.ue4.libs.jackson.core.type.WritableTypeId;
-import lowentry.ue4.libs.jackson.databind.*;
+import lowentry.ue4.libs.jackson.databind.AnnotationIntrospector;
+import lowentry.ue4.libs.jackson.databind.BeanProperty;
+import lowentry.ue4.libs.jackson.databind.JavaType;
+import lowentry.ue4.libs.jackson.databind.JsonMappingException;
+import lowentry.ue4.libs.jackson.databind.JsonSerializer;
+import lowentry.ue4.libs.jackson.databind.SerializerProvider;
 import lowentry.ue4.libs.jackson.databind.annotation.JacksonStdImpl;
 import lowentry.ue4.libs.jackson.databind.introspect.AnnotatedMember;
 import lowentry.ue4.libs.jackson.databind.jsontype.TypeSerializer;
@@ -30,18 +35,18 @@ public class MapEntrySerializer extends ContainerSerializer<Map.Entry<?,?>> impl
 	 * @since 2.9
 	 */
 	public final static Object MARKER_FOR_EMPTY = JsonInclude.Include.NON_EMPTY;
-	
+
 	/**
 	 * Map-valued property being serialized with this instance
 	 */
 	protected final BeanProperty _property;
-	
+
 	/**
 	 * Whether static types should be used for serialization of values
 	 * or not (if not, dynamic runtime type is used)
 	 */
 	protected final boolean _valueTypeIsStatic;
-	
+
 	protected final JavaType _entryType, _keyType, _valueType;
 
     /*
@@ -49,22 +54,22 @@ public class MapEntrySerializer extends ContainerSerializer<Map.Entry<?,?>> impl
     /* Serializers used
     /**********************************************************
      */
-	
+
 	/**
 	 * Key serializer to use, if it can be statically determined
 	 */
 	protected JsonSerializer<Object> _keySerializer;
-	
+
 	/**
 	 * Value serializer to use, if it can be statically determined
 	 */
 	protected JsonSerializer<Object> _valueSerializer;
-	
+
 	/**
 	 * Type identifier serializer used for values, if any.
 	 */
 	protected final TypeSerializer _valueTypeSerializer;
-	
+
 	/**
 	 * If value type cannot be statically determined, mapping from
 	 * runtime value types to serializers are stored in this object.
@@ -76,7 +81,7 @@ public class MapEntrySerializer extends ContainerSerializer<Map.Entry<?,?>> impl
     /* Config settings, filtering
     /**********************************************************
      */
-	
+
 	/**
 	 * Value that indicates suppression mechanism to use for <b>values contained</b>;
 	 * either "filter" (of which <code>equals()</code> is called), or marker
@@ -88,7 +93,7 @@ public class MapEntrySerializer extends ContainerSerializer<Map.Entry<?,?>> impl
 	 * @since 2.5
 	 */
 	protected final Object _suppressableValue;
-	
+
 	/**
 	 * Flag that indicates what to do with `null` values, distinct from
 	 * handling of {@link #_suppressableValue}
@@ -102,7 +107,7 @@ public class MapEntrySerializer extends ContainerSerializer<Map.Entry<?,?>> impl
     /* Construction, initialization
     /**********************************************************
      */
-	
+
 	public MapEntrySerializer(JavaType type, JavaType keyType, JavaType valueType, boolean staticTyping, TypeSerializer vts, BeanProperty property)
 	{
 		super(type);
@@ -116,13 +121,13 @@ public class MapEntrySerializer extends ContainerSerializer<Map.Entry<?,?>> impl
 		_suppressableValue = null;
 		_suppressNulls = false;
 	}
-	
+
 	@Deprecated // since 2.9
 	protected MapEntrySerializer(MapEntrySerializer src, BeanProperty property, TypeSerializer vts, JsonSerializer<?> keySer, JsonSerializer<?> valueSer)
 	{
 		this(src, property, vts, keySer, valueSer, src._suppressableValue, src._suppressNulls);
 	}
-	
+
 	@SuppressWarnings("unchecked")
 	protected MapEntrySerializer(MapEntrySerializer src, BeanProperty property, TypeSerializer vts, JsonSerializer<?> keySer, JsonSerializer<?> valueSer, Object suppressableValue, boolean suppressNulls)
 	{
@@ -140,13 +145,13 @@ public class MapEntrySerializer extends ContainerSerializer<Map.Entry<?,?>> impl
 		_suppressableValue = suppressableValue;
 		_suppressNulls = suppressNulls;
 	}
-	
+
 	@Override
 	public ContainerSerializer<?> _withValueTypeSerializer(TypeSerializer vts)
 	{
 		return new MapEntrySerializer(this, _property, vts, _keySerializer, _valueSerializer, _suppressableValue, _suppressNulls);
 	}
-	
+
 	/**
 	 * @since 2.9
 	 */
@@ -154,7 +159,7 @@ public class MapEntrySerializer extends ContainerSerializer<Map.Entry<?,?>> impl
 	{
 		return new MapEntrySerializer(this, property, _valueTypeSerializer, keySerializer, valueSerializer, suppressableValue, suppressNulls);
 	}
-	
+
 	/**
 	 * @since 2.9
 	 */
@@ -166,7 +171,7 @@ public class MapEntrySerializer extends ContainerSerializer<Map.Entry<?,?>> impl
 		}
 		return new MapEntrySerializer(this, _property, _valueTypeSerializer, _keySerializer, _valueSerializer, suppressableValue, suppressNulls);
 	}
-	
+
 	@Override
 	public JsonSerializer<?> createContextual(SerializerProvider provider, BeanProperty property) throws JsonMappingException
 	{
@@ -174,7 +179,7 @@ public class MapEntrySerializer extends ContainerSerializer<Map.Entry<?,?>> impl
 		JsonSerializer<?> keySer = null;
 		final AnnotationIntrospector intr = provider.getAnnotationIntrospector();
 		final AnnotatedMember propertyAcc = (property == null) ? null : property.getMember();
-		
+
 		// First: if we have a property, may have property-annotation overrides
 		if(propertyAcc != null && intr != null)
 		{
@@ -217,7 +222,7 @@ public class MapEntrySerializer extends ContainerSerializer<Map.Entry<?,?>> impl
 		{
 			keySer = provider.handleSecondaryContextualization(keySer, property);
 		}
-		
+
 		Object valueToSuppress = _suppressableValue;
 		boolean suppressNulls = _suppressNulls;
 		if(property != null)
@@ -275,7 +280,7 @@ public class MapEntrySerializer extends ContainerSerializer<Map.Entry<?,?>> impl
 				}
 			}
 		}
-		
+
 		MapEntrySerializer mser = withResolved(property, keySer, ser, valueToSuppress, suppressNulls);
 		// but note: no (full) filtering or sorting (unlike Maps)
 		return mser;
@@ -286,25 +291,25 @@ public class MapEntrySerializer extends ContainerSerializer<Map.Entry<?,?>> impl
     /* Accessors
     /**********************************************************
      */
-	
+
 	@Override
 	public JavaType getContentType()
 	{
 		return _valueType;
 	}
-	
+
 	@Override
 	public JsonSerializer<?> getContentSerializer()
 	{
 		return _valueSerializer;
 	}
-	
+
 	@Override
 	public boolean hasSingleElement(Map.Entry<?,?> value)
 	{
 		return true;
 	}
-	
+
 	@Override
 	public boolean isEmpty(SerializerProvider prov, Entry<?,?> entry)
 	{
@@ -348,7 +353,7 @@ public class MapEntrySerializer extends ContainerSerializer<Map.Entry<?,?>> impl
     /* Serialization methods
     /**********************************************************
      */
-	
+
 	@Override
 	public void serialize(Map.Entry<?,?> value, JsonGenerator gen, SerializerProvider provider) throws IOException
 	{
@@ -356,7 +361,7 @@ public class MapEntrySerializer extends ContainerSerializer<Map.Entry<?,?>> impl
 		serializeDynamic(value, gen, provider);
 		gen.writeEndObject();
 	}
-	
+
 	@Override
 	public void serializeWithType(Map.Entry<?,?> value, JsonGenerator g, SerializerProvider provider, TypeSerializer typeSer) throws IOException
 	{
@@ -366,12 +371,12 @@ public class MapEntrySerializer extends ContainerSerializer<Map.Entry<?,?>> impl
 		serializeDynamic(value, g, provider);
 		typeSer.writeTypeSuffix(g, typeIdDef);
 	}
-	
+
 	protected void serializeDynamic(Map.Entry<?,?> value, JsonGenerator gen, SerializerProvider provider) throws IOException
 	{
 		final TypeSerializer vts = _valueTypeSerializer;
 		final Object keyElem = value.getKey();
-		
+
 		JsonSerializer<Object> keySerializer;
 		if(keyElem == null)
 		{
@@ -452,7 +457,7 @@ public class MapEntrySerializer extends ContainerSerializer<Map.Entry<?,?>> impl
     /* Internal helper methods
     /**********************************************************
      */
-	
+
 	protected final JsonSerializer<Object> _findAndAddDynamic(PropertySerializerMap map, Class<?> type, SerializerProvider provider) throws JsonMappingException
 	{
 		PropertySerializerMap.SerializerAndMapResult result = map.findAndAddSecondarySerializer(type, provider, _property);
@@ -462,7 +467,7 @@ public class MapEntrySerializer extends ContainerSerializer<Map.Entry<?,?>> impl
 		}
 		return result.serializer;
 	}
-	
+
 	protected final JsonSerializer<Object> _findAndAddDynamic(PropertySerializerMap map, JavaType type, SerializerProvider provider) throws JsonMappingException
 	{
 		PropertySerializerMap.SerializerAndMapResult result = map.findAndAddSecondarySerializer(type, provider, _property);
@@ -472,5 +477,5 @@ public class MapEntrySerializer extends ContainerSerializer<Map.Entry<?,?>> impl
 		}
 		return result.serializer;
 	}
-	
+
 }

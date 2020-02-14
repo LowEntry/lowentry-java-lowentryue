@@ -3,7 +3,13 @@ package lowentry.ue4.libs.jackson.databind.ser.std;
 
 import lowentry.ue4.libs.jackson.annotation.JsonFormat;
 import lowentry.ue4.libs.jackson.core.JsonGenerator;
-import lowentry.ue4.libs.jackson.databind.*;
+import lowentry.ue4.libs.jackson.databind.AnnotationIntrospector;
+import lowentry.ue4.libs.jackson.databind.BeanProperty;
+import lowentry.ue4.libs.jackson.databind.JavaType;
+import lowentry.ue4.libs.jackson.databind.JsonMappingException;
+import lowentry.ue4.libs.jackson.databind.JsonNode;
+import lowentry.ue4.libs.jackson.databind.JsonSerializer;
+import lowentry.ue4.libs.jackson.databind.SerializerProvider;
 import lowentry.ue4.libs.jackson.databind.introspect.AnnotatedMember;
 import lowentry.ue4.libs.jackson.databind.jsonFormatVisitors.JsonArrayFormatVisitor;
 import lowentry.ue4.libs.jackson.databind.jsonFormatVisitors.JsonFormatVisitorWrapper;
@@ -30,13 +36,13 @@ public abstract class StaticListSerializerBase<T extends Collection<?>> extends 
 	 * @since 2.6
 	 */
 	protected final Boolean _unwrapSingle;
-	
+
 	protected StaticListSerializerBase(Class<?> cls)
 	{
 		super(cls, false);
 		_unwrapSingle = null;
 	}
-	
+
 	/**
 	 * @since 2.9
 	 */
@@ -45,7 +51,7 @@ public abstract class StaticListSerializerBase<T extends Collection<?>> extends 
 		super(src);
 		_unwrapSingle = unwrapSingle;
 	}
-	
+
 	/**
 	 * @since 2.9
 	 */
@@ -56,14 +62,14 @@ public abstract class StaticListSerializerBase<T extends Collection<?>> extends 
     /* Post-processing
     /**********************************************************
      */
-	
+
 	@SuppressWarnings("unchecked")
 	@Override
 	public JsonSerializer<?> createContextual(SerializerProvider serializers, BeanProperty property) throws JsonMappingException
 	{
 		JsonSerializer<?> ser = null;
 		Boolean unwrapSingle = null;
-		
+
 		if(property != null)
 		{
 			final AnnotationIntrospector intr = serializers.getAnnotationIntrospector();
@@ -101,19 +107,19 @@ public abstract class StaticListSerializerBase<T extends Collection<?>> extends 
 		// note: will never have TypeSerializer, because Strings are "natural" type
 		return new CollectionSerializer(serializers.constructType(String.class), true, /*TypeSerializer*/ null, (JsonSerializer<Object>) ser);
 	}
-	
+
 	@Override
 	public boolean isEmpty(SerializerProvider provider, T value)
 	{
 		return (value == null) || (value.size() == 0);
 	}
-	
+
 	@Override
 	public JsonNode getSchema(SerializerProvider provider, Type typeHint)
 	{
 		return createSchemaNode("array", true).set("items", contentSchema());
 	}
-	
+
 	@Override
 	public void acceptJsonFormatVisitor(JsonFormatVisitorWrapper visitor, JavaType typeHint) throws JsonMappingException
 	{
@@ -129,11 +135,11 @@ public abstract class StaticListSerializerBase<T extends Collection<?>> extends 
     /* Abstract methods for sub-classes to implement
     /**********************************************************
      */
-	
+
 	protected abstract JsonNode contentSchema();
-	
+
 	protected abstract void acceptContentVisitor(JsonArrayFormatVisitor visitor) throws JsonMappingException;
-	
+
 	// just to make sure it gets implemented:
 	@Override
 	public abstract void serializeWithType(T value, JsonGenerator g, SerializerProvider provider, TypeSerializer typeSer) throws IOException;

@@ -4,7 +4,12 @@ package lowentry.ue4.libs.jackson.databind.ser.std;
 import lowentry.ue4.libs.jackson.annotation.JsonFormat;
 import lowentry.ue4.libs.jackson.core.JsonGenerator;
 import lowentry.ue4.libs.jackson.core.JsonParser;
-import lowentry.ue4.libs.jackson.databind.*;
+import lowentry.ue4.libs.jackson.databind.BeanProperty;
+import lowentry.ue4.libs.jackson.databind.JavaType;
+import lowentry.ue4.libs.jackson.databind.JsonMappingException;
+import lowentry.ue4.libs.jackson.databind.JsonNode;
+import lowentry.ue4.libs.jackson.databind.JsonSerializer;
+import lowentry.ue4.libs.jackson.databind.SerializerProvider;
 import lowentry.ue4.libs.jackson.databind.annotation.JacksonStdImpl;
 import lowentry.ue4.libs.jackson.databind.jsonFormatVisitors.JsonFormatVisitorWrapper;
 import lowentry.ue4.libs.jackson.databind.jsontype.TypeSerializer;
@@ -25,19 +30,19 @@ public class NumberSerializers
 	protected NumberSerializers()
 	{
 	}
-	
+
 	public static void addAll(Map<String,JsonSerializer<?>> allDeserializers)
 	{
 		allDeserializers.put(Integer.class.getName(), new IntegerSerializer(Integer.class));
 		allDeserializers.put(Integer.TYPE.getName(), new IntegerSerializer(Integer.TYPE));
 		allDeserializers.put(Long.class.getName(), new LongSerializer(Long.class));
 		allDeserializers.put(Long.TYPE.getName(), new LongSerializer(Long.TYPE));
-		
+
 		allDeserializers.put(Byte.class.getName(), IntLikeSerializer.instance);
 		allDeserializers.put(Byte.TYPE.getName(), IntLikeSerializer.instance);
 		allDeserializers.put(Short.class.getName(), ShortSerializer.instance);
 		allDeserializers.put(Short.TYPE.getName(), ShortSerializer.instance);
-		
+
 		// Numbers, limited length floating point
 		allDeserializers.put(Double.class.getName(), new DoubleSerializer(Double.class));
 		allDeserializers.put(Double.TYPE.getName(), new DoubleSerializer(Double.TYPE));
@@ -50,14 +55,14 @@ public class NumberSerializers
     /* Shared base class
     /**********************************************************
      */
-	
-	
+
+
 	protected abstract static class Base<T> extends StdScalarSerializer<T> implements ContextualSerializer
 	{
 		protected final JsonParser.NumberType _numberType;
 		protected final String                _schemaType;
 		protected final boolean               _isInt;
-		
+
 		protected Base(Class<?> cls, JsonParser.NumberType numberType, String schemaType)
 		{
 			super(cls, false);
@@ -65,13 +70,13 @@ public class NumberSerializers
 			_schemaType = schemaType;
 			_isInt = (numberType == JsonParser.NumberType.INT) || (numberType == JsonParser.NumberType.LONG) || (numberType == JsonParser.NumberType.BIG_INTEGER);
 		}
-		
+
 		@Override
 		public JsonNode getSchema(SerializerProvider provider, Type typeHint)
 		{
 			return createSchemaNode(_schemaType, true);
 		}
-		
+
 		@Override
 		public void acceptJsonFormatVisitor(JsonFormatVisitorWrapper visitor, JavaType typeHint) throws JsonMappingException
 		{
@@ -84,7 +89,7 @@ public class NumberSerializers
 				visitFloatFormat(visitor, typeHint, _numberType);
 			}
 		}
-		
+
 		@Override
 		public JsonSerializer<?> createContextual(SerializerProvider prov, BeanProperty property) throws JsonMappingException
 		{
@@ -101,32 +106,32 @@ public class NumberSerializers
 			return this;
 		}
 	}
-	
+
 	/*
 	 *************************************************************
 	 * Concrete serializers, numerics
 	 *************************************************************
 	 */
-	
-	
+
+
 	@JacksonStdImpl
 	public final static class ShortSerializer extends Base<Object>
 	{
 		final static ShortSerializer instance = new ShortSerializer();
-		
+
 		public ShortSerializer()
 		{
 			super(Short.class, JsonParser.NumberType.INT, "number");
 		}
-		
+
 		@Override
 		public void serialize(Object value, JsonGenerator gen, SerializerProvider provider) throws IOException
 		{
 			gen.writeNumber(((Short) value).shortValue());
 		}
 	}
-	
-	
+
+
 	/**
 	 * This is the special serializer for regular {@link java.lang.Integer}s
 	 * (and primitive ints)
@@ -144,13 +149,13 @@ public class NumberSerializers
 		{
 			super(type, JsonParser.NumberType.INT, "integer");
 		}
-		
+
 		@Override
 		public void serialize(Object value, JsonGenerator gen, SerializerProvider provider) throws IOException
 		{
 			gen.writeNumber(((Integer) value).intValue());
 		}
-		
+
 		// IMPORTANT: copied from `NonTypedScalarSerializerBase`
 		@Override
 		public void serializeWithType(Object value, JsonGenerator gen, SerializerProvider provider, TypeSerializer typeSer) throws IOException
@@ -159,8 +164,8 @@ public class NumberSerializers
 			serialize(value, gen, provider);
 		}
 	}
-	
-	
+
+
 	/**
 	 * Similar to {@link IntegerSerializer}, but will not cast to Integer:
 	 * instead, cast is to {@link java.lang.Number}, and conversion is by
@@ -170,20 +175,20 @@ public class NumberSerializers
 	public final static class IntLikeSerializer extends Base<Object>
 	{
 		final static IntLikeSerializer instance = new IntLikeSerializer();
-		
+
 		public IntLikeSerializer()
 		{
 			super(Number.class, JsonParser.NumberType.INT, "integer");
 		}
-		
+
 		@Override
 		public void serialize(Object value, JsonGenerator gen, SerializerProvider provider) throws IOException
 		{
 			gen.writeNumber(((Number) value).intValue());
 		}
 	}
-	
-	
+
+
 	@JacksonStdImpl
 	public final static class LongSerializer extends Base<Object>
 	{
@@ -191,33 +196,33 @@ public class NumberSerializers
 		{
 			super(cls, JsonParser.NumberType.LONG, "number");
 		}
-		
+
 		@Override
 		public void serialize(Object value, JsonGenerator gen, SerializerProvider provider) throws IOException
 		{
 			gen.writeNumber(((Long) value).longValue());
 		}
 	}
-	
-	
+
+
 	@JacksonStdImpl
 	public final static class FloatSerializer extends Base<Object>
 	{
 		final static FloatSerializer instance = new FloatSerializer();
-		
+
 		public FloatSerializer()
 		{
 			super(Float.class, JsonParser.NumberType.FLOAT, "number");
 		}
-		
+
 		@Override
 		public void serialize(Object value, JsonGenerator gen, SerializerProvider provider) throws IOException
 		{
 			gen.writeNumber(((Float) value).floatValue());
 		}
 	}
-	
-	
+
+
 	/**
 	 * This is the special serializer for regular {@link java.lang.Double}s (and
 	 * primitive doubles)
@@ -232,13 +237,13 @@ public class NumberSerializers
 		{
 			super(cls, JsonParser.NumberType.DOUBLE, "number");
 		}
-		
+
 		@Override
 		public void serialize(Object value, JsonGenerator gen, SerializerProvider provider) throws IOException
 		{
 			gen.writeNumber(((Double) value).doubleValue());
 		}
-		
+
 		// IMPORTANT: copied from `NonTypedScalarSerializerBase`
 		@Override
 		public void serializeWithType(Object value, JsonGenerator gen, SerializerProvider provider, TypeSerializer typeSer) throws IOException

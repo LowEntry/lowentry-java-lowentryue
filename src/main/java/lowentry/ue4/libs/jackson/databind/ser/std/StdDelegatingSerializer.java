@@ -2,7 +2,12 @@ package lowentry.ue4.libs.jackson.databind.ser.std;
 
 
 import lowentry.ue4.libs.jackson.core.JsonGenerator;
-import lowentry.ue4.libs.jackson.databind.*;
+import lowentry.ue4.libs.jackson.databind.BeanProperty;
+import lowentry.ue4.libs.jackson.databind.JavaType;
+import lowentry.ue4.libs.jackson.databind.JsonMappingException;
+import lowentry.ue4.libs.jackson.databind.JsonNode;
+import lowentry.ue4.libs.jackson.databind.JsonSerializer;
+import lowentry.ue4.libs.jackson.databind.SerializerProvider;
 import lowentry.ue4.libs.jackson.databind.jsonFormatVisitors.JsonFormatVisitable;
 import lowentry.ue4.libs.jackson.databind.jsonFormatVisitors.JsonFormatVisitorWrapper;
 import lowentry.ue4.libs.jackson.databind.jsonschema.SchemaAware;
@@ -30,23 +35,23 @@ import java.lang.reflect.Type;
 public class StdDelegatingSerializer extends StdSerializer<Object> implements ContextualSerializer, ResolvableSerializer, JsonFormatVisitable, SchemaAware
 {
 	protected final Converter<Object,?> _converter;
-	
+
 	/**
 	 * Fully resolved delegate type, with generic information if any available.
 	 */
 	protected final JavaType _delegateType;
-	
+
 	/**
 	 * Underlying serializer for type <code>T</code>.
 	 */
 	protected final JsonSerializer<Object> _delegateSerializer;
-    
+
     /*
     /**********************************************************
     /* Life-cycle
     /**********************************************************
      */
-	
+
 	@SuppressWarnings("unchecked")
 	public StdDelegatingSerializer(Converter<?,?> converter)
 	{
@@ -55,7 +60,7 @@ public class StdDelegatingSerializer extends StdSerializer<Object> implements Co
 		_delegateType = null;
 		_delegateSerializer = null;
 	}
-	
+
 	@SuppressWarnings("unchecked")
 	public <T> StdDelegatingSerializer(Class<T> cls, Converter<T,?> converter)
 	{
@@ -64,7 +69,7 @@ public class StdDelegatingSerializer extends StdSerializer<Object> implements Co
 		_delegateType = null;
 		_delegateSerializer = null;
 	}
-	
+
 	@SuppressWarnings("unchecked")
 	public StdDelegatingSerializer(Converter<Object,?> converter, JavaType delegateType, JsonSerializer<?> delegateSerializer)
 	{
@@ -73,7 +78,7 @@ public class StdDelegatingSerializer extends StdSerializer<Object> implements Co
 		_delegateType = delegateType;
 		_delegateSerializer = (JsonSerializer<Object>) delegateSerializer;
 	}
-	
+
 	/**
 	 * Method used for creating resolved contextual instances. Must be
 	 * overridden when sub-classing.
@@ -83,13 +88,13 @@ public class StdDelegatingSerializer extends StdSerializer<Object> implements Co
 		ClassUtil.verifyMustOverride(StdDelegatingSerializer.class, this, "withDelegate");
 		return new StdDelegatingSerializer(converter, delegateType, delegateSerializer);
 	}
-    
+
     /*
     /**********************************************************
     /* Contextualization
     /**********************************************************
      */
-	
+
 	@Override
 	public void resolve(SerializerProvider provider) throws JsonMappingException
 	{
@@ -98,13 +103,13 @@ public class StdDelegatingSerializer extends StdSerializer<Object> implements Co
 			((ResolvableSerializer) _delegateSerializer).resolve(provider);
 		}
 	}
-	
+
 	@Override
 	public JsonSerializer<?> createContextual(SerializerProvider provider, BeanProperty property) throws JsonMappingException
 	{
 		JsonSerializer<?> delSer = _delegateSerializer;
 		JavaType delegateType = _delegateType;
-		
+
 		if(delSer == null)
 		{
 			// Otherwise, need to locate serializer to delegate to. For that we need type information...
@@ -135,24 +140,24 @@ public class StdDelegatingSerializer extends StdSerializer<Object> implements Co
     /* Accessors
     /**********************************************************
      */
-	
+
 	protected Converter<Object,?> getConverter()
 	{
 		return _converter;
 	}
-	
+
 	@Override
 	public JsonSerializer<?> getDelegatee()
 	{
 		return _delegateSerializer;
 	}
-    
+
     /*
     /**********************************************************
     /* Serialization
     /**********************************************************
      */
-	
+
 	@Override
 	public void serialize(Object value, JsonGenerator gen, SerializerProvider provider) throws IOException
 	{
@@ -171,7 +176,7 @@ public class StdDelegatingSerializer extends StdSerializer<Object> implements Co
 		}
 		ser.serialize(delegateValue, gen, provider);
 	}
-	
+
 	@Override
 	public void serializeWithType(Object value, JsonGenerator gen, SerializerProvider provider, TypeSerializer typeSer) throws IOException
 	{
@@ -186,7 +191,7 @@ public class StdDelegatingSerializer extends StdSerializer<Object> implements Co
 		}
 		ser.serializeWithType(delegateValue, gen, provider, typeSer);
 	}
-	
+
 	@Override
 	public boolean isEmpty(SerializerProvider prov, Object value)
 	{
@@ -207,7 +212,7 @@ public class StdDelegatingSerializer extends StdSerializer<Object> implements Co
     /* Schema functionality
     /**********************************************************
      */
-	
+
 	@Override
 	public JsonNode getSchema(SerializerProvider provider, Type typeHint) throws JsonMappingException
 	{
@@ -217,7 +222,7 @@ public class StdDelegatingSerializer extends StdSerializer<Object> implements Co
 		}
 		return super.getSchema(provider, typeHint);
 	}
-	
+
 	@Override
 	public JsonNode getSchema(SerializerProvider provider, Type typeHint, boolean isOptional) throws JsonMappingException
 	{
@@ -227,7 +232,7 @@ public class StdDelegatingSerializer extends StdSerializer<Object> implements Co
 		}
 		return super.getSchema(provider, typeHint);
 	}
-	
+
 	@Override
 	public void acceptJsonFormatVisitor(JsonFormatVisitorWrapper visitor, JavaType typeHint) throws JsonMappingException
 	{
@@ -246,7 +251,7 @@ public class StdDelegatingSerializer extends StdSerializer<Object> implements Co
     /* Overridable methods
     /**********************************************************
      */
-	
+
 	/**
 	 * Method called to convert from source Java value into delegate
 	 * value (which will be serialized using standard Jackson serializer for delegate type)
@@ -262,7 +267,7 @@ public class StdDelegatingSerializer extends StdSerializer<Object> implements Co
 	{
 		return _converter.convert(value);
 	}
-	
+
 	/**
 	 * Helper method used for locating serializer to use in dynamic use case, where
 	 * actual type value gets converted to is not specified beyond basic

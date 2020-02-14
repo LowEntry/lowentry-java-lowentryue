@@ -1,7 +1,11 @@
 package lowentry.ue4.libs.jackson.core.io;
 
 
-import java.io.*;
+import java.io.DataInput;
+import java.io.FilterReader;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.Reader;
 
 
 /**
@@ -13,7 +17,7 @@ import java.io.*;
 public abstract class InputDecorator implements java.io.Serializable // since 2.1
 {
 	private static final long serialVersionUID = 1L;
-	
+
 	/**
 	 * Method called by {@link lowentry.ue4.libs.jackson.core.JsonFactory} instance when
 	 * creating parser given an {@link InputStream}, when this decorator
@@ -29,7 +33,7 @@ public abstract class InputDecorator implements java.io.Serializable // since 2.
 	 * version that typically delogates to 'in'
 	 */
 	public abstract InputStream decorate(IOContext ctxt, InputStream in) throws IOException;
-	
+
 	/**
 	 * Method called by {@link lowentry.ue4.libs.jackson.core.JsonFactory} instance when
 	 * creating parser on given "raw" byte source.
@@ -48,7 +52,7 @@ public abstract class InputDecorator implements java.io.Serializable // since 2.
 	 * that contents are to be processed as-is by caller
 	 */
 	public abstract InputStream decorate(IOContext ctxt, byte[] src, int offset, int length) throws IOException;
-	
+
 	/**
 	 * Method called by {@link lowentry.ue4.libs.jackson.core.JsonFactory} instance when
 	 * creating parser given an {@link DataInput}, when this decorator
@@ -70,7 +74,7 @@ public abstract class InputDecorator implements java.io.Serializable // since 2.
 	{
 		throw new UnsupportedOperationException();
 	}
-	
+
 	/**
 	 * Method called by {@link lowentry.ue4.libs.jackson.core.JsonFactory} instance when
 	 * creating parser given an {@link Reader}, when this decorator

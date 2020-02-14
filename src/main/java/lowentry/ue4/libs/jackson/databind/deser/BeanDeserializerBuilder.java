@@ -1,7 +1,16 @@
 package lowentry.ue4.libs.jackson.databind.deser;
 
 
-import lowentry.ue4.libs.jackson.databind.*;
+import lowentry.ue4.libs.jackson.databind.AnnotationIntrospector;
+import lowentry.ue4.libs.jackson.databind.BeanDescription;
+import lowentry.ue4.libs.jackson.databind.DeserializationConfig;
+import lowentry.ue4.libs.jackson.databind.DeserializationContext;
+import lowentry.ue4.libs.jackson.databind.JavaType;
+import lowentry.ue4.libs.jackson.databind.JsonDeserializer;
+import lowentry.ue4.libs.jackson.databind.JsonMappingException;
+import lowentry.ue4.libs.jackson.databind.MapperFeature;
+import lowentry.ue4.libs.jackson.databind.PropertyMetadata;
+import lowentry.ue4.libs.jackson.databind.PropertyName;
 import lowentry.ue4.libs.jackson.databind.annotation.JsonPOJOBuilder;
 import lowentry.ue4.libs.jackson.databind.deser.impl.BeanPropertyMap;
 import lowentry.ue4.libs.jackson.databind.deser.impl.ObjectIdReader;
@@ -11,7 +20,15 @@ import lowentry.ue4.libs.jackson.databind.introspect.AnnotatedMember;
 import lowentry.ue4.libs.jackson.databind.introspect.AnnotatedMethod;
 import lowentry.ue4.libs.jackson.databind.util.Annotations;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 
 /**
@@ -26,9 +43,9 @@ public class BeanDeserializerBuilder
     /* Configuration
     /**********************************************************
      */
-	
+
 	final protected DeserializationConfig _config;
-	
+
 	/**
 	 * @since 2.9
 	 */
@@ -39,7 +56,7 @@ public class BeanDeserializerBuilder
     /* General information about POJO
     /**********************************************************
      */
-	
+
 	/**
 	 * Introspected information about POJO for deserializer to handle
 	 */
@@ -50,58 +67,58 @@ public class BeanDeserializerBuilder
     /* Accumulated information about properties
     /**********************************************************
      */
-	
+
 	/**
 	 * Properties to deserialize collected so far.
 	 */
 	final protected Map<String,SettableBeanProperty> _properties = new LinkedHashMap<>();
-	
+
 	/**
 	 * Value injectors for deserialization
 	 */
 	protected List<ValueInjector> _injectables;
-	
+
 	/**
 	 * Back-reference properties this bean contains (if any)
 	 */
 	protected HashMap<String,SettableBeanProperty> _backRefProperties;
-	
+
 	/**
 	 * Set of names of properties that are recognized but are to be ignored for deserialization
 	 * purposes (meaning no exception is thrown, value is just skipped).
 	 */
 	protected HashSet<String> _ignorableProps;
-	
+
 	/**
 	 * Object that will handle value instantiation for the bean type.
 	 */
 	protected ValueInstantiator _valueInstantiator;
-	
+
 	/**
 	 * Handler for Object Id values, if Object Ids are enabled for the
 	 * bean type.
 	 */
 	protected ObjectIdReader _objectIdReader;
-	
+
 	/**
 	 * Fallback setter used for handling any properties that are not
 	 * mapped to regular setters. If setter is not null, it will be
 	 * called once for each such property.
 	 */
 	protected SettableAnyProperty _anySetter;
-	
+
 	/**
 	 * Flag that can be set to ignore and skip unknown properties.
 	 * If set, will not throw an exception for unknown properties.
 	 */
 	protected boolean _ignoreAllUnknown;
-	
+
 	/**
 	 * When creating Builder-based deserializers, this indicates
 	 * method to call on builder to finalize value.
 	 */
 	protected AnnotatedMethod _buildMethod;
-	
+
 	/**
 	 * In addition, Builder may have additional configuration
 	 */
@@ -112,14 +129,14 @@ public class BeanDeserializerBuilder
     /* Life-cycle: construction
     /**********************************************************
      */
-	
+
 	public BeanDeserializerBuilder(BeanDescription beanDesc, DeserializationContext ctxt)
 	{
 		_beanDesc = beanDesc;
 		_context = ctxt;
 		_config = ctxt.getConfig();
 	}
-	
+
 	/**
 	 * Copy constructor for sub-classes to use, when constructing
 	 * custom builder instances
@@ -129,7 +146,7 @@ public class BeanDeserializerBuilder
 		_beanDesc = src._beanDesc;
 		_context = src._context;
 		_config = src._config;
-		
+
 		// let's make copy of properties
 		_properties.putAll(src._properties);
 		_injectables = _copy(src._injectables);
@@ -138,19 +155,19 @@ public class BeanDeserializerBuilder
 		_ignorableProps = src._ignorableProps;
 		_valueInstantiator = src._valueInstantiator;
 		_objectIdReader = src._objectIdReader;
-		
+
 		_anySetter = src._anySetter;
 		_ignoreAllUnknown = src._ignoreAllUnknown;
-		
+
 		_buildMethod = src._buildMethod;
 		_builderConfig = src._builderConfig;
 	}
-	
+
 	private static HashMap<String,SettableBeanProperty> _copy(HashMap<String,SettableBeanProperty> src)
 	{
 		return (src == null) ? null : new HashMap<>(src);
 	}
-	
+
 	private static <T> List<T> _copy(List<T> src)
 	{
 		return (src == null) ? null : new ArrayList<>(src);
@@ -161,7 +178,7 @@ public class BeanDeserializerBuilder
     /* Life-cycle: state modification (adders, setters)
     /**********************************************************
      */
-	
+
 	/**
 	 * Method for adding a new property or replacing a property.
 	 */
@@ -169,7 +186,7 @@ public class BeanDeserializerBuilder
 	{
 		_properties.put(prop.getName(), prop);
 	}
-	
+
 	/**
 	 * Method to add a property setter. Will ensure that there is no
 	 * unexpected override; if one is found will throw a
@@ -183,7 +200,7 @@ public class BeanDeserializerBuilder
 			throw new IllegalArgumentException("Duplicate property '" + prop.getName() + "' for " + _beanDesc.getType());
 		}
 	}
-	
+
 	/**
 	 * Method called to add a property that represents so-called back reference;
 	 * reference that "points back" to object that has forward reference to
@@ -210,7 +227,7 @@ public class BeanDeserializerBuilder
         }
         */
 	}
-	
+
 	public void addInjectable(PropertyName propName, JavaType propType, Annotations contextAnnotations, AnnotatedMember member, Object valueId)
 	{
 		if(_injectables == null)
@@ -225,7 +242,7 @@ public class BeanDeserializerBuilder
 		}
 		_injectables.add(new ValueInjector(propName, propType, member, valueId));
 	}
-	
+
 	/**
 	 * Method that will add property name as one of properties that can
 	 * be ignored if not recognized.
@@ -238,7 +255,7 @@ public class BeanDeserializerBuilder
 		}
 		_ignorableProps.add(propName);
 	}
-	
+
 	/**
 	 * Method called by deserializer factory, when a "creator property"
 	 * (something that is passed via constructor- or factory method argument;
@@ -253,7 +270,7 @@ public class BeanDeserializerBuilder
 	{
 		addProperty(prop);
 	}
-	
+
 	public void setAnySetter(SettableAnyProperty s)
 	{
 		if(_anySetter != null && s != null)
@@ -262,34 +279,34 @@ public class BeanDeserializerBuilder
 		}
 		_anySetter = s;
 	}
-	
+
 	public void setIgnoreUnknownProperties(boolean ignore)
 	{
 		_ignoreAllUnknown = ignore;
 	}
-	
+
 	public void setValueInstantiator(ValueInstantiator inst)
 	{
 		_valueInstantiator = inst;
 	}
-	
+
 	public void setObjectIdReader(ObjectIdReader r)
 	{
 		_objectIdReader = r;
 	}
-	
+
 	public void setPOJOBuilder(AnnotatedMethod buildMethod, JsonPOJOBuilder.Value config)
 	{
 		_buildMethod = buildMethod;
 		_builderConfig = config;
 	}
-    
+
     /*
     /**********************************************************
     /* Public accessors
     /**********************************************************
      */
-	
+
 	/**
 	 * Method that allows accessing all properties that this
 	 * builder currently contains.
@@ -302,52 +319,52 @@ public class BeanDeserializerBuilder
 	{
 		return _properties.values().iterator();
 	}
-	
+
 	public SettableBeanProperty findProperty(PropertyName propertyName)
 	{
 		return _properties.get(propertyName.getSimpleName());
 	}
-	
+
 	public boolean hasProperty(PropertyName propertyName)
 	{
 		return findProperty(propertyName) != null;
 	}
-	
+
 	public SettableBeanProperty removeProperty(PropertyName name)
 	{
 		return _properties.remove(name.getSimpleName());
 	}
-	
+
 	public SettableAnyProperty getAnySetter()
 	{
 		return _anySetter;
 	}
-	
+
 	public ValueInstantiator getValueInstantiator()
 	{
 		return _valueInstantiator;
 	}
-	
+
 	public List<ValueInjector> getInjectables()
 	{
 		return _injectables;
 	}
-	
+
 	public ObjectIdReader getObjectIdReader()
 	{
 		return _objectIdReader;
 	}
-	
+
 	public AnnotatedMethod getBuildMethod()
 	{
 		return _buildMethod;
 	}
-	
+
 	public JsonPOJOBuilder.Value getBuilderConfig()
 	{
 		return _builderConfig;
 	}
-	
+
 	/**
 	 * @since 2.9.4
 	 */
@@ -361,7 +378,7 @@ public class BeanDeserializerBuilder
     /* Build method(s)
     /**********************************************************
      */
-	
+
 	/**
 	 * Method for constructing a {@link BeanDeserializer}, given all
 	 * information collected.
@@ -372,7 +389,7 @@ public class BeanDeserializerBuilder
 		_fixAccess(props);
 		BeanPropertyMap propertyMap = BeanPropertyMap.construct(props, _config.isEnabled(MapperFeature.ACCEPT_CASE_INSENSITIVE_PROPERTIES), _collectAliases(props));
 		propertyMap.assignIndexes();
-		
+
 		// view processing must be enabled if:
 		// (a) fields are not included by default (when deserializing with view), OR
 		// (b) one of properties has view(s) to included in defined
@@ -388,7 +405,7 @@ public class BeanDeserializerBuilder
 				}
 			}
 		}
-		
+
 		// one more thing: may need to create virtual ObjectId property:
 		if(_objectIdReader != null)
 		{
@@ -399,10 +416,10 @@ public class BeanDeserializerBuilder
 			ObjectIdValueProperty prop = new ObjectIdValueProperty(_objectIdReader, PropertyMetadata.STD_REQUIRED);
 			propertyMap = propertyMap.withProperty(prop);
 		}
-		
+
 		return new BeanDeserializer(this, _beanDesc, propertyMap, _backRefProperties, _ignorableProps, _ignoreAllUnknown, anyViews);
 	}
-	
+
 	/**
 	 * Alternate build method used when we must be using some form of
 	 * abstract resolution, usually by using addition Type Id
@@ -414,7 +431,7 @@ public class BeanDeserializerBuilder
 	{
 		return new AbstractDeserializer(this, _beanDesc, _backRefProperties, _properties);
 	}
-	
+
 	/**
 	 * Method for constructing a specialized deserializer that uses
 	 * additional external Builder object during data binding.
@@ -445,9 +462,9 @@ public class BeanDeserializerBuilder
 		_fixAccess(props);
 		BeanPropertyMap propertyMap = BeanPropertyMap.construct(props, _config.isEnabled(MapperFeature.ACCEPT_CASE_INSENSITIVE_PROPERTIES), _collectAliases(props));
 		propertyMap.assignIndexes();
-		
+
 		boolean anyViews = !_config.isEnabled(MapperFeature.DEFAULT_VIEW_INCLUSION);
-		
+
 		if(!anyViews)
 		{
 			for(SettableBeanProperty prop : props)
@@ -459,7 +476,7 @@ public class BeanDeserializerBuilder
 				}
 			}
 		}
-		
+
 		if(_objectIdReader != null)
 		{
 			// May or may not have annotations for id property; but no easy access.
@@ -467,7 +484,7 @@ public class BeanDeserializerBuilder
 			ObjectIdValueProperty prop = new ObjectIdValueProperty(_objectIdReader, PropertyMetadata.STD_REQUIRED);
 			propertyMap = propertyMap.withProperty(prop);
 		}
-		
+
 		return new BuilderBasedDeserializer(this, _beanDesc, valueType, propertyMap, _backRefProperties, _ignorableProps, _ignoreAllUnknown, anyViews);
 	}
 
@@ -476,7 +493,7 @@ public class BeanDeserializerBuilder
     /* Internal helper method(s)
     /**********************************************************
      */
-	
+
 	protected void _fixAccess(Collection<SettableBeanProperty> mainProps)
 	{
 		/* 07-Sep-2016, tatu: Ideally we should be able to avoid forcing
@@ -519,7 +536,7 @@ public class BeanDeserializerBuilder
 			_buildMethod.fixAccess(_config.isEnabled(MapperFeature.OVERRIDE_PUBLIC_ACCESS_MODIFIERS));
 		}
 	}
-	
+
 	protected Map<String,List<PropertyName>> _collectAliases(Collection<SettableBeanProperty> props)
 	{
 		Map<String,List<PropertyName>> mapping = null;

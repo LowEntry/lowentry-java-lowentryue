@@ -4,7 +4,13 @@ package lowentry.ue4.libs.jackson.databind.deser.std;
 import lowentry.ue4.libs.jackson.core.JsonParser;
 import lowentry.ue4.libs.jackson.core.JsonToken;
 import lowentry.ue4.libs.jackson.core.JsonTokenId;
-import lowentry.ue4.libs.jackson.databind.*;
+import lowentry.ue4.libs.jackson.databind.BeanProperty;
+import lowentry.ue4.libs.jackson.databind.DeserializationConfig;
+import lowentry.ue4.libs.jackson.databind.DeserializationContext;
+import lowentry.ue4.libs.jackson.databind.DeserializationFeature;
+import lowentry.ue4.libs.jackson.databind.JavaType;
+import lowentry.ue4.libs.jackson.databind.JsonDeserializer;
+import lowentry.ue4.libs.jackson.databind.JsonMappingException;
 import lowentry.ue4.libs.jackson.databind.annotation.JacksonStdImpl;
 import lowentry.ue4.libs.jackson.databind.deser.ContextualDeserializer;
 import lowentry.ue4.libs.jackson.databind.deser.ResolvableDeserializer;
@@ -14,7 +20,11 @@ import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
 import lowentry.ue4.libs.jackson.databind.util.ObjectBuffer;
 
 import java.io.IOException;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 
 /**
@@ -31,7 +41,7 @@ import java.util.*;
 public class UntypedObjectDeserializer extends StdDeserializer<Object> implements ResolvableDeserializer, ContextualDeserializer
 {
 	private static final long serialVersionUID = 1L;
-	
+
 	protected final static Object[] NO_OBJECTS = new Object[0];
 
     /*
@@ -39,15 +49,15 @@ public class UntypedObjectDeserializer extends StdDeserializer<Object> implement
     /* Possible custom deserializer overrides we need to use
     /**********************************************************
      */
-	
+
 	protected JsonDeserializer<Object> _mapDeserializer;
-	
+
 	protected JsonDeserializer<Object> _listDeserializer;
-	
+
 	protected JsonDeserializer<Object> _stringDeserializer;
-	
+
 	protected JsonDeserializer<Object> _numberDeserializer;
-	
+
 	/**
 	 * If {@link java.util.List} has been mapped to non-default implementation,
 	 * we'll store type here
@@ -55,7 +65,7 @@ public class UntypedObjectDeserializer extends StdDeserializer<Object> implement
 	 * @since 2.6
 	 */
 	protected JavaType _listType;
-	
+
 	/**
 	 * If {@link java.util.Map} has been mapped to non-default implementation,
 	 * we'll store type here
@@ -63,12 +73,12 @@ public class UntypedObjectDeserializer extends StdDeserializer<Object> implement
 	 * @since 2.6
 	 */
 	protected JavaType _mapType;
-	
+
 	/**
 	 * @since 2.9
 	 */
 	protected final boolean _nonMerging;
-	
+
 	/**
 	 * @deprecated Since 2.6 use variant takes type arguments
 	 */
@@ -77,7 +87,7 @@ public class UntypedObjectDeserializer extends StdDeserializer<Object> implement
 	{
 		this(null, null);
 	}
-	
+
 	public UntypedObjectDeserializer(JavaType listType, JavaType mapType)
 	{
 		super(Object.class);
@@ -85,7 +95,7 @@ public class UntypedObjectDeserializer extends StdDeserializer<Object> implement
 		_mapType = mapType;
 		_nonMerging = false;
 	}
-	
+
 	@SuppressWarnings("unchecked")
 	public UntypedObjectDeserializer(UntypedObjectDeserializer base, JsonDeserializer<?> mapDeser, JsonDeserializer<?> listDeser, JsonDeserializer<?> stringDeser, JsonDeserializer<?> numberDeser)
 	{
@@ -98,7 +108,7 @@ public class UntypedObjectDeserializer extends StdDeserializer<Object> implement
 		_mapType = base._mapType;
 		_nonMerging = base._nonMerging;
 	}
-	
+
 	/**
 	 * @since 2.9
 	 */
@@ -119,7 +129,7 @@ public class UntypedObjectDeserializer extends StdDeserializer<Object> implement
     /* Initialization
     /**********************************************************
      */
-	
+
 	/**
 	 * We need to implement this method to properly find things to delegate
 	 * to: it cannot be done earlier since delegated deserializers almost
@@ -132,7 +142,7 @@ public class UntypedObjectDeserializer extends StdDeserializer<Object> implement
 		JavaType obType = ctxt.constructType(Object.class);
 		JavaType stringType = ctxt.constructType(String.class);
 		TypeFactory tf = ctxt.getTypeFactory();
-		
+
 		/* 26-Nov-2014, tatu: This is highly unusual, as in general contextualization
 		 *    should always be called separately, from within "createContextual()".
 		 *    But this is a very singular deserializer since it operates on `Object`
@@ -141,7 +151,7 @@ public class UntypedObjectDeserializer extends StdDeserializer<Object> implement
 		 *    Because of this, we must somehow break the cycles. This is done here by
 		 *    forcing pseudo-contextualization with null property.
 		 */
-		
+
 		// So: first find possible custom instances
 		if(_listType == null)
 		{
@@ -163,7 +173,7 @@ public class UntypedObjectDeserializer extends StdDeserializer<Object> implement
 		}
 		_stringDeserializer = _clearIfStdImpl(_findCustomDeser(ctxt, stringType));
 		_numberDeserializer = _clearIfStdImpl(_findCustomDeser(ctxt, tf.constructType(Number.class)));
-		
+
 		// and then do bogus contextualization, in case custom ones need to resolve dependencies of
 		// their own
 		JavaType unknown = TypeFactory.unknownType();
@@ -172,19 +182,19 @@ public class UntypedObjectDeserializer extends StdDeserializer<Object> implement
 		_stringDeserializer = (JsonDeserializer<Object>) ctxt.handleSecondaryContextualization(_stringDeserializer, null, unknown);
 		_numberDeserializer = (JsonDeserializer<Object>) ctxt.handleSecondaryContextualization(_numberDeserializer, null, unknown);
 	}
-	
+
 	protected JsonDeserializer<Object> _findCustomDeser(DeserializationContext ctxt, JavaType type) throws JsonMappingException
 	{
 		// Since we are calling from `resolve`, we should NOT try to contextualize yet;
 		// contextualization will only occur at a later point
 		return ctxt.findNonContextualValueDeserializer(type);
 	}
-	
+
 	protected JsonDeserializer<Object> _clearIfStdImpl(JsonDeserializer<Object> deser)
 	{
 		return ClassUtil.isJacksonStdImpl(deser) ? null : deser;
 	}
-	
+
 	/**
 	 * We only use contextualization for optimizing the case where no customization
 	 * occurred; if so, can slip in a more streamlined version.
@@ -212,7 +222,7 @@ public class UntypedObjectDeserializer extends StdDeserializer<Object> implement
     /* Deserializer API
     /**********************************************************
      */
-	
+
 	/* 07-Nov-2014, tatu: When investigating [databind#604], realized that it makes
 	 *   sense to also mark this is cachable, since lookup not exactly free, and
 	 *   since it's not uncommon to "read anything"
@@ -226,14 +236,14 @@ public class UntypedObjectDeserializer extends StdDeserializer<Object> implement
 		 */
 		return true;
 	}
-	
+
 	@Override // since 2.9
 	public Boolean supportsUpdate(DeserializationConfig config)
 	{
 		// 21-Apr-2017, tatu: Bit tricky... some values, yes. So let's say "dunno"
 		return null;
 	}
-	
+
 	@Override
 	public Object deserialize(JsonParser p, DeserializationContext ctxt) throws IOException
 	{
@@ -267,7 +277,7 @@ public class UntypedObjectDeserializer extends StdDeserializer<Object> implement
 					return _stringDeserializer.deserialize(p, ctxt);
 				}
 				return p.getText();
-			
+
 			case JsonTokenId.ID_NUMBER_INT:
 				if(_numberDeserializer != null)
 				{
@@ -281,7 +291,7 @@ public class UntypedObjectDeserializer extends StdDeserializer<Object> implement
 					return _coerceIntegral(p, ctxt);
 				}
 				return p.getNumberValue(); // should be optimal, whatever it is
-			
+
 			case JsonTokenId.ID_NUMBER_FLOAT:
 				if(_numberDeserializer != null)
 				{
@@ -294,12 +304,12 @@ public class UntypedObjectDeserializer extends StdDeserializer<Object> implement
 				}
 				// as per [databind#1453] should not assume Double but:
 				return p.getNumberValue();
-			
+
 			case JsonTokenId.ID_TRUE:
 				return Boolean.TRUE;
 			case JsonTokenId.ID_FALSE:
 				return Boolean.FALSE;
-			
+
 			case JsonTokenId.ID_NULL: // 08-Nov-2016, tatu: yes, occurs
 				return null;
 
@@ -308,7 +318,7 @@ public class UntypedObjectDeserializer extends StdDeserializer<Object> implement
 		}
 		return ctxt.handleUnexpectedToken(Object.class, p);
 	}
-	
+
 	@Override
 	public Object deserializeWithType(JsonParser p, DeserializationContext ctxt, TypeDeserializer typeDeserializer) throws IOException
 	{
@@ -320,10 +330,10 @@ public class UntypedObjectDeserializer extends StdDeserializer<Object> implement
 			case JsonTokenId.ID_FIELD_NAME:
 				// Output can be as JSON Object, Array or scalar: no way to know at this point:
 				return typeDeserializer.deserializeTypedFromAny(p, ctxt);
-			
+
 			case JsonTokenId.ID_EMBEDDED_OBJECT:
 				return p.getEmbeddedObject();
-			
+
 			/* Otherwise we probably got a "native" type (ones that map
 			 * naturally and thus do not need or use type ids)
 			 */
@@ -333,7 +343,7 @@ public class UntypedObjectDeserializer extends StdDeserializer<Object> implement
 					return _stringDeserializer.deserialize(p, ctxt);
 				}
 				return p.getText();
-			
+
 			case JsonTokenId.ID_NUMBER_INT:
 				if(_numberDeserializer != null)
 				{
@@ -345,7 +355,7 @@ public class UntypedObjectDeserializer extends StdDeserializer<Object> implement
 					return _coerceIntegral(p, ctxt);
 				}
 				return p.getNumberValue(); // should be optimal, whatever it is
-			
+
 			case JsonTokenId.ID_NUMBER_FLOAT:
 				if(_numberDeserializer != null)
 				{
@@ -356,19 +366,19 @@ public class UntypedObjectDeserializer extends StdDeserializer<Object> implement
 					return p.getDecimalValue();
 				}
 				return p.getNumberValue();
-			
+
 			case JsonTokenId.ID_TRUE:
 				return Boolean.TRUE;
 			case JsonTokenId.ID_FALSE:
 				return Boolean.FALSE;
-			
+
 			case JsonTokenId.ID_NULL: // should not get this far really but...
 				return null;
 			default:
 		}
 		return ctxt.handleUnexpectedToken(Object.class, p);
 	}
-	
+
 	@SuppressWarnings("unchecked")
 	@Override // since 2.9 (to support deep merge)
 	public Object deserialize(JsonParser p, DeserializationContext ctxt, Object intoValue) throws IOException
@@ -377,7 +387,7 @@ public class UntypedObjectDeserializer extends StdDeserializer<Object> implement
 		{
 			return deserialize(p, ctxt);
 		}
-		
+
 		switch(p.getCurrentTokenId())
 		{
 			case JsonTokenId.ID_START_OBJECT:
@@ -416,7 +426,7 @@ public class UntypedObjectDeserializer extends StdDeserializer<Object> implement
 					return _stringDeserializer.deserialize(p, ctxt, intoValue);
 				}
 				return p.getText();
-			
+
 			case JsonTokenId.ID_NUMBER_INT:
 				if(_numberDeserializer != null)
 				{
@@ -427,7 +437,7 @@ public class UntypedObjectDeserializer extends StdDeserializer<Object> implement
 					return _coerceIntegral(p, ctxt);
 				}
 				return p.getNumberValue();
-			
+
 			case JsonTokenId.ID_NUMBER_FLOAT:
 				if(_numberDeserializer != null)
 				{
@@ -442,7 +452,7 @@ public class UntypedObjectDeserializer extends StdDeserializer<Object> implement
 				return Boolean.TRUE;
 			case JsonTokenId.ID_FALSE:
 				return Boolean.FALSE;
-			
+
 			case JsonTokenId.ID_NULL:
 				// 21-Apr-2017, tatu: May need to consider "skip nulls" at some point but...
 				return null;
@@ -457,7 +467,7 @@ public class UntypedObjectDeserializer extends StdDeserializer<Object> implement
     /* Internal methods
     /**********************************************************
      */
-	
+
 	/**
 	 * Method called to map a JSON Array into a Java value.
 	 */
@@ -506,7 +516,7 @@ public class UntypedObjectDeserializer extends StdDeserializer<Object> implement
 		buffer.completeAndClearBuffer(values, ptr, result);
 		return result;
 	}
-	
+
 	protected Object mapArray(JsonParser p, DeserializationContext ctxt, Collection<Object> result) throws IOException
 	{
 		// we start by pointing to START_ARRAY. Also, no real merging; array/Collection
@@ -517,16 +527,16 @@ public class UntypedObjectDeserializer extends StdDeserializer<Object> implement
 		}
 		return result;
 	}
-	
+
 	/**
 	 * Method called to map a JSON Object into a Java value.
 	 */
 	protected Object mapObject(JsonParser p, DeserializationContext ctxt) throws IOException
 	{
 		String key1;
-		
+
 		JsonToken t = p.getCurrentToken();
-		
+
 		if(t == JsonToken.START_OBJECT)
 		{
 			key1 = p.nextFieldName();
@@ -553,7 +563,7 @@ public class UntypedObjectDeserializer extends StdDeserializer<Object> implement
 		//   that we'd need new method(s) in JsonDeserializer. So not quite yet.
 		p.nextToken();
 		Object value1 = deserialize(p, ctxt);
-		
+
 		String key2 = p.nextFieldName();
 		if(key2 == null)
 		{ // has to be END_OBJECT, then
@@ -564,9 +574,9 @@ public class UntypedObjectDeserializer extends StdDeserializer<Object> implement
 		}
 		p.nextToken();
 		Object value2 = deserialize(p, ctxt);
-		
+
 		String key = p.nextFieldName();
-		
+
 		if(key == null)
 		{
 			LinkedHashMap<String,Object> result = new LinkedHashMap<>(4);
@@ -578,7 +588,7 @@ public class UntypedObjectDeserializer extends StdDeserializer<Object> implement
 		LinkedHashMap<String,Object> result = new LinkedHashMap<>();
 		result.put(key1, value1);
 		result.put(key2, value2);
-		
+
 		do
 		{
 			p.nextToken();
@@ -587,7 +597,7 @@ public class UntypedObjectDeserializer extends StdDeserializer<Object> implement
 		while((key = p.nextFieldName()) != null);
 		return result;
 	}
-	
+
 	/**
 	 * Method called to map a JSON Array into a Java Object array (Object[]).
 	 */
@@ -614,7 +624,7 @@ public class UntypedObjectDeserializer extends StdDeserializer<Object> implement
 		while(p.nextToken() != JsonToken.END_ARRAY);
 		return buffer.completeAndClearBuffer(values, ptr);
 	}
-	
+
 	protected Object mapObject(JsonParser p, DeserializationContext ctxt, Map<Object,Object> m) throws IOException
 	{
 		JsonToken t = p.getCurrentToken();
@@ -634,7 +644,7 @@ public class UntypedObjectDeserializer extends StdDeserializer<Object> implement
 			// and possibly recursive merge here
 			Object old = m.get(key);
 			Object newV;
-			
+
 			if(old != null)
 			{
 				newV = deserialize(p, ctxt, old);
@@ -658,31 +668,31 @@ public class UntypedObjectDeserializer extends StdDeserializer<Object> implement
     /* no custom deserializer overrides
     /**********************************************************
      */
-	
-	
+
+
 	@JacksonStdImpl
 	public static class Vanilla extends StdDeserializer<Object>
 	{
 		private static final long serialVersionUID = 1L;
-		
+
 		public final static Vanilla std = new Vanilla();
-		
+
 		/**
 		 * @since 2.9
 		 */
 		protected final boolean _nonMerging;
-		
+
 		public Vanilla()
 		{
 			this(false);
 		}
-		
+
 		protected Vanilla(boolean nonMerging)
 		{
 			super(Object.class);
 			_nonMerging = nonMerging;
 		}
-		
+
 		public static Vanilla instance(boolean nonMerging)
 		{
 			if(nonMerging)
@@ -691,7 +701,7 @@ public class UntypedObjectDeserializer extends StdDeserializer<Object> implement
 			}
 			return std;
 		}
-		
+
 		@Override // since 2.9
 		public Boolean supportsUpdate(DeserializationConfig config)
 		{
@@ -699,7 +709,7 @@ public class UntypedObjectDeserializer extends StdDeserializer<Object> implement
 			// 14-Jun-2017, tatu: Well, if merging blocked, can say no, as well.
 			return _nonMerging ? Boolean.FALSE : null;
 		}
-		
+
 		@Override
 		public Object deserialize(JsonParser p, DeserializationContext ctxt) throws IOException
 		{
@@ -736,40 +746,40 @@ public class UntypedObjectDeserializer extends StdDeserializer<Object> implement
 					return p.getEmbeddedObject();
 				case JsonTokenId.ID_STRING:
 					return p.getText();
-				
+
 				case JsonTokenId.ID_NUMBER_INT:
 					if(ctxt.hasSomeOfFeatures(F_MASK_INT_COERCIONS))
 					{
 						return _coerceIntegral(p, ctxt);
 					}
 					return p.getNumberValue(); // should be optimal, whatever it is
-				
+
 				case JsonTokenId.ID_NUMBER_FLOAT:
 					if(ctxt.isEnabled(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS))
 					{
 						return p.getDecimalValue();
 					}
 					return p.getNumberValue();
-				
+
 				case JsonTokenId.ID_TRUE:
 					return Boolean.TRUE;
 				case JsonTokenId.ID_FALSE:
 					return Boolean.FALSE;
-				
+
 				case JsonTokenId.ID_END_OBJECT:
 					// 28-Oct-2015, tatu: [databind#989] We may also be given END_OBJECT (similar to FIELD_NAME),
 					//    if caller has advanced to the first token of Object, but for empty Object
 					return new LinkedHashMap<String,Object>(2);
-				
+
 				case JsonTokenId.ID_NULL: // 08-Nov-2016, tatu: yes, occurs
 					return null;
-				
+
 				//case JsonTokenId.ID_END_ARRAY: // invalid
 				default:
 			}
 			return ctxt.handleUnexpectedToken(Object.class, p);
 		}
-		
+
 		@Override
 		public Object deserializeWithType(JsonParser p, DeserializationContext ctxt, TypeDeserializer typeDeserializer) throws IOException
 		{
@@ -779,38 +789,38 @@ public class UntypedObjectDeserializer extends StdDeserializer<Object> implement
 				case JsonTokenId.ID_START_OBJECT:
 				case JsonTokenId.ID_FIELD_NAME:
 					return typeDeserializer.deserializeTypedFromAny(p, ctxt);
-				
+
 				case JsonTokenId.ID_STRING:
 					return p.getText();
-				
+
 				case JsonTokenId.ID_NUMBER_INT:
 					if(ctxt.isEnabled(DeserializationFeature.USE_BIG_INTEGER_FOR_INTS))
 					{
 						return p.getBigIntegerValue();
 					}
 					return p.getNumberValue();
-				
+
 				case JsonTokenId.ID_NUMBER_FLOAT:
 					if(ctxt.isEnabled(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS))
 					{
 						return p.getDecimalValue();
 					}
 					return p.getNumberValue();
-				
+
 				case JsonTokenId.ID_TRUE:
 					return Boolean.TRUE;
 				case JsonTokenId.ID_FALSE:
 					return Boolean.FALSE;
 				case JsonTokenId.ID_EMBEDDED_OBJECT:
 					return p.getEmbeddedObject();
-				
+
 				case JsonTokenId.ID_NULL: // should not get this far really but...
 					return null;
 				default:
 			}
 			return ctxt.handleUnexpectedToken(Object.class, p);
 		}
-		
+
 		@SuppressWarnings("unchecked")
 		@Override // since 2.9 (to support deep merge)
 		public Object deserialize(JsonParser p, DeserializationContext ctxt, Object intoValue) throws IOException
@@ -819,7 +829,7 @@ public class UntypedObjectDeserializer extends StdDeserializer<Object> implement
 			{
 				return deserialize(p, ctxt);
 			}
-			
+
 			switch(p.getCurrentTokenId())
 			{
 				case JsonTokenId.ID_END_OBJECT:
@@ -870,7 +880,7 @@ public class UntypedObjectDeserializer extends StdDeserializer<Object> implement
 						return intoValue;
 					}
 				}
-				
+
 				if(intoValue instanceof Collection<?>)
 				{
 					Collection<Object> c = (Collection<Object>) intoValue;
@@ -889,7 +899,7 @@ public class UntypedObjectDeserializer extends StdDeserializer<Object> implement
 			// Easiest handling for the rest, delegate. Only (?) question: how about nulls?
 			return deserialize(p, ctxt);
 		}
-		
+
 		protected Object mapArray(JsonParser p, DeserializationContext ctxt) throws IOException
 		{
 			Object value = deserialize(p, ctxt);
@@ -930,7 +940,7 @@ public class UntypedObjectDeserializer extends StdDeserializer<Object> implement
 			buffer.completeAndClearBuffer(values, ptr, result);
 			return result;
 		}
-		
+
 		/**
 		 * Method called to map a JSON Array into a Java Object array (Object[]).
 		 */
@@ -952,7 +962,7 @@ public class UntypedObjectDeserializer extends StdDeserializer<Object> implement
 			while(p.nextToken() != JsonToken.END_ARRAY);
 			return buffer.completeAndClearBuffer(values, ptr);
 		}
-		
+
 		/**
 		 * Method called to map a JSON Object into a Java value.
 		 */
@@ -962,7 +972,7 @@ public class UntypedObjectDeserializer extends StdDeserializer<Object> implement
 			String key1 = p.getText();
 			p.nextToken();
 			Object value1 = deserialize(p, ctxt);
-			
+
 			String key2 = p.nextFieldName();
 			if(key2 == null)
 			{ // single entry; but we want modifiable
@@ -972,7 +982,7 @@ public class UntypedObjectDeserializer extends StdDeserializer<Object> implement
 			}
 			p.nextToken();
 			Object value2 = deserialize(p, ctxt);
-			
+
 			String key = p.nextFieldName();
 			if(key == null)
 			{

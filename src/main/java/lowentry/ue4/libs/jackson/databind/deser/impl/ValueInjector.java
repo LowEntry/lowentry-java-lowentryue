@@ -1,7 +1,12 @@
 package lowentry.ue4.libs.jackson.databind.deser.impl;
 
 
-import lowentry.ue4.libs.jackson.databind.*;
+import lowentry.ue4.libs.jackson.databind.BeanProperty;
+import lowentry.ue4.libs.jackson.databind.DeserializationContext;
+import lowentry.ue4.libs.jackson.databind.JavaType;
+import lowentry.ue4.libs.jackson.databind.JsonMappingException;
+import lowentry.ue4.libs.jackson.databind.PropertyMetadata;
+import lowentry.ue4.libs.jackson.databind.PropertyName;
 import lowentry.ue4.libs.jackson.databind.introspect.AnnotatedMember;
 
 import java.io.IOException;
@@ -16,18 +21,18 @@ import java.io.IOException;
 public class ValueInjector extends BeanProperty.Std
 {
 	private static final long serialVersionUID = 1L;
-	
+
 	/**
 	 * Identifier used for looking up value to inject
 	 */
 	protected final Object _valueId;
-	
+
 	public ValueInjector(PropertyName propName, JavaType type, AnnotatedMember mutator, Object valueId)
 	{
 		super(propName, type, null, mutator, PropertyMetadata.STD_OPTIONAL);
 		_valueId = valueId;
 	}
-	
+
 	/**
 	 * @deprecated in 2.9 (remove from 3.0)
 	 */
@@ -37,12 +42,12 @@ public class ValueInjector extends BeanProperty.Std
 	{
 		this(propName, type, mutator, valueId);
 	}
-	
+
 	public Object findValue(DeserializationContext context, Object beanInstance) throws JsonMappingException
 	{
 		return context.findInjectableValue(_valueId, this, beanInstance);
 	}
-	
+
 	public void inject(DeserializationContext context, Object beanInstance) throws IOException
 	{
 		_member.setValue(beanInstance, findValue(context, beanInstance));

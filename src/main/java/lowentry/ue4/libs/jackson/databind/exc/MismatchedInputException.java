@@ -31,52 +31,52 @@ public class MismatchedInputException extends JsonMappingException
 	 * Type of value that was to be deserialized
 	 */
 	protected Class<?> _targetType;
-
+	
 	protected MismatchedInputException(JsonParser p, String msg)
 	{
 		this(p, msg, (JavaType) null);
 	}
-
+	
 	protected MismatchedInputException(JsonParser p, String msg, JsonLocation loc)
 	{
 		super(p, msg, loc);
 	}
-
+	
 	protected MismatchedInputException(JsonParser p, String msg, Class<?> targetType)
 	{
 		super(p, msg);
 		_targetType = targetType;
 	}
-
+	
 	protected MismatchedInputException(JsonParser p, String msg, JavaType targetType)
 	{
 		super(p, msg);
 		_targetType = ClassUtil.rawClass(targetType);
 	}
-
+	
 	// Only to prevent super-class static method from getting called
 	@Deprecated // as of 2.9
 	public static MismatchedInputException from(JsonParser p, String msg)
 	{
 		return from(p, (Class<?>) null, msg);
 	}
-
+	
 	public static MismatchedInputException from(JsonParser p, JavaType targetType, String msg)
 	{
 		return new MismatchedInputException(p, msg, targetType);
 	}
-
+	
 	public static MismatchedInputException from(JsonParser p, Class<?> targetType, String msg)
 	{
 		return new MismatchedInputException(p, msg, targetType);
 	}
-
+	
 	public MismatchedInputException setTargetType(JavaType t)
 	{
 		_targetType = t.getRawClass();
 		return this;
 	}
-
+	
 	/**
 	 * Accessor for getting intended target type, with which input did not match,
 	 * if known; `null` if not known for some reason.

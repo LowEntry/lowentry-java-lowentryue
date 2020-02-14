@@ -13,7 +13,13 @@ import lowentry.ue4.libs.jackson.core.io.UTF32Reader;
 import lowentry.ue4.libs.jackson.core.sym.ByteQuadsCanonicalizer;
 import lowentry.ue4.libs.jackson.core.sym.CharsToNameCanonicalizer;
 
-import java.io.*;
+import java.io.ByteArrayInputStream;
+import java.io.CharConversionException;
+import java.io.DataInput;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.Reader;
 
 
 /**
@@ -28,15 +34,15 @@ public final class ByteSourceJsonBootstrapper
 	public final static byte UTF8_BOM_1 = (byte) 0xEF;
 	public final static byte UTF8_BOM_2 = (byte) 0xBB;
 	public final static byte UTF8_BOM_3 = (byte) 0xBF;
-    
+
     /*
     /**********************************************************
     /* Configuration
     /**********************************************************
      */
-	
+
 	private final IOContext _context;
-	
+
 	private final InputStream _in;
 
     /*
@@ -44,13 +50,13 @@ public final class ByteSourceJsonBootstrapper
     /* Input buffering
     /**********************************************************
      */
-	
+
 	private final byte[] _inputBuffer;
-	
+
 	private int _inputPtr;
-	
+
 	private int _inputEnd;
-	
+
 	/**
 	 * Flag that indicates whether buffer above is to be recycled
 	 * after being used or not.
@@ -62,7 +68,7 @@ public final class ByteSourceJsonBootstrapper
     /* Input location
     /**********************************************************
      */
-	
+
 	/**
 	 * Current number of input units (bytes or chars) that were processed in
 	 * previous blocks,
@@ -77,12 +83,12 @@ public final class ByteSourceJsonBootstrapper
     /* Data gathered
     /**********************************************************
      */
-	
+
 	/**
 	 * Whether input has been detected to be in Big-Endian encoding or not.
 	 */
 	private boolean _bigEndian = true;
-	
+
 	private int _bytesPerChar; // 0 means "dunno yet"
 
     /*
@@ -90,7 +96,7 @@ public final class ByteSourceJsonBootstrapper
     /* Life-cycle
     /**********************************************************
      */
-	
+
 	public ByteSourceJsonBootstrapper(IOContext ctxt, InputStream in)
 	{
 		_context = ctxt;
@@ -100,7 +106,7 @@ public final class ByteSourceJsonBootstrapper
 //        _inputProcessed = 0;
 		_bufferRecyclable = true;
 	}
-	
+
 	public ByteSourceJsonBootstrapper(IOContext ctxt, byte[] inputBuffer, int inputStart, int inputLen)
 	{
 		_context = ctxt;
@@ -118,7 +124,7 @@ public final class ByteSourceJsonBootstrapper
     /*  Encoding detection during bootstrapping
     /**********************************************************
      */
-	
+
 	/**
 	 * Method that should be called after constructing an instace.
 	 * It will figure out encoding that content uses, to allow
@@ -127,7 +133,7 @@ public final class ByteSourceJsonBootstrapper
 	public JsonEncoding detectEncoding() throws IOException
 	{
 		boolean foundEncoding = false;
-		
+
 		// First things first: BOM handling
 		/* Note: we can require 4 bytes to be read, since no
 		 * combination of BOM + valid JSON content can have
@@ -138,7 +144,7 @@ public final class ByteSourceJsonBootstrapper
 		if(ensureLoaded(4))
 		{
 			int quad = (_inputBuffer[_inputPtr] << 24) | ((_inputBuffer[_inputPtr + 1] & 0xFF) << 16) | ((_inputBuffer[_inputPtr + 2] & 0xFF) << 8) | (_inputBuffer[_inputPtr + 3] & 0xFF);
-			
+
 			if(handleBOM(quad))
 			{
 				foundEncoding = true;
@@ -169,9 +175,9 @@ public final class ByteSourceJsonBootstrapper
 				foundEncoding = true;
 			}
 		}
-		
+
 		JsonEncoding enc;
-		
+
 		/* Not found yet? As per specs, this means it must be UTF-8. */
 		if(!foundEncoding)
 		{
@@ -197,7 +203,7 @@ public final class ByteSourceJsonBootstrapper
 		_context.setEncoding(enc);
 		return enc;
 	}
-	
+
 	/**
 	 * Helper method that may be called to see if given {@link DataInput}
 	 * has BOM marker, and if so, to skip it.
@@ -232,7 +238,7 @@ public final class ByteSourceJsonBootstrapper
     /* Constructing a Reader
     /**********************************************************
      */
-	
+
 	@SuppressWarnings("resource")
 	public Reader constructReader() throws IOException
 	{
@@ -244,7 +250,7 @@ public final class ByteSourceJsonBootstrapper
 			{
 				// First: do we have a Stream? If not, need to create one:
 				InputStream in = _in;
-				
+
 				if(in == null)
 				{
 					in = new ByteArrayInputStream(_inputBuffer, _inputPtr, _inputEnd);
@@ -266,11 +272,11 @@ public final class ByteSourceJsonBootstrapper
 		}
 		throw new RuntimeException("Internal error"); // should never get here
 	}
-	
+
 	public JsonParser constructParser(int parserFeatures, ObjectCodec codec, ByteQuadsCanonicalizer rootByteSymbols, CharsToNameCanonicalizer rootCharSymbols, int factoryFeatures) throws IOException
 	{
 		JsonEncoding enc = detectEncoding();
-		
+
 		if(enc == JsonEncoding.UTF8)
 		{
 			/* and without canonicalization, byte-based approach is not performant; just use std UTF-8 reader
@@ -290,7 +296,7 @@ public final class ByteSourceJsonBootstrapper
     /*  Encoding detection for data format auto-detection
     /**********************************************************
      */
-	
+
 	/**
 	 * Current implementation is not as thorough as other functionality
 	 * ({@link lowentry.ue4.libs.jackson.core.json.ByteSourceJsonBootstrapper});
@@ -301,7 +307,7 @@ public final class ByteSourceJsonBootstrapper
 	{
 		// Ideally we should see "[" or "{"; but if not, we'll accept double-quote (String)
 		// in future could also consider accepting non-standard matches?
-		
+
 		if(!acc.hasMoreBytes())
 		{
 			return MatchStrength.INCONCLUSIVE;
@@ -355,7 +361,7 @@ public final class ByteSourceJsonBootstrapper
 			return MatchStrength.NO_MATCH;
 		}
 		MatchStrength strength;
-		
+
 		if(ch == '[')
 		{
 			ch = skipSpace(acc);
@@ -375,7 +381,7 @@ public final class ByteSourceJsonBootstrapper
 			// plain old value is not very convincing...
 			strength = MatchStrength.WEAK_MATCH;
 		}
-		
+
 		if(ch == '"')
 		{ // string value
 			return strength;
@@ -408,7 +414,7 @@ public final class ByteSourceJsonBootstrapper
 		}
 		return MatchStrength.NO_MATCH;
 	}
-	
+
 	private static MatchStrength tryMatch(InputAccessor acc, String matchStr, MatchStrength fullMatchStrength) throws IOException
 	{
 		for(int i = 0, len = matchStr.length(); i < len; ++i)
@@ -424,7 +430,7 @@ public final class ByteSourceJsonBootstrapper
 		}
 		return fullMatchStrength;
 	}
-	
+
 	private static int skipSpace(InputAccessor acc) throws IOException
 	{
 		if(!acc.hasMoreBytes())
@@ -433,7 +439,7 @@ public final class ByteSourceJsonBootstrapper
 		}
 		return skipSpace(acc, acc.nextByte());
 	}
-	
+
 	private static int skipSpace(InputAccessor acc, byte b) throws IOException
 	{
 		while(true)
@@ -456,7 +462,7 @@ public final class ByteSourceJsonBootstrapper
     /* Internal methods, parsing
     /**********************************************************
      */
-	
+
 	/**
 	 * @return True if a BOM was succesfully found, and encoding
 	 * thereby recognized.
@@ -512,7 +518,7 @@ public final class ByteSourceJsonBootstrapper
 		}
 		return false;
 	}
-	
+
 	private boolean checkUTF32(int quad) throws IOException
 	{
 		/* Handling of (usually) optional BOM (required for
@@ -544,7 +550,7 @@ public final class ByteSourceJsonBootstrapper
 		_bytesPerChar = 4;
 		return true;
 	}
-	
+
 	private boolean checkUTF16(int i16)
 	{
 		if((i16 & 0xFF00) == 0)
@@ -570,7 +576,7 @@ public final class ByteSourceJsonBootstrapper
     /* Internal methods, problem reporting
     /**********************************************************
      */
-	
+
 	private void reportWeirdUCS4(String type) throws IOException
 	{
 		throw new CharConversionException("Unsupported UCS-4 endianness (" + type + ") detected");
@@ -581,7 +587,7 @@ public final class ByteSourceJsonBootstrapper
     /* Internal methods, raw input access
     /**********************************************************
      */
-	
+
 	protected boolean ensureLoaded(int minimum) throws IOException
 	{
 		/* Let's assume here buffer has enough room -- this will always
@@ -591,7 +597,7 @@ public final class ByteSourceJsonBootstrapper
 		while(gotten < minimum)
 		{
 			int count;
-			
+
 			if(_in == null)
 			{ // block source
 				count = -1;

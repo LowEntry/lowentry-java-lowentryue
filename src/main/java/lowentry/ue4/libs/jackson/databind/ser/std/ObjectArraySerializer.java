@@ -3,7 +3,13 @@ package lowentry.ue4.libs.jackson.databind.ser.std;
 
 import lowentry.ue4.libs.jackson.annotation.JsonFormat;
 import lowentry.ue4.libs.jackson.core.JsonGenerator;
-import lowentry.ue4.libs.jackson.databind.*;
+import lowentry.ue4.libs.jackson.databind.AnnotationIntrospector;
+import lowentry.ue4.libs.jackson.databind.BeanProperty;
+import lowentry.ue4.libs.jackson.databind.JavaType;
+import lowentry.ue4.libs.jackson.databind.JsonMappingException;
+import lowentry.ue4.libs.jackson.databind.JsonSerializer;
+import lowentry.ue4.libs.jackson.databind.SerializationFeature;
+import lowentry.ue4.libs.jackson.databind.SerializerProvider;
 import lowentry.ue4.libs.jackson.databind.annotation.JacksonStdImpl;
 import lowentry.ue4.libs.jackson.databind.introspect.AnnotatedMember;
 import lowentry.ue4.libs.jackson.databind.jsonFormatVisitors.JsonArrayFormatVisitor;
@@ -28,22 +34,22 @@ public class ObjectArraySerializer extends ArraySerializerBase<Object[]> impleme
 	 * runtime type) or not for elements.
 	 */
 	protected final boolean _staticTyping;
-	
+
 	/**
 	 * Declared type of element entries
 	 */
 	protected final JavaType _elementType;
-	
+
 	/**
 	 * Type serializer to use for values, if any.
 	 */
 	protected final TypeSerializer _valueTypeSerializer;
-	
+
 	/**
 	 * Value serializer to use, if it can be statically determined.
 	 */
 	protected JsonSerializer<Object> _elementSerializer;
-	
+
 	/**
 	 * If element type cannot be statically determined, mapping from
 	 * runtime type to serializer is handled using this object
@@ -55,7 +61,7 @@ public class ObjectArraySerializer extends ArraySerializerBase<Object[]> impleme
     /* Life-cycle
     /**********************************************************
      */
-	
+
 	public ObjectArraySerializer(JavaType elemType, boolean staticTyping, TypeSerializer vts, JsonSerializer<Object> elementSerializer)
 	{
 		super(Object[].class);
@@ -65,7 +71,7 @@ public class ObjectArraySerializer extends ArraySerializerBase<Object[]> impleme
 		_dynamicSerializers = PropertySerializerMap.emptyForProperties();
 		_elementSerializer = elementSerializer;
 	}
-	
+
 	public ObjectArraySerializer(ObjectArraySerializer src, TypeSerializer vts)
 	{
 		super(src);
@@ -77,7 +83,7 @@ public class ObjectArraySerializer extends ArraySerializerBase<Object[]> impleme
 		_dynamicSerializers = src._dynamicSerializers;
 		_elementSerializer = src._elementSerializer;
 	}
-	
+
 	@SuppressWarnings("unchecked")
 	public ObjectArraySerializer(ObjectArraySerializer src, BeanProperty property, TypeSerializer vts, JsonSerializer<?> elementSerializer, Boolean unwrapSingle)
 	{
@@ -89,19 +95,19 @@ public class ObjectArraySerializer extends ArraySerializerBase<Object[]> impleme
 		_dynamicSerializers = PropertySerializerMap.emptyForProperties();
 		_elementSerializer = (JsonSerializer<Object>) elementSerializer;
 	}
-	
+
 	@Override
 	public JsonSerializer<?> _withResolved(BeanProperty prop, Boolean unwrapSingle)
 	{
 		return new ObjectArraySerializer(this, prop, _valueTypeSerializer, _elementSerializer, unwrapSingle);
 	}
-	
+
 	@Override
 	public ContainerSerializer<?> _withValueTypeSerializer(TypeSerializer vts)
 	{
 		return new ObjectArraySerializer(_elementType, _staticTyping, vts, _elementSerializer);
 	}
-	
+
 	public ObjectArraySerializer withResolved(BeanProperty prop, TypeSerializer vts, JsonSerializer<?> ser, Boolean unwrapSingle)
 	{
 		if((_property == prop) && (ser == _elementSerializer) && (_valueTypeSerializer == vts) && (_unwrapSingle == unwrapSingle))
@@ -116,7 +122,7 @@ public class ObjectArraySerializer extends ArraySerializerBase<Object[]> impleme
     /* Post-processing
     /**********************************************************
      */
-	
+
 	@Override
 	public JsonSerializer<?> createContextual(SerializerProvider serializers, BeanProperty property) throws JsonMappingException
 	{
@@ -127,7 +133,7 @@ public class ObjectArraySerializer extends ArraySerializerBase<Object[]> impleme
 		}
 		JsonSerializer<?> ser = null;
 		Boolean unwrapSingle = null;
-		
+
 		// First: if we have a property, may have property-annotation overrides
 		if(property != null)
 		{
@@ -173,25 +179,25 @@ public class ObjectArraySerializer extends ArraySerializerBase<Object[]> impleme
     /* Accessors
     /**********************************************************
      */
-	
+
 	@Override
 	public JavaType getContentType()
 	{
 		return _elementType;
 	}
-	
+
 	@Override
 	public JsonSerializer<?> getContentSerializer()
 	{
 		return _elementSerializer;
 	}
-	
+
 	@Override
 	public boolean isEmpty(SerializerProvider prov, Object[] value)
 	{
 		return value.length == 0;
 	}
-	
+
 	@Override
 	public boolean hasSingleElement(Object[] value)
 	{
@@ -203,7 +209,7 @@ public class ObjectArraySerializer extends ArraySerializerBase<Object[]> impleme
     /* Actual serialization
     /**********************************************************
      */
-	
+
 	@Override
 	public final void serialize(Object[] value, JsonGenerator gen, SerializerProvider provider) throws IOException
 	{
@@ -220,7 +226,7 @@ public class ObjectArraySerializer extends ArraySerializerBase<Object[]> impleme
 		serializeContents(value, gen, provider);
 		gen.writeEndArray();
 	}
-	
+
 	@Override
 	public void serializeContents(Object[] value, JsonGenerator gen, SerializerProvider provider) throws IOException
 	{
@@ -273,12 +279,12 @@ public class ObjectArraySerializer extends ArraySerializerBase<Object[]> impleme
 			wrapAndThrow(provider, e, elem, i);
 		}
 	}
-	
+
 	public void serializeContentsUsing(Object[] value, JsonGenerator jgen, SerializerProvider provider, JsonSerializer<Object> ser) throws IOException
 	{
 		final int len = value.length;
 		final TypeSerializer typeSer = _valueTypeSerializer;
-		
+
 		int i = 0;
 		Object elem = null;
 		try
@@ -306,7 +312,7 @@ public class ObjectArraySerializer extends ArraySerializerBase<Object[]> impleme
 			wrapAndThrow(provider, e, elem, i);
 		}
 	}
-	
+
 	public void serializeTypedContents(Object[] value, JsonGenerator jgen, SerializerProvider provider) throws IOException
 	{
 		final int len = value.length;
@@ -338,7 +344,7 @@ public class ObjectArraySerializer extends ArraySerializerBase<Object[]> impleme
 			wrapAndThrow(provider, e, elem, i);
 		}
 	}
-	
+
 	@Override
 	public void acceptJsonFormatVisitor(JsonFormatVisitorWrapper visitor, JavaType typeHint) throws JsonMappingException
 	{
@@ -346,7 +352,7 @@ public class ObjectArraySerializer extends ArraySerializerBase<Object[]> impleme
 		if(arrayVisitor != null)
 		{
 			JavaType contentType = _elementType;
-			
+
 			// [databind#1793]: Was getting `null` for `typeHint`. But why would we even use it...
 /*
             TypeFactory tf = visitor.getProvider().getTypeFactory();
@@ -364,7 +370,7 @@ public class ObjectArraySerializer extends ArraySerializerBase<Object[]> impleme
 			arrayVisitor.itemsFormat(valueSer, contentType);
 		}
 	}
-	
+
 	protected final JsonSerializer<Object> _findAndAddDynamic(PropertySerializerMap map, Class<?> type, SerializerProvider provider) throws JsonMappingException
 	{
 		PropertySerializerMap.SerializerAndMapResult result = map.findAndAddSecondarySerializer(type, provider, _property);
@@ -375,7 +381,7 @@ public class ObjectArraySerializer extends ArraySerializerBase<Object[]> impleme
 		}
 		return result.serializer;
 	}
-	
+
 	protected final JsonSerializer<Object> _findAndAddDynamic(PropertySerializerMap map, JavaType type, SerializerProvider provider) throws JsonMappingException
 	{
 		PropertySerializerMap.SerializerAndMapResult result = map.findAndAddSecondarySerializer(type, provider, _property);

@@ -1,13 +1,43 @@
 package lowentry.ue4.libs.jackson.databind.deser;
 
 
-import lowentry.ue4.libs.jackson.annotation.*;
+import lowentry.ue4.libs.jackson.annotation.JsonFormat;
+import lowentry.ue4.libs.jackson.annotation.JsonIgnoreProperties;
+import lowentry.ue4.libs.jackson.annotation.JsonTypeInfo;
+import lowentry.ue4.libs.jackson.annotation.ObjectIdGenerator;
+import lowentry.ue4.libs.jackson.annotation.ObjectIdGenerators;
+import lowentry.ue4.libs.jackson.annotation.ObjectIdResolver;
 import lowentry.ue4.libs.jackson.core.JsonParser;
 import lowentry.ue4.libs.jackson.core.JsonParser.NumberType;
 import lowentry.ue4.libs.jackson.core.JsonProcessingException;
 import lowentry.ue4.libs.jackson.core.JsonToken;
-import lowentry.ue4.libs.jackson.databind.*;
-import lowentry.ue4.libs.jackson.databind.deser.impl.*;
+import lowentry.ue4.libs.jackson.databind.AnnotationIntrospector;
+import lowentry.ue4.libs.jackson.databind.BeanDescription;
+import lowentry.ue4.libs.jackson.databind.BeanProperty;
+import lowentry.ue4.libs.jackson.databind.DeserializationConfig;
+import lowentry.ue4.libs.jackson.databind.DeserializationContext;
+import lowentry.ue4.libs.jackson.databind.DeserializationFeature;
+import lowentry.ue4.libs.jackson.databind.JavaType;
+import lowentry.ue4.libs.jackson.databind.JsonDeserializer;
+import lowentry.ue4.libs.jackson.databind.JsonMappingException;
+import lowentry.ue4.libs.jackson.databind.MapperFeature;
+import lowentry.ue4.libs.jackson.databind.PropertyMetadata;
+import lowentry.ue4.libs.jackson.databind.PropertyName;
+import lowentry.ue4.libs.jackson.databind.deser.impl.BeanPropertyMap;
+import lowentry.ue4.libs.jackson.databind.deser.impl.ExternalTypeHandler;
+import lowentry.ue4.libs.jackson.databind.deser.impl.InnerClassProperty;
+import lowentry.ue4.libs.jackson.databind.deser.impl.ManagedReferenceProperty;
+import lowentry.ue4.libs.jackson.databind.deser.impl.MergingSettableBeanProperty;
+import lowentry.ue4.libs.jackson.databind.deser.impl.ObjectIdReader;
+import lowentry.ue4.libs.jackson.databind.deser.impl.ObjectIdReferenceProperty;
+import lowentry.ue4.libs.jackson.databind.deser.impl.ObjectIdValueProperty;
+import lowentry.ue4.libs.jackson.databind.deser.impl.PropertyBasedCreator;
+import lowentry.ue4.libs.jackson.databind.deser.impl.PropertyBasedObjectIdGenerator;
+import lowentry.ue4.libs.jackson.databind.deser.impl.ReadableObjectId;
+import lowentry.ue4.libs.jackson.databind.deser.impl.SetterlessProperty;
+import lowentry.ue4.libs.jackson.databind.deser.impl.TypeWrappedDeserializer;
+import lowentry.ue4.libs.jackson.databind.deser.impl.UnwrappedPropertyHandler;
+import lowentry.ue4.libs.jackson.databind.deser.impl.ValueInjector;
 import lowentry.ue4.libs.jackson.databind.deser.std.StdDelegatingDeserializer;
 import lowentry.ue4.libs.jackson.databind.deser.std.StdDeserializer;
 import lowentry.ue4.libs.jackson.databind.exc.IgnoredPropertyException;
@@ -16,12 +46,24 @@ import lowentry.ue4.libs.jackson.databind.introspect.AnnotatedWithParams;
 import lowentry.ue4.libs.jackson.databind.introspect.ObjectIdInfo;
 import lowentry.ue4.libs.jackson.databind.jsontype.TypeDeserializer;
 import lowentry.ue4.libs.jackson.databind.type.ClassKey;
-import lowentry.ue4.libs.jackson.databind.util.*;
+import lowentry.ue4.libs.jackson.databind.util.AccessPattern;
+import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
+import lowentry.ue4.libs.jackson.databind.util.Converter;
+import lowentry.ue4.libs.jackson.databind.util.NameTransformer;
+import lowentry.ue4.libs.jackson.databind.util.TokenBuffer;
 
 import java.io.IOException;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 
 /**
@@ -31,7 +73,7 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
 		java.io.Serializable // since 2.1
 {
 	private static final long serialVersionUID = 1;
-	
+
 	protected final static PropertyName TEMP_PROPERTY_NAME = new PropertyName("#temporary-name");
 
     /*
@@ -39,12 +81,12 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
     /* Information regarding type being deserialized
     /**********************************************************
      */
-	
+
 	/**
 	 * Declared type of the bean this deserializer handles.
 	 */
 	final protected JavaType _beanType;
-	
+
 	/**
 	 * Requested shape from bean class annotations.
 	 */
@@ -55,26 +97,26 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
     /* Configuration for creating value instance
     /**********************************************************
      */
-	
+
 	/**
 	 * Object that handles details of constructing initial
 	 * bean value (to which bind data to), unless instance
 	 * is passed (via updateValue())
 	 */
 	protected final ValueInstantiator _valueInstantiator;
-	
+
 	/**
 	 * Deserializer that is used iff delegate-based creator is
 	 * to be used for deserializing from JSON Object.
 	 */
 	protected JsonDeserializer<Object> _delegateDeserializer;
-	
+
 	/**
 	 * Deserializer that is used iff array-delegate-based creator
 	 * is to be used for deserializing from JSON Object.
 	 */
 	protected JsonDeserializer<Object> _arrayDelegateDeserializer;
-	
+
 	/**
 	 * If the bean needs to be instantiated using constructor
 	 * or factory method
@@ -83,14 +125,14 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
 	 * This value gets resolved during general resolution.
 	 */
 	protected PropertyBasedCreator _propertyBasedCreator;
-	
+
 	/**
 	 * Flag that is set to mark "non-standard" cases; where either
 	 * we use one of non-default creators, or there are unwrapped
 	 * values to consider.
 	 */
 	protected boolean _nonStandardCreation;
-	
+
 	/**
 	 * Flag that indicates that no "special features" whatsoever
 	 * are enabled, so the simplest processing is possible.
@@ -102,13 +144,13 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
     /* Property information, setters
     /**********************************************************
      */
-	
+
 	/**
 	 * Mapping of property names to properties, built when all properties
 	 * to use have been successfully resolved.
 	 */
 	final protected BeanPropertyMap _beanProperties;
-	
+
 	/**
 	 * List of {@link ValueInjector}s, if any injectable values are
 	 * expected by the bean; otherwise null.
@@ -116,33 +158,33 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
 	 * and fields, but not ones passed through constructor parameters.
 	 */
 	final protected ValueInjector[] _injectables;
-	
+
 	/**
 	 * Fallback setter used for handling any properties that are not
 	 * mapped to regular setters. If setter is not null, it will be
 	 * called once for each such property.
 	 */
 	protected SettableAnyProperty _anySetter;
-	
+
 	/**
 	 * In addition to properties that are set, we will also keep
 	 * track of recognized but ignorable properties: these will
 	 * be skipped without errors or warnings.
 	 */
 	final protected Set<String> _ignorableProps;
-	
+
 	/**
 	 * Flag that can be set to ignore and skip unknown properties.
 	 * If set, will not throw an exception for unknown properties.
 	 */
 	final protected boolean _ignoreAllUnknown;
-	
+
 	/**
 	 * Flag that indicates that some aspect of deserialization depends
 	 * on active view used (if any)
 	 */
 	final protected boolean _needViewProcesing;
-	
+
 	/**
 	 * We may also have one or more back reference fields (usually
 	 * zero or one).
@@ -154,7 +196,7 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
     /* Related handlers
     /**********************************************************
      */
-	
+
 	/**
 	 * Lazily constructed map used to contain deserializers needed
 	 * for polymorphic subtypes.
@@ -163,19 +205,19 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
 	 * For other types this remains null.
 	 */
 	protected transient HashMap<ClassKey,JsonDeserializer<Object>> _subDeserializers;
-	
+
 	/**
 	 * If one of properties has "unwrapped" value, we need separate
 	 * helper object
 	 */
 	protected UnwrappedPropertyHandler _unwrappedPropertyHandler;
-	
+
 	/**
 	 * Handler that we need iff any of properties uses external
 	 * type id.
 	 */
 	protected ExternalTypeHandler _externalTypeIdHandler;
-	
+
 	/**
 	 * If an Object Id is to be used for value handled by this
 	 * deserializer, this reader is used for handling.
@@ -187,7 +229,7 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
     /* Life-cycle, construction, initialization
     /**********************************************************
      */
-	
+
 	/**
 	 * Constructor used when initially building a deserializer
 	 * instance, given a {@link BeanDeserializerBuilder} that
@@ -198,44 +240,44 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
 		super(beanDesc.getType());
 		_beanType = beanDesc.getType();
 		_valueInstantiator = builder.getValueInstantiator();
-		
+
 		_beanProperties = properties;
 		_backRefs = backRefs;
 		_ignorableProps = ignorableProps;
 		_ignoreAllUnknown = ignoreAllUnknown;
-		
+
 		_anySetter = builder.getAnySetter();
 		List<ValueInjector> injectables = builder.getInjectables();
 		_injectables = (injectables == null || injectables.isEmpty()) ? null : injectables.toArray(new ValueInjector[injectables.size()]);
 		_objectIdReader = builder.getObjectIdReader();
 		_nonStandardCreation = (_unwrappedPropertyHandler != null) || _valueInstantiator.canCreateUsingDelegate() || _valueInstantiator.canCreateUsingArrayDelegate() // new in 2.7
 				|| _valueInstantiator.canCreateFromObjectWith() || !_valueInstantiator.canCreateUsingDefault();
-		
+
 		// Any transformation we may need to apply?
 		JsonFormat.Value format = beanDesc.findExpectedFormat(null);
 		_serializationShape = (format == null) ? null : format.getShape();
-		
+
 		_needViewProcesing = hasViews;
 		_vanillaProcessing = !_nonStandardCreation && (_injectables == null) && !_needViewProcesing
 				// also, may need to reorder stuff if we expect Object Id:
 				&& (_objectIdReader == null);
 	}
-	
+
 	protected BeanDeserializerBase(BeanDeserializerBase src)
 	{
 		this(src, src._ignoreAllUnknown);
 	}
-	
+
 	protected BeanDeserializerBase(BeanDeserializerBase src, boolean ignoreAllUnknown)
 	{
 		super(src._beanType);
-		
+
 		_beanType = src._beanType;
-		
+
 		_valueInstantiator = src._valueInstantiator;
 		_delegateDeserializer = src._delegateDeserializer;
 		_propertyBasedCreator = src._propertyBasedCreator;
-		
+
 		_beanProperties = src._beanProperties;
 		_backRefs = src._backRefs;
 		_ignorableProps = src._ignorableProps;
@@ -243,35 +285,35 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
 		_anySetter = src._anySetter;
 		_injectables = src._injectables;
 		_objectIdReader = src._objectIdReader;
-		
+
 		_nonStandardCreation = src._nonStandardCreation;
 		_unwrappedPropertyHandler = src._unwrappedPropertyHandler;
 		_needViewProcesing = src._needViewProcesing;
 		_serializationShape = src._serializationShape;
-		
+
 		_vanillaProcessing = src._vanillaProcessing;
 	}
-	
+
 	protected BeanDeserializerBase(BeanDeserializerBase src, NameTransformer unwrapper)
 	{
 		super(src._beanType);
-		
+
 		_beanType = src._beanType;
-		
+
 		_valueInstantiator = src._valueInstantiator;
 		_delegateDeserializer = src._delegateDeserializer;
 		_propertyBasedCreator = src._propertyBasedCreator;
-		
+
 		_backRefs = src._backRefs;
 		_ignorableProps = src._ignorableProps;
 		_ignoreAllUnknown = (unwrapper != null) || src._ignoreAllUnknown;
 		_anySetter = src._anySetter;
 		_injectables = src._injectables;
 		_objectIdReader = src._objectIdReader;
-		
+
 		_nonStandardCreation = src._nonStandardCreation;
 		UnwrappedPropertyHandler uph = src._unwrappedPropertyHandler;
-		
+
 		if(unwrapper != null)
 		{
 			// delegate further unwraps, if any
@@ -289,34 +331,34 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
 		_unwrappedPropertyHandler = uph;
 		_needViewProcesing = src._needViewProcesing;
 		_serializationShape = src._serializationShape;
-		
+
 		// probably adds a twist, so:
 		_vanillaProcessing = false;
 	}
-	
+
 	public BeanDeserializerBase(BeanDeserializerBase src, ObjectIdReader oir)
 	{
 		super(src._beanType);
 		_beanType = src._beanType;
-		
+
 		_valueInstantiator = src._valueInstantiator;
 		_delegateDeserializer = src._delegateDeserializer;
 		_propertyBasedCreator = src._propertyBasedCreator;
-		
+
 		_backRefs = src._backRefs;
 		_ignorableProps = src._ignorableProps;
 		_ignoreAllUnknown = src._ignoreAllUnknown;
 		_anySetter = src._anySetter;
 		_injectables = src._injectables;
-		
+
 		_nonStandardCreation = src._nonStandardCreation;
 		_unwrappedPropertyHandler = src._unwrappedPropertyHandler;
 		_needViewProcesing = src._needViewProcesing;
 		_serializationShape = src._serializationShape;
-		
+
 		// then actual changes:
 		_objectIdReader = oir;
-		
+
 		if(oir == null)
 		{
 			_beanProperties = src._beanProperties;
@@ -333,35 +375,35 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
 			_vanillaProcessing = false;
 		}
 	}
-	
+
 	public BeanDeserializerBase(BeanDeserializerBase src, Set<String> ignorableProps)
 	{
 		super(src._beanType);
 		_beanType = src._beanType;
-		
+
 		_valueInstantiator = src._valueInstantiator;
 		_delegateDeserializer = src._delegateDeserializer;
 		_propertyBasedCreator = src._propertyBasedCreator;
-		
+
 		_backRefs = src._backRefs;
 		_ignorableProps = ignorableProps;
 		_ignoreAllUnknown = src._ignoreAllUnknown;
 		_anySetter = src._anySetter;
 		_injectables = src._injectables;
-		
+
 		_nonStandardCreation = src._nonStandardCreation;
 		_unwrappedPropertyHandler = src._unwrappedPropertyHandler;
 		_needViewProcesing = src._needViewProcesing;
 		_serializationShape = src._serializationShape;
-		
+
 		_vanillaProcessing = src._vanillaProcessing;
 		_objectIdReader = src._objectIdReader;
-		
+
 		// 01-May-2016, tatu: [databind#1217]: Remove properties from mapping,
 		//    to avoid them being deserialized
 		_beanProperties = src._beanProperties.withoutProperties(ignorableProps);
 	}
-	
+
 	/**
 	 * @since 2.8
 	 */
@@ -369,11 +411,11 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
 	{
 		super(src._beanType);
 		_beanType = src._beanType;
-		
+
 		_valueInstantiator = src._valueInstantiator;
 		_delegateDeserializer = src._delegateDeserializer;
 		_propertyBasedCreator = src._propertyBasedCreator;
-		
+
 		_beanProperties = beanProps;
 		_backRefs = src._backRefs;
 		_ignorableProps = src._ignorableProps;
@@ -381,22 +423,22 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
 		_anySetter = src._anySetter;
 		_injectables = src._injectables;
 		_objectIdReader = src._objectIdReader;
-		
+
 		_nonStandardCreation = src._nonStandardCreation;
 		_unwrappedPropertyHandler = src._unwrappedPropertyHandler;
 		_needViewProcesing = src._needViewProcesing;
 		_serializationShape = src._serializationShape;
-		
+
 		_vanillaProcessing = src._vanillaProcessing;
 	}
-	
+
 	@Override
 	public abstract JsonDeserializer<Object> unwrappingDeserializer(NameTransformer unwrapper);
-	
+
 	public abstract BeanDeserializerBase withObjectIdReader(ObjectIdReader oir);
-	
+
 	public abstract BeanDeserializerBase withIgnorableProperties(Set<String> ignorableProps);
-	
+
 	/**
 	 * Mutant factory method that custom sub-classes must override; not left as
 	 * abstract to prevent more drastic backwards compatibility problems.
@@ -407,7 +449,7 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
 	{
 		throw new UnsupportedOperationException("Class " + getClass().getName() + " does not override `withBeanProperties()`, needs to");
 	}
-	
+
 	/**
 	 * Fluent factory for creating a variant that can handle
 	 * POJO output as a JSON Array. Implementations may ignore this request
@@ -422,7 +464,7 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
     /* Validation, post-processing
     /**********************************************************
      */
-	
+
 	/**
 	 * Method called to finalize setup of this deserializer,
 	 * after deserializer itself has been registered.
@@ -434,11 +476,11 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
 		ExternalTypeHandler.Builder extTypes = null;
 		// if ValueInstantiator can use "creator" approach, need to resolve it here...
 		SettableBeanProperty[] creatorProps;
-		
+
 		if(_valueInstantiator.canCreateFromObjectWith())
 		{
 			creatorProps = _valueInstantiator.getFromObjectArguments(ctxt.getConfig());
-			
+
 			// 22-Jan-2018, tatu: May need to propagate "ignorable" status (from `Access.READ_ONLY`
 			//     or perhaps class-ignorables) into Creator properties too. Can not just delete,
 			//     at this point, but is needed for further processing down the line
@@ -459,7 +501,7 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
 			creatorProps = null;
 		}
 		UnwrappedPropertyHandler unwrapped = null;
-		
+
 		// 24-Mar-2017, tatu: Looks like we may have to iterate over
 		//   properties twice, to handle potential issues with recursive
 		//   types (see [databind#1575] f.ex).
@@ -467,7 +509,7 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
 		// contextualize (since that can lead to problems with self-references)
 		// 22-Jan-2018, tatu: NOTE! Need not check for `isIgnorable` as that can
 		//   only happen for props in `creatorProps`
-		
+
 		for(SettableBeanProperty prop : _beanProperties)
 		{
 			if(!prop.hasValueDeserializer())
@@ -482,7 +524,7 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
 				_replaceProperty(_beanProperties, creatorProps, prop, newProp);
 			}
 		}
-		
+
 		// Second loop: contextualize, find other pieces
 		for(SettableBeanProperty origProp : _beanProperties)
 		{
@@ -492,7 +534,7 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
 			prop = prop.withValueDeserializer(deser);
 			// Need to link managed references with matching back references
 			prop = _resolveManagedReferenceProperty(ctxt, prop);
-			
+
 			// [databind#351]: need to wrap properties that require object id resolution.
 			if(!(prop instanceof ManagedReferenceProperty))
 			{
@@ -520,19 +562,19 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
 					continue;
 				}
 			}
-			
+
 			// 26-Oct-2016, tatu: Need to have access to value deserializer to know if
 			//   merging needed, and now seems to be reasonable time to do that.
 			final PropertyMetadata md = prop.getMetadata();
 			prop = _resolveMergeAndNullSettings(ctxt, prop, md);
-			
+
 			// non-static inner classes too:
 			prop = _resolveInnerClassValuedProperty(ctxt, prop);
 			if(prop != origProp)
 			{
 				_replaceProperty(_beanProperties, creatorProps, origProp, prop);
 			}
-			
+
 			// one more thing: if this property uses "external property" type inclusion,
 			// it needs different handling altogether
 			if(prop.hasValueTypeDeserializer())
@@ -566,7 +608,7 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
 			}
 			_delegateDeserializer = _findDelegateDeserializer(ctxt, delegateType, _valueInstantiator.getDelegateCreator());
 		}
-		
+
 		// and array-delegate-based constructor:
 		if(_valueInstantiator.canCreateUsingArrayDelegate())
 		{
@@ -577,13 +619,13 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
 			}
 			_arrayDelegateDeserializer = _findDelegateDeserializer(ctxt, delegateType, _valueInstantiator.getArrayDelegateCreator());
 		}
-		
+
 		// And now that we know CreatorProperty instances are also resolved can finally create the creator:
 		if(creatorProps != null)
 		{
 			_propertyBasedCreator = PropertyBasedCreator.construct(ctxt, _valueInstantiator, creatorProps, _beanProperties);
 		}
-		
+
 		if(extTypes != null)
 		{
 			// 21-Jun-2016, tatu: related to [databind#999], may need to link type ids too,
@@ -592,7 +634,7 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
 			// we consider this non-standard, to offline handling
 			_nonStandardCreation = true;
 		}
-		
+
 		_unwrappedPropertyHandler = unwrapped;
 		if(unwrapped != null)
 		{ // we consider this non-standard, to offline handling
@@ -601,7 +643,7 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
 		// may need to disable vanilla processing, if unwrapped handling was enabled...
 		_vanillaProcessing = _vanillaProcessing && !_nonStandardCreation;
 	}
-	
+
 	/**
 	 * @since 2.8.8
 	 */
@@ -633,7 +675,7 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
             */
 		}
 	}
-	
+
 	@SuppressWarnings("unchecked")
 	private JsonDeserializer<Object> _findDelegateDeserializer(DeserializationContext ctxt, JavaType delegateType, AnnotatedWithParams delegateCreator) throws JsonMappingException
 	{
@@ -662,7 +704,7 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
 		}
 		return dd;
 	}
-	
+
 	/**
 	 * Helper method that can be used to see if specified property is annotated
 	 * to indicate use of a converter for property value (in case of container types,
@@ -691,7 +733,7 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
 		}
 		return null;
 	}
-	
+
 	/**
 	 * Although most of post-processing is done in resolve(), we only get
 	 * access to referring property's annotations here; and this is needed
@@ -703,7 +745,7 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
 	public JsonDeserializer<?> createContextual(DeserializationContext ctxt, BeanProperty property) throws JsonMappingException
 	{
 		ObjectIdReader oir = _objectIdReader;
-		
+
 		// First: may have an override for Object Id:
 		final AnnotationIntrospector intr = ctxt.getAnnotationIntrospector();
 		final AnnotatedMember accessor = _neitherNull(property, intr) ? property.getMember() : null;
@@ -714,7 +756,7 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
 			{ // some code duplication here as well (from BeanDeserializerFactory)
 				// 2.1: allow modifications by "id ref" annotations as well:
 				objectIdInfo = intr.findObjectReferenceInfo(accessor, objectIdInfo);
-				
+
 				Class<?> implClass = objectIdInfo.getGeneratorType();
 				// Property-based generator is trickier
 				JavaType idType;
@@ -768,7 +810,7 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
 				}
 			}
 		}
-		
+
 		// One more thing: are we asked to serialize POJO as array?
 		JsonFormat.Value format = findFormatOverrides(ctxt, property, handledType());
 		JsonFormat.Shape shape = null;
@@ -790,7 +832,7 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
 				}
 			}
 		}
-		
+
 		if(shape == null)
 		{
 			shape = _serializationShape;
@@ -801,7 +843,7 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
 		}
 		return contextual;
 	}
-	
+
 	/**
 	 * Helper method called to see if given property is part of 'managed' property
 	 * pair (managed + back reference), and if so, handle resolution details.
@@ -829,7 +871,7 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
 		}
 		return new ManagedReferenceProperty(prop, refName, backProp, isContainer);
 	}
-	
+
 	/**
 	 * Method that wraps given property with {@link ObjectIdReferenceProperty}
 	 * in case where object id resolution is required.
@@ -845,7 +887,7 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
 		}
 		return new ObjectIdReferenceProperty(prop, objectIdInfo);
 	}
-	
+
 	/**
 	 * Helper method called to see if given property might be so-called unwrapped
 	 * property: these require special handling.
@@ -869,7 +911,7 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
 		}
 		return null;
 	}
-	
+
 	/**
 	 * Helper method that will handle gruesome details of dealing with properties
 	 * that have non-static inner class as value...
@@ -913,7 +955,7 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
 		}
 		return prop;
 	}
-	
+
 	// @since 2.9
 	protected SettableBeanProperty _resolveMergeAndNullSettings(DeserializationContext ctxt, SettableBeanProperty prop, PropertyMetadata propMetadata) throws JsonMappingException
 	{
@@ -923,7 +965,7 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
 		{
 			JsonDeserializer<?> valueDeser = prop.getValueDeserializer();
 			Boolean mayMerge = valueDeser.supportsUpdate(ctxt.getConfig());
-			
+
 			if(mayMerge == null)
 			{
 				// we don't really know if it's ok; so only use if explicitly specified
@@ -950,7 +992,7 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
 				prop = MergingSettableBeanProperty.construct(prop, accessor);
 			}
 		}
-		
+
 		// And after this, see if we require non-standard null handling
 		NullValueProvider nuller = findValueNullProvider(ctxt, prop, propMetadata);
 		if(nuller != null)
@@ -965,21 +1007,21 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
     /* Public accessors; null/empty value providers
     /**********************************************************
      */
-	
+
 	@Override
 	public AccessPattern getNullAccessPattern()
 	{
 		// POJO types do not have custom `null` values
 		return AccessPattern.ALWAYS_NULL;
 	}
-	
+
 	@Override
 	public AccessPattern getEmptyAccessPattern()
 	{
 		// Empty values cannot be shared
 		return AccessPattern.DYNAMIC;
 	}
-	
+
 	@Override // since 2.9
 	public Object getEmptyValue(DeserializationContext ctxt) throws JsonMappingException
 	{
@@ -999,13 +1041,13 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
     /* Public accessors; other
     /**********************************************************
      */
-	
+
 	@Override
 	public boolean isCachable()
 	{
 		return true;
 	}
-	
+
 	@Override // since 2.9
 	public Boolean supportsUpdate(DeserializationConfig config)
 	{
@@ -1014,13 +1056,13 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
 		//   bean settings...
 		return Boolean.TRUE;
 	}
-	
+
 	@Override
 	public Class<?> handledType()
 	{
 		return _beanType.getRawClass();
 	}
-	
+
 	/**
 	 * Overridden to return true for those instances that are
 	 * handling value for which Object Identity handling is enabled
@@ -1031,17 +1073,17 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
 	{
 		return _objectIdReader;
 	}
-	
+
 	public boolean hasProperty(String propertyName)
 	{
 		return _beanProperties.find(propertyName) != null;
 	}
-	
+
 	public boolean hasViews()
 	{
 		return _needViewProcesing;
 	}
-	
+
 	/**
 	 * Accessor for checking number of deserialized properties.
 	 */
@@ -1049,7 +1091,7 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
 	{
 		return _beanProperties.size();
 	}
-	
+
 	@Override
 	public Collection<Object> getKnownPropertyNames()
 	{
@@ -1060,7 +1102,7 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
 		}
 		return names;
 	}
-	
+
 	/**
 	 * @deprecated Since 2.3, use {@link #handledType()} instead
 	 */
@@ -1069,13 +1111,13 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
 	{
 		return _beanType.getRawClass();
 	}
-	
+
 	@Override
 	public JavaType getValueType()
 	{
 		return _beanType;
 	}
-	
+
 	/**
 	 * Accessor for iterating over properties this deserializer uses; with
 	 * the exception that properties passed via Creator methods
@@ -1091,7 +1133,7 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
 		}
 		return _beanProperties.iterator();
 	}
-	
+
 	/**
 	 * Accessor for finding properties that represents values to pass
 	 * through property-based creator method (constructor or
@@ -1107,13 +1149,13 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
 		}
 		return _propertyBasedCreator.properties().iterator();
 	}
-	
+
 	public SettableBeanProperty findProperty(PropertyName propertyName)
 	{
 		// TODO: start matching full name?
 		return findProperty(propertyName.getSimpleName());
 	}
-	
+
 	/**
 	 * Accessor for finding the property with given name, if POJO
 	 * has one. Name used is the external name, i.e. name used
@@ -1130,7 +1172,7 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
 		}
 		return prop;
 	}
-	
+
 	/**
 	 * Alternate find method that tries to locate a property with given
 	 * <code>property index</code>.
@@ -1150,7 +1192,7 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
 		}
 		return prop;
 	}
-	
+
 	/**
 	 * Method needed by {@link BeanDeserializerFactory} to properly link
 	 * managed- and back-reference pairs.
@@ -1164,7 +1206,7 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
 		}
 		return _backRefs.get(logicalName);
 	}
-	
+
 	@Override // ValueInstantiator.Gettable
 	public ValueInstantiator getValueInstantiator()
 	{
@@ -1176,7 +1218,7 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
     /* Mutators
     /**********************************************************
      */
-	
+
 	/**
 	 * Method that can be used to replace an existing property with
 	 * a modified one.
@@ -1199,13 +1241,13 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
     /* Partial deserializer implementation
     /**********************************************************
      */
-	
+
 	/**
 	 * General version used when handling needs more advanced
 	 * features.
 	 */
 	public abstract Object deserializeFromObject(JsonParser p, DeserializationContext ctxt) throws IOException;
-	
+
 	@Override
 	public Object deserializeWithType(JsonParser p, DeserializationContext ctxt, TypeDeserializer typeDeserializer) throws IOException
 	{
@@ -1245,7 +1287,7 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
 		// In future could check current token... for now this should be enough:
 		return typeDeserializer.deserializeTypedFromObject(p, ctxt);
 	}
-	
+
 	/**
 	 * Offlined method called to handle "native" Object Id that has been read
 	 * and known to be associated with given deserialized POJO.
@@ -1258,7 +1300,7 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
 		// later on; specifically, numeric ids vs Strings.
 		JsonDeserializer<Object> idDeser = _objectIdReader.getDeserializer();
 		final Object id;
-		
+
 		// Ok, this is bit ridiculous; let's see if conversion is needed:
 		if(idDeser.handledType() == rawId.getClass())
 		{
@@ -1269,7 +1311,7 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
 		{
 			id = _convertObjectId(p, ctxt, rawId, idDeser);
 		}
-		
+
 		ReadableObjectId roid = ctxt.findObjectId(id, _objectIdReader.generator, _objectIdReader.resolver);
 		roid.bindItem(pojo);
 		// also: may need to set a property value as well
@@ -1280,7 +1322,7 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
 		}
 		return pojo;
 	}
-	
+
 	/**
 	 * Helper method we need to do necessary conversion from whatever native object id
 	 * type is, into declared type that Jackson internals expect. This may be
@@ -1319,7 +1361,7 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
 		bufParser.nextToken();
 		return idDeser.deserialize(bufParser, ctxt);
 	}
-	
+
 	// NOTE: currently only used by standard BeanDeserializer (not Builder-based)
 	/**
 	 * Alternative deserialization method used when we expect to see Object Id;
@@ -1333,7 +1375,7 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
 	{
 		return deserializeFromObject(p, ctxt);
 	}
-	
+
 	/**
 	 * Method called in cases where it looks like we got an Object Id
 	 * to parse and use as a reference.
@@ -1350,7 +1392,7 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
 		}
 		return pojo;
 	}
-	
+
 	protected Object deserializeFromObjectUsingNonDefault(JsonParser p, DeserializationContext ctxt) throws IOException
 	{
 		final JsonDeserializer<Object> delegateDeser = _delegateDeserializer();
@@ -1372,9 +1414,9 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
 		}
 		return ctxt.handleMissingInstantiator(raw, getValueInstantiator(), p, "cannot deserialize from Object value (no delegate- or property-based Creator)");
 	}
-	
+
 	protected abstract Object _deserializeUsingPropertyBased(final JsonParser p, final DeserializationContext ctxt) throws IOException;
-	
+
 	public Object deserializeFromNumber(JsonParser p, DeserializationContext ctxt) throws IOException
 	{
 		// First things first: id Object Id is used, most likely that's it
@@ -1428,7 +1470,7 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
 		}
 		return ctxt.handleMissingInstantiator(handledType(), getValueInstantiator(), p, "no suitable creator method found to deserialize from Number value (%s)", p.getNumberValue());
 	}
-	
+
 	public Object deserializeFromString(JsonParser p, DeserializationContext ctxt) throws IOException
 	{
 		// First things first: id Object Id is used, most likely that's it
@@ -1453,7 +1495,7 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
 		}
 		return _valueInstantiator.createFromString(ctxt, p.getText());
 	}
-	
+
 	/**
 	 * Method called to deserialize POJO value from a JSON floating-point
 	 * number.
@@ -1487,7 +1529,7 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
 		}
 		return ctxt.handleMissingInstantiator(handledType(), getValueInstantiator(), p, "no suitable creator method found to deserialize from Number value (%s)", p.getNumberValue());
 	}
-	
+
 	/**
 	 * Method called to deserialize POJO value from a JSON boolean value (true, false)
 	 */
@@ -1509,7 +1551,7 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
 		boolean value = (p.getCurrentToken() == JsonToken.VALUE_TRUE);
 		return _valueInstantiator.createFromBoolean(ctxt, value);
 	}
-	
+
 	public Object deserializeFromArray(JsonParser p, DeserializationContext ctxt) throws IOException
 	{
 		// note: cannot call `_delegateDeserializer()` since order reversed here:
@@ -1549,7 +1591,7 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
 		}
 		return ctxt.handleUnexpectedToken(handledType(), p);
 	}
-	
+
 	public Object deserializeFromEmbedded(JsonParser p, DeserializationContext ctxt) throws IOException
 	{
 		// First things first: id Object Id is used, most likely that's it; specifically,
@@ -1573,7 +1615,7 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
 			}
 		}
 		// TODO: maybe add support for ValueInstantiator, embedded?
-		
+
 		// 26-Jul-2017, tatu: related to [databind#1711], let's actually verify assignment
 		//    compatibility before returning. Bound to catch misconfigured cases and produce
 		//    more meaningful exceptions.
@@ -1588,7 +1630,7 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
 		}
 		return value;
 	}
-	
+
 	/**
 	 * @since 2.9
 	 */
@@ -1607,7 +1649,7 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
     /* Overridable helper methods
     /**********************************************************
      */
-	
+
 	protected void injectValues(DeserializationContext ctxt, Object bean) throws IOException
 	{
 		for(ValueInjector injector : _injectables)
@@ -1615,7 +1657,7 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
 			injector.inject(ctxt, bean);
 		}
 	}
-	
+
 	/**
 	 * Method called to handle set of one or more unknown properties,
 	 * stored in their entirety in given {@link TokenBuffer}
@@ -1626,7 +1668,7 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
 	{
 		// First: add closing END_OBJECT as marker
 		unknownTokens.writeEndObject();
-		
+
 		// note: buffer does NOT have starting START_OBJECT
 		JsonParser bufferParser = unknownTokens.asParser();
 		while(bufferParser.nextToken() != JsonToken.END_OBJECT)
@@ -1638,7 +1680,7 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
 		}
 		return bean;
 	}
-	
+
 	/**
 	 * Helper method called for an unknown property, when using "vanilla"
 	 * processing.
@@ -1667,7 +1709,7 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
 			handleUnknownProperty(p, ctxt, bean, propName);
 		}
 	}
-	
+
 	/**
 	 * Method called when a JSON property is encountered that has not matching
 	 * setter, any-setter or field, and thus cannot be assigned.
@@ -1688,7 +1730,7 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
 		// handled, throw exception or skip depending on settings)
 		super.handleUnknownProperty(p, ctxt, beanOrClass, propName);
 	}
-	
+
 	/**
 	 * Method called when an explicitly ignored property (one specified with a
 	 * name to match, either by property annotation or class annotation) is encountered.
@@ -1703,7 +1745,7 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
 		}
 		p.skipChildren();
 	}
-	
+
 	/**
 	 * Method called in cases where we may have polymorphic deserialization
 	 * case: that is, type of Creator-constructed bean is not the type
@@ -1749,7 +1791,7 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
 		}
 		return bean;
 	}
-	
+
 	/**
 	 * Helper method called to (try to) locate deserializer for given sub-type of
 	 * type that this deserializer handles.
@@ -1757,7 +1799,7 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
 	protected JsonDeserializer<Object> _findSubclassDeserializer(DeserializationContext ctxt, Object bean, TokenBuffer unknownTokens) throws IOException
 	{
 		JsonDeserializer<Object> subDeser;
-		
+
 		// First: maybe we have already created sub-type deserializer?
 		synchronized(this)
 		{
@@ -1797,7 +1839,7 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
     /* Helper methods for error reporting
     /**********************************************************
      */
-	
+
 	/**
 	 * Method that will modify caught exception (passed in as argument)
 	 * as necessary to include reference information, and to ensure it
@@ -1815,7 +1857,7 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
 		// Need to add reference information
 		throw JsonMappingException.wrapWithPath(throwOrReturnThrowable(t, ctxt), bean, fieldName);
 	}
-	
+
 	private Throwable throwOrReturnThrowable(Throwable t, DeserializationContext ctxt) throws IOException
 	{
 		/* 05-Mar-2009, tatu: But one nasty edge is when we get
@@ -1843,7 +1885,7 @@ public abstract class BeanDeserializerBase extends StdDeserializer<Object> imple
 		}
 		return t;
 	}
-	
+
 	protected Object wrapInstantiationProblem(Throwable t, DeserializationContext ctxt) throws IOException
 	{
 		while(t instanceof InvocationTargetException && t.getCause() != null)

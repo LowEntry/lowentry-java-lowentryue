@@ -2,7 +2,12 @@ package lowentry.ue4.libs.jackson.databind.ser.std;
 
 
 import lowentry.ue4.libs.jackson.core.JsonGenerator;
-import lowentry.ue4.libs.jackson.databind.*;
+import lowentry.ue4.libs.jackson.databind.JavaType;
+import lowentry.ue4.libs.jackson.databind.JsonMappingException;
+import lowentry.ue4.libs.jackson.databind.JsonSerializer;
+import lowentry.ue4.libs.jackson.databind.SerializationConfig;
+import lowentry.ue4.libs.jackson.databind.SerializationFeature;
+import lowentry.ue4.libs.jackson.databind.SerializerProvider;
 import lowentry.ue4.libs.jackson.databind.jsonFormatVisitors.JsonFormatVisitorWrapper;
 import lowentry.ue4.libs.jackson.databind.ser.impl.PropertySerializerMap;
 import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
@@ -18,9 +23,9 @@ public abstract class StdKeySerializers
 {
 	@SuppressWarnings("deprecation")
 	protected final static JsonSerializer<Object> DEFAULT_KEY_SERIALIZER = new StdKeySerializer();
-	
+
 	protected final static JsonSerializer<Object> DEFAULT_STRING_SERIALIZER = new StringKeySerializer();
-	
+
 	/**
 	 * @param config     Serialization configuration in use, may be needed in choosing
 	 *                   serializer to use
@@ -33,7 +38,7 @@ public abstract class StdKeySerializers
 		// 24-Sep-2015, tatu: Important -- should ONLY consider types for which `@JsonValue`
 		//    cannot be used, since caller has not yet checked for that annotation
 		//    This is why Enum types are not handled here quite yet
-		
+
 		// [databind#943: Use a dynamic key serializer if we are not given actual
 		// type declaration
 		if((rawKeyType == null) || (rawKeyType == Object.class))
@@ -90,7 +95,7 @@ public abstract class StdKeySerializers
 		}
 		return null;
 	}
-	
+
 	/**
 	 * Method called if no specified key serializer was located; will return a
 	 * "default" key serializer.
@@ -120,7 +125,7 @@ public abstract class StdKeySerializers
 		// 19-Oct-2016, tatu: Used to just return DEFAULT_KEY_SERIALIZER but why not:
 		return new Default(Default.TYPE_TO_STRING, rawKeyType);
 	}
-	
+
 	/**
 	 * @deprecated since 2.7
 	 */
@@ -135,8 +140,8 @@ public abstract class StdKeySerializers
     /* Standard implementations used
     /**********************************************************
      */
-	
-	
+
+
 	/**
 	 * This is a "chameleon" style multi-type key serializer for simple
 	 * standard JDK types.
@@ -155,15 +160,15 @@ public abstract class StdKeySerializers
 		final static int TYPE_LONG       = 6; // since 2.9
 		final static int TYPE_BYTE_ARRAY = 7; // since 2.9
 		final static int TYPE_TO_STRING  = 8;
-		
+
 		protected final int _typeId;
-		
+
 		public Default(int typeId, Class<?> type)
 		{
 			super(type, false);
 			_typeId = typeId;
 		}
-		
+
 		@Override
 		public void serialize(Object value, JsonGenerator g, SerializerProvider provider) throws IOException
 		{
@@ -181,7 +186,7 @@ public abstract class StdKeySerializers
 				case TYPE_ENUM:
 				{
 					String key;
-					
+
 					if(provider.isEnabled(SerializationFeature.WRITE_ENUMS_USING_TO_STRING))
 					{
 						key = value.toString();
@@ -217,8 +222,8 @@ public abstract class StdKeySerializers
 			}
 		}
 	}
-	
-	
+
+
 	/**
 	 * Key serializer used when key type is not known statically, and actual key
 	 * serializer needs to be dynamically located.
@@ -227,20 +232,20 @@ public abstract class StdKeySerializers
 	{
 		// Important: MUST be transient, to allow serialization of key serializer itself
 		protected transient PropertySerializerMap _dynamicSerializers;
-		
+
 		public Dynamic()
 		{
 			super(String.class, false);
 			_dynamicSerializers = PropertySerializerMap.emptyForProperties();
 		}
-		
+
 		Object readResolve()
 		{
 			// Since it's transient, and since JDK serialization by-passes ctor, need this:
 			_dynamicSerializers = PropertySerializerMap.emptyForProperties();
 			return this;
 		}
-		
+
 		@Override
 		public void serialize(Object value, JsonGenerator g, SerializerProvider provider) throws IOException
 		{
@@ -253,13 +258,13 @@ public abstract class StdKeySerializers
 			}
 			ser.serialize(value, g, provider);
 		}
-		
+
 		@Override
 		public void acceptJsonFormatVisitor(JsonFormatVisitorWrapper visitor, JavaType typeHint) throws JsonMappingException
 		{
 			visitStringFormat(visitor, typeHint);
 		}
-		
+
 		protected JsonSerializer<Object> _findAndAddDynamic(PropertySerializerMap map, Class<?> type, SerializerProvider provider) throws JsonMappingException
 		{
 			// 27-Jun-2017, tatu: [databind#1679] Need to avoid StackOverflowError...
@@ -281,8 +286,8 @@ public abstract class StdKeySerializers
 			return result.serializer;
 		}
 	}
-	
-	
+
+
 	/**
 	 * Simple and fast key serializer when keys are Strings.
 	 */
@@ -292,15 +297,15 @@ public abstract class StdKeySerializers
 		{
 			super(String.class, false);
 		}
-		
+
 		@Override
 		public void serialize(Object value, JsonGenerator g, SerializerProvider provider) throws IOException
 		{
 			g.writeFieldName((String) value);
 		}
 	}
-	
-	
+
+
 	/**
 	 * Specialized instance to use for Enum keys, as per [databind#1322]
 	 *
@@ -309,18 +314,18 @@ public abstract class StdKeySerializers
 	public static class EnumKeySerializer extends StdSerializer<Object>
 	{
 		protected final EnumValues _values;
-		
+
 		protected EnumKeySerializer(Class<?> enumType, EnumValues values)
 		{
 			super(enumType, false);
 			_values = values;
 		}
-		
+
 		public static EnumKeySerializer construct(Class<?> enumType, EnumValues enumValues)
 		{
 			return new EnumKeySerializer(enumType, enumValues);
 		}
-		
+
 		@Override
 		public void serialize(Object value, JsonGenerator g, SerializerProvider serializers) throws IOException
 		{

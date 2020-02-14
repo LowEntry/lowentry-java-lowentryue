@@ -1,9 +1,20 @@
 package lowentry.ue4.libs.jackson.databind.deser;
 
 
-import lowentry.ue4.libs.jackson.databind.*;
+import lowentry.ue4.libs.jackson.databind.BeanDescription;
+import lowentry.ue4.libs.jackson.databind.DeserializationConfig;
+import lowentry.ue4.libs.jackson.databind.JavaType;
+import lowentry.ue4.libs.jackson.databind.JsonDeserializer;
+import lowentry.ue4.libs.jackson.databind.JsonMappingException;
+import lowentry.ue4.libs.jackson.databind.JsonNode;
+import lowentry.ue4.libs.jackson.databind.KeyDeserializer;
 import lowentry.ue4.libs.jackson.databind.jsontype.TypeDeserializer;
-import lowentry.ue4.libs.jackson.databind.type.*;
+import lowentry.ue4.libs.jackson.databind.type.ArrayType;
+import lowentry.ue4.libs.jackson.databind.type.CollectionLikeType;
+import lowentry.ue4.libs.jackson.databind.type.CollectionType;
+import lowentry.ue4.libs.jackson.databind.type.MapLikeType;
+import lowentry.ue4.libs.jackson.databind.type.MapType;
+import lowentry.ue4.libs.jackson.databind.type.ReferenceType;
 
 
 /**
@@ -20,7 +31,7 @@ import lowentry.ue4.libs.jackson.databind.type.*;
 public interface Deserializers
 {
 	// // // Scalar types first:
-	
+
 	/**
 	 * Method called to locate deserializer for specified {@link java.lang.Enum} type.
 	 *
@@ -32,7 +43,7 @@ public interface Deserializers
 	 * @return Deserializer to use for the type; or null if this provider does not know how to construct it
 	 */
 	public JsonDeserializer<?> findEnumDeserializer(Class<?> type, DeserializationConfig config, BeanDescription beanDesc) throws JsonMappingException;
-	
+
 	/**
 	 * Method called to locate deserializer for specified JSON tree node type.
 	 *
@@ -43,7 +54,7 @@ public interface Deserializers
 	 * @return Deserializer to use for the type; or null if this provider does not know how to construct it
 	 */
 	public JsonDeserializer<?> findTreeNodeDeserializer(Class<? extends JsonNode> nodeType, DeserializationConfig config, BeanDescription beanDesc) throws JsonMappingException;
-	
+
 	/**
 	 * Method called to locate deserializer for specified value type which does not belong to any other
 	 * category (not an Enum, Collection, Map, Array, reference value or tree node)
@@ -56,9 +67,9 @@ public interface Deserializers
 	 * @return Deserializer to use for the type; or null if this provider does not know how to construct it
 	 */
 	public JsonDeserializer<?> findBeanDeserializer(JavaType type, DeserializationConfig config, BeanDescription beanDesc) throws JsonMappingException;
-	
+
 	// // // Then container types
-	
+
 	/**
 	 * Method called to locate deserializer for value that is of referential
 	 * type,
@@ -75,7 +86,7 @@ public interface Deserializers
 	 * @since 2.7
 	 */
 	public JsonDeserializer<?> findReferenceDeserializer(ReferenceType refType, DeserializationConfig config, BeanDescription beanDesc, TypeDeserializer contentTypeDeserializer, JsonDeserializer<?> contentDeserializer) throws JsonMappingException;
-	
+
 	/**
 	 * Method called to locate serializer for specified array type.
 	 * <p>
@@ -98,8 +109,8 @@ public interface Deserializers
 	 * @return Deserializer to use for the type; or null if this provider does not know how to construct it
 	 */
 	public JsonDeserializer<?> findArrayDeserializer(ArrayType type, DeserializationConfig config, BeanDescription beanDesc, TypeDeserializer elementTypeDeserializer, JsonDeserializer<?> elementDeserializer) throws JsonMappingException;
-	
-	
+
+
 	/**
 	 * Method called to locate serializer for specified {@link java.util.Collection} (List, Set etc) type.
 	 * <p>
@@ -122,7 +133,7 @@ public interface Deserializers
 	 * @return Deserializer to use for the type; or null if this provider does not know how to construct it
 	 */
 	public JsonDeserializer<?> findCollectionDeserializer(CollectionType type, DeserializationConfig config, BeanDescription beanDesc, TypeDeserializer elementTypeDeserializer, JsonDeserializer<?> elementDeserializer) throws JsonMappingException;
-	
+
 	/**
 	 * Method called to locate serializer for specified
 	 * "Collection-like" type (one that acts
@@ -147,7 +158,7 @@ public interface Deserializers
 	 * @return Deserializer to use for the type; or null if this provider does not know how to construct it
 	 */
 	public JsonDeserializer<?> findCollectionLikeDeserializer(CollectionLikeType type, DeserializationConfig config, BeanDescription beanDesc, TypeDeserializer elementTypeDeserializer, JsonDeserializer<?> elementDeserializer) throws JsonMappingException;
-	
+
 	/**
 	 * Method called to locate deserializer for specified {@link java.util.Map} type.
 	 * <p>
@@ -177,7 +188,7 @@ public interface Deserializers
 	 * @return Deserializer to use for the type; or null if this provider does not know how to construct it
 	 */
 	public JsonDeserializer<?> findMapDeserializer(MapType type, DeserializationConfig config, BeanDescription beanDesc, KeyDeserializer keyDeserializer, TypeDeserializer elementTypeDeserializer, JsonDeserializer<?> elementDeserializer) throws JsonMappingException;
-	
+
 	/**
 	 * Method called to locate serializer for specified
 	 * "Map-like" type (one that acts
@@ -215,8 +226,8 @@ public interface Deserializers
     /* Helper classes
     /**********************************************************
      */
-	
-	
+
+
 	/**
 	 * Basic {@link Deserializers} implementation that implements all methods but provides
 	 * no deserializers. Its main purpose is to serve as a base class so that
@@ -231,13 +242,13 @@ public interface Deserializers
 		{
 			return null;
 		}
-		
+
 		@Override
 		public JsonDeserializer<?> findTreeNodeDeserializer(Class<? extends JsonNode> nodeType, DeserializationConfig config, BeanDescription beanDesc) throws JsonMappingException
 		{
 			return null;
 		}
-		
+
 		@Override // since 2.7
 		public JsonDeserializer<?> findReferenceDeserializer(ReferenceType refType, DeserializationConfig config, BeanDescription beanDesc, TypeDeserializer contentTypeDeserializer, JsonDeserializer<?> contentDeserializer) throws JsonMappingException
 		{
@@ -245,37 +256,37 @@ public interface Deserializers
 			//    for 2.7 -- remove work-around from 2.8 or later
 			return findBeanDeserializer(refType, config, beanDesc);
 		}
-		
+
 		@Override
 		public JsonDeserializer<?> findBeanDeserializer(JavaType type, DeserializationConfig config, BeanDescription beanDesc) throws JsonMappingException
 		{
 			return null;
 		}
-		
+
 		@Override
 		public JsonDeserializer<?> findArrayDeserializer(ArrayType type, DeserializationConfig config, BeanDescription beanDesc, TypeDeserializer elementTypeDeserializer, JsonDeserializer<?> elementDeserializer) throws JsonMappingException
 		{
 			return null;
 		}
-		
+
 		@Override
 		public JsonDeserializer<?> findCollectionDeserializer(CollectionType type, DeserializationConfig config, BeanDescription beanDesc, TypeDeserializer elementTypeDeserializer, JsonDeserializer<?> elementDeserializer) throws JsonMappingException
 		{
 			return null;
 		}
-		
+
 		@Override
 		public JsonDeserializer<?> findCollectionLikeDeserializer(CollectionLikeType type, DeserializationConfig config, BeanDescription beanDesc, TypeDeserializer elementTypeDeserializer, JsonDeserializer<?> elementDeserializer) throws JsonMappingException
 		{
 			return null;
 		}
-		
+
 		@Override
 		public JsonDeserializer<?> findMapDeserializer(MapType type, DeserializationConfig config, BeanDescription beanDesc, KeyDeserializer keyDeserializer, TypeDeserializer elementTypeDeserializer, JsonDeserializer<?> elementDeserializer) throws JsonMappingException
 		{
 			return null;
 		}
-		
+
 		@Override
 		public JsonDeserializer<?> findMapLikeDeserializer(MapLikeType type, DeserializationConfig config, BeanDescription beanDesc, KeyDeserializer keyDeserializer, TypeDeserializer elementTypeDeserializer, JsonDeserializer<?> elementDeserializer) throws JsonMappingException
 		{

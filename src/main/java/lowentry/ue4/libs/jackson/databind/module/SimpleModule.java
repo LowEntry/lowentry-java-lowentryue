@@ -2,13 +2,23 @@ package lowentry.ue4.libs.jackson.databind.module;
 
 
 import lowentry.ue4.libs.jackson.core.Version;
-import lowentry.ue4.libs.jackson.databind.*;
+import lowentry.ue4.libs.jackson.databind.AbstractTypeResolver;
+import lowentry.ue4.libs.jackson.databind.JavaType;
+import lowentry.ue4.libs.jackson.databind.JsonDeserializer;
+import lowentry.ue4.libs.jackson.databind.JsonSerializer;
+import lowentry.ue4.libs.jackson.databind.KeyDeserializer;
+import lowentry.ue4.libs.jackson.databind.ObjectMapper;
+import lowentry.ue4.libs.jackson.databind.PropertyNamingStrategy;
 import lowentry.ue4.libs.jackson.databind.deser.BeanDeserializerModifier;
 import lowentry.ue4.libs.jackson.databind.deser.ValueInstantiator;
 import lowentry.ue4.libs.jackson.databind.jsontype.NamedType;
 import lowentry.ue4.libs.jackson.databind.ser.BeanSerializerModifier;
 
-import java.util.*;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
 
 
 /**
@@ -37,62 +47,62 @@ import java.util.*;
 public class SimpleModule extends lowentry.ue4.libs.jackson.databind.Module implements java.io.Serializable
 {
 	private static final long serialVersionUID = 1L; // 2.5.0
-	
+
 	protected final String  _name;
 	protected final Version _version;
-	
+
 	protected SimpleSerializers   _serializers   = null;
 	protected SimpleDeserializers _deserializers = null;
-	
+
 	protected SimpleSerializers      _keySerializers   = null;
 	protected SimpleKeyDeserializers _keyDeserializers = null;
-	
+
 	/**
 	 * Lazily-constructed resolver used for storing mappings from
 	 * abstract classes to more specific implementing classes
 	 * (which may be abstract or concrete)
 	 */
 	protected SimpleAbstractTypeResolver _abstractTypes = null;
-	
+
 	/**
 	 * Lazily-constructed resolver used for storing mappings from
 	 * abstract classes to more specific implementing classes
 	 * (which may be abstract or concrete)
 	 */
 	protected SimpleValueInstantiators _valueInstantiators = null;
-	
+
 	/**
 	 * @since 2.2
 	 */
 	protected BeanDeserializerModifier _deserializerModifier = null;
-	
+
 	/**
 	 * @since 2.2
 	 */
 	protected BeanSerializerModifier _serializerModifier = null;
-	
+
 	/**
 	 * Lazily-constructed map that contains mix-in definitions, indexed
 	 * by target class, value being mix-in to apply.
 	 */
 	protected HashMap<Class<?>,Class<?>> _mixins = null;
-	
+
 	/**
 	 * Set of subtypes to register, if any.
 	 */
 	protected LinkedHashSet<NamedType> _subtypes = null;
-	
+
 	/**
 	 * @since 2.3
 	 */
 	protected PropertyNamingStrategy _namingStrategy = null;
-    
+
     /*
     /**********************************************************
     /* Life-cycle: creation
     /**********************************************************
      */
-	
+
 	/**
 	 * Constructors that should only be used for non-reusable
 	 * convenience modules used by app code: "real" modules should
@@ -105,7 +115,7 @@ public class SimpleModule extends lowentry.ue4.libs.jackson.databind.Module impl
 		_name = (getClass() == SimpleModule.class) ? "SimpleModule-" + System.identityHashCode(this) : getClass().getName();
 		_version = Version.unknownVersion();
 	}
-	
+
 	/**
 	 * Convenience constructor that will default version to
 	 * {@link Version#unknownVersion()}.
@@ -114,7 +124,7 @@ public class SimpleModule extends lowentry.ue4.libs.jackson.databind.Module impl
 	{
 		this(name, Version.unknownVersion());
 	}
-	
+
 	/**
 	 * Convenience constructor that will use specified Version,
 	 * including name from {@link Version#getArtifactId()}
@@ -124,7 +134,7 @@ public class SimpleModule extends lowentry.ue4.libs.jackson.databind.Module impl
 		_name = version.getArtifactId();
 		_version = version;
 	}
-	
+
 	/**
 	 * Constructor to use for actual reusable modules.
 	 * ObjectMapper may use name as identifier to notice attempts
@@ -139,7 +149,7 @@ public class SimpleModule extends lowentry.ue4.libs.jackson.databind.Module impl
 		_name = name;
 		_version = version;
 	}
-	
+
 	/**
 	 * @since 2.1
 	 */
@@ -147,7 +157,7 @@ public class SimpleModule extends lowentry.ue4.libs.jackson.databind.Module impl
 	{
 		this(name, version, deserializers, null);
 	}
-	
+
 	/**
 	 * @since 2.1
 	 */
@@ -155,7 +165,7 @@ public class SimpleModule extends lowentry.ue4.libs.jackson.databind.Module impl
 	{
 		this(name, version, null, serializers);
 	}
-	
+
 	/**
 	 * @since 2.1
 	 */
@@ -172,7 +182,7 @@ public class SimpleModule extends lowentry.ue4.libs.jackson.databind.Module impl
 			_serializers = new SimpleSerializers(serializers);
 		}
 	}
-	
+
 	/**
 	 * Since instances are likely to be custom, implementation returns
 	 * <code>null</code> if (but only if!) this class is directly instantiated;
@@ -187,13 +197,13 @@ public class SimpleModule extends lowentry.ue4.libs.jackson.databind.Module impl
 		}
 		return super.getTypeId();
 	}
-    
+
     /*
     /**********************************************************
     /* Simple setters to allow overriding
     /**********************************************************
      */
-	
+
 	/**
 	 * Resets all currently configured serializers.
 	 */
@@ -201,7 +211,7 @@ public class SimpleModule extends lowentry.ue4.libs.jackson.databind.Module impl
 	{
 		_serializers = s;
 	}
-	
+
 	/**
 	 * Resets all currently configured deserializers.
 	 */
@@ -209,7 +219,7 @@ public class SimpleModule extends lowentry.ue4.libs.jackson.databind.Module impl
 	{
 		_deserializers = d;
 	}
-	
+
 	/**
 	 * Resets all currently configured key serializers.
 	 */
@@ -217,7 +227,7 @@ public class SimpleModule extends lowentry.ue4.libs.jackson.databind.Module impl
 	{
 		_keySerializers = ks;
 	}
-	
+
 	/**
 	 * Resets all currently configured key deserializers.
 	 */
@@ -225,7 +235,7 @@ public class SimpleModule extends lowentry.ue4.libs.jackson.databind.Module impl
 	{
 		_keyDeserializers = kd;
 	}
-	
+
 	/**
 	 * Resets currently configured abstract type mappings
 	 */
@@ -233,7 +243,7 @@ public class SimpleModule extends lowentry.ue4.libs.jackson.databind.Module impl
 	{
 		_abstractTypes = atr;
 	}
-	
+
 	/**
 	 * Resets all currently configured value instantiators
 	 */
@@ -241,7 +251,7 @@ public class SimpleModule extends lowentry.ue4.libs.jackson.databind.Module impl
 	{
 		_valueInstantiators = svi;
 	}
-	
+
 	/**
 	 * @since 2.2
 	 */
@@ -250,7 +260,7 @@ public class SimpleModule extends lowentry.ue4.libs.jackson.databind.Module impl
 		_deserializerModifier = mod;
 		return this;
 	}
-	
+
 	/**
 	 * @since 2.2
 	 */
@@ -259,7 +269,7 @@ public class SimpleModule extends lowentry.ue4.libs.jackson.databind.Module impl
 		_serializerModifier = mod;
 		return this;
 	}
-	
+
 	/**
 	 * @since 2.3
 	 */
@@ -268,13 +278,13 @@ public class SimpleModule extends lowentry.ue4.libs.jackson.databind.Module impl
 		_namingStrategy = naming;
 		return this;
 	}
-    
+
     /*
     /**********************************************************
     /* Configuration methods, adding serializers
     /**********************************************************
      */
-	
+
 	/**
 	 * Method for adding serializer to handle type that the serializer claims to handle
 	 * (see {@link JsonSerializer#handledType()}).
@@ -293,7 +303,7 @@ public class SimpleModule extends lowentry.ue4.libs.jackson.databind.Module impl
 		_serializers.addSerializer(ser);
 		return this;
 	}
-	
+
 	/**
 	 * Method for adding serializer to handle values of specific type.
 	 * <p>
@@ -312,7 +322,7 @@ public class SimpleModule extends lowentry.ue4.libs.jackson.databind.Module impl
 		_serializers.addSerializer(type, ser);
 		return this;
 	}
-	
+
 	public <T> SimpleModule addKeySerializer(Class<? extends T> type, JsonSerializer<T> ser)
 	{
 		_checkNotNull(type, "type to register key serializer for");
@@ -330,7 +340,7 @@ public class SimpleModule extends lowentry.ue4.libs.jackson.databind.Module impl
     /* Configuration methods, adding deserializers
     /**********************************************************
      */
-	
+
 	/**
 	 * Method for adding deserializer to handle specified type.
 	 * <p>
@@ -349,7 +359,7 @@ public class SimpleModule extends lowentry.ue4.libs.jackson.databind.Module impl
 		_deserializers.addDeserializer(type, deser);
 		return this;
 	}
-	
+
 	public SimpleModule addKeyDeserializer(Class<?> type, KeyDeserializer deser)
 	{
 		_checkNotNull(type, "type to register key deserializer for");
@@ -367,7 +377,7 @@ public class SimpleModule extends lowentry.ue4.libs.jackson.databind.Module impl
     /* Configuration methods, type mapping
     /**********************************************************
      */
-	
+
 	/**
 	 * Lazily-constructed resolver used for storing mappings from
 	 * abstract classes to more specific implementing classes
@@ -385,7 +395,7 @@ public class SimpleModule extends lowentry.ue4.libs.jackson.databind.Module impl
 		_abstractTypes = _abstractTypes.addMapping(superType, subType);
 		return this;
 	}
-	
+
 	/**
 	 * Method for adding set of subtypes to be registered with
 	 * {@link ObjectMapper}
@@ -404,7 +414,7 @@ public class SimpleModule extends lowentry.ue4.libs.jackson.databind.Module impl
 		}
 		return this;
 	}
-	
+
 	/**
 	 * Method for adding set of subtypes (along with type name to use) to be registered with
 	 * {@link ObjectMapper}
@@ -423,7 +433,7 @@ public class SimpleModule extends lowentry.ue4.libs.jackson.databind.Module impl
 		}
 		return this;
 	}
-	
+
 	/**
 	 * Method for adding set of subtypes (along with type name to use) to be registered with
 	 * {@link ObjectMapper}
@@ -450,7 +460,7 @@ public class SimpleModule extends lowentry.ue4.libs.jackson.databind.Module impl
     /* Configuration methods, add other handlers
     /**********************************************************
      */
-	
+
 	/**
 	 * Method for registering {@link ValueInstantiator} to use when deserializing
 	 * instances of type <code>beanType</code>.
@@ -469,7 +479,7 @@ public class SimpleModule extends lowentry.ue4.libs.jackson.databind.Module impl
 		_valueInstantiators = _valueInstantiators.addValueInstantiator(beanType, inst);
 		return this;
 	}
-	
+
 	/**
 	 * Method for specifying that annotations define by <code>mixinClass</code>
 	 * should be "mixed in" with annotations that <code>targetType</code>
@@ -495,13 +505,13 @@ public class SimpleModule extends lowentry.ue4.libs.jackson.databind.Module impl
     /* Module impl
     /**********************************************************
      */
-	
+
 	@Override
 	public String getModuleName()
 	{
 		return _name;
 	}
-	
+
 	/**
 	 * Standard implementation handles registration of all configured
 	 * customizations: it is important that sub-classes call this
@@ -560,7 +570,7 @@ public class SimpleModule extends lowentry.ue4.libs.jackson.databind.Module impl
 			}
 		}
 	}
-	
+
 	@Override
 	public Version version()
 	{
@@ -572,7 +582,7 @@ public class SimpleModule extends lowentry.ue4.libs.jackson.databind.Module impl
     /* Helper methods
     /**********************************************************
      */
-	
+
 	/**
 	 * @since 2.9
 	 */

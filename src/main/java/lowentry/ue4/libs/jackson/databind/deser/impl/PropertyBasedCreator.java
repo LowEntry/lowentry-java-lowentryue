@@ -2,7 +2,11 @@ package lowentry.ue4.libs.jackson.databind.deser.impl;
 
 
 import lowentry.ue4.libs.jackson.core.JsonParser;
-import lowentry.ue4.libs.jackson.databind.*;
+import lowentry.ue4.libs.jackson.databind.DeserializationConfig;
+import lowentry.ue4.libs.jackson.databind.DeserializationContext;
+import lowentry.ue4.libs.jackson.databind.JsonMappingException;
+import lowentry.ue4.libs.jackson.databind.MapperFeature;
+import lowentry.ue4.libs.jackson.databind.PropertyName;
 import lowentry.ue4.libs.jackson.databind.deser.SettableBeanProperty;
 import lowentry.ue4.libs.jackson.databind.deser.ValueInstantiator;
 
@@ -27,20 +31,20 @@ public final class PropertyBasedCreator
 	 * but not necessarily, when we have unnamed injectable properties.
 	 */
 	protected final int _propertyCount;
-	
+
 	/**
 	 * Helper object that knows how to actually construct the instance by
 	 * invoking creator method with buffered arguments.
 	 */
 	protected final ValueInstantiator _valueInstantiator;
-	
+
 	/**
 	 * Map that contains property objects for either constructor or factory
 	 * method (whichever one is null: one property for each
 	 * parameter for that one), keyed by logical property name
 	 */
 	protected final HashMap<String,SettableBeanProperty> _propertyLookup;
-	
+
 	/**
 	 * Array that contains properties that expect value to inject, if any;
 	 * null if no injectable values are expected.
@@ -52,7 +56,7 @@ public final class PropertyBasedCreator
     /* Construction, initialization
     /**********************************************************
      */
-	
+
 	protected PropertyBasedCreator(DeserializationContext ctxt, ValueInstantiator valueInstantiator, SettableBeanProperty[] creatorProps, boolean caseInsensitive, boolean addAliases)
 	{
 		_valueInstantiator = valueInstantiator;
@@ -67,7 +71,7 @@ public final class PropertyBasedCreator
 		final int len = creatorProps.length;
 		_propertyCount = len;
 		_allProperties = new SettableBeanProperty[len];
-		
+
 		// 26-Feb-2017, tatu: Let's start by aliases, so that there is no
 		//    possibility of accidental override of primary names
 		if(addAliases)
@@ -100,7 +104,7 @@ public final class PropertyBasedCreator
 			}
 		}
 	}
-	
+
 	/**
 	 * Factory method used for building actual instances to be used with POJOS:
 	 * resolves deserializers, checks for "null values".
@@ -122,7 +126,7 @@ public final class PropertyBasedCreator
 		}
 		return new PropertyBasedCreator(ctxt, valueInstantiator, creatorProps, allProperties.isCaseInsensitive(), allProperties.hasAliases());
 	}
-	
+
 	/**
 	 * Factory method used for building actual instances to be used with types
 	 * OTHER than POJOs.
@@ -145,7 +149,7 @@ public final class PropertyBasedCreator
 		}
 		return new PropertyBasedCreator(ctxt, valueInstantiator, creatorProps, caseInsensitive, false);
 	}
-	
+
 	@Deprecated // since 2.9
 	public static PropertyBasedCreator construct(DeserializationContext ctxt, ValueInstantiator valueInstantiator, SettableBeanProperty[] srcCreatorProps) throws JsonMappingException
 	{
@@ -157,17 +161,17 @@ public final class PropertyBasedCreator
     /* Accessors
     /**********************************************************
      */
-	
+
 	public Collection<SettableBeanProperty> properties()
 	{
 		return _propertyLookup.values();
 	}
-	
+
 	public SettableBeanProperty findCreatorProperty(String name)
 	{
 		return _propertyLookup.get(name);
 	}
-	
+
 	public SettableBeanProperty findCreatorProperty(int propertyIndex)
 	{
 		for(SettableBeanProperty prop : _propertyLookup.values())
@@ -185,7 +189,7 @@ public final class PropertyBasedCreator
     /* Building process
     /**********************************************************
      */
-	
+
 	/**
 	 * Method called when starting to build a bean instance.
 	 *
@@ -195,7 +199,7 @@ public final class PropertyBasedCreator
 	{
 		return new PropertyValueBuffer(p, ctxt, _propertyCount, oir);
 	}
-	
+
 	public Object build(DeserializationContext ctxt, PropertyValueBuffer buffer) throws IOException
 	{
 		Object bean = _valueInstantiator.createFromObjectWith(ctxt, _allProperties, buffer);
@@ -204,7 +208,7 @@ public final class PropertyBasedCreator
 		{
 			// Object Id to handle?
 			bean = buffer.handleIdValue(ctxt, bean);
-			
+
 			// Anything buffered?
 			for(PropertyValue pv = buffer.buffered(); pv != null; pv = pv.next)
 			{
@@ -219,8 +223,8 @@ public final class PropertyBasedCreator
     /* Helper classes
     /**********************************************************
      */
-	
-	
+
+
 	/**
 	 * Simple override of standard {@link java.util.HashMap} to support
 	 * case-insensitive access to creator properties
@@ -230,13 +234,13 @@ public final class PropertyBasedCreator
 	static class CaseInsensitiveMap extends HashMap<String,SettableBeanProperty>
 	{
 		private static final long serialVersionUID = 1L;
-		
+
 		@Override
 		public SettableBeanProperty get(Object key0)
 		{
 			return super.get(((String) key0).toLowerCase());
 		}
-		
+
 		@Override
 		public SettableBeanProperty put(String key, SettableBeanProperty value)
 		{

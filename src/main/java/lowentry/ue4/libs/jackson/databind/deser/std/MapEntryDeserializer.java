@@ -3,7 +3,12 @@ package lowentry.ue4.libs.jackson.databind.deser.std;
 
 import lowentry.ue4.libs.jackson.core.JsonParser;
 import lowentry.ue4.libs.jackson.core.JsonToken;
-import lowentry.ue4.libs.jackson.databind.*;
+import lowentry.ue4.libs.jackson.databind.BeanProperty;
+import lowentry.ue4.libs.jackson.databind.DeserializationContext;
+import lowentry.ue4.libs.jackson.databind.JavaType;
+import lowentry.ue4.libs.jackson.databind.JsonDeserializer;
+import lowentry.ue4.libs.jackson.databind.JsonMappingException;
+import lowentry.ue4.libs.jackson.databind.KeyDeserializer;
 import lowentry.ue4.libs.jackson.databind.annotation.JacksonStdImpl;
 import lowentry.ue4.libs.jackson.databind.deser.ContextualDeserializer;
 import lowentry.ue4.libs.jackson.databind.deser.ContextualKeyDeserializer;
@@ -27,21 +32,21 @@ import java.util.Map;
 public class MapEntryDeserializer extends ContainerDeserializerBase<Map.Entry<Object,Object>> implements ContextualDeserializer
 {
 	private static final long serialVersionUID = 1;
-	
+
 	// // Configuration: typing, deserializers
-	
+
 	/**
 	 * Key deserializer to use; either passed via constructor
 	 * (when indicated by annotations), or resolved when
 	 * {@link #createContextual} is called;
 	 */
 	protected final KeyDeserializer _keyDeserializer;
-	
+
 	/**
 	 * Value deserializer.
 	 */
 	protected final JsonDeserializer<Object> _valueDeserializer;
-	
+
 	/**
 	 * If value instances have polymorphic type information, this
 	 * is the type deserializer that can handle it
@@ -53,7 +58,7 @@ public class MapEntryDeserializer extends ContainerDeserializerBase<Map.Entry<Ob
     /* Life-cycle
     /**********************************************************
      */
-	
+
 	public MapEntryDeserializer(JavaType type, KeyDeserializer keyDeser, JsonDeserializer<Object> valueDeser, TypeDeserializer valueTypeDeser)
 	{
 		super(type);
@@ -65,7 +70,7 @@ public class MapEntryDeserializer extends ContainerDeserializerBase<Map.Entry<Ob
 		_valueDeserializer = valueDeser;
 		_valueTypeDeserializer = valueTypeDeser;
 	}
-	
+
 	/**
 	 * Copy-constructor that can be used by sub-classes to allow
 	 * copy-on-write styling copying of settings of an existing instance.
@@ -77,7 +82,7 @@ public class MapEntryDeserializer extends ContainerDeserializerBase<Map.Entry<Ob
 		_valueDeserializer = src._valueDeserializer;
 		_valueTypeDeserializer = src._valueTypeDeserializer;
 	}
-	
+
 	protected MapEntryDeserializer(MapEntryDeserializer src, KeyDeserializer keyDeser, JsonDeserializer<Object> valueDeser, TypeDeserializer valueTypeDeser)
 	{
 		super(src);
@@ -85,7 +90,7 @@ public class MapEntryDeserializer extends ContainerDeserializerBase<Map.Entry<Ob
 		_valueDeserializer = valueDeser;
 		_valueTypeDeserializer = valueTypeDeser;
 	}
-	
+
 	/**
 	 * Fluent factory method used to create a copy with slightly
 	 * different settings. When sub-classing, MUST be overridden.
@@ -93,7 +98,7 @@ public class MapEntryDeserializer extends ContainerDeserializerBase<Map.Entry<Ob
 	@SuppressWarnings("unchecked")
 	protected MapEntryDeserializer withResolved(KeyDeserializer keyDeser, TypeDeserializer valueTypeDeser, JsonDeserializer<?> valueDeser)
 	{
-		
+
 		if((_keyDeserializer == keyDeser) && (_valueDeserializer == valueDeser) && (_valueTypeDeserializer == valueTypeDeser))
 		{
 			return this;
@@ -106,7 +111,7 @@ public class MapEntryDeserializer extends ContainerDeserializerBase<Map.Entry<Ob
     /* Validation, post-processing (ResolvableDeserializer)
     /**********************************************************
      */
-	
+
 	/**
 	 * Method called to finalize setup of this deserializer,
 	 * when it is known for which property deserializer is needed for.
@@ -150,25 +155,25 @@ public class MapEntryDeserializer extends ContainerDeserializerBase<Map.Entry<Ob
     /* ContainerDeserializerBase API
     /**********************************************************
      */
-	
+
 	@Override
 	public JavaType getContentType()
 	{
 		return _containerType.containedType(1);
 	}
-	
+
 	@Override
 	public JsonDeserializer<Object> getContentDeserializer()
 	{
 		return _valueDeserializer;
 	}
-    
+
     /*
     /**********************************************************
     /* JsonDeserializer API
     /**********************************************************
      */
-	
+
 	@SuppressWarnings("unchecked")
 	@Override
 	public Map.Entry<Object,Object> deserialize(JsonParser p, DeserializationContext ctxt) throws IOException
@@ -193,11 +198,11 @@ public class MapEntryDeserializer extends ContainerDeserializerBase<Map.Entry<Ob
 			}
 			return (Map.Entry<Object,Object>) ctxt.handleUnexpectedToken(handledType(), p);
 		}
-		
+
 		final KeyDeserializer keyDes = _keyDeserializer;
 		final JsonDeserializer<Object> valueDes = _valueDeserializer;
 		final TypeDeserializer typeDeser = _valueTypeDeserializer;
-		
+
 		final String keyStr = p.getCurrentName();
 		Object key = keyDes.deserializeKey(keyStr, ctxt);
 		Object value = null;
@@ -223,7 +228,7 @@ public class MapEntryDeserializer extends ContainerDeserializerBase<Map.Entry<Ob
 		{
 			wrapAndThrow(e, Map.Entry.class, keyStr);
 		}
-		
+
 		// Close, but also verify that we reached the END_OBJECT
 		t = p.nextToken();
 		if(t != JsonToken.END_OBJECT)
@@ -241,13 +246,13 @@ public class MapEntryDeserializer extends ContainerDeserializerBase<Map.Entry<Ob
 		}
 		return new AbstractMap.SimpleEntry<>(key, value);
 	}
-	
+
 	@Override
 	public Map.Entry<Object,Object> deserialize(JsonParser p, DeserializationContext ctxt, Map.Entry<Object,Object> result) throws IOException
 	{
 		throw new IllegalStateException("Cannot update Map.Entry values");
 	}
-	
+
 	@Override
 	public Object deserializeWithType(JsonParser p, DeserializationContext ctxt, TypeDeserializer typeDeserializer) throws IOException
 	{

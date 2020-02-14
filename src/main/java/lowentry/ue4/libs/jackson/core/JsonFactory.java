@@ -7,8 +7,19 @@ package lowentry.ue4.libs.jackson.core;
 
 import lowentry.ue4.libs.jackson.core.format.InputAccessor;
 import lowentry.ue4.libs.jackson.core.format.MatchStrength;
-import lowentry.ue4.libs.jackson.core.io.*;
-import lowentry.ue4.libs.jackson.core.json.*;
+import lowentry.ue4.libs.jackson.core.io.CharacterEscapes;
+import lowentry.ue4.libs.jackson.core.io.DataOutputAsStream;
+import lowentry.ue4.libs.jackson.core.io.IOContext;
+import lowentry.ue4.libs.jackson.core.io.InputDecorator;
+import lowentry.ue4.libs.jackson.core.io.OutputDecorator;
+import lowentry.ue4.libs.jackson.core.io.SerializedString;
+import lowentry.ue4.libs.jackson.core.io.UTF8Writer;
+import lowentry.ue4.libs.jackson.core.json.ByteSourceJsonBootstrapper;
+import lowentry.ue4.libs.jackson.core.json.PackageVersion;
+import lowentry.ue4.libs.jackson.core.json.ReaderBasedJsonParser;
+import lowentry.ue4.libs.jackson.core.json.UTF8DataInputJsonParser;
+import lowentry.ue4.libs.jackson.core.json.UTF8JsonGenerator;
+import lowentry.ue4.libs.jackson.core.json.WriterBasedJsonGenerator;
 import lowentry.ue4.libs.jackson.core.json.async.NonBlockingJsonParser;
 import lowentry.ue4.libs.jackson.core.sym.ByteQuadsCanonicalizer;
 import lowentry.ue4.libs.jackson.core.sym.CharsToNameCanonicalizer;
@@ -16,7 +27,19 @@ import lowentry.ue4.libs.jackson.core.util.BufferRecycler;
 import lowentry.ue4.libs.jackson.core.util.BufferRecyclers;
 import lowentry.ue4.libs.jackson.core.util.DefaultPrettyPrinter;
 
-import java.io.*;
+import java.io.CharArrayReader;
+import java.io.DataInput;
+import java.io.DataOutput;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.io.OutputStreamWriter;
+import java.io.Reader;
+import java.io.StringReader;
+import java.io.Writer;
 import java.lang.ref.SoftReference;
 import java.net.URL;
 
@@ -51,17 +74,17 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
     /* Helper types
     /**********************************************************
      */
-	
-	
+
+
 	/**
 	 * Enumeration that defines all on/off features that can only be
 	 * changed for {@link JsonFactory}.
 	 */
 	public enum Feature
 	{
-		
+
 		// // // Symbol handling (interning etc)
-		
+
 		/**
 		 * Feature that determines whether JSON object field names are
 		 * to be canonicalized using {@link String#intern} or not:
@@ -78,7 +101,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 		 * This setting is enabled by default.
 		 */
 		INTERN_FIELD_NAMES(true),
-		
+
 		/**
 		 * Feature that determines whether JSON object field names are
 		 * to be canonicalized (details of how canonicalization is done
@@ -88,7 +111,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 		 * This setting is enabled by default.
 		 */
 		CANONICALIZE_FIELD_NAMES(true),
-		
+
 		/**
 		 * Feature that determines what happens if we encounter a case in symbol
 		 * handling where number of hash collisions exceeds a safety threshold
@@ -104,7 +127,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 		 * @since 2.4
 		 */
 		FAIL_ON_SYMBOL_HASH_OVERFLOW(true),
-		
+
 		/**
 		 * Feature that determines whether we will use {@link BufferRecycler} with
 		 * {@link ThreadLocal} and {@link SoftReference}, for efficient reuse of
@@ -121,12 +144,12 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 		 * @since 2.6
 		 */
 		USE_THREAD_LOCAL_FOR_BUFFER_RECYCLING(true);
-		
+
 		/**
 		 * Whether feature is enabled or disabled by default.
 		 */
 		private final boolean _defaultState;
-		
+
 		/**
 		 * Method that calculates bit set (flags) of all features that
 		 * are enabled by default.
@@ -143,12 +166,12 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 			}
 			return flags;
 		}
-		
+
 		private Feature(boolean defaultState)
 		{
 			_defaultState = defaultState;
 		}
-		
+
 		public boolean enabledByDefault()
 		{
 			return _defaultState;
@@ -168,45 +191,45 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
     /* Constants
     /**********************************************************
      */
-	
+
 	/**
 	 * Name used to identify JSON format
 	 * (and returned by {@link #getFormatName()}
 	 */
 	public final static String FORMAT_NAME_JSON = "JSON";
-	
+
 	/**
 	 * Bitfield (set of flags) of all factory features that are enabled by default.
 	 */
 	protected final static int DEFAULT_FACTORY_FEATURE_FLAGS = JsonFactory.Feature.collectDefaults();
-	
+
 	/**
 	 * Bitfield (set of flags) of all parser features that are enabled
 	 * by default.
 	 */
 	protected final static int DEFAULT_PARSER_FEATURE_FLAGS = JsonParser.Feature.collectDefaults();
-	
+
 	/**
 	 * Bitfield (set of flags) of all generator features that are enabled
 	 * by default.
 	 */
 	protected final static int DEFAULT_GENERATOR_FEATURE_FLAGS = JsonGenerator.Feature.collectDefaults();
-	
+
 	private final static SerializableString DEFAULT_ROOT_VALUE_SEPARATOR = DefaultPrettyPrinter.DEFAULT_ROOT_VALUE_SEPARATOR;
-    
+
     /*
     /**********************************************************
     /* Buffer, symbol table management
     /**********************************************************
      */
-	
+
 	/**
 	 * Each factory comes equipped with a shared root symbol table.
 	 * It should not be linked back to the original blueprint, to
 	 * avoid contents from leaking between factories.
 	 */
 	protected final transient CharsToNameCanonicalizer _rootCharSymbols = CharsToNameCanonicalizer.createRoot();
-	
+
 	/**
 	 * Alternative to the basic symbol table, some stream-based
 	 * parsers use different name canonicalization method.
@@ -223,7 +246,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
     /* Configuration
     /**********************************************************
      */
-	
+
 	/**
 	 * Object that implements conversion functionality between
 	 * Java objects and JSON content. For base JsonFactory implementation
@@ -232,41 +255,41 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 	 * usually provide an implementation.
 	 */
 	protected ObjectCodec _objectCodec;
-	
+
 	/**
 	 * Currently enabled factory features.
 	 */
 	protected int _factoryFeatures = DEFAULT_FACTORY_FEATURE_FLAGS;
-	
+
 	/**
 	 * Currently enabled parser features.
 	 */
 	protected int _parserFeatures = DEFAULT_PARSER_FEATURE_FLAGS;
-	
+
 	/**
 	 * Currently enabled generator features.
 	 */
 	protected int _generatorFeatures = DEFAULT_GENERATOR_FEATURE_FLAGS;
-	
+
 	/**
 	 * Definition of custom character escapes to use for generators created
 	 * by this factory, if any. If null, standard data format specific
 	 * escapes are used.
 	 */
 	protected CharacterEscapes _characterEscapes;
-	
+
 	/**
 	 * Optional helper object that may decorate input sources, to do
 	 * additional processing on input during parsing.
 	 */
 	protected InputDecorator _inputDecorator;
-	
+
 	/**
 	 * Optional helper object that may decorate output object, to do
 	 * additional processing on output during content generation.
 	 */
 	protected OutputDecorator _outputDecorator;
-	
+
 	/**
 	 * Separator used between root-level values, if any; null indicates
 	 * "do not add separator".
@@ -275,13 +298,13 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 	 * @since 2.1
 	 */
 	protected SerializableString _rootValueSeparator = DEFAULT_ROOT_VALUE_SEPARATOR;
-    
+
     /*
     /**********************************************************
     /* Construction
     /**********************************************************
      */
-	
+
 	/**
 	 * Default constructor used to create factory instances.
 	 * Creation of a factory instance is a light-weight operation,
@@ -296,12 +319,12 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 	{
 		this(null);
 	}
-	
+
 	public JsonFactory(ObjectCodec oc)
 	{
 		_objectCodec = oc;
 	}
-	
+
 	/**
 	 * Constructor used when copy()ing a factory instance.
 	 *
@@ -317,13 +340,13 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 		_inputDecorator = src._inputDecorator;
 		_outputDecorator = src._outputDecorator;
 		_rootValueSeparator = src._rootValueSeparator;
-		
+
 		/* 27-Apr-2013, tatu: How about symbol table; should we try to
 		 *   reuse shared symbol tables? Could be more efficient that way;
 		 *   although can slightly add to concurrency overhead.
 		 */
 	}
-	
+
 	/**
 	 * Method for constructing a new {@link JsonFactory} that has
 	 * the same settings as this instance, but is otherwise
@@ -344,7 +367,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 		// as per above, do clear ObjectCodec
 		return new JsonFactory(this, null);
 	}
-	
+
 	/**
 	 * @param exp
 	 *
@@ -363,7 +386,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
     /* Serializable overrides
     /**********************************************************
      */
-	
+
 	/**
 	 * Method that we need to override to actually make restoration go
 	 * through constructors etc.
@@ -379,7 +402,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
     /* Capability introspection
     /**********************************************************
      */
-	
+
 	/**
 	 * Introspection method that higher-level functionality may call
 	 * to see whether underlying data format requires a stable ordering
@@ -399,7 +422,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 	{
 		return false;
 	}
-	
+
 	/**
 	 * Introspection method that higher-level functionality may call
 	 * to see whether underlying data format can read and write binary
@@ -416,7 +439,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 	{
 		return false;
 	}
-	
+
 	/**
 	 * Introspection method that can be used by base factory to check
 	 * whether access using <code>char[]</code> is something that actual
@@ -433,7 +456,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 	{
 		return true;
 	}
-	
+
 	/**
 	 * Introspection method that can be used to check whether this
 	 * factory can create non-blocking parsers: parsers that do not
@@ -448,7 +471,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 		//   but not all other formats, so need to do this:
 		return _isJSONFactory();
 	}
-	
+
 	/**
 	 * Method for accessing kind of {@link FormatFeature} that a parser
 	 * {@link JsonParser} produced by this factory would accept, if any;
@@ -460,7 +483,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 	{
 		return null;
 	}
-	
+
 	/**
 	 * Method for accessing kind of {@link FormatFeature} that a parser
 	 * {@link JsonGenerator} produced by this factory would accept, if any;
@@ -477,7 +500,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
     /* Format detection functionality
     /**********************************************************
      */
-	
+
 	/**
 	 * Method that can be used to quickly check whether given schema
 	 * is something that parsers and/or generators constructed by this
@@ -497,7 +520,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 		String ourFormat = getFormatName();
 		return (ourFormat != null) && ourFormat.equals(schema.getSchemaType());
 	}
-	
+
 	/**
 	 * Method that returns short textual id identifying format
 	 * this factory supports.
@@ -517,7 +540,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 		}
 		return null;
 	}
-	
+
 	/**
 	 * Convenience method for trying to determine whether input via given accessor
 	 * is of format type supported by this factory.
@@ -531,7 +554,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 		}
 		return null;
 	}
-	
+
 	/**
 	 * Method that can be called to determine if a custom
 	 * {@link ObjectCodec} is needed for binding data parsed
@@ -548,7 +571,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 	{
 		return false;
 	}
-	
+
 	/**
 	 * Helper method that can be called to determine if content accessed
 	 * using given accessor seems to be JSON content.
@@ -563,7 +586,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
     /* Versioned
     /**********************************************************
      */
-	
+
 	@Override
 	public Version version()
 	{
@@ -575,7 +598,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
     /* Configuration, factory features
     /**********************************************************
      */
-	
+
 	/**
 	 * Method for enabling or disabling specified parser feature
 	 * (check {@link JsonParser.Feature} for list of features)
@@ -584,7 +607,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 	{
 		return state ? enable(f) : disable(f);
 	}
-	
+
 	/**
 	 * Method for enabling specified parser feature
 	 * (check {@link JsonFactory.Feature} for list of features)
@@ -594,7 +617,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 		_factoryFeatures |= f.getMask();
 		return this;
 	}
-	
+
 	/**
 	 * Method for disabling specified parser features
 	 * (check {@link JsonFactory.Feature} for list of features)
@@ -604,7 +627,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 		_factoryFeatures &= ~f.getMask();
 		return this;
 	}
-	
+
 	/**
 	 * Checked whether specified parser feature is enabled.
 	 */
@@ -612,13 +635,13 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 	{
 		return (_factoryFeatures & f.getMask()) != 0;
 	}
-    
+
     /*
     /**********************************************************
     /* Configuration, parser configuration
     /**********************************************************
      */
-	
+
 	/**
 	 * Method for enabling or disabling specified parser feature
 	 * (check {@link JsonParser.Feature} for list of features)
@@ -627,7 +650,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 	{
 		return state ? enable(f) : disable(f);
 	}
-	
+
 	/**
 	 * Method for enabling specified parser feature
 	 * (check {@link JsonParser.Feature} for list of features)
@@ -637,7 +660,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 		_parserFeatures |= f.getMask();
 		return this;
 	}
-	
+
 	/**
 	 * Method for disabling specified parser features
 	 * (check {@link JsonParser.Feature} for list of features)
@@ -647,7 +670,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 		_parserFeatures &= ~f.getMask();
 		return this;
 	}
-	
+
 	/**
 	 * Checked whether specified parser feature is enabled.
 	 */
@@ -655,7 +678,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 	{
 		return (_parserFeatures & f.getMask()) != 0;
 	}
-	
+
 	/**
 	 * Method for getting currently configured input decorator (if any;
 	 * there is no default decorator).
@@ -664,7 +687,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 	{
 		return _inputDecorator;
 	}
-	
+
 	/**
 	 * Method for overriding currently configured input decorator
 	 */
@@ -673,13 +696,13 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 		_inputDecorator = d;
 		return this;
 	}
-    
+
     /*
     /**********************************************************
     /* Configuration, generator settings
     /**********************************************************
      */
-	
+
 	/**
 	 * Method for enabling or disabling specified generator feature
 	 * (check {@link JsonGenerator.Feature} for list of features)
@@ -688,8 +711,8 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 	{
 		return state ? enable(f) : disable(f);
 	}
-	
-	
+
+
 	/**
 	 * Method for enabling specified generator features
 	 * (check {@link JsonGenerator.Feature} for list of features)
@@ -699,7 +722,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 		_generatorFeatures |= f.getMask();
 		return this;
 	}
-	
+
 	/**
 	 * Method for disabling specified generator feature
 	 * (check {@link JsonGenerator.Feature} for list of features)
@@ -709,7 +732,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 		_generatorFeatures &= ~f.getMask();
 		return this;
 	}
-	
+
 	/**
 	 * Check whether specified generator feature is enabled.
 	 */
@@ -717,7 +740,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 	{
 		return (_generatorFeatures & f.getMask()) != 0;
 	}
-	
+
 	/**
 	 * Method for accessing custom escapes factory uses for {@link JsonGenerator}s
 	 * it creates.
@@ -726,7 +749,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 	{
 		return _characterEscapes;
 	}
-	
+
 	/**
 	 * Method for defining custom escapes factory uses for {@link JsonGenerator}s
 	 * it creates.
@@ -736,7 +759,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 		_characterEscapes = esc;
 		return this;
 	}
-	
+
 	/**
 	 * Method for getting currently configured output decorator (if any;
 	 * there is no default decorator).
@@ -745,7 +768,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 	{
 		return _outputDecorator;
 	}
-	
+
 	/**
 	 * Method for overriding currently configured output decorator
 	 */
@@ -754,7 +777,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 		_outputDecorator = d;
 		return this;
 	}
-	
+
 	/**
 	 * Method that allows overriding String used for separating root-level
 	 * JSON values (default is single space character)
@@ -769,7 +792,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 		_rootValueSeparator = (sep == null) ? null : new SerializedString(sep);
 		return this;
 	}
-	
+
 	/**
 	 * @since 2.1
 	 */
@@ -777,13 +800,13 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 	{
 		return (_rootValueSeparator == null) ? null : _rootValueSeparator.getValue();
 	}
-    
+
     /*
     /**********************************************************
     /* Configuration, other
     /**********************************************************
      */
-	
+
 	/**
 	 * Method for associating a {@link ObjectCodec} (typically
 	 * a <code>lowentry.ue4.libs.jackson.databind.ObjectMapper</code>)
@@ -796,7 +819,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 		_objectCodec = oc;
 		return this;
 	}
-	
+
 	public ObjectCodec getCodec()
 	{
 		return _objectCodec;
@@ -807,7 +830,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
     /* Parser factories, traditional (blocking) I/O sources
     /**********************************************************
      */
-	
+
 	/**
 	 * Method for constructing JSON parser instance to parse
 	 * contents of specified file.
@@ -835,7 +858,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 		InputStream in = new FileInputStream(f);
 		return _createParser(_decorate(in, ctxt), ctxt);
 	}
-	
+
 	/**
 	 * Method for constructing JSON parser instance to parse
 	 * contents of resource reference by given URL.
@@ -863,7 +886,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 		InputStream in = _optimizedStreamFromURL(url);
 		return _createParser(_decorate(in, ctxt), ctxt);
 	}
-	
+
 	/**
 	 * Method for constructing JSON parser instance to parse
 	 * the contents accessed via specified input stream.
@@ -890,7 +913,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 		IOContext ctxt = _createContext(in, false);
 		return _createParser(_decorate(in, ctxt), ctxt);
 	}
-	
+
 	/**
 	 * Method for constructing parser for parsing
 	 * the contents accessed via specified Reader.
@@ -911,7 +934,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 		IOContext ctxt = _createContext(r, false);
 		return _createParser(_decorate(r, ctxt), ctxt);
 	}
-	
+
 	/**
 	 * Method for constructing parser for parsing
 	 * the contents of given byte array.
@@ -931,7 +954,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 		}
 		return _createParser(data, 0, data.length, ctxt);
 	}
-	
+
 	/**
 	 * Method for constructing parser for parsing
 	 * the contents of given byte array.
@@ -956,7 +979,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 		}
 		return _createParser(data, offset, len, ctxt);
 	}
-	
+
 	/**
 	 * Method for constructing parser for parsing
 	 * contents of given String.
@@ -978,7 +1001,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 		content.getChars(0, strLen, buf, 0);
 		return _createParser(buf, 0, strLen, ctxt, true);
 	}
-	
+
 	/**
 	 * Method for constructing parser for parsing
 	 * contents of given char array.
@@ -989,7 +1012,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 	{
 		return createParser(content, 0, content.length);
 	}
-	
+
 	/**
 	 * Method for constructing parser for parsing contents of given char array.
 	 *
@@ -1005,7 +1028,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 				// important: buffer is NOT recyclable, as it's from caller
 				false);
 	}
-	
+
 	/**
 	 * Optional method for constructing parser for reading contents from specified {@link DataInput}
 	 * instance.
@@ -1026,7 +1049,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
     /* Parser factories, non-blocking (async) sources
     /**********************************************************
      */
-	
+
 	/**
 	 * Optional method for constructing parser for non-blocking parsing
 	 * via {@link lowentry.ue4.libs.jackson.core.async.ByteArrayFeeder}
@@ -1054,7 +1077,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
     /* Parser factories (old ones, pre-2.2)
     /**********************************************************
      */
-	
+
 	/**
 	 * Method for constructing JSON parser instance to parse
 	 * contents of specified file.
@@ -1079,7 +1102,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 	{
 		return createParser(f);
 	}
-	
+
 	/**
 	 * Method for constructing JSON parser instance to parse
 	 * contents of resource reference by given URL.
@@ -1105,7 +1128,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 	{
 		return createParser(url);
 	}
-	
+
 	/**
 	 * Method for constructing JSON parser instance to parse
 	 * the contents accessed via specified input stream.
@@ -1132,7 +1155,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 	{
 		return createParser(in);
 	}
-	
+
 	/**
 	 * Method for constructing parser for parsing
 	 * the contents accessed via specified Reader.
@@ -1152,7 +1175,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 	{
 		return createParser(r);
 	}
-	
+
 	/**
 	 * Method for constructing parser for parsing the contents of given byte array.
 	 *
@@ -1163,7 +1186,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 	{
 		return createParser(data);
 	}
-	
+
 	/**
 	 * Method for constructing parser for parsing
 	 * the contents of given byte array.
@@ -1179,7 +1202,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 	{
 		return createParser(data, offset, len);
 	}
-	
+
 	/**
 	 * Method for constructing parser for parsing
 	 * contents of given String.
@@ -1197,7 +1220,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
     /* Generator factories, new (as per [Issue-25]
     /**********************************************************
      */
-	
+
 	/**
 	 * Method for constructing JSON generator for writing JSON content
 	 * using specified output stream.
@@ -1232,7 +1255,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 		Writer w = _createWriter(out, enc, ctxt);
 		return _createGenerator(_decorate(w, ctxt), ctxt);
 	}
-	
+
 	/**
 	 * Convenience method for constructing generator that uses default
 	 * encoding of the format (UTF-8 for JSON and most other data formats).
@@ -1245,7 +1268,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 	{
 		return createGenerator(out, JsonEncoding.UTF8);
 	}
-	
+
 	/**
 	 * Method for constructing JSON generator for writing JSON content
 	 * using specified Writer.
@@ -1266,7 +1289,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 		IOContext ctxt = _createContext(w, false);
 		return _createGenerator(_decorate(w, ctxt), ctxt);
 	}
-	
+
 	/**
 	 * Method for constructing JSON generator for writing JSON content
 	 * to specified file, overwriting contents it might have (or creating
@@ -1296,7 +1319,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 		Writer w = _createWriter(out, enc, ctxt);
 		return _createGenerator(_decorate(w, ctxt), ctxt);
 	}
-	
+
 	/**
 	 * Method for constructing generator for writing content using specified
 	 * {@link DataOutput} instance.
@@ -1307,7 +1330,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 	{
 		return createGenerator(_createDataOutputWrapper(out), enc);
 	}
-	
+
 	/**
 	 * Convenience method for constructing generator that uses default
 	 * encoding of the format (UTF-8 for JSON and most other data formats).
@@ -1326,7 +1349,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
     /* Generator factories, old (pre-2.2)
     /**********************************************************
      */
-	
+
 	/**
 	 * Method for constructing JSON generator for writing JSON content
 	 * using specified output stream.
@@ -1354,7 +1377,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 	{
 		return createGenerator(out, enc);
 	}
-	
+
 	/**
 	 * Method for constructing JSON generator for writing JSON content
 	 * using specified Writer.
@@ -1375,7 +1398,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 	{
 		return createGenerator(out);
 	}
-	
+
 	/**
 	 * Convenience method for constructing generator that uses default
 	 * encoding of the format (UTF-8 for JSON and most other data formats).
@@ -1396,7 +1419,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
     /* overridable by sub-classes
     /**********************************************************
      */
-	
+
 	/**
 	 * Overridable factory method that actually instantiates desired parser
 	 * given {@link InputStream} and context object.
@@ -1414,7 +1437,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 		// As per [JACKSON-259], may want to fully disable canonicalization:
 		return new ByteSourceJsonBootstrapper(ctxt, in).constructParser(_parserFeatures, _objectCodec, _byteSymbolCanonicalizer, _rootCharSymbols, _factoryFeatures);
 	}
-	
+
 	/**
 	 * Overridable factory method that actually instantiates parser
 	 * using given {@link Reader} object for reading content.
@@ -1431,7 +1454,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 	{
 		return new ReaderBasedJsonParser(ctxt, _parserFeatures, r, _objectCodec, _rootCharSymbols.makeChild(_factoryFeatures));
 	}
-	
+
 	/**
 	 * Overridable factory method that actually instantiates parser
 	 * using given <code>char[]</code> object for accessing content.
@@ -1442,7 +1465,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 	{
 		return new ReaderBasedJsonParser(ctxt, _parserFeatures, null, _objectCodec, _rootCharSymbols.makeChild(_factoryFeatures), data, offset, offset + len, recyclable);
 	}
-	
+
 	/**
 	 * Overridable factory method that actually instantiates parser
 	 * using given {@link Reader} object for reading content
@@ -1458,7 +1481,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 	{
 		return new ByteSourceJsonBootstrapper(ctxt, data, offset, len).constructParser(_parserFeatures, _objectCodec, _byteSymbolCanonicalizer, _rootCharSymbols, _factoryFeatures);
 	}
-	
+
 	/**
 	 * Optional factory method, expected to be overridden
 	 *
@@ -1482,7 +1505,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
     /* overridable by sub-classes
     /**********************************************************
      */
-	
+
 	/**
 	 * Overridable factory method that actually instantiates generator for
 	 * given {@link Writer} and context object.
@@ -1507,7 +1530,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 		}
 		return gen;
 	}
-	
+
 	/**
 	 * Overridable factory method that actually instantiates generator for
 	 * given {@link OutputStream} and context object, using UTF-8 encoding.
@@ -1532,7 +1555,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 		}
 		return gen;
 	}
-	
+
 	protected Writer _createWriter(OutputStream out, JsonEncoding enc, IOContext ctxt) throws IOException
 	{
 		// note: this should not get called any more (caller checks, dispatches)
@@ -1549,7 +1572,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
     /* Internal factory methods, decorator handling
     /**********************************************************
      */
-	
+
 	/**
 	 * @since 2.4
 	 */
@@ -1565,7 +1588,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 		}
 		return in;
 	}
-	
+
 	/**
 	 * @since 2.4
 	 */
@@ -1581,7 +1604,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 		}
 		return in;
 	}
-	
+
 	/**
 	 * @since 2.8
 	 */
@@ -1597,7 +1620,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 		}
 		return in;
 	}
-	
+
 	/**
 	 * @since 2.4
 	 */
@@ -1613,7 +1636,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 		}
 		return out;
 	}
-	
+
 	/**
 	 * @since 2.4
 	 */
@@ -1629,13 +1652,13 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 		}
 		return out;
 	}
-    
+
     /*
     /**********************************************************
     /* Internal factory methods, other
     /**********************************************************
      */
-	
+
 	/**
 	 * Method used by factory to create buffer recycler instances
 	 * for parsers and generators.
@@ -1654,7 +1677,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 		}
 		return new BufferRecycler();
 	}
-	
+
 	/**
 	 * Overridable factory method that actually instantiates desired
 	 * context object.
@@ -1663,7 +1686,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 	{
 		return new IOContext(_getBufferRecycler(), srcRef, resourceManaged);
 	}
-	
+
 	/**
 	 * Overridable factory method that actually instantiates desired
 	 * context object for async (non-blocking) parsing
@@ -1677,7 +1700,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 		BufferRecycler recycler = new BufferRecycler();
 		return new IOContext(recycler, srcRef, false);
 	}
-	
+
 	/**
 	 * @since 2.8
 	 */
@@ -1685,7 +1708,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 	{
 		return new DataOutputAsStream(out);
 	}
-	
+
 	/**
 	 * Helper methods used for constructing an optimal stream for
 	 * parsers to use, when input is to be read from an URL.
@@ -1709,7 +1732,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 				if(path.indexOf('%') < 0)
 				{
 					return new FileInputStream(url.getPath());
-					
+
 				}
 				// otherwise, let's fall through and let URL decoder do its magic
 			}
@@ -1722,7 +1745,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
     /* Internal helper methods
     /**********************************************************
      */
-	
+
 	/**
 	 * Helper method called to work around the problem of this class both defining
 	 * general API for constructing parsers+generators AND implementing the API
@@ -1742,7 +1765,7 @@ public class JsonFactory implements Versioned, java.io.Serializable // since 2.1
 			throw new UnsupportedOperationException(String.format(msg, getFormatName()));
 		}
 	}
-	
+
 	private final boolean _isJSONFactory()
 	{
 		// NOTE: since we only really care about whether this is standard JSON-backed factory,

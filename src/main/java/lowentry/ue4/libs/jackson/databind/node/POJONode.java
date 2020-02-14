@@ -18,7 +18,7 @@ import java.io.IOException;
 public class POJONode extends ValueNode
 {
 	protected final Object _value;
-
+	
 	public POJONode(Object v)
 	{
 		_value = v;
@@ -29,19 +29,19 @@ public class POJONode extends ValueNode
     /* Base class overrides
     /**********************************************************
      */
-
+	
 	@Override
 	public JsonNodeType getNodeType()
 	{
 		return JsonNodeType.POJO;
 	}
-
+	
 	@Override
 	public JsonToken asToken()
 	{
 		return JsonToken.VALUE_EMBEDDED_OBJECT;
 	}
-
+	
 	/**
 	 * As it is possible that some implementations embed byte[] as POJONode
 	 * (despite optimal being {@link BinaryNode}), let's add support for exposing
@@ -62,19 +62,19 @@ public class POJONode extends ValueNode
     /* General type coercions
     /**********************************************************
      */
-
+	
 	@Override
 	public String asText()
 	{
 		return (_value == null) ? "null" : _value.toString();
 	}
-
+	
 	@Override
 	public String asText(String defaultValue)
 	{
 		return (_value == null) ? defaultValue : _value.toString();
 	}
-
+	
 	@Override
 	public boolean asBoolean(boolean defaultValue)
 	{
@@ -84,7 +84,7 @@ public class POJONode extends ValueNode
 		}
 		return defaultValue;
 	}
-
+	
 	@Override
 	public int asInt(int defaultValue)
 	{
@@ -94,7 +94,7 @@ public class POJONode extends ValueNode
 		}
 		return defaultValue;
 	}
-
+	
 	@Override
 	public long asLong(long defaultValue)
 	{
@@ -104,7 +104,7 @@ public class POJONode extends ValueNode
 		}
 		return defaultValue;
 	}
-
+	
 	@Override
 	public double asDouble(double defaultValue)
 	{
@@ -120,7 +120,7 @@ public class POJONode extends ValueNode
     /* Public API, serialization
     /**********************************************************
      */
-
+	
 	@Override
 	public final void serialize(JsonGenerator gen, SerializerProvider ctxt) throws IOException
 	{
@@ -145,7 +145,7 @@ public class POJONode extends ValueNode
     /* Extended API
     /**********************************************************
      */
-
+	
 	/**
 	 * Method that can be used to access the POJO this node wraps.
 	 */
@@ -159,7 +159,7 @@ public class POJONode extends ValueNode
     /* Overridden standard methods
     /**********************************************************
      */
-
+	
 	@Override
 	public boolean equals(Object o)
 	{
@@ -177,7 +177,7 @@ public class POJONode extends ValueNode
 		}
 		return false;
 	}
-
+	
 	/**
 	 * @since 2.3
 	 */
@@ -189,13 +189,13 @@ public class POJONode extends ValueNode
 		}
 		return _value.equals(other._value);
 	}
-
+	
 	@Override
 	public int hashCode()
 	{
 		return _value.hashCode();
 	}
-
+	
 	@Override
 	public String toString()
 	{

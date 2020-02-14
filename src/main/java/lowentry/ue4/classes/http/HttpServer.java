@@ -14,36 +14,42 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.ByteBuffer;
 import java.text.SimpleDateFormat;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.Collection;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Locale;
+import java.util.TimeZone;
 import java.util.function.Consumer;
 
 
 public class HttpServer implements Iterable<HttpClient>
 {
 	private static final int NEW_CONNECTIONS_QUEUE_SIZE = 500;
-	
-	
+
+
 	protected static final ThreadLocal<SimpleDateFormat> serverTimeFormat = createServerTimeFormat();
-	
-	
+
+
 	protected final Thread networkThread;
-	
+
 	protected final boolean            secure;
 	protected final int                port;
 	protected final HttpServerListener listener;
-	
+
 	protected final ServerSocket           server;
 	protected final Collection<HttpClient> clients       = new ArrayList<>();
 	protected final Collection<HttpClient> removeClients = new ArrayList<>();
-	
+
 	protected final ByteBuffer networkBuffer = ByteBuffer.allocate(PyroSelector.BUFFER_SIZE);
-	
+
 	protected volatile boolean run = true;
-	
-	
+
+
 	protected final SimpleBlockingQueue<Runnable> tasks = new SimpleBlockingQueue<>();
-	
-	
+
+
 	public HttpServer(boolean secure, boolean acceptExternalConnections, int port, HttpServerListener listener) throws Exception
 	{
 		this.networkThread = Thread.currentThread();
@@ -52,8 +58,8 @@ public class HttpServer implements Iterable<HttpClient>
 		this.listener = listener;
 		this.server = initialize(secure, acceptExternalConnections, port);
 	}
-	
-	
+
+
 	protected static ThreadLocal<SimpleDateFormat> createServerTimeFormat()
 	{
 		return ThreadLocal.withInitial(() ->
@@ -63,8 +69,8 @@ public class HttpServer implements Iterable<HttpClient>
 			return dateFormat;
 		});
 	}
-	
-	
+
+
 	protected ServerSocket initialize(boolean secure, boolean acceptExternalConnections, int port) throws Exception
 	{
 		ServerSocketFactory serverSocketFactory = (secure ? SSLServerSocketFactory.getDefault() : ServerSocketFactory.getDefault());
@@ -78,8 +84,8 @@ public class HttpServer implements Iterable<HttpClient>
 		server.setSoTimeout(100);
 		return server;
 	}
-	
-	
+
+
 	/**
 	 * Returns the port this server is listening to.
 	 */
@@ -87,7 +93,7 @@ public class HttpServer implements Iterable<HttpClient>
 	{
 		return port;
 	}
-	
+
 	/**
 	 * Returns true if it uses SSL/TLS (HTTPS), returns false otherwise (HTTP).
 	 */
@@ -95,18 +101,18 @@ public class HttpServer implements Iterable<HttpClient>
 	{
 		return secure;
 	}
-	
-	
+
+
 	public final boolean isNetworkThread()
 	{
 		return (networkThread == Thread.currentThread());
 	}
-	
+
 	public final Thread networkThread()
 	{
 		return networkThread;
 	}
-	
+
 	public final void checkThread()
 	{
 		if(!isNetworkThread())
@@ -114,8 +120,8 @@ public class HttpServer implements Iterable<HttpClient>
 			throw new PyroException("call from outside the network-thread, you must schedule tasks");
 		}
 	}
-	
-	
+
+
 	/**
 	 * Executes pending tasks.<br>
 	 * <br>
@@ -127,8 +133,8 @@ public class HttpServer implements Iterable<HttpClient>
 	{
 		checkThread();
 		executePendingTasks();
-		
-		
+
+
 		if(run)
 		{
 			{// remove disconnected clients >>
@@ -153,7 +159,7 @@ public class HttpServer implements Iterable<HttpClient>
 					}
 				}
 			}// remove disconnected clients <<
-			
+
 			{// tick clients >>
 				// no synchronize needed here, since we don't make any changes here, and any changes made are in the same thread as this one or are placed in the removeClients collection
 				long time = CachedTime.millisSinceStart();
@@ -169,7 +175,7 @@ public class HttpServer implements Iterable<HttpClient>
 					}
 				}
 			}// tick clients <<
-			
+
 			{// remove disconnected clients >>
 				List<HttpClient> removeClientsArray = null;
 				synchronized(removeClients)
@@ -192,7 +198,7 @@ public class HttpServer implements Iterable<HttpClient>
 					}
 				}
 			}// remove disconnected clients <<
-			
+
 			{// accept new clients >>
 				try
 				{
@@ -216,8 +222,8 @@ public class HttpServer implements Iterable<HttpClient>
 				}
 			}// accept new clients <<
 		}
-		
-		
+
+
 		if(!run && !server.isClosed())
 		{
 			{// remove disconnected clients >>
@@ -236,7 +242,7 @@ public class HttpServer implements Iterable<HttpClient>
 					internal_listenerClientDisconnected(client);
 				}
 			}// remove disconnected clients <<
-			
+
 			{// disconnect connected clients >>
 				List<HttpClient> removeClientsArray;
 				synchronized(clients)
@@ -253,7 +259,7 @@ public class HttpServer implements Iterable<HttpClient>
 					internal_listenerClientDisconnected(client);
 				}
 			}// disconnect connected clients <<
-			
+
 			{// close server >>
 				try
 				{
@@ -264,11 +270,11 @@ public class HttpServer implements Iterable<HttpClient>
 				}
 			}// close server <<
 		}
-		
-		
+
+
 		executePendingTasks();
 	}
-	
+
 	protected void executePendingTasks()
 	{
 		while(true)
@@ -278,7 +284,7 @@ public class HttpServer implements Iterable<HttpClient>
 			{
 				break;
 			}
-			
+
 			try
 			{
 				task.run();
@@ -289,30 +295,30 @@ public class HttpServer implements Iterable<HttpClient>
 			}
 		}
 	}
-	
-	
+
+
 	protected static String internal_getServerTime()
 	{
 		return serverTimeFormat.get().format(Calendar.getInstance().getTime());
 	}
-	
-	
+
+
 	protected void internal_listenerClientConnected(final HttpClient client)
 	{
 		listener.clientConnected(this, client);
 	}
-	
+
 	protected void internal_listenerClientDisconnected(final HttpClient client)
 	{
 		listener.clientDisconnected(this, client);
 	}
-	
+
 	protected void internal_listenerReceivedRequest(final HttpClient client, final HttpRequest request, final HttpResponse response)
 	{
 		listener.receivedRequest(this, client, request, response);
 	}
-	
-	
+
+
 	protected void internal_removeClient(HttpClient client)
 	{
 		synchronized(removeClients)
@@ -320,8 +326,8 @@ public class HttpServer implements Iterable<HttpClient>
 			removeClients.add(client);
 		}
 	}
-	
-	
+
+
 	/**
 	 * Returns an iterator to access all connected clients of this server.
 	 */
@@ -335,7 +341,7 @@ public class HttpServer implements Iterable<HttpClient>
 		}
 		return copy.iterator();
 	}
-	
+
 	/**
 	 * Performs the given action for each element of the {@code Iterable} until
 	 * all elements have been processed or the action throws an exception.
@@ -347,7 +353,7 @@ public class HttpServer implements Iterable<HttpClient>
 	{
 		forEach(action);
 	}
-	
+
 	/**
 	 * Returns the amount of connected clients.
 	 */
@@ -358,8 +364,8 @@ public class HttpServer implements Iterable<HttpClient>
 			return clients.size();
 		}
 	}
-	
-	
+
+
 	/**
 	 * Stops the server.
 	 */
@@ -367,8 +373,8 @@ public class HttpServer implements Iterable<HttpClient>
 	{
 		this.run = false;
 	}
-	
-	
+
+
 	/**
 	 * This function will execute the given runnable on the thread this object was created in.
 	 */
@@ -383,8 +389,8 @@ public class HttpServer implements Iterable<HttpClient>
 			tasks.put(runnable);
 		}
 	}
-	
-	
+
+
 	@Override
 	public String toString()
 	{

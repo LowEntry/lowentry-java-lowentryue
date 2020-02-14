@@ -2,7 +2,12 @@ package lowentry.ue4.libs.jackson.databind.ser;
 
 
 import lowentry.ue4.libs.jackson.core.JsonGenerator;
-import lowentry.ue4.libs.jackson.databind.*;
+import lowentry.ue4.libs.jackson.databind.BeanProperty;
+import lowentry.ue4.libs.jackson.databind.JsonMappingException;
+import lowentry.ue4.libs.jackson.databind.JsonSerializer;
+import lowentry.ue4.libs.jackson.databind.MapperFeature;
+import lowentry.ue4.libs.jackson.databind.SerializationConfig;
+import lowentry.ue4.libs.jackson.databind.SerializerProvider;
 import lowentry.ue4.libs.jackson.databind.introspect.AnnotatedMember;
 import lowentry.ue4.libs.jackson.databind.ser.std.MapSerializer;
 
@@ -17,16 +22,16 @@ import java.util.Map;
 public class AnyGetterWriter
 {
 	protected final BeanProperty _property;
-	
+
 	/**
 	 * Method (or field) that represents the "any getter"
 	 */
 	protected final AnnotatedMember _accessor;
-	
+
 	protected JsonSerializer<Object> _serializer;
-	
+
 	protected MapSerializer _mapSerializer;
-	
+
 	@SuppressWarnings("unchecked")
 	public AnyGetterWriter(BeanProperty property, AnnotatedMember accessor, JsonSerializer<?> serializer)
 	{
@@ -38,7 +43,7 @@ public class AnyGetterWriter
 			_mapSerializer = (MapSerializer) serializer;
 		}
 	}
-	
+
 	/**
 	 * @since 2.8.3
 	 */
@@ -46,7 +51,7 @@ public class AnyGetterWriter
 	{
 		_accessor.fixAccess(config.isEnabled(MapperFeature.OVERRIDE_PUBLIC_ACCESS_MODIFIERS));
 	}
-	
+
 	public void getAndSerialize(Object bean, JsonGenerator gen, SerializerProvider provider) throws Exception
 	{
 		Object value = _accessor.getValue(bean);
@@ -66,7 +71,7 @@ public class AnyGetterWriter
 		}
 		_serializer.serialize(value, gen, provider);
 	}
-	
+
 	/**
 	 * @since 2.3
 	 */
@@ -90,7 +95,7 @@ public class AnyGetterWriter
 		// ... not sure how custom handler would do it
 		_serializer.serialize(value, gen, provider);
 	}
-	
+
 	// Note: NOT part of ResolvableSerializer...
 	@SuppressWarnings("unchecked")
 	public void resolve(SerializerProvider provider) throws JsonMappingException

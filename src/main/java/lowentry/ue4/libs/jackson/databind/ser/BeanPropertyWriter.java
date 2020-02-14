@@ -5,7 +5,16 @@ import lowentry.ue4.libs.jackson.annotation.JsonInclude;
 import lowentry.ue4.libs.jackson.core.JsonGenerator;
 import lowentry.ue4.libs.jackson.core.SerializableString;
 import lowentry.ue4.libs.jackson.core.io.SerializedString;
-import lowentry.ue4.libs.jackson.databind.*;
+import lowentry.ue4.libs.jackson.databind.JavaType;
+import lowentry.ue4.libs.jackson.databind.JsonMappingException;
+import lowentry.ue4.libs.jackson.databind.JsonNode;
+import lowentry.ue4.libs.jackson.databind.JsonSerializer;
+import lowentry.ue4.libs.jackson.databind.MapperFeature;
+import lowentry.ue4.libs.jackson.databind.PropertyMetadata;
+import lowentry.ue4.libs.jackson.databind.PropertyName;
+import lowentry.ue4.libs.jackson.databind.SerializationConfig;
+import lowentry.ue4.libs.jackson.databind.SerializationFeature;
+import lowentry.ue4.libs.jackson.databind.SerializerProvider;
 import lowentry.ue4.libs.jackson.databind.annotation.JacksonStdImpl;
 import lowentry.ue4.libs.jackson.databind.introspect.AnnotatedField;
 import lowentry.ue4.libs.jackson.databind.introspect.AnnotatedMember;
@@ -46,7 +55,7 @@ public class BeanPropertyWriter extends PropertyWriter // which extends
 {
 	// As of 2.7
 	private static final long serialVersionUID = 1L;
-	
+
 	/**
 	 * Marker object used to indicate "do not serialize if empty"
 	 */
@@ -57,7 +66,7 @@ public class BeanPropertyWriter extends PropertyWriter // which extends
     /* Basic property metadata: name, type, other
     /***********************************************************
      */
-	
+
 	/**
 	 * Logical name of the property; will be used as the field name under which
 	 * value for the property is written.
@@ -68,26 +77,26 @@ public class BeanPropertyWriter extends PropertyWriter // which extends
 	 * binary-incompatible change. So nope.
 	 */
 	protected final SerializedString _name;
-	
+
 	/**
 	 * Wrapper name to use for this element, if any
 	 *
 	 * @since 2.2
 	 */
 	protected final PropertyName _wrapperName;
-	
+
 	/**
 	 * Type property is declared to have, either in class definition or
 	 * associated annotations.
 	 */
 	protected final JavaType _declaredType;
-	
+
 	/**
 	 * Type to use for locating serializer; normally same as return type of the
 	 * accessor method, but may be overridden by annotations.
 	 */
 	protected final JavaType _cfgSerializationType;
-	
+
 	/**
 	 * Base type of the property, if the declared type is "non-trivial"; meaning
 	 * it is either a structured type (collection, map, array), or
@@ -95,7 +104,7 @@ public class BeanPropertyWriter extends PropertyWriter // which extends
 	 * which is mostly necessary if type meta-data is to be included.
 	 */
 	protected JavaType _nonTrivialBaseType;
-	
+
 	/**
 	 * Annotations from context (most often, class that declares property, or in
 	 * case of sub-class serializer, from that sub-class)
@@ -110,13 +119,13 @@ public class BeanPropertyWriter extends PropertyWriter // which extends
     /* Settings for accessing property value to serialize
     /***********************************************************
      */
-	
+
 	/**
 	 * Member (field, method) that represents property and allows access to
 	 * associated annotations.
 	 */
 	protected final AnnotatedMember _member;
-	
+
 	/**
 	 * Accessor method used to get property value, for method-accessible
 	 * properties. Null if and only if {@link #_field} is null.
@@ -124,7 +133,7 @@ public class BeanPropertyWriter extends PropertyWriter // which extends
 	 * `transient` (and non-final) only to support JDK serializability.
 	 */
 	protected transient Method _accessorMethod;
-	
+
 	/**
 	 * Field that contains the property value for field-accessible properties.
 	 * Null if and only if {@link #_accessorMethod} is null.
@@ -138,19 +147,19 @@ public class BeanPropertyWriter extends PropertyWriter // which extends
     /* Serializers needed
     /***********************************************************
      */
-	
+
 	/**
 	 * Serializer to use for writing out the value: null if it cannot be known
 	 * statically; non-null if it can.
 	 */
 	protected JsonSerializer<Object> _serializer;
-	
+
 	/**
 	 * Serializer used for writing out null values, if any: if null, null values
 	 * are to be suppressed.
 	 */
 	protected JsonSerializer<Object> _nullSerializer;
-	
+
 	/**
 	 * If property being serialized needs type information to be included this
 	 * is the type serializer to use. Declared type (possibly augmented with
@@ -158,7 +167,7 @@ public class BeanPropertyWriter extends PropertyWriter // which extends
 	 * (compared to actual runtime type used for serializing actual state).
 	 */
 	protected TypeSerializer _typeSerializer;
-	
+
 	/**
 	 * In case serializer is not known statically (i.e. <code>_serializer</code>
 	 * is null), we will use a lookup structure for storing dynamically resolved
@@ -171,7 +180,7 @@ public class BeanPropertyWriter extends PropertyWriter // which extends
     /* Filtering
     /***********************************************************
      */
-	
+
 	/**
 	 * Whether null values are to be suppressed (nothing written out if value is
 	 * null) or not. Note that this is a configuration value during
@@ -179,13 +188,13 @@ public class BeanPropertyWriter extends PropertyWriter // which extends
 	 * {@link #_nullSerializer}.
 	 */
 	protected final boolean _suppressNulls;
-	
+
 	/**
 	 * Value that is considered default value of the property; used for
 	 * default-value-suppression if enabled.
 	 */
 	protected final Object _suppressableValue;
-	
+
 	/**
 	 * Alternate set of property writers used when view-based filtering is
 	 * available for the Bean.
@@ -198,7 +207,7 @@ public class BeanPropertyWriter extends PropertyWriter // which extends
     /* bean serializers can add.
     /**********************************************************
      */
-	
+
 	protected transient HashMap<Object,Object> _internalSettings;
 
     /*
@@ -206,7 +215,7 @@ public class BeanPropertyWriter extends PropertyWriter // which extends
     /* Construction, configuration
     /***********************************************************
      */
-	
+
 	/**
 	 * @since 2.9 (added `includeInViews` since 2.8)
 	 */
@@ -216,16 +225,16 @@ public class BeanPropertyWriter extends PropertyWriter // which extends
 		super(propDef);
 		_member = member;
 		_contextAnnotations = contextAnnotations;
-		
+
 		_name = new SerializedString(propDef.getName());
 		_wrapperName = propDef.getWrapperName();
-		
+
 		_declaredType = declaredType;
 		_serializer = (JsonSerializer<Object>) ser;
 		_dynamicSerializers = (ser == null) ? PropertySerializerMap.emptyForProperties() : null;
 		_typeSerializer = typeSer;
 		_cfgSerializationType = serType;
-		
+
 		if(member instanceof AnnotatedField)
 		{
 			_accessorMethod = null;
@@ -245,18 +254,18 @@ public class BeanPropertyWriter extends PropertyWriter // which extends
 		}
 		_suppressNulls = suppressNulls;
 		_suppressableValue = suppressableValue;
-		
+
 		// this will be resolved later on, unless nulls are to be suppressed
 		_nullSerializer = null;
 		_includeInViews = includeInViews;
 	}
-	
+
 	@Deprecated // Since 2.9
 	public BeanPropertyWriter(BeanPropertyDefinition propDef, AnnotatedMember member, Annotations contextAnnotations, JavaType declaredType, JsonSerializer<?> ser, TypeSerializer typeSer, JavaType serType, boolean suppressNulls, Object suppressableValue)
 	{
 		this(propDef, member, contextAnnotations, declaredType, ser, typeSer, serType, suppressNulls, suppressableValue, null);
 	}
-	
+
 	/**
 	 * Constructor that may be of use to virtual properties, when there is need
 	 * for the zero-arg ("default") constructor, and actual initialization is
@@ -269,25 +278,25 @@ public class BeanPropertyWriter extends PropertyWriter // which extends
 		super(PropertyMetadata.STD_REQUIRED_OR_OPTIONAL);
 		_member = null;
 		_contextAnnotations = null;
-		
+
 		_name = null;
 		_wrapperName = null;
 		_includeInViews = null;
-		
+
 		_declaredType = null;
 		_serializer = null;
 		_dynamicSerializers = null;
 		_typeSerializer = null;
 		_cfgSerializationType = null;
-		
+
 		_accessorMethod = null;
 		_field = null;
 		_suppressNulls = false;
 		_suppressableValue = null;
-		
+
 		_nullSerializer = null;
 	}
-	
+
 	/**
 	 * "Copy constructor" to be used by filtering sub-classes
 	 */
@@ -295,7 +304,7 @@ public class BeanPropertyWriter extends PropertyWriter // which extends
 	{
 		this(base, base._name);
 	}
-	
+
 	/**
 	 * @since 2.5
 	 */
@@ -310,14 +319,14 @@ public class BeanPropertyWriter extends PropertyWriter // which extends
 		 */
 		_name = new SerializedString(name.getSimpleName());
 		_wrapperName = base._wrapperName;
-		
+
 		_contextAnnotations = base._contextAnnotations;
 		_declaredType = base._declaredType;
-		
+
 		_member = base._member;
 		_accessorMethod = base._accessorMethod;
 		_field = base._field;
-		
+
 		_serializer = base._serializer;
 		_nullSerializer = base._nullSerializer;
 		// one more thing: copy internal settings, if any
@@ -333,13 +342,13 @@ public class BeanPropertyWriter extends PropertyWriter // which extends
 		_typeSerializer = base._typeSerializer;
 		_nonTrivialBaseType = base._nonTrivialBaseType;
 	}
-	
+
 	protected BeanPropertyWriter(BeanPropertyWriter base, SerializedString name)
 	{
 		super(base);
 		_name = name;
 		_wrapperName = base._wrapperName;
-		
+
 		_member = base._member;
 		_contextAnnotations = base._contextAnnotations;
 		_declaredType = base._declaredType;
@@ -359,7 +368,7 @@ public class BeanPropertyWriter extends PropertyWriter // which extends
 		_typeSerializer = base._typeSerializer;
 		_nonTrivialBaseType = base._nonTrivialBaseType;
 	}
-	
+
 	public BeanPropertyWriter rename(NameTransformer transformer)
 	{
 		String newName = transformer.transform(_name.getValue());
@@ -369,7 +378,7 @@ public class BeanPropertyWriter extends PropertyWriter // which extends
 		}
 		return _new(PropertyName.construct(newName));
 	}
-	
+
 	/**
 	 * Overridable factory method used by sub-classes
 	 *
@@ -379,7 +388,7 @@ public class BeanPropertyWriter extends PropertyWriter // which extends
 	{
 		return new BeanPropertyWriter(this, newName);
 	}
-	
+
 	/**
 	 * Method called to set, reset or clear the configured type serializer for
 	 * property.
@@ -390,7 +399,7 @@ public class BeanPropertyWriter extends PropertyWriter // which extends
 	{
 		_typeSerializer = typeSer;
 	}
-	
+
 	/**
 	 * Method called to assign value serializer for property
 	 */
@@ -403,7 +412,7 @@ public class BeanPropertyWriter extends PropertyWriter // which extends
 		}
 		_serializer = ser;
 	}
-	
+
 	/**
 	 * Method called to assign null value serializer for property
 	 */
@@ -416,7 +425,7 @@ public class BeanPropertyWriter extends PropertyWriter // which extends
 		}
 		_nullSerializer = nullSer;
 	}
-	
+
 	/**
 	 * Method called create an instance that handles details of unwrapping
 	 * contained value.
@@ -425,7 +434,7 @@ public class BeanPropertyWriter extends PropertyWriter // which extends
 	{
 		return new UnwrappingBeanPropertyWriter(this, unwrapper);
 	}
-	
+
 	/**
 	 * Method called to define type to consider as "non-trivial" basetype,
 	 * needed for dynamic serialization resolution for complex (usually
@@ -435,7 +444,7 @@ public class BeanPropertyWriter extends PropertyWriter // which extends
 	{
 		_nonTrivialBaseType = t;
 	}
-	
+
 	/**
 	 * Method called to ensure that the mutator has proper access rights to
 	 * be called, as per configuration. Overridden by implementations that
@@ -453,7 +462,7 @@ public class BeanPropertyWriter extends PropertyWriter // which extends
     /* JDK Serializability
     /***********************************************************
      */
-	
+
 	/*
 	 * Ideally would not require mutable state, and instead would re-create with
 	 * final settings. However, as things are, with sub-types and all, simplest
@@ -483,53 +492,53 @@ public class BeanPropertyWriter extends PropertyWriter // which extends
     /* BeanProperty impl
     /***********************************************************
      */
-	
+
 	// Note: also part of 'PropertyWriter'
 	@Override
 	public String getName()
 	{
 		return _name.getValue();
 	}
-	
+
 	// Note: also part of 'PropertyWriter'
 	@Override
 	public PropertyName getFullName()
 	{ // !!! TODO: impl properly
 		return new PropertyName(_name.getValue());
 	}
-	
+
 	@Override
 	public JavaType getType()
 	{
 		return _declaredType;
 	}
-	
+
 	@Override
 	public PropertyName getWrapperName()
 	{
 		return _wrapperName;
 	}
-	
+
 	// Note: also part of 'PropertyWriter'
 	@Override
 	public <A extends Annotation> A getAnnotation(Class<A> acls)
 	{
 		return (_member == null) ? null : _member.getAnnotation(acls);
 	}
-	
+
 	// Note: also part of 'PropertyWriter'
 	@Override
 	public <A extends Annotation> A getContextAnnotation(Class<A> acls)
 	{
 		return (_contextAnnotations == null) ? null : _contextAnnotations.get(acls);
 	}
-	
+
 	@Override
 	public AnnotatedMember getMember()
 	{
 		return _member;
 	}
-	
+
 	// @since 2.3 -- needed so it can be overridden by unwrapping writer
 	protected void _depositSchemaProperty(ObjectNode propertiesNode, JsonNode schemaNode)
 	{
@@ -542,7 +551,7 @@ public class BeanPropertyWriter extends PropertyWriter // which extends
     /* (used by extensions)
     /***********************************************************
      */
-	
+
 	/**
 	 * Method for accessing value of specified internal setting.
 	 *
@@ -552,7 +561,7 @@ public class BeanPropertyWriter extends PropertyWriter // which extends
 	{
 		return (_internalSettings == null) ? null : _internalSettings.get(key);
 	}
-	
+
 	/**
 	 * Method for setting specific internal setting to given value
 	 *
@@ -566,7 +575,7 @@ public class BeanPropertyWriter extends PropertyWriter // which extends
 		}
 		return _internalSettings.put(key, value);
 	}
-	
+
 	/**
 	 * Method for removing entry for specified internal setting.
 	 *
@@ -592,22 +601,22 @@ public class BeanPropertyWriter extends PropertyWriter // which extends
     /* Accessors
     /***********************************************************
      */
-	
+
 	public SerializableString getSerializedName()
 	{
 		return _name;
 	}
-	
+
 	public boolean hasSerializer()
 	{
 		return _serializer != null;
 	}
-	
+
 	public boolean hasNullSerializer()
 	{
 		return _nullSerializer != null;
 	}
-	
+
 	/**
 	 * @since 2.6
 	 */
@@ -615,7 +624,7 @@ public class BeanPropertyWriter extends PropertyWriter // which extends
 	{
 		return _typeSerializer;
 	}
-	
+
 	/**
 	 * Accessor that will return true if this bean property has to support
 	 * "unwrapping"; ability to replace POJO structural wrapping with optional
@@ -630,12 +639,12 @@ public class BeanPropertyWriter extends PropertyWriter // which extends
 	{
 		return false;
 	}
-	
+
 	public boolean willSuppressNulls()
 	{
 		return _suppressNulls;
 	}
-	
+
 	/**
 	 * Method called to check to see if this property has a name that would
 	 * conflict with a given name.
@@ -651,24 +660,24 @@ public class BeanPropertyWriter extends PropertyWriter // which extends
 		// Bit convoluted since our support for namespaces is spotty but:
 		return name.hasSimpleName(_name.getValue()) && !name.hasNamespace();
 	}
-	
+
 	// Needed by BeanSerializer#getSchema
 	public JsonSerializer<Object> getSerializer()
 	{
 		return _serializer;
 	}
-	
+
 	public JavaType getSerializationType()
 	{
 		return _cfgSerializationType;
 	}
-	
+
 	@Deprecated // since 2.9
 	public Class<?> getRawSerializationType()
 	{
 		return (_cfgSerializationType == null) ? null : _cfgSerializationType.getRawClass();
 	}
-	
+
 	/**
 	 * @deprecated Since 2.7, to be removed from 2.9, use {@link #getType()} instead.
 	 */
@@ -685,7 +694,7 @@ public class BeanPropertyWriter extends PropertyWriter // which extends
 		}
 		return null;
 	}
-	
+
 	/**
 	 * Get the generic property type of this property writer.
 	 *
@@ -705,7 +714,7 @@ public class BeanPropertyWriter extends PropertyWriter // which extends
 		}
 		return null;
 	}
-	
+
 	public Class<?>[] getViews()
 	{
 		return _includeInViews;
@@ -716,7 +725,7 @@ public class BeanPropertyWriter extends PropertyWriter // which extends
     /* PropertyWriter methods (serialization)
     /***********************************************************
      */
-	
+
 	/**
 	 * Method called to access property that this bean stands for, from within
 	 * given bean, and to serialize it as a JSON Object field using appropriate
@@ -727,7 +736,7 @@ public class BeanPropertyWriter extends PropertyWriter // which extends
 	{
 		// inlined 'get()'
 		final Object value = (_accessorMethod == null) ? _field.get(bean) : _accessorMethod.invoke(bean, (Object[]) null);
-		
+
 		// Null handling is bit different, check that first
 		if(value == null)
 		{
@@ -784,7 +793,7 @@ public class BeanPropertyWriter extends PropertyWriter // which extends
 			ser.serializeWithType(value, gen, prov, _typeSerializer);
 		}
 	}
-	
+
 	/**
 	 * Method called to indicate that serialization of a field was omitted due
 	 * to filtering, in cases where backend data format does not allow basic
@@ -800,7 +809,7 @@ public class BeanPropertyWriter extends PropertyWriter // which extends
 			gen.writeOmittedField(_name.getValue());
 		}
 	}
-	
+
 	/**
 	 * Alternative to {@link #serializeAsField} that is used when a POJO is
 	 * serialized as JSON Array; the difference is that no field names are
@@ -874,7 +883,7 @@ public class BeanPropertyWriter extends PropertyWriter // which extends
 			ser.serializeWithType(value, gen, prov, _typeSerializer);
 		}
 	}
-	
+
 	/**
 	 * Method called to serialize a placeholder used in tabular output when real
 	 * value is not to be included (is filtered out), but when we need an entry
@@ -901,7 +910,7 @@ public class BeanPropertyWriter extends PropertyWriter // which extends
     /* PropertyWriter methods (schema generation)
     /***********************************************************
      */
-	
+
 	// Also part of BeanProperty implementation
 	@Override
 	public void depositSchemaProperty(JsonObjectFormatVisitor v, SerializerProvider provider) throws JsonMappingException
@@ -918,9 +927,9 @@ public class BeanPropertyWriter extends PropertyWriter // which extends
 			}
 		}
 	}
-	
+
 	// // // Legacy support for JsonFormatVisitable
-	
+
 	/**
 	 * Attempt to add the output of the given {@link BeanPropertyWriter} in the
 	 * given {@link ObjectNode}. Otherwise, add the default schema
@@ -962,7 +971,7 @@ public class BeanPropertyWriter extends PropertyWriter // which extends
     /* Helper methods
     /**********************************************************
      */
-	
+
 	protected JsonSerializer<Object> _findAndAddDynamic(PropertySerializerMap map, Class<?> type, SerializerProvider provider) throws JsonMappingException
 	{
 		PropertySerializerMap.SerializerAndMapResult result;
@@ -982,7 +991,7 @@ public class BeanPropertyWriter extends PropertyWriter // which extends
 		}
 		return result.serializer;
 	}
-	
+
 	/**
 	 * Method that can be used to access value of the property this Object
 	 * describes, from given bean instance.
@@ -995,7 +1004,7 @@ public class BeanPropertyWriter extends PropertyWriter // which extends
 	{
 		return (_accessorMethod == null) ? _field.get(bean) : _accessorMethod.invoke(bean, (Object[]) null);
 	}
-	
+
 	/**
 	 * Method called to handle a direct self-reference through this property.
 	 * Method can choose to indicate an error by throwing
@@ -1026,7 +1035,7 @@ public class BeanPropertyWriter extends PropertyWriter // which extends
 		}
 		return false;
 	}
-	
+
 	@Override
 	public String toString()
 	{

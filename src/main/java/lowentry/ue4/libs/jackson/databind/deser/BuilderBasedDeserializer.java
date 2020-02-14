@@ -4,8 +4,17 @@ package lowentry.ue4.libs.jackson.databind.deser;
 import lowentry.ue4.libs.jackson.core.JsonParser;
 import lowentry.ue4.libs.jackson.core.JsonToken;
 import lowentry.ue4.libs.jackson.core.JsonTokenId;
-import lowentry.ue4.libs.jackson.databind.*;
-import lowentry.ue4.libs.jackson.databind.deser.impl.*;
+import lowentry.ue4.libs.jackson.databind.BeanDescription;
+import lowentry.ue4.libs.jackson.databind.DeserializationConfig;
+import lowentry.ue4.libs.jackson.databind.DeserializationContext;
+import lowentry.ue4.libs.jackson.databind.JavaType;
+import lowentry.ue4.libs.jackson.databind.JsonDeserializer;
+import lowentry.ue4.libs.jackson.databind.deser.impl.BeanAsArrayBuilderDeserializer;
+import lowentry.ue4.libs.jackson.databind.deser.impl.BeanPropertyMap;
+import lowentry.ue4.libs.jackson.databind.deser.impl.ExternalTypeHandler;
+import lowentry.ue4.libs.jackson.databind.deser.impl.ObjectIdReader;
+import lowentry.ue4.libs.jackson.databind.deser.impl.PropertyBasedCreator;
+import lowentry.ue4.libs.jackson.databind.deser.impl.PropertyValueBuffer;
 import lowentry.ue4.libs.jackson.databind.introspect.AnnotatedMethod;
 import lowentry.ue4.libs.jackson.databind.util.NameTransformer;
 import lowentry.ue4.libs.jackson.databind.util.TokenBuffer;
@@ -28,9 +37,9 @@ import java.util.Set;
 public class BuilderBasedDeserializer extends BeanDeserializerBase
 {
 	private static final long serialVersionUID = 1L;
-	
+
 	protected final AnnotatedMethod _buildMethod;
-	
+
 	/**
 	 * Type that the builder will produce, target type; as opposed to
 	 * `handledType()` which refers to Builder class.
@@ -44,7 +53,7 @@ public class BuilderBasedDeserializer extends BeanDeserializerBase
     /* Life-cycle, construction, initialization
     /**********************************************************
      */
-	
+
 	/**
 	 * Constructor used by {@link BeanDeserializerBuilder}.
 	 */
@@ -59,7 +68,7 @@ public class BuilderBasedDeserializer extends BeanDeserializerBase
 			throw new IllegalArgumentException("Cannot use Object Id with Builder-based deserialization (type " + beanDesc.getType() + ")");
 		}
 	}
-	
+
 	/**
 	 * @deprecated Since 2.9
 	 */
@@ -69,7 +78,7 @@ public class BuilderBasedDeserializer extends BeanDeserializerBase
 		this(builder, beanDesc, beanDesc.getType(), // Wrong! But got no access via `BeanDeserializerBuilder`
 				properties, backRefs, ignorableProps, ignoreAllUnknown, hasViews);
 	}
-	
+
 	/**
 	 * Copy-constructor that can be used by sub-classes to allow
 	 * copy-on-write styling copying of settings of an existing instance.
@@ -78,42 +87,42 @@ public class BuilderBasedDeserializer extends BeanDeserializerBase
 	{
 		this(src, src._ignoreAllUnknown);
 	}
-	
+
 	protected BuilderBasedDeserializer(BuilderBasedDeserializer src, boolean ignoreAllUnknown)
 	{
 		super(src, ignoreAllUnknown);
 		_buildMethod = src._buildMethod;
 		_targetType = src._targetType;
 	}
-	
+
 	protected BuilderBasedDeserializer(BuilderBasedDeserializer src, NameTransformer unwrapper)
 	{
 		super(src, unwrapper);
 		_buildMethod = src._buildMethod;
 		_targetType = src._targetType;
 	}
-	
+
 	public BuilderBasedDeserializer(BuilderBasedDeserializer src, ObjectIdReader oir)
 	{
 		super(src, oir);
 		_buildMethod = src._buildMethod;
 		_targetType = src._targetType;
 	}
-	
+
 	public BuilderBasedDeserializer(BuilderBasedDeserializer src, Set<String> ignorableProps)
 	{
 		super(src, ignorableProps);
 		_buildMethod = src._buildMethod;
 		_targetType = src._targetType;
 	}
-	
+
 	public BuilderBasedDeserializer(BuilderBasedDeserializer src, BeanPropertyMap props)
 	{
 		super(src, props);
 		_buildMethod = src._buildMethod;
 		_targetType = src._targetType;
 	}
-	
+
 	@Override
 	public JsonDeserializer<Object> unwrappingDeserializer(NameTransformer unwrapper)
 	{
@@ -123,25 +132,25 @@ public class BuilderBasedDeserializer extends BeanDeserializerBase
 		 */
 		return new BuilderBasedDeserializer(this, unwrapper);
 	}
-	
+
 	@Override
 	public BeanDeserializerBase withObjectIdReader(ObjectIdReader oir)
 	{
 		return new BuilderBasedDeserializer(this, oir);
 	}
-	
+
 	@Override
 	public BeanDeserializerBase withIgnorableProperties(Set<String> ignorableProps)
 	{
 		return new BuilderBasedDeserializer(this, ignorableProps);
 	}
-	
+
 	@Override
 	public BeanDeserializerBase withBeanProperties(BeanPropertyMap props)
 	{
 		return new BuilderBasedDeserializer(this, props);
 	}
-	
+
 	@Override
 	protected BeanDeserializerBase asArrayDeserializer()
 	{
@@ -154,20 +163,20 @@ public class BuilderBasedDeserializer extends BeanDeserializerBase
     /* JsonDeserializer implementation
     /**********************************************************
      */
-	
+
 	@Override // since 2.9
 	public Boolean supportsUpdate(DeserializationConfig config)
 	{
 		// 26-Oct-2016, tatu: No, we can't merge Builder-based POJOs as of now
 		return Boolean.FALSE;
 	}
-    
+
     /*
     /**********************************************************
     /* JsonDeserializer implementation
     /**********************************************************
      */
-	
+
 	protected Object finishBuild(DeserializationContext ctxt, Object builder) throws IOException
 	{
 		// As per [databind#777], allow returning builder itself
@@ -184,7 +193,7 @@ public class BuilderBasedDeserializer extends BeanDeserializerBase
 			return wrapInstantiationProblem(e, ctxt);
 		}
 	}
-	
+
 	/**
 	 * Main deserialization method for bean-based objects (POJOs).
 	 */
@@ -226,7 +235,7 @@ public class BuilderBasedDeserializer extends BeanDeserializerBase
 		}
 		return ctxt.handleUnexpectedToken(handledType(), p);
 	}
-	
+
 	/**
 	 * Secondary deserialization method, called in cases where POJO
 	 * instance is created as part of deserialization, potentially
@@ -253,7 +262,7 @@ public class BuilderBasedDeserializer extends BeanDeserializerBase
     /* Concrete deserialization methods
     /**********************************************************
      */
-	
+
 	/**
 	 * Streamlined version that is only used when no "special"
 	 * features are enabled.
@@ -285,7 +294,7 @@ public class BuilderBasedDeserializer extends BeanDeserializerBase
 		}
 		return bean;
 	}
-	
+
 	/**
 	 * General version used when handling needs more advanced
 	 * features.
@@ -340,7 +349,7 @@ public class BuilderBasedDeserializer extends BeanDeserializerBase
 		}
 		return bean;
 	}
-	
+
 	/**
 	 * Method called to deserialize bean using "property-based creator":
 	 * this means that a non-default constructor or factory method is
@@ -358,10 +367,10 @@ public class BuilderBasedDeserializer extends BeanDeserializerBase
 		final PropertyBasedCreator creator = _propertyBasedCreator;
 		PropertyValueBuffer buffer = creator.startBuilding(p, ctxt, _objectIdReader);
 		final Class<?> activeView = _needViewProcesing ? ctxt.getActiveView() : null;
-		
+
 		// 04-Jan-2010, tatu: May need to collect unknown properties for polymorphic cases
 		TokenBuffer unknown = null;
-		
+
 		JsonToken t = p.getCurrentToken();
 		for(; t == JsonToken.FIELD_NAME; t = p.nextToken())
 		{
@@ -437,7 +446,7 @@ public class BuilderBasedDeserializer extends BeanDeserializerBase
 			unknown.writeFieldName(propName);
 			unknown.copyCurrentStructure(p);
 		}
-		
+
 		// We hit END_OBJECT, so:
 		Object builder;
 		try
@@ -460,7 +469,7 @@ public class BuilderBasedDeserializer extends BeanDeserializerBase
 		}
 		return builder;
 	}
-	
+
 	@SuppressWarnings("resource")
 	protected final Object _deserialize(JsonParser p, DeserializationContext ctxt, Object builder) throws IOException
 	{
@@ -502,7 +511,7 @@ public class BuilderBasedDeserializer extends BeanDeserializerBase
 			// Skip field name:
 			p.nextToken();
 			SettableBeanProperty prop = _beanProperties.find(propName);
-			
+
 			if(prop != null)
 			{ // normal case
 				try
@@ -525,7 +534,7 @@ public class BuilderBasedDeserializer extends BeanDeserializerBase
     /* Deserializing when we have to consider an active View
     /**********************************************************
      */
-	
+
 	protected final Object deserializeWithView(JsonParser p, DeserializationContext ctxt, Object bean, Class<?> activeView) throws IOException
 	{
 		JsonToken t = p.getCurrentToken();
@@ -562,7 +571,7 @@ public class BuilderBasedDeserializer extends BeanDeserializerBase
     /* Handling for cases where we have "unwrapped" values
     /**********************************************************
      */
-	
+
 	/**
 	 * Method called when there are declared "unwrapped" properties
 	 * which need special handling
@@ -581,12 +590,12 @@ public class BuilderBasedDeserializer extends BeanDeserializerBase
 		TokenBuffer tokens = new TokenBuffer(p, ctxt);
 		tokens.writeStartObject();
 		Object bean = _valueInstantiator.createUsingDefault(ctxt);
-		
+
 		if(_injectables != null)
 		{
 			injectValues(ctxt, bean);
 		}
-		
+
 		final Class<?> activeView = _needViewProcesing ? ctxt.getActiveView() : null;
 		for(; p.getCurrentToken() == JsonToken.FIELD_NAME; p.nextToken())
 		{
@@ -636,17 +645,17 @@ public class BuilderBasedDeserializer extends BeanDeserializerBase
 		tokens.writeEndObject();
 		return _unwrappedPropertyHandler.processUnwrapped(p, ctxt, bean, tokens);
 	}
-	
+
 	@SuppressWarnings("resource")
 	protected Object deserializeUsingPropertyBasedWithUnwrapped(JsonParser p, DeserializationContext ctxt) throws IOException
 	{
 		final PropertyBasedCreator creator = _propertyBasedCreator;
 		PropertyValueBuffer buffer = creator.startBuilding(p, ctxt, _objectIdReader);
-		
+
 		TokenBuffer tokens = new TokenBuffer(p, ctxt);
 		tokens.writeStartObject();
 		Object builder = null;
-		
+
 		JsonToken t = p.getCurrentToken();
 		for(; t == JsonToken.FIELD_NAME; t = p.nextToken())
 		{
@@ -703,7 +712,7 @@ public class BuilderBasedDeserializer extends BeanDeserializerBase
 			}
 		}
 		tokens.writeEndObject();
-		
+
 		// We hit END_OBJECT, so:
 		if(builder == null)
 		{
@@ -718,7 +727,7 @@ public class BuilderBasedDeserializer extends BeanDeserializerBase
 		}
 		return _unwrappedPropertyHandler.processUnwrapped(p, ctxt, builder, tokens);
 	}
-	
+
 	protected Object deserializeWithUnwrapped(JsonParser p, DeserializationContext ctxt, Object builder, TokenBuffer tokens) throws IOException
 	{
 		final Class<?> activeView = _needViewProcesing ? ctxt.getActiveView() : null;
@@ -768,7 +777,7 @@ public class BuilderBasedDeserializer extends BeanDeserializerBase
     /* external type id
     /**********************************************************
      */
-	
+
 	protected Object deserializeWithExternalTypeId(JsonParser p, DeserializationContext ctxt) throws IOException
 	{
 		if(_propertyBasedCreator != null)
@@ -777,12 +786,12 @@ public class BuilderBasedDeserializer extends BeanDeserializerBase
 		}
 		return deserializeWithExternalTypeId(p, ctxt, _valueInstantiator.createUsingDefault(ctxt));
 	}
-	
+
 	protected Object deserializeWithExternalTypeId(JsonParser p, DeserializationContext ctxt, Object bean) throws IOException
 	{
 		final Class<?> activeView = _needViewProcesing ? ctxt.getActiveView() : null;
 		final ExternalTypeHandler ext = _externalTypeIdHandler.start();
-		
+
 		for(JsonToken t = p.getCurrentToken(); t == JsonToken.FIELD_NAME; t = p.nextToken())
 		{
 			String propName = p.getCurrentName();
@@ -843,7 +852,7 @@ public class BuilderBasedDeserializer extends BeanDeserializerBase
 		// and when we get this far, let's try finalizing the deal:
 		return ext.complete(p, ctxt, bean);
 	}
-	
+
 	protected Object deserializeUsingPropertyBasedWithExternalTypeId(JsonParser p, DeserializationContext ctxt) throws IOException
 	{
 		// !!! 04-Mar-2012, TODO: Need to fix -- will not work as is...

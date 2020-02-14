@@ -1,9 +1,18 @@
 package lowentry.ue4.libs.jackson.databind.deser;
 
 
-import lowentry.ue4.libs.jackson.databind.*;
+import lowentry.ue4.libs.jackson.databind.BeanDescription;
+import lowentry.ue4.libs.jackson.databind.DeserializationConfig;
+import lowentry.ue4.libs.jackson.databind.JavaType;
+import lowentry.ue4.libs.jackson.databind.JsonDeserializer;
+import lowentry.ue4.libs.jackson.databind.KeyDeserializer;
 import lowentry.ue4.libs.jackson.databind.introspect.BeanPropertyDefinition;
-import lowentry.ue4.libs.jackson.databind.type.*;
+import lowentry.ue4.libs.jackson.databind.type.ArrayType;
+import lowentry.ue4.libs.jackson.databind.type.CollectionLikeType;
+import lowentry.ue4.libs.jackson.databind.type.CollectionType;
+import lowentry.ue4.libs.jackson.databind.type.MapLikeType;
+import lowentry.ue4.libs.jackson.databind.type.MapType;
+import lowentry.ue4.libs.jackson.databind.type.ReferenceType;
 
 import java.util.List;
 
@@ -58,7 +67,7 @@ public abstract class BeanDeserializerModifier
 	{
 		return propDefs;
 	}
-	
+
 	/**
 	 * Method called by {@link BeanDeserializerFactory} when it has collected
 	 * basic information such as tentative list of properties to deserialize.
@@ -71,7 +80,7 @@ public abstract class BeanDeserializerModifier
 	{
 		return builder;
 	}
-	
+
 	/**
 	 * Method called by {@link BeanDeserializerFactory} after constructing default
 	 * bean deserializer instance with properties collected and ordered earlier.
@@ -90,7 +99,7 @@ public abstract class BeanDeserializerModifier
     /* Callback methods for other types (since 2.2)
     /**********************************************************
      */
-	
+
 	/**
 	 * @since 2.2
 	 */
@@ -98,7 +107,7 @@ public abstract class BeanDeserializerModifier
 	{
 		return deserializer;
 	}
-	
+
 	/**
 	 * @since 2.7
 	 */
@@ -106,7 +115,7 @@ public abstract class BeanDeserializerModifier
 	{
 		return deserializer;
 	}
-	
+
 	/**
 	 * Method called by {@link DeserializerFactory} after it has constructed the
 	 * standard deserializer for given
@@ -127,7 +136,7 @@ public abstract class BeanDeserializerModifier
 	{
 		return deserializer;
 	}
-	
+
 	/**
 	 * @since 2.2
 	 */
@@ -135,7 +144,7 @@ public abstract class BeanDeserializerModifier
 	{
 		return deserializer;
 	}
-	
+
 	/**
 	 * @since 2.2
 	 */
@@ -143,7 +152,7 @@ public abstract class BeanDeserializerModifier
 	{
 		return deserializer;
 	}
-	
+
 	/**
 	 * @since 2.2
 	 */
@@ -151,7 +160,7 @@ public abstract class BeanDeserializerModifier
 	{
 		return deserializer;
 	}
-	
+
 	/**
 	 * @since 2.2
 	 */
@@ -159,7 +168,7 @@ public abstract class BeanDeserializerModifier
 	{
 		return deserializer;
 	}
-	
+
 	/**
 	 * Method called by {@link DeserializerFactory} after it has constructed the
 	 * standard key deserializer for given key type.

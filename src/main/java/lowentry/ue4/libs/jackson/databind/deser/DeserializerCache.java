@@ -2,10 +2,24 @@ package lowentry.ue4.libs.jackson.databind.deser;
 
 
 import lowentry.ue4.libs.jackson.annotation.JsonFormat;
-import lowentry.ue4.libs.jackson.databind.*;
+import lowentry.ue4.libs.jackson.databind.AnnotationIntrospector;
+import lowentry.ue4.libs.jackson.databind.BeanDescription;
+import lowentry.ue4.libs.jackson.databind.DeserializationConfig;
+import lowentry.ue4.libs.jackson.databind.DeserializationContext;
+import lowentry.ue4.libs.jackson.databind.JavaType;
+import lowentry.ue4.libs.jackson.databind.JsonDeserializer;
+import lowentry.ue4.libs.jackson.databind.JsonMappingException;
+import lowentry.ue4.libs.jackson.databind.JsonNode;
+import lowentry.ue4.libs.jackson.databind.KeyDeserializer;
+import lowentry.ue4.libs.jackson.databind.ObjectMapper;
 import lowentry.ue4.libs.jackson.databind.deser.std.StdDelegatingDeserializer;
 import lowentry.ue4.libs.jackson.databind.introspect.Annotated;
-import lowentry.ue4.libs.jackson.databind.type.*;
+import lowentry.ue4.libs.jackson.databind.type.ArrayType;
+import lowentry.ue4.libs.jackson.databind.type.CollectionLikeType;
+import lowentry.ue4.libs.jackson.databind.type.CollectionType;
+import lowentry.ue4.libs.jackson.databind.type.MapLikeType;
+import lowentry.ue4.libs.jackson.databind.type.MapType;
+import lowentry.ue4.libs.jackson.databind.type.ReferenceType;
 import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
 import lowentry.ue4.libs.jackson.databind.util.Converter;
 
@@ -29,7 +43,7 @@ public final class DeserializerCache implements java.io.Serializable // since 2.
     /* Caching
     /**********************************************************
      */
-	
+
 	/**
 	 * We will also cache some dynamically constructed deserializers;
 	 * specifically, ones that are expensive to construct.
@@ -41,7 +55,7 @@ public final class DeserializerCache implements java.io.Serializable // since 2.
 	 * define a relatively low concurrency setting.
 	 */
 	final protected ConcurrentHashMap<JavaType,JsonDeserializer<Object>> _cachedDeserializers = new ConcurrentHashMap<>(64, 0.75f, 4);
-	
+
 	/**
 	 * During deserializer construction process we may need to keep track of partially
 	 * completed deserializers, to resolve cyclic dependencies. This is the
@@ -54,7 +68,7 @@ public final class DeserializerCache implements java.io.Serializable // since 2.
     /* Life-cycle
     /**********************************************************
      */
-	
+
 	public DeserializerCache()
 	{
 	}
@@ -64,7 +78,7 @@ public final class DeserializerCache implements java.io.Serializable // since 2.
     /* JDK serialization handling
     /**********************************************************
      */
-	
+
 	Object writeReplace()
 	{
 		// instead of making this transient, just clear it:
@@ -72,13 +86,13 @@ public final class DeserializerCache implements java.io.Serializable // since 2.
 		// TODO: clear out "cheap" cached deserializers?
 		return this;
 	}
-    
+
     /*
     /**********************************************************
     /* Access to caching aspects
     /**********************************************************
      */
-	
+
 	/**
 	 * Method that can be used to determine how many deserializers this
 	 * provider is caching currently
@@ -95,7 +109,7 @@ public final class DeserializerCache implements java.io.Serializable // since 2.
 	{
 		return _cachedDeserializers.size();
 	}
-	
+
 	/**
 	 * Method that will drop all dynamically constructed deserializers (ones that
 	 * are counted as result value for {@link #cachedDeserializersCount}).
@@ -113,7 +127,7 @@ public final class DeserializerCache implements java.io.Serializable // since 2.
     /* General deserializer locating method
     /**********************************************************
      */
-	
+
 	/**
 	 * Method called to get hold of a deserializer for a value of given type;
 	 * or if no such deserializer can be found, a default handler (which
@@ -154,7 +168,7 @@ public final class DeserializerCache implements java.io.Serializable // since 2.
 		}
 		return deser;
 	}
-	
+
 	/**
 	 * Method called to get hold of a deserializer to use for deserializing
 	 * keys for {@link java.util.Map}.
@@ -177,7 +191,7 @@ public final class DeserializerCache implements java.io.Serializable // since 2.
 		}
 		return kd;
 	}
-	
+
 	/**
 	 * Method called to find out whether provider would be able to find
 	 * a deserializer for given type, using a root reference (i.e. not
@@ -201,7 +215,7 @@ public final class DeserializerCache implements java.io.Serializable // since 2.
     /* Helper methods that handle cache lookups
     /**********************************************************
      */
-	
+
 	protected JsonDeserializer<Object> _findCachedDeserializer(JavaType type)
 	{
 		if(type == null)
@@ -214,7 +228,7 @@ public final class DeserializerCache implements java.io.Serializable // since 2.
 		}
 		return _cachedDeserializers.get(type);
 	}
-	
+
 	/**
 	 * Method that will try to create a deserializer for given type,
 	 * and resolve and cache it if necessary
@@ -261,7 +275,7 @@ public final class DeserializerCache implements java.io.Serializable // since 2.
 			}
 		}
 	}
-	
+
 	/**
 	 * Method that handles actual construction (via factory) and caching (both
 	 * intermediate and eventual)
@@ -288,7 +302,7 @@ public final class DeserializerCache implements java.io.Serializable // since 2.
 		 */
 		// 27-Mar-2015, tatu: As per [databind#735], avoid caching types with custom value desers
 		boolean addToCache = !_hasCustomHandlers(type) && deser.isCachable();
-		
+
 		/* we will temporarily hold on to all created deserializers (to
 		 * handle cyclic references, and possibly reuse non-cached
 		 * deserializers (list, map))
@@ -319,7 +333,7 @@ public final class DeserializerCache implements java.io.Serializable // since 2.
     /* Helper methods for actual construction of deserializers
     /**********************************************************
      */
-	
+
 	/**
 	 * Method that does the heavy lifting of checking for per-type annotations,
 	 * find out full type, and figure out which actual factory method
@@ -329,7 +343,7 @@ public final class DeserializerCache implements java.io.Serializable // since 2.
 	protected JsonDeserializer<Object> _createDeserializer(DeserializationContext ctxt, DeserializerFactory factory, JavaType type) throws JsonMappingException
 	{
 		final DeserializationConfig config = ctxt.getConfig();
-		
+
 		// First things first: do we need to use abstract type mapping?
 		if(type.isAbstract() || type.isMapLikeType() || type.isCollectionLikeType())
 		{
@@ -342,7 +356,7 @@ public final class DeserializerCache implements java.io.Serializable // since 2.
 		{
 			return deser;
 		}
-		
+
 		// If not, may have further type-modification annotations to check:
 		JavaType newType = modifyTypeByAnnotation(ctxt, beanDesc.getClassInfo(), type);
 		if(newType != type)
@@ -350,14 +364,14 @@ public final class DeserializerCache implements java.io.Serializable // since 2.
 			type = newType;
 			beanDesc = config.introspect(newType);
 		}
-		
+
 		// We may also have a Builder type to consider...
 		Class<?> builder = beanDesc.findPOJOBuilder();
 		if(builder != null)
 		{
 			return (JsonDeserializer<Object>) factory.createBuilderBasedDeserializer(ctxt, type, beanDesc, builder);
 		}
-		
+
 		// Or perhaps a Converter?
 		Converter<Object,Object> conv = beanDesc.findDeserializationConverter();
 		if(conv == null)
@@ -373,7 +387,7 @@ public final class DeserializerCache implements java.io.Serializable // since 2.
 		}
 		return new StdDelegatingDeserializer<>(conv, delegateType, _createDeserializer2(ctxt, factory, delegateType, beanDesc));
 	}
-	
+
 	protected JsonDeserializer<?> _createDeserializer2(DeserializationContext ctxt, DeserializerFactory factory, JavaType type, BeanDescription beanDesc) throws JsonMappingException
 	{
 		final DeserializationConfig config = ctxt.getConfig();
@@ -435,7 +449,7 @@ public final class DeserializerCache implements java.io.Serializable // since 2.
 		}
 		return factory.createBeanDeserializer(ctxt, type, beanDesc);
 	}
-	
+
 	/**
 	 * Helper method called to check if a class or method
 	 * has annotation that tells which class to use for deserialization.
@@ -452,7 +466,7 @@ public final class DeserializerCache implements java.io.Serializable // since 2.
 		// One more thing however: may need to also apply a converter:
 		return findConvertingDeserializer(ctxt, ann, deser);
 	}
-	
+
 	/**
 	 * Helper method that will check whether given annotated entity (usually class,
 	 * but may also be a property accessor) indicates that a {@link Converter} is to
@@ -469,7 +483,7 @@ public final class DeserializerCache implements java.io.Serializable // since 2.
 		JavaType delegateType = conv.getInputType(ctxt.getTypeFactory());
 		return (JsonDeserializer<Object>) new StdDelegatingDeserializer<>(conv, delegateType, deser);
 	}
-	
+
 	protected Converter<Object,Object> findConverter(DeserializationContext ctxt, Annotated a) throws JsonMappingException
 	{
 		Object convDef = ctxt.getAnnotationIntrospector().findDeserializationConverter(a);
@@ -501,9 +515,9 @@ public final class DeserializerCache implements java.io.Serializable // since 2.
 		{
 			return type;
 		}
-		
+
 		// First things first: find explicitly annotated deserializer(s)
-		
+
 		// then key/value handlers  (annotated deserializers)?
 		if(type.isMapLikeType())
 		{
@@ -553,11 +567,11 @@ public final class DeserializerCache implements java.io.Serializable // since 2.
 				}
 			}
 		}
-		
+
 		// And after handlers, possible type refinements
 		// (note: could possibly avoid this if explicit deserializer was invoked?)
 		type = intr.refineDeserializationType(ctxt.getConfig(), a, type);
-		
+
 		return type;
 	}
 
@@ -566,7 +580,7 @@ public final class DeserializerCache implements java.io.Serializable // since 2.
     /* Helper methods, other
     /**********************************************************
      */
-	
+
 	/**
 	 * Helper method used to prevent both caching and cache lookups for structured
 	 * types that have custom value handlers
@@ -598,7 +612,7 @@ public final class DeserializerCache implements java.io.Serializable // since 2.
 		}
 		return false;
 	}
-	
+
 	private Class<?> _verifyAsClass(Object src, String methodName, Class<?> noneClass)
 	{
 		if(src == null)
@@ -622,7 +636,7 @@ public final class DeserializerCache implements java.io.Serializable // since 2.
     /* Overridable error reporting methods
     /**********************************************************
      */
-	
+
 	protected JsonDeserializer<Object> _handleUnknownValueDeserializer(DeserializationContext ctxt, JavaType type) throws JsonMappingException
 	{
 		// Let's try to figure out the reason, to give better error messages
@@ -633,7 +647,7 @@ public final class DeserializerCache implements java.io.Serializable // since 2.
 		}
 		return ctxt.reportBadDefinition(type, "Cannot find a Value deserializer for type " + type);
 	}
-	
+
 	protected KeyDeserializer _handleUnknownKeyDeserializer(DeserializationContext ctxt, JavaType type) throws JsonMappingException
 	{
 		return ctxt.reportBadDefinition(type, "Cannot find a (Map) Key deserializer for type " + type);

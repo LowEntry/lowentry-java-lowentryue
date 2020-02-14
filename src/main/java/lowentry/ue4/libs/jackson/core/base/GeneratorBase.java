@@ -1,7 +1,14 @@
 package lowentry.ue4.libs.jackson.core.base;
 
 
-import lowentry.ue4.libs.jackson.core.*;
+import lowentry.ue4.libs.jackson.core.Base64Variant;
+import lowentry.ue4.libs.jackson.core.JsonGenerator;
+import lowentry.ue4.libs.jackson.core.JsonStreamContext;
+import lowentry.ue4.libs.jackson.core.ObjectCodec;
+import lowentry.ue4.libs.jackson.core.PrettyPrinter;
+import lowentry.ue4.libs.jackson.core.SerializableString;
+import lowentry.ue4.libs.jackson.core.TreeNode;
+import lowentry.ue4.libs.jackson.core.Version;
 import lowentry.ue4.libs.jackson.core.json.DupDetector;
 import lowentry.ue4.libs.jackson.core.json.JsonWriteContext;
 import lowentry.ue4.libs.jackson.core.json.PackageVersion;
@@ -23,7 +30,7 @@ public abstract class GeneratorBase extends JsonGenerator
 	public final static int SURR1_LAST  = 0xDBFF;
 	public final static int SURR2_FIRST = 0xDC00;
 	public final static int SURR2_LAST  = 0xDFFF;
-	
+
 	/**
 	 * Set of feature masks related to features that need updates of other
 	 * local configuration or state.
@@ -31,16 +38,16 @@ public abstract class GeneratorBase extends JsonGenerator
 	 * @since 2.5
 	 */
 	protected final static int DERIVED_FEATURES_MASK = Feature.WRITE_NUMBERS_AS_STRINGS.getMask() | Feature.ESCAPE_NON_ASCII.getMask() | Feature.STRICT_DUPLICATE_DETECTION.getMask();
-	
+
 	// // // Constants for validation messages (since 2.6)
-	
+
 	protected final static String WRITE_BINARY  = "write a binary value";
 	protected final static String WRITE_BOOLEAN = "write a boolean value";
 	protected final static String WRITE_NULL    = "write a null";
 	protected final static String WRITE_NUMBER  = "write a number";
 	protected final static String WRITE_RAW     = "write a raw (unencoded) value";
 	protected final static String WRITE_STRING  = "write a string";
-	
+
 	/**
 	 * This value is the limit of scale allowed for serializing {@link BigDecimal}
 	 * in "plain" (non-engineering) notation; intent is to prevent asymmetric
@@ -50,22 +57,22 @@ public abstract class GeneratorBase extends JsonGenerator
 	 * @since 2.7.7
 	 */
 	protected final static int MAX_BIG_DECIMAL_SCALE = 9999;
-    
+
     /*
     /**********************************************************
     /* Configuration
     /**********************************************************
      */
-	
+
 	protected ObjectCodec _objectCodec;
-	
+
 	/**
 	 * Bit flag composed of bits that indicate which
 	 * {@link lowentry.ue4.libs.jackson.core.JsonGenerator.Feature}s
 	 * are enabled.
 	 */
 	protected int _features;
-	
+
 	/**
 	 * Flag set to indicate that implicit conversion from number
 	 * to JSON String is needed (as per
@@ -78,13 +85,13 @@ public abstract class GeneratorBase extends JsonGenerator
     /* State
     /**********************************************************
      */
-	
+
 	/**
 	 * Object that keeps track of the current contextual state
 	 * of the generator.
 	 */
 	protected JsonWriteContext _writeContext;
-	
+
 	/**
 	 * Flag that indicates whether generator is closed or not. Gets
 	 * set when it is closed by an explicit call
@@ -97,7 +104,7 @@ public abstract class GeneratorBase extends JsonGenerator
     /* Life-cycle
     /**********************************************************
      */
-	
+
 	protected GeneratorBase(int features, ObjectCodec codec)
 	{
 		super();
@@ -107,7 +114,7 @@ public abstract class GeneratorBase extends JsonGenerator
 		_writeContext = JsonWriteContext.createRootContext(dups);
 		_cfgNumbersAsStrings = Feature.WRITE_NUMBERS_AS_STRINGS.enabledIn(features);
 	}
-	
+
 	/**
 	 * @since 2.5
 	 */
@@ -119,7 +126,7 @@ public abstract class GeneratorBase extends JsonGenerator
 		_writeContext = ctxt;
 		_cfgNumbersAsStrings = Feature.WRITE_NUMBERS_AS_STRINGS.enabledIn(features);
 	}
-	
+
 	/**
 	 * Implemented with standard version number detection algorithm, typically using
 	 * a simple generated class, with information extracted from Maven project file
@@ -130,13 +137,13 @@ public abstract class GeneratorBase extends JsonGenerator
 	{
 		return PackageVersion.VERSION;
 	}
-	
+
 	@Override
 	public Object getCurrentValue()
 	{
 		return _writeContext.getCurrentValue();
 	}
-	
+
 	@Override
 	public void setCurrentValue(Object v)
 	{
@@ -148,8 +155,8 @@ public abstract class GeneratorBase extends JsonGenerator
     /* Configuration
     /**********************************************************
      */
-	
-	
+
+
 	@Override
 	public final boolean isEnabled(Feature f)
 	{
@@ -160,9 +167,9 @@ public abstract class GeneratorBase extends JsonGenerator
 	{
 		return _features;
 	}
-	
+
 	//public JsonGenerator configure(Feature f, boolean state) { }
-	
+
 	@Override
 	public JsonGenerator enable(Feature f)
 	{
@@ -189,7 +196,7 @@ public abstract class GeneratorBase extends JsonGenerator
 		}
 		return this;
 	}
-	
+
 	@Override
 	public JsonGenerator disable(Feature f)
 	{
@@ -212,7 +219,7 @@ public abstract class GeneratorBase extends JsonGenerator
 		}
 		return this;
 	}
-	
+
 	@Override
 	@Deprecated
 	public JsonGenerator setFeatureMask(int newMask)
@@ -225,7 +232,7 @@ public abstract class GeneratorBase extends JsonGenerator
 		}
 		return this;
 	}
-	
+
 	@Override // since 2.7
 	public JsonGenerator overrideStdFeatures(int values, int mask)
 	{
@@ -239,7 +246,7 @@ public abstract class GeneratorBase extends JsonGenerator
 		}
 		return this;
 	}
-	
+
 	/**
 	 * Helper method called to verify changes to standard features.
 	 *
@@ -282,7 +289,7 @@ public abstract class GeneratorBase extends JsonGenerator
 			}
 		}
 	}
-	
+
 	@Override
 	public JsonGenerator useDefaultPrettyPrinter()
 	{
@@ -293,14 +300,14 @@ public abstract class GeneratorBase extends JsonGenerator
 		}
 		return setPrettyPrinter(_constructDefaultPrettyPrinter());
 	}
-	
+
 	@Override
 	public JsonGenerator setCodec(ObjectCodec oc)
 	{
 		_objectCodec = oc;
 		return this;
 	}
-	
+
 	@Override
 	public ObjectCodec getCodec()
 	{
@@ -312,7 +319,7 @@ public abstract class GeneratorBase extends JsonGenerator
     /* Public API, accessors
     /**********************************************************
      */
-	
+
 	/**
 	 * Note: type was co-variant until Jackson 2.7; reverted back to
 	 * base type in 2.8 to allow for overriding by subtypes that use
@@ -329,12 +336,12 @@ public abstract class GeneratorBase extends JsonGenerator
     /* Public API, write methods, structural
     /**********************************************************
      */
-	
+
 	//public void writeStartArray() throws IOException
 	//public void writeEndArray() throws IOException
 	//public void writeStartObject() throws IOException
 	//public void writeEndObject() throws IOException
-	
+
 	@Override // since 2.8
 	public void writeStartObject(Object forValue) throws IOException
 	{
@@ -351,57 +358,57 @@ public abstract class GeneratorBase extends JsonGenerator
     /* Public API, write methods, textual
     /**********************************************************
      */
-	
+
 	@Override
 	public void writeFieldName(SerializableString name) throws IOException
 	{
 		writeFieldName(name.getValue());
 	}
-	
+
 	//public abstract void writeString(String text) throws IOException;
-	
+
 	//public abstract void writeString(char[] text, int offset, int len) throws IOException;
-	
+
 	//public abstract void writeString(Reader reader, int len) throws IOException;
-	
+
 	//public abstract void writeRaw(String text) throws IOException,;
-	
+
 	//public abstract void writeRaw(char[] text, int offset, int len) throws IOException;
-	
+
 	@Override
 	public void writeString(SerializableString text) throws IOException
 	{
 		writeString(text.getValue());
 	}
-	
+
 	@Override
 	public void writeRawValue(String text) throws IOException
 	{
 		_verifyValueWrite("write raw value");
 		writeRaw(text);
 	}
-	
+
 	@Override
 	public void writeRawValue(String text, int offset, int len) throws IOException
 	{
 		_verifyValueWrite("write raw value");
 		writeRaw(text, offset, len);
 	}
-	
+
 	@Override
 	public void writeRawValue(char[] text, int offset, int len) throws IOException
 	{
 		_verifyValueWrite("write raw value");
 		writeRaw(text, offset, len);
 	}
-	
+
 	@Override
 	public void writeRawValue(SerializableString text) throws IOException
 	{
 		_verifyValueWrite("write raw value");
 		writeRaw(text);
 	}
-	
+
 	@Override
 	public int writeBinary(Base64Variant b64variant, InputStream data, int dataLength) throws IOException
 	{
@@ -415,7 +422,7 @@ public abstract class GeneratorBase extends JsonGenerator
     /* Public API, write methods, primitive
     /**********************************************************
      */
-	
+
 	// Not implemented at this level, added as placeholders
 
      /*
@@ -433,7 +440,7 @@ public abstract class GeneratorBase extends JsonGenerator
     /* Public API, write methods, POJOs, trees
     /**********************************************************
      */
-	
+
 	@Override
 	public void writeObject(Object value) throws IOException
 	{
@@ -457,7 +464,7 @@ public abstract class GeneratorBase extends JsonGenerator
 			_writeSimpleObject(value);
 		}
 	}
-	
+
 	@Override
 	public void writeTree(TreeNode rootNode) throws IOException
 	{
@@ -481,7 +488,7 @@ public abstract class GeneratorBase extends JsonGenerator
     /* Public API, low-level output handling
     /**********************************************************
      */
-	
+
 	@Override
 	public abstract void flush() throws IOException;
 	@Override
@@ -500,13 +507,13 @@ public abstract class GeneratorBase extends JsonGenerator
     /* Package methods for this, sub-classes
     /**********************************************************
      */
-	
+
 	/**
 	 * Method called to release any buffers generator may be holding,
 	 * once generator is being closed.
 	 */
 	protected abstract void _releaseBuffers();
-	
+
 	/**
 	 * Method called before trying to write a value (scalar or structured),
 	 * to verify that this is legal in current output state, as well as to
@@ -516,7 +523,7 @@ public abstract class GeneratorBase extends JsonGenerator
 	 *                if value output is NOT legal in current generator output state.
 	 */
 	protected abstract void _verifyValueWrite(String typeMsg) throws IOException;
-	
+
 	/**
 	 * Overridable factory method called to instantiate an appropriate {@link PrettyPrinter}
 	 * for case of "just use the default one", when {@link #useDefaultPrettyPrinter()} is called.
@@ -527,7 +534,7 @@ public abstract class GeneratorBase extends JsonGenerator
 	{
 		return new DefaultPrettyPrinter();
 	}
-	
+
 	/**
 	 * Helper method used to serialize a {@link java.math.BigDecimal} as a String,
 	 * for serialization, taking into account configuration settings
@@ -554,7 +561,7 @@ public abstract class GeneratorBase extends JsonGenerator
     /* UTF-8 related helper method(s)
     /**********************************************************
      */
-	
+
 	/**
 	 * @since 2.5
 	 */

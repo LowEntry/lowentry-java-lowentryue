@@ -4,7 +4,12 @@ package lowentry.ue4.libs.jackson.databind.deser.std;
 import lowentry.ue4.libs.jackson.annotation.JsonFormat;
 import lowentry.ue4.libs.jackson.core.JsonParser;
 import lowentry.ue4.libs.jackson.core.JsonToken;
-import lowentry.ue4.libs.jackson.databind.*;
+import lowentry.ue4.libs.jackson.databind.BeanProperty;
+import lowentry.ue4.libs.jackson.databind.DeserializationContext;
+import lowentry.ue4.libs.jackson.databind.DeserializationFeature;
+import lowentry.ue4.libs.jackson.databind.JavaType;
+import lowentry.ue4.libs.jackson.databind.JsonDeserializer;
+import lowentry.ue4.libs.jackson.databind.JsonMappingException;
 import lowentry.ue4.libs.jackson.databind.annotation.JacksonStdImpl;
 import lowentry.ue4.libs.jackson.databind.deser.ContextualDeserializer;
 import lowentry.ue4.libs.jackson.databind.deser.NullValueProvider;
@@ -34,30 +39,30 @@ import java.util.List;
 public class CollectionDeserializer extends ContainerDeserializerBase<Collection<Object>> implements ContextualDeserializer
 {
 	private static final long serialVersionUID = -1L; // since 2.5
-	
+
 	// // Configuration
-	
+
 	/**
 	 * Value deserializer.
 	 */
 	protected final JsonDeserializer<Object> _valueDeserializer;
-	
+
 	/**
 	 * If element instances have polymorphic type information, this
 	 * is the type deserializer that can handle it
 	 */
 	protected final TypeDeserializer _valueTypeDeserializer;
-	
+
 	// // Instance construction settings:
-	
+
 	protected final ValueInstantiator _valueInstantiator;
-	
+
 	/**
 	 * Deserializer that is used iff delegate-based creator is
 	 * to be used for deserializing from JSON Object.
 	 */
 	protected final JsonDeserializer<Object> _delegateDeserializer;
-	
+
 	// NOTE: no PropertyBasedCreator, as JSON Arrays have no properties
 
     /*
@@ -65,7 +70,7 @@ public class CollectionDeserializer extends ContainerDeserializerBase<Collection
     /* Life-cycle
     /**********************************************************
      */
-	
+
 	/**
 	 * Constructor for context-free instances, where we do not yet know
 	 * which property is using this deserializer.
@@ -74,7 +79,7 @@ public class CollectionDeserializer extends ContainerDeserializerBase<Collection
 	{
 		this(collectionType, valueDeser, valueTypeDeser, valueInstantiator, null, null, null);
 	}
-	
+
 	/**
 	 * Constructor used when creating contextualized instances.
 	 *
@@ -88,7 +93,7 @@ public class CollectionDeserializer extends ContainerDeserializerBase<Collection
 		_valueInstantiator = valueInstantiator;
 		_delegateDeserializer = delegateDeser;
 	}
-	
+
 	/**
 	 * Copy-constructor that can be used by sub-classes to allow
 	 * copy-on-write styling copying of settings of an existing instance.
@@ -101,7 +106,7 @@ public class CollectionDeserializer extends ContainerDeserializerBase<Collection
 		_valueInstantiator = src._valueInstantiator;
 		_delegateDeserializer = src._delegateDeserializer;
 	}
-	
+
 	/**
 	 * Fluent-factory method call to construct contextual instance.
 	 *
@@ -113,7 +118,7 @@ public class CollectionDeserializer extends ContainerDeserializerBase<Collection
 //if (true) throw new Error();
 		return new CollectionDeserializer(_containerType, (JsonDeserializer<Object>) vd, vtd, _valueInstantiator, (JsonDeserializer<Object>) dd, nuller, unwrapSingle);
 	}
-	
+
 	// Important: do NOT cache if polymorphic values
 	@Override // since 2.5
 	public boolean isCachable()
@@ -127,7 +132,7 @@ public class CollectionDeserializer extends ContainerDeserializerBase<Collection
     /* Validation, post-processing (ResolvableDeserializer)
     /**********************************************************
      */
-	
+
 	/**
 	 * Method called to finalize setup of this deserializer,
 	 * when it is known for which property deserializer is needed
@@ -165,7 +170,7 @@ public class CollectionDeserializer extends ContainerDeserializerBase<Collection
 		Boolean unwrapSingle = findFormatFeature(ctxt, property, Collection.class, JsonFormat.Feature.ACCEPT_SINGLE_VALUE_AS_ARRAY);
 		// also, often value deserializer is resolved here:
 		JsonDeserializer<?> valueDeser = _valueDeserializer;
-		
+
 		// May have a content converter
 		valueDeser = findConvertingContentDeserializer(ctxt, property, valueDeser);
 		final JavaType vt = _containerType.getContentType();
@@ -196,13 +201,13 @@ public class CollectionDeserializer extends ContainerDeserializerBase<Collection
     /* ContainerDeserializerBase API
     /**********************************************************
      */
-	
+
 	@Override
 	public JsonDeserializer<Object> getContentDeserializer()
 	{
 		return _valueDeserializer;
 	}
-	
+
 	@Override
 	public ValueInstantiator getValueInstantiator()
 	{
@@ -214,7 +219,7 @@ public class CollectionDeserializer extends ContainerDeserializerBase<Collection
     /* JsonDeserializer API
     /**********************************************************
      */
-	
+
 	@SuppressWarnings("unchecked")
 	@Override
 	public Collection<Object> deserialize(JsonParser p, DeserializationContext ctxt) throws IOException
@@ -236,7 +241,7 @@ public class CollectionDeserializer extends ContainerDeserializerBase<Collection
 		}
 		return deserialize(p, ctxt, createDefaultInstance(ctxt));
 	}
-	
+
 	/**
 	 * @since 2.9
 	 */
@@ -245,7 +250,7 @@ public class CollectionDeserializer extends ContainerDeserializerBase<Collection
 	{
 		return (Collection<Object>) _valueInstantiator.createUsingDefault(ctxt);
 	}
-	
+
 	@Override
 	public Collection<Object> deserialize(JsonParser p, DeserializationContext ctxt, Collection<Object> result) throws IOException
 	{
@@ -256,7 +261,7 @@ public class CollectionDeserializer extends ContainerDeserializerBase<Collection
 		}
 		// [databind#631]: Assign current value, to be accessible by custom serializers
 		p.setCurrentValue(result);
-		
+
 		JsonDeserializer<Object> valueDes = _valueDeserializer;
 		// Let's offline handling of values with Object Ids (simplifies code here)
 		if(valueDes.getObjectIdReader() != null)
@@ -306,14 +311,14 @@ public class CollectionDeserializer extends ContainerDeserializerBase<Collection
 		}
 		return result;
 	}
-	
+
 	@Override
 	public Object deserializeWithType(JsonParser p, DeserializationContext ctxt, TypeDeserializer typeDeserializer) throws IOException
 	{
 		// In future could check current token... for now this should be enough:
 		return typeDeserializer.deserializeTypedFromArray(p, ctxt);
 	}
-	
+
 	/**
 	 * Helper method called when current token is no START_ARRAY. Will either
 	 * throw an exception, or try to handle value as if member of implicit
@@ -331,9 +336,9 @@ public class CollectionDeserializer extends ContainerDeserializerBase<Collection
 		JsonDeserializer<Object> valueDes = _valueDeserializer;
 		final TypeDeserializer typeDeser = _valueTypeDeserializer;
 		JsonToken t = p.getCurrentToken();
-		
+
 		Object value;
-		
+
 		try
 		{
 			if(t == JsonToken.VALUE_NULL)
@@ -362,7 +367,7 @@ public class CollectionDeserializer extends ContainerDeserializerBase<Collection
 		result.add(value);
 		return result;
 	}
-	
+
 	protected Collection<Object> _deserializeWithObjectId(JsonParser p, DeserializationContext ctxt, Collection<Object> result) throws IOException
 	{
 		// Ok: must point to START_ARRAY (or equivalent)
@@ -372,11 +377,11 @@ public class CollectionDeserializer extends ContainerDeserializerBase<Collection
 		}
 		// [databind#631]: Assign current value, to be accessible by custom serializers
 		p.setCurrentValue(result);
-		
+
 		final JsonDeserializer<Object> valueDes = _valueDeserializer;
 		final TypeDeserializer typeDeser = _valueTypeDeserializer;
 		CollectionReferringAccumulator referringAccumulator = new CollectionReferringAccumulator(_containerType.getContentType().getRawClass(), result);
-		
+
 		JsonToken t;
 		while((t = p.nextToken()) != JsonToken.END_ARRAY)
 		{
@@ -418,7 +423,7 @@ public class CollectionDeserializer extends ContainerDeserializerBase<Collection
 		}
 		return result;
 	}
-	
+
 	/**
 	 * Helper class for dealing with Object Id references for values contained in
 	 * collections being deserialized.
@@ -427,18 +432,18 @@ public class CollectionDeserializer extends ContainerDeserializerBase<Collection
 	{
 		private final Class<?>           _elementType;
 		private final Collection<Object> _result;
-		
+
 		/**
 		 * A list of {@link CollectionReferring} to maintain ordering.
 		 */
 		private List<CollectionReferring> _accumulator = new ArrayList<>();
-		
+
 		public CollectionReferringAccumulator(Class<?> elementType, Collection<Object> result)
 		{
 			_elementType = elementType;
 			_result = result;
 		}
-		
+
 		public void add(Object value)
 		{
 			if(_accumulator.isEmpty())
@@ -451,14 +456,14 @@ public class CollectionDeserializer extends ContainerDeserializerBase<Collection
 				ref.next.add(value);
 			}
 		}
-		
+
 		public Referring handleUnresolvedReference(UnresolvedForwardReference reference)
 		{
 			CollectionReferring id = new CollectionReferring(this, reference, _elementType);
 			_accumulator.add(id);
 			return id;
 		}
-		
+
 		public void resolveForwardReference(Object id, Object value) throws IOException
 		{
 			Iterator<CollectionReferring> iterator = _accumulator.iterator();
@@ -478,12 +483,12 @@ public class CollectionDeserializer extends ContainerDeserializerBase<Collection
 				}
 				previous = ref.next;
 			}
-			
+
 			throw new IllegalArgumentException("Trying to resolve a forward reference with id [" + id + "] that wasn't previously seen as unresolved.");
 		}
 	}
-	
-	
+
+
 	/**
 	 * Helper class to maintain processing order of value. The resolved
 	 * object associated with {@link #_id} comes before the values in
@@ -493,13 +498,13 @@ public class CollectionDeserializer extends ContainerDeserializerBase<Collection
 	{
 		private final CollectionReferringAccumulator _parent;
 		public final  List<Object>                   next = new ArrayList<>();
-		
+
 		CollectionReferring(CollectionReferringAccumulator parent, UnresolvedForwardReference reference, Class<?> contentType)
 		{
 			super(reference, contentType);
 			_parent = parent;
 		}
-		
+
 		@Override
 		public void handleResolvedForwardReference(Object id, Object value) throws IOException
 		{

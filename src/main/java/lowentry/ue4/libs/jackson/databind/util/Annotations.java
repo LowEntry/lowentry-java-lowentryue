@@ -18,17 +18,17 @@ public interface Annotations
 	 * Main access method used to find value for given annotation.
 	 */
 	public <A extends Annotation> A get(Class<A> cls);
-
+	
 	/**
 	 * @since 2.9
 	 */
 	public boolean has(Class<?> cls);
-
+	
 	/**
 	 * @since 2.9
 	 */
 	public boolean hasOneOf(Class<? extends Annotation>[] annoClasses);
-
+	
 	/**
 	 * Returns number of annotation entries in this collection.
 	 */

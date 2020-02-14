@@ -2,13 +2,25 @@ package lowentry.ue4.libs.jackson.databind.ser;
 
 
 import lowentry.ue4.libs.jackson.annotation.JsonInclude;
-import lowentry.ue4.libs.jackson.databind.*;
+import lowentry.ue4.libs.jackson.databind.AnnotationIntrospector;
+import lowentry.ue4.libs.jackson.databind.BeanDescription;
+import lowentry.ue4.libs.jackson.databind.JavaType;
+import lowentry.ue4.libs.jackson.databind.JsonMappingException;
+import lowentry.ue4.libs.jackson.databind.JsonSerializer;
+import lowentry.ue4.libs.jackson.databind.MapperFeature;
+import lowentry.ue4.libs.jackson.databind.SerializationConfig;
+import lowentry.ue4.libs.jackson.databind.SerializationFeature;
+import lowentry.ue4.libs.jackson.databind.SerializerProvider;
 import lowentry.ue4.libs.jackson.databind.annotation.JsonSerialize;
 import lowentry.ue4.libs.jackson.databind.introspect.Annotated;
 import lowentry.ue4.libs.jackson.databind.introspect.AnnotatedMember;
 import lowentry.ue4.libs.jackson.databind.introspect.BeanPropertyDefinition;
 import lowentry.ue4.libs.jackson.databind.jsontype.TypeSerializer;
-import lowentry.ue4.libs.jackson.databind.util.*;
+import lowentry.ue4.libs.jackson.databind.util.Annotations;
+import lowentry.ue4.libs.jackson.databind.util.ArrayBuilders;
+import lowentry.ue4.libs.jackson.databind.util.BeanUtil;
+import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
+import lowentry.ue4.libs.jackson.databind.util.NameTransformer;
 
 
 /**
@@ -20,12 +32,12 @@ public class PropertyBuilder
 {
 	// @since 2.7
 	private final static Object NO_DEFAULT_MARKER = Boolean.FALSE;
-	
+
 	final protected SerializationConfig _config;
 	final protected BeanDescription     _beanDesc;
-	
+
 	final protected AnnotationIntrospector _annotationIntrospector;
-	
+
 	/**
 	 * If a property has serialization inclusion value of
 	 * {@link lowentry.ue4.libs.jackson.annotation.JsonInclude.Include#NON_DEFAULT},
@@ -36,7 +48,7 @@ public class PropertyBuilder
 	 * global default OR per-property override.
 	 */
 	protected Object _defaultBean;
-	
+
 	/**
 	 * Default inclusion mode for properties of the POJO for which
 	 * properties are collected; possibly overridden on
@@ -44,7 +56,7 @@ public class PropertyBuilder
 	 * per-type (annotation and type-override) inclusion overrides.
 	 */
 	final protected JsonInclude.Value _defaultInclusion;
-	
+
 	/**
 	 * Marker flag used to indicate that "real" default values are to be used
 	 * for properties, as per per-type value inclusion of type <code>NON_DEFAULT</code>
@@ -52,7 +64,7 @@ public class PropertyBuilder
 	 * @since 2.8
 	 */
 	final protected boolean _useRealPropertyDefaults;
-	
+
 	public PropertyBuilder(SerializationConfig config, BeanDescription beanDesc)
 	{
 		_config = config;
@@ -78,12 +90,12 @@ public class PropertyBuilder
     /* Public API
     /**********************************************************
      */
-	
+
 	public Annotations getClassAnnotations()
 	{
 		return _beanDesc.getClassAnnotations();
 	}
-	
+
 	/**
 	 * @param contentTypeSer Optional explicit type information serializer
 	 *                       to use for contained values (only used for properties that are
@@ -106,7 +118,7 @@ public class PropertyBuilder
 			}
 			return prov.reportBadPropertyDefinition(_beanDesc, propDef, ClassUtil.exceptionMessage(e));
 		}
-		
+
 		// Container types can have separate type serializers for content (value / element) type
 		if(contentTypeSer != null)
 		{
@@ -127,13 +139,13 @@ public class PropertyBuilder
 			serializationType = serializationType.withContentTypeHandler(contentTypeSer);
 			ct = serializationType.getContentType();
 		}
-		
+
 		Object valueToSuppress = null;
 		boolean suppressNulls = false;
-		
+
 		// 12-Jul-2016, tatu: [databind#1256] Need to make sure we consider type refinement
 		JavaType actualType = (serializationType == null) ? declaredType : serializationType;
-		
+
 		// 17-Mar-2017: [databind#1522] Allow config override per property type
 		AnnotatedMember accessor = propDef.getAccessor();
 		if(accessor == null)
@@ -142,16 +154,16 @@ public class PropertyBuilder
 			return prov.reportBadPropertyDefinition(_beanDesc, propDef, "could not determine property type");
 		}
 		Class<?> rawPropertyType = accessor.getRawType();
-		
+
 		// 17-Aug-2016, tatu: Default inclusion covers global default (for all types), as well
 		//   as type-default for enclosing POJO. What we need, then, is per-type default (if any)
 		//   for declared property type... and finally property annotation overrides
 		JsonInclude.Value inclV = _config.getDefaultInclusion(actualType.getRawClass(), rawPropertyType, _defaultInclusion);
-		
+
 		// property annotation override
-		
+
 		inclV = inclV.withOverrides(propDef.findInclusion());
-		
+
 		JsonInclude.Include inclusion = inclV.getValueInclusion();
 		if(inclusion == JsonInclude.Include.USE_DEFAULTS)
 		{ // should not occur but...
@@ -166,7 +178,7 @@ public class PropertyBuilder
 				//    static definition. Sigh.
 				// First: case of class/type specifying it; try to find POJO property defaults
 				Object defaultBean;
-				
+
 				// 16-Oct-2016, tatu: Note: if we cannot for some reason create "default instance",
 				//    revert logic to the case of general/per-property handling, so both
 				//    type-default AND null are to be excluded.
@@ -248,7 +260,7 @@ public class PropertyBuilder
 			views = _beanDesc.findDefaultViews();
 		}
 		BeanPropertyWriter bpw = new BeanPropertyWriter(propDef, am, _beanDesc.getClassAnnotations(), declaredType, ser, typeSer, serializationType, suppressNulls, valueToSuppress, views);
-		
+
 		// How about custom null serializer?
 		Object serDef = _annotationIntrospector.findNullSerializer(am);
 		if(serDef != null)
@@ -269,7 +281,7 @@ public class PropertyBuilder
     /* Helper methods; annotation access
     /**********************************************************
      */
-	
+
 	/**
 	 * Method that will try to determine statically defined type of property
 	 * being serialized, based on annotations (for overrides), and alternatively
@@ -279,7 +291,7 @@ public class PropertyBuilder
 	protected JavaType findSerializationType(Annotated a, boolean useStaticTyping, JavaType declaredType) throws JsonMappingException
 	{
 		JavaType secondary = _annotationIntrospector.refineSerializationType(_config, a, declaredType);
-		
+
 		// 11-Oct-2015, tatu: As of 2.7, not 100% sure following checks are needed. But keeping
 		//    for now, just in case
 		if(secondary != declaredType)
@@ -321,7 +333,7 @@ public class PropertyBuilder
 		{
 			// 11-Oct-2015, tatu: Make sure JavaType also "knows" static-ness...
 			return declaredType.withStaticTyping();
-			
+
 		}
 		return null;
 	}
@@ -331,7 +343,7 @@ public class PropertyBuilder
     /* Helper methods for default value handling
     /**********************************************************
      */
-	
+
 	protected Object getDefaultBean()
 	{
 		Object def = _defaultBean;
@@ -348,7 +360,7 @@ public class PropertyBuilder
                 Class<?> cls = _beanDesc.getClassInfo().getAnnotated();
                 throw new IllegalArgumentException("Class "+cls.getName()+" has no default constructor; cannot instantiate default bean value to support 'properties=JsonSerialize.Inclusion.NON_DEFAULT' annotation");
                  */
-				
+
 				// And use a marker
 				def = NO_DEFAULT_MARKER;
 			}
@@ -356,7 +368,7 @@ public class PropertyBuilder
 		}
 		return (def == NO_DEFAULT_MARKER) ? null : _defaultBean;
 	}
-	
+
 	/**
 	 * Accessor used to find out "default value" for given property, to use for
 	 * comparing values to serialize, to determine whether to exclude value from serialization with
@@ -389,7 +401,7 @@ public class PropertyBuilder
 			return _throwWrapped(e, name, defaultBean);
 		}
 	}
-	
+
 	/**
 	 * @deprecated Since 2.9
 	 */
@@ -404,7 +416,7 @@ public class PropertyBuilder
     /* Helper methods for exception handling
     /**********************************************************
      */
-	
+
 	protected Object _throwWrapped(Exception e, String propName, Object defaultBean)
 	{
 		Throwable t = e;

@@ -10,31 +10,36 @@ import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.ByteBuffer;
-import java.nio.channels.*;
+import java.nio.channels.CancelledKeyException;
+import java.nio.channels.SelectableChannel;
+import java.nio.channels.SelectionKey;
+import java.nio.channels.Selector;
+import java.nio.channels.ServerSocketChannel;
+import java.nio.channels.SocketChannel;
 import java.util.Iterator;
 
 
 public class PyroSelector
 {
 	public static final boolean DO_NOT_CHECK_NETWORK_THREAD = false;
-	
+
 	public static final int BUFFER_SIZE = 512 * 1024;
-	
+
 	private       Thread               networkThread;
 	private final Selector             nioSelector;
 	public final  ByteBuffer           networkBuffer;
 	private final PyroSelectorListener listener;
-	
+
 	public PyroSelector()
 	{
 		this(null);
 	}
-	
+
 	public PyroSelector(PyroSelectorListener listener)
 	{
 		this.listener = listener;
 		this.networkBuffer = ByteBuffer.allocateDirect(BUFFER_SIZE);
-		
+
 		try
 		{
 			this.nioSelector = Selector.open();
@@ -43,12 +48,12 @@ public class PyroSelector
 		{
 			throw new PyroException("Failed to open a selector?!", exc);
 		}
-		
+
 		this.networkThread = Thread.currentThread();
 	}
-	
+
 	//
-	
+
 	public ByteBuffer malloc(byte[] array)
 	{
 		ByteBuffer copy = ByteBuffer.allocate(array.length);
@@ -56,7 +61,7 @@ public class PyroSelector
 		copy.flip();
 		return copy;
 	}
-	
+
 	public ByteBuffer copy(ByteBuffer buffer)
 	{
 		int pos = buffer.position();
@@ -66,37 +71,37 @@ public class PyroSelector
 		copy.flip();
 		return copy;
 	}
-	
+
 	//
-	
+
 	public final boolean isNetworkThread()
 	{
 		if(DO_NOT_CHECK_NETWORK_THREAD)
 		{
 			return true;
 		}
-		
+
 		return networkThread == Thread.currentThread();
 	}
-	
+
 	public final Thread networkThread()
 	{
 		return this.networkThread;
 	}
-	
+
 	public final void checkThread()
 	{
 		if(DO_NOT_CHECK_NETWORK_THREAD)
 		{
 			return;
 		}
-		
+
 		if(!this.isNetworkThread())
 		{
 			throw new PyroException("call from outside the network-thread, you must schedule tasks");
 		}
 	}
-	
+
 	public PyroServer listen(InetSocketAddress end, int backlog, PyroServerListener listener) throws IOException
 	{
 		try
@@ -109,42 +114,42 @@ public class PyroSelector
 			{
 				throw exc;
 			}
-			
+
 			this.listener.serverBindFailed(exc);
 			return null;
 		}
 	}
-	
+
 	public PyroServer listen(InetSocketAddress end, PyroServerListener listener) throws IOException
 	{
 		return this.listen(end, 50, listener);
 	}
-	
+
 	public PyroServer listen(int port, PyroServerListener listener) throws IOException
 	{
 		return this.listen(new InetSocketAddress(InetAddress.getLocalHost(), port), listener);
 	}
-	
+
 	public PyroServer listen(int port, int backlog, PyroServerListener listener) throws IOException
 	{
 		return this.listen(new InetSocketAddress(InetAddress.getLocalHost(), port), backlog, listener);
 	}
-	
+
 	public PyroServer listen(boolean acceptExternalConnections, int port, PyroServerListener listener) throws IOException
 	{
 		return this.listen(new InetSocketAddress((acceptExternalConnections ? null : InetAddress.getLoopbackAddress()), port), listener);
 	}
-	
+
 	public PyroServer listen(boolean acceptExternalConnections, int port, int backlog, PyroServerListener listener) throws IOException
 	{
 		return this.listen(new InetSocketAddress((acceptExternalConnections ? null : InetAddress.getLoopbackAddress()), port), backlog, listener);
 	}
-	
+
 	public PyroClient connect(InetSocketAddress host, PyroClientListener listener) throws IOException
 	{
 		return this.connect(host, null, listener);
 	}
-	
+
 	public PyroClient connect(InetSocketAddress host, InetSocketAddress bind, PyroClientListener listener) throws IOException
 	{
 		try
@@ -157,22 +162,22 @@ public class PyroSelector
 			{
 				throw exc;
 			}
-			
+
 			this.listener.clientBindFailed(exc);
 			return null;
 		}
 	}
-	
+
 	public void select(long eventTimeout)
 	{
 		//this.checkThread();
-		
+
 		this.executePendingTasks();
 		this.performNioSelect(eventTimeout);
 		this.handleSelectedKeys();
 		this.executePendingTasks();
 	}
-	
+
 	private void executePendingTasks()
 	{
 		while(true)
@@ -182,12 +187,12 @@ public class PyroSelector
 			{
 				break;
 			}
-			
+
 			if(this.listener != null)
 			{
 				this.listener.executingTask(task);
 			}
-			
+
 			try
 			{
 				task.run();
@@ -205,7 +210,7 @@ public class PyroSelector
 			}
 		}
 	}
-	
+
 	private final void performNioSelect(long timeout)
 	{
 		int selected;
@@ -225,22 +230,22 @@ public class PyroSelector
 			}
 			return;
 		}
-		
+
 		if(this.listener != null)
 		{
 			this.listener.selectedKeys(selected);
 		}
 	}
-	
+
 	private final void handleSelectedKeys()
 	{
 		Iterator<SelectionKey> keys = nioSelector.selectedKeys().iterator();
-		
+
 		while(keys.hasNext())
 		{
 			SelectionKey key = keys.next();
 			keys.remove();
-			
+
 			if(key.channel() instanceof ServerSocketChannel)
 			{
 				PyroServer server = (PyroServer) key.attachment();
@@ -250,7 +255,7 @@ public class PyroSelector
 				}
 				server.onInterestOp();
 			}
-			
+
 			if(key.channel() instanceof SocketChannel)
 			{
 				PyroClient client = (PyroClient) key.attachment();
@@ -262,8 +267,8 @@ public class PyroSelector
 			}
 		}
 	}
-	
-	
+
+
 	public void spawnNetworkThread(final String name, final long eventTimeout)
 	{
 		// now no thread can access this selector
@@ -275,7 +280,7 @@ public class PyroSelector
 		// -- that might not see the change will
 		// -- (continue to) block access to this selector
 		this.networkThread = null;
-		
+
 		new Thread(new Runnable()
 		{
 			@Override
@@ -290,7 +295,7 @@ public class PyroSelector
 				// -- that might not see the change will
 				// -- (continue to) block access to this selector
 				PyroSelector.this.networkThread = Thread.currentThread();
-				
+
 				// start select-loop
 				try
 				{
@@ -307,38 +312,38 @@ public class PyroSelector
 			}
 		}, name).start();
 	}
-	
+
 	//
-	
+
 	private SimpleBlockingQueue<Runnable> tasks = new SimpleBlockingQueue<>();
-	
+
 	public void scheduleTask(Runnable task)
 	{
 		if(task == null)
 		{
 			throw new NullPointerException();
 		}
-		
+
 		this.tasks.put(task);
 		this.wakeup();
 	}
-	
+
 	public void wakeup()
 	{
 		this.nioSelector.wakeup();
 	}
-	
+
 	//
-	
+
 	final SelectionKey register(SelectableChannel channel, int ops) throws IOException
 	{
 		return channel.register(this.nioSelector, ops);
 	}
-	
+
 	final boolean adjustInterestOp(SelectionKey key, int op, boolean state)
 	{
 		this.checkThread();
-		
+
 		try
 		{
 			int ops = key.interestOps();

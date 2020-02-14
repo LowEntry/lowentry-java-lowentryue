@@ -1,7 +1,12 @@
 package lowentry.ue4.libs.jackson.core.json;
 
 
-import lowentry.ue4.libs.jackson.core.*;
+import lowentry.ue4.libs.jackson.core.Base64Variant;
+import lowentry.ue4.libs.jackson.core.JsonGenerationException;
+import lowentry.ue4.libs.jackson.core.JsonGenerator;
+import lowentry.ue4.libs.jackson.core.JsonStreamContext;
+import lowentry.ue4.libs.jackson.core.ObjectCodec;
+import lowentry.ue4.libs.jackson.core.SerializableString;
 import lowentry.ue4.libs.jackson.core.io.CharTypes;
 import lowentry.ue4.libs.jackson.core.io.CharacterEscapes;
 import lowentry.ue4.libs.jackson.core.io.IOContext;
@@ -22,7 +27,7 @@ import java.math.BigInteger;
 public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 {
 	final protected static int SHORT_WRITE = 32;
-	
+
 	final protected static char[] HEX_CHARS = CharTypes.copyHexChars();
 
     /*
@@ -30,9 +35,9 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
     /* Configuration
     /**********************************************************
      */
-	
+
 	final protected Writer _writer;
-	
+
 	/**
 	 * Character used for quoting JSON Object property names
 	 * and String values.
@@ -46,42 +51,42 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
     /* Output buffering
     /**********************************************************
      */
-	
+
 	/**
 	 * Intermediate buffer in which contents are buffered before
 	 * being written using {@link #_writer}.
 	 */
 	protected char[] _outputBuffer;
-	
+
 	/**
 	 * Pointer to the first buffered character to output
 	 */
 	protected int _outputHead;
-	
+
 	/**
 	 * Pointer to the position right beyond the last character to output
 	 * (end marker; may point to position right beyond the end of the buffer)
 	 */
 	protected int _outputTail;
-	
+
 	/**
 	 * End marker of the output buffer; one past the last valid position
 	 * within the buffer.
 	 */
 	protected int _outputEnd;
-	
+
 	/**
 	 * Short (14 char) temporary buffer allocated if needed, for constructing
 	 * escape sequences
 	 */
 	protected char[] _entityBuffer;
-	
+
 	/**
 	 * When custom escapes are used, this member variable is used
 	 * internally to hold a reference to currently used escape
 	 */
 	protected SerializableString _currentEscape;
-	
+
 	/**
 	 * Intermediate buffer in which characters of a String are copied
 	 * before being encoded.
@@ -95,7 +100,7 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
     /* Life-cycle
     /**********************************************************
      */
-	
+
 	public WriterBasedJsonGenerator(IOContext ctxt, int features, ObjectCodec codec, Writer w)
 	{
 		super(ctxt, features, codec);
@@ -109,13 +114,13 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
     /* Overridden configuration, introspection methods
     /**********************************************************
      */
-	
+
 	@Override
 	public Object getOutputTarget()
 	{
 		return _writer;
 	}
-	
+
 	@Override
 	public int getOutputBuffered()
 	{
@@ -123,7 +128,7 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 		int len = _outputTail - _outputHead;
 		return Math.max(0, len);
 	}
-	
+
 	// json does allow this so
 	@Override
 	public boolean canWriteFormattedNumbers()
@@ -136,7 +141,7 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
     /* Overridden methods
     /**********************************************************
      */
-	
+
 	@Override
 	public void writeFieldName(String name) throws IOException
 	{
@@ -147,7 +152,7 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 		}
 		_writeFieldName(name, (status == JsonWriteContext.STATUS_OK_AFTER_COMMA));
 	}
-	
+
 	@Override
 	public void writeFieldName(SerializableString name) throws IOException
 	{
@@ -159,7 +164,7 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 		}
 		_writeFieldName(name, (status == JsonWriteContext.STATUS_OK_AFTER_COMMA));
 	}
-	
+
 	protected final void _writeFieldName(String name, boolean commaBefore) throws IOException
 	{
 		if(_cfgPrettyPrinter != null)
@@ -193,7 +198,7 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 		}
 		_outputBuffer[_outputTail++] = _quoteChar;
 	}
-	
+
 	protected final void _writeFieldName(SerializableString name, boolean commaBefore) throws IOException
 	{
 		if(_cfgPrettyPrinter != null)
@@ -238,13 +243,13 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 			_outputBuffer[_outputTail++] = _quoteChar;
 		}
 	}
-    
+
     /*
     /**********************************************************
     /* Output method implementations, structural
     /**********************************************************
      */
-	
+
 	@Override
 	public void writeStartArray() throws IOException
 	{
@@ -263,7 +268,7 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 			_outputBuffer[_outputTail++] = '[';
 		}
 	}
-	
+
 	@Override
 	public void writeEndArray() throws IOException
 	{
@@ -285,7 +290,7 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 		}
 		_writeContext = _writeContext.clearAndGetParent();
 	}
-	
+
 	@Override // since 2.8
 	public void writeStartObject(Object forValue) throws IOException
 	{
@@ -309,7 +314,7 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 			_outputBuffer[_outputTail++] = '{';
 		}
 	}
-	
+
 	@Override
 	public void writeStartObject() throws IOException
 	{
@@ -328,7 +333,7 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 			_outputBuffer[_outputTail++] = '{';
 		}
 	}
-	
+
 	@Override
 	public void writeEndObject() throws IOException
 	{
@@ -350,7 +355,7 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 		}
 		_writeContext = _writeContext.clearAndGetParent();
 	}
-	
+
 	/**
 	 * Specialized version of <code>_writeFieldName</code>, off-lined
 	 * to keep the "fast path" as simple (and hopefully fast) as possible.
@@ -365,7 +370,7 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 		{
 			_cfgPrettyPrinter.beforeObjectEntries(this);
 		}
-		
+
 		if(_cfgUnqNames)
 		{// non-standard, omit quotes
 			_writeString(name);
@@ -385,7 +390,7 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 			_outputBuffer[_outputTail++] = _quoteChar;
 		}
 	}
-	
+
 	protected final void _writePPFieldName(SerializableString name, boolean commaBefore) throws IOException
 	{
 		if(commaBefore)
@@ -396,7 +401,7 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 		{
 			_cfgPrettyPrinter.beforeObjectEntries(this);
 		}
-		
+
 		final char[] quoted = name.asQuotedChars();
 		if(_cfgUnqNames)
 		{// non-standard, omit quotes
@@ -423,7 +428,7 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
     /* Output method implementations, textual
     /**********************************************************
      */
-	
+
 	@Override
 	public void writeString(String text) throws IOException
 	{
@@ -446,7 +451,7 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 		}
 		_outputBuffer[_outputTail++] = _quoteChar;
 	}
-	
+
 	@Override
 	public void writeString(Reader reader, int len) throws IOException
 	{
@@ -463,7 +468,7 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 			_flushBuffer();
 		}
 		_outputBuffer[_outputTail++] = _quoteChar;
-		
+
 		//read
 		while(toRead > 0)
 		{
@@ -478,7 +483,7 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 				_flushBuffer();
 			}
 			_writeString(buf, 0, numRead);
-			
+
 			//decrease tracker
 			toRead -= numRead;
 		}
@@ -488,13 +493,13 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 			_flushBuffer();
 		}
 		_outputBuffer[_outputTail++] = _quoteChar;
-		
+
 		if(toRead > 0 && len >= 0)
 		{
 			_reportError("Didn't read enough from reader");
 		}
 	}
-	
+
 	@Override
 	public void writeString(char[] text, int offset, int len) throws IOException
 	{
@@ -512,7 +517,7 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 		}
 		_outputBuffer[_outputTail++] = _quoteChar;
 	}
-	
+
 	@Override
 	public void writeString(SerializableString sstr) throws IOException
 	{
@@ -548,34 +553,34 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 		}
 		_outputBuffer[_outputTail++] = _quoteChar;
 	}
-	
+
 	@Override
 	public void writeRawUTF8String(byte[] text, int offset, int length) throws IOException
 	{
 		// could add support for buffering if we really want it...
 		_reportUnsupportedOperation();
 	}
-	
+
 	@Override
 	public void writeUTF8String(byte[] text, int offset, int length) throws IOException
 	{
 		// could add support for buffering if we really want it...
 		_reportUnsupportedOperation();
 	}
-    
+
     /*
     /**********************************************************
     /* Output method implementations, unprocessed ("raw")
     /**********************************************************
      */
-	
+
 	@Override
 	public void writeRaw(String text) throws IOException
 	{
 		// Nothing to check, can just output as is
 		int len = text.length();
 		int room = _outputEnd - _outputTail;
-		
+
 		if(room == 0)
 		{
 			_flushBuffer();
@@ -592,13 +597,13 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 			writeRawLong(text);
 		}
 	}
-	
+
 	@Override
 	public void writeRaw(String text, int start, int len) throws IOException
 	{
 		// Nothing to check, can just output as is
 		int room = _outputEnd - _outputTail;
-		
+
 		if(room < len)
 		{
 			_flushBuffer();
@@ -615,14 +620,14 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 			writeRawLong(text.substring(start, start + len));
 		}
 	}
-	
+
 	// @since 2.1
 	@Override
 	public void writeRaw(SerializableString text) throws IOException
 	{
 		writeRaw(text.getValue());
 	}
-	
+
 	@Override
 	public void writeRaw(char[] text, int offset, int len) throws IOException
 	{
@@ -642,7 +647,7 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 		_flushBuffer();
 		_writer.write(text, offset, len);
 	}
-	
+
 	@Override
 	public void writeRaw(char c) throws IOException
 	{
@@ -652,7 +657,7 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 		}
 		_outputBuffer[_outputTail++] = c;
 	}
-	
+
 	private void writeRawLong(String text) throws IOException
 	{
 		int room = _outputEnd - _outputTail;
@@ -662,7 +667,7 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 		_flushBuffer();
 		int offset = room;
 		int len = text.length() - room;
-		
+
 		while(len > _outputEnd)
 		{
 			int amount = _outputEnd;
@@ -684,7 +689,7 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
     /* Output method implementations, base64-encoded binary
     /**********************************************************
      */
-	
+
 	@Override
 	public void writeBinary(Base64Variant b64variant, byte[] data, int offset, int len) throws IOException, JsonGenerationException
 	{
@@ -703,7 +708,7 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 		}
 		_outputBuffer[_outputTail++] = _quoteChar;
 	}
-	
+
 	@Override
 	public int writeBinary(Base64Variant b64variant, InputStream data, int dataLength) throws IOException, JsonGenerationException
 	{
@@ -744,13 +749,13 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 		_outputBuffer[_outputTail++] = _quoteChar;
 		return bytes;
 	}
-    
+
     /*
     /**********************************************************
     /* Output method implementations, primitive
     /**********************************************************
      */
-	
+
 	@Override
 	public void writeNumber(short s) throws IOException
 	{
@@ -767,7 +772,7 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 		}
 		_outputTail = NumberOutput.outputInt(s, _outputBuffer, _outputTail);
 	}
-	
+
 	private void _writeQuotedShort(short s) throws IOException
 	{
 		if((_outputTail + 8) >= _outputEnd)
@@ -778,7 +783,7 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 		_outputTail = NumberOutput.outputInt(s, _outputBuffer, _outputTail);
 		_outputBuffer[_outputTail++] = _quoteChar;
 	}
-	
+
 	@Override
 	public void writeNumber(int i) throws IOException
 	{
@@ -795,7 +800,7 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 		}
 		_outputTail = NumberOutput.outputInt(i, _outputBuffer, _outputTail);
 	}
-	
+
 	private void _writeQuotedInt(int i) throws IOException
 	{
 		if((_outputTail + 13) >= _outputEnd)
@@ -806,7 +811,7 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 		_outputTail = NumberOutput.outputInt(i, _outputBuffer, _outputTail);
 		_outputBuffer[_outputTail++] = _quoteChar;
 	}
-	
+
 	@Override
 	public void writeNumber(long l) throws IOException
 	{
@@ -823,7 +828,7 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 		}
 		_outputTail = NumberOutput.outputLong(l, _outputBuffer, _outputTail);
 	}
-	
+
 	private void _writeQuotedLong(long l) throws IOException
 	{
 		if((_outputTail + 23) >= _outputEnd)
@@ -834,9 +839,9 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 		_outputTail = NumberOutput.outputLong(l, _outputBuffer, _outputTail);
 		_outputBuffer[_outputTail++] = _quoteChar;
 	}
-	
+
 	// !!! 05-Aug-2008, tatus: Any ways to optimize these?
-	
+
 	@Override
 	public void writeNumber(BigInteger value) throws IOException
 	{
@@ -854,8 +859,8 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 			writeRaw(value.toString());
 		}
 	}
-	
-	
+
+
 	@Override
 	public void writeNumber(double d) throws IOException
 	{
@@ -870,7 +875,7 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 		_verifyValueWrite(WRITE_NUMBER);
 		writeRaw(String.valueOf(d));
 	}
-	
+
 	@Override
 	public void writeNumber(float f) throws IOException
 	{
@@ -885,7 +890,7 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 		_verifyValueWrite(WRITE_NUMBER);
 		writeRaw(String.valueOf(f));
 	}
-	
+
 	@Override
 	public void writeNumber(BigDecimal value) throws IOException
 	{
@@ -904,7 +909,7 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 			writeRaw(_asString(value));
 		}
 	}
-	
+
 	@Override
 	public void writeNumber(String encodedValue) throws IOException
 	{
@@ -918,7 +923,7 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 			writeRaw(encodedValue);
 		}
 	}
-	
+
 	private void _writeQuotedRaw(String value) throws IOException
 	{
 		if(_outputTail >= _outputEnd)
@@ -933,7 +938,7 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 		}
 		_outputBuffer[_outputTail++] = _quoteChar;
 	}
-	
+
 	@Override
 	public void writeBoolean(boolean state) throws IOException
 	{
@@ -961,7 +966,7 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 		}
 		_outputTail = ptr + 1;
 	}
-	
+
 	@Override
 	public void writeNull() throws IOException
 	{
@@ -974,7 +979,7 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
     /* Implementations for other methods
     /**********************************************************
      */
-	
+
 	@Override
 	protected final void _verifyValueWrite(String typeMsg) throws IOException
 	{
@@ -1019,7 +1024,7 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
     /* Low-level output handling
     /**********************************************************
      */
-	
+
 	@Override
 	public void flush() throws IOException
 	{
@@ -1032,12 +1037,12 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 			}
 		}
 	}
-	
+
 	@Override
 	public void close() throws IOException
 	{
 		super.close();
-		
+
 		/* 05-Dec-2008, tatu: To add [JACKSON-27], need to close open
 		 *   scopes.
 		 */
@@ -1064,7 +1069,7 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 		_flushBuffer();
 		_outputHead = 0;
 		_outputTail = 0;
-		
+
 		/* 25-Nov-2008, tatus: As per [JACKSON-16] we are not to call close()
 		 *   on the underlying Reader, unless we "own" it, or auto-closing
 		 *   feature is enabled.
@@ -1086,7 +1091,7 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 		// Internal buffer(s) generator has can now be released as well
 		_releaseBuffers();
 	}
-	
+
 	@Override
 	protected void _releaseBuffers()
 	{
@@ -1109,7 +1114,7 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
     /* Internal methods, low-level writing; text, default
     /**********************************************************
      */
-	
+
 	private void _writeString(String text) throws IOException
 	{
 		/* One check first: if String won't fit in the buffer, let's
@@ -1123,7 +1128,7 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 			_writeLongString(text);
 			return;
 		}
-		
+
 		// Ok: we know String will fit in buffer ok
 		// But do we need to flush first?
 		if((_outputTail + len) > _outputEnd)
@@ -1131,7 +1136,7 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 			_flushBuffer();
 		}
 		text.getChars(0, len, _outputBuffer, _outputTail);
-		
+
 		if(_characterEscapes != null)
 		{
 			_writeStringCustom(len);
@@ -1145,14 +1150,14 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 			_writeString2(len);
 		}
 	}
-	
+
 	private void _writeString2(final int len) throws IOException
 	{
 		// And then we'll need to verify need for escaping etc:
 		final int end = _outputTail + len;
 		final int[] escCodes = _outputEscapes;
 		final int escLen = escCodes.length;
-		
+
 		output_loop:
 		while(_outputTail < end)
 		{
@@ -1170,7 +1175,7 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 					break output_loop;
 				}
 			}
-			
+
 			// Ok, bumped into something that needs escaping.
 			/* First things first: need to flush the buffer.
 			 * Inlined, as we don't want to lose tail pointer
@@ -1187,7 +1192,7 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 			_prependOrWriteCharacterEscape(c, escCodes[c]);
 		}
 	}
-	
+
 	/**
 	 * Method called to write "long strings", strings whose length exceeds
 	 * output buffer length.
@@ -1196,7 +1201,7 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 	{
 		// First things first: let's flush the buffer to get some more room
 		_flushBuffer();
-		
+
 		// Then we can write
 		final int textLen = text.length();
 		int offset = 0;
@@ -1221,7 +1226,7 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 		}
 		while(offset < textLen);
 	}
-	
+
 	/**
 	 * Method called to output textual context which has been copied
 	 * to the output buffer prior to call. If any escaping is needed,
@@ -1235,10 +1240,10 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 	{
 		final int[] escCodes = _outputEscapes;
 		final int escLen = escCodes.length;
-		
+
 		int ptr = 0;
 		int start = ptr;
-		
+
 		output_loop:
 		while(ptr < end)
 		{
@@ -1256,7 +1261,7 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 					break;
 				}
 			}
-			
+
 			// Ok, bumped into something that needs escaping.
 			/* First things first: need to flush the buffer.
 			 * Inlined, as we don't want to lose tail pointer
@@ -1275,7 +1280,7 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 			start = _prependOrWriteCharacterEscape(_outputBuffer, ptr, end, c, escCodes[c]);
 		}
 	}
-	
+
 	/**
 	 * This method called when the string content is already in
 	 * a char buffer, and need not be copied for processing.
@@ -1292,7 +1297,7 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 			_writeStringASCII(text, offset, len, _maximumNonEscapedChar);
 			return;
 		}
-		
+
 		/* Let's just find longest spans of non-escapable
 		 * content, and for each see if it makes sense
 		 * to copy them, or write through
@@ -1303,7 +1308,7 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 		while(offset < len)
 		{
 			int start = offset;
-			
+
 			while(true)
 			{
 				char c = text[offset];
@@ -1316,7 +1321,7 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 					break;
 				}
 			}
-			
+
 			// Short span? Better just copy it to buffer first:
 			int newAmount = offset - start;
 			if(newAmount < SHORT_WRITE)
@@ -1354,7 +1359,7 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
     /* with additional escaping (ASCII or such)
     /**********************************************************
      */
-	
+
 	/* Same as "_writeString2()", except needs additional escaping
 	 * for subset of characters
 	 */
@@ -1365,7 +1370,7 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 		final int[] escCodes = _outputEscapes;
 		final int escLimit = Math.min(escCodes.length, maxNonEscaped + 1);
 		int escCode = 0;
-		
+
 		output_loop:
 		while(_outputTail < end)
 		{
@@ -1402,16 +1407,16 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 			_prependOrWriteCharacterEscape(c, escCode);
 		}
 	}
-	
+
 	private void _writeSegmentASCII(int end, final int maxNonEscaped) throws IOException, JsonGenerationException
 	{
 		final int[] escCodes = _outputEscapes;
 		final int escLimit = Math.min(escCodes.length, maxNonEscaped + 1);
-		
+
 		int ptr = 0;
 		int escCode = 0;
 		int start = ptr;
-		
+
 		output_loop:
 		while(ptr < end)
 		{
@@ -1451,20 +1456,20 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 			start = _prependOrWriteCharacterEscape(_outputBuffer, ptr, end, c, escCode);
 		}
 	}
-	
+
 	private void _writeStringASCII(char[] text, int offset, int len, final int maxNonEscaped) throws IOException, JsonGenerationException
 	{
 		len += offset; // -> len marks the end from now on
 		final int[] escCodes = _outputEscapes;
 		final int escLimit = Math.min(escCodes.length, maxNonEscaped + 1);
-		
+
 		int escCode = 0;
-		
+
 		while(offset < len)
 		{
 			int start = offset;
 			char c;
-			
+
 			while(true)
 			{
 				c = text[offset];
@@ -1486,7 +1491,7 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 					break;
 				}
 			}
-			
+
 			// Short span? Better just copy it to buffer first:
 			int newAmount = offset - start;
 			if(newAmount < SHORT_WRITE)
@@ -1524,7 +1529,7 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
     /* with custom escaping (possibly coupling with ASCII limits)
     /**********************************************************
      */
-	
+
 	/* Same as "_writeString2()", except needs additional escaping
 	 * for subset of characters
 	 */
@@ -1537,7 +1542,7 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 		final int escLimit = Math.min(escCodes.length, maxNonEscaped + 1);
 		int escCode = 0;
 		final CharacterEscapes customEscapes = _characterEscapes;
-		
+
 		output_loop:
 		while(_outputTail < end)
 		{
@@ -1582,18 +1587,18 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 			_prependOrWriteCharacterEscape(c, escCode);
 		}
 	}
-	
+
 	private void _writeSegmentCustom(int end) throws IOException, JsonGenerationException
 	{
 		final int[] escCodes = _outputEscapes;
 		final int maxNonEscaped = (_maximumNonEscapedChar < 1) ? 0xFFFF : _maximumNonEscapedChar;
 		final int escLimit = Math.min(escCodes.length, maxNonEscaped + 1);
 		final CharacterEscapes customEscapes = _characterEscapes;
-		
+
 		int ptr = 0;
 		int escCode = 0;
 		int start = ptr;
-		
+
 		output_loop:
 		while(ptr < end)
 		{
@@ -1641,7 +1646,7 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 			start = _prependOrWriteCharacterEscape(_outputBuffer, ptr, end, c, escCode);
 		}
 	}
-	
+
 	private void _writeStringCustom(char[] text, int offset, int len) throws IOException, JsonGenerationException
 	{
 		len += offset; // -> len marks the end from now on
@@ -1649,14 +1654,14 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 		final int maxNonEscaped = (_maximumNonEscapedChar < 1) ? 0xFFFF : _maximumNonEscapedChar;
 		final int escLimit = Math.min(escCodes.length, maxNonEscaped + 1);
 		final CharacterEscapes customEscapes = _characterEscapes;
-		
+
 		int escCode = 0;
-		
+
 		while(offset < len)
 		{
 			int start = offset;
 			char c;
-			
+
 			while(true)
 			{
 				c = text[offset];
@@ -1686,7 +1691,7 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 					break;
 				}
 			}
-			
+
 			// Short span? Better just copy it to buffer first:
 			int newAmount = offset - start;
 			if(newAmount < SHORT_WRITE)
@@ -1717,13 +1722,13 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 			_appendCharacterEscape(c, escCode);
 		}
 	}
-    
+
     /*
     /**********************************************************
     /* Internal methods, low-level writing; binary
     /**********************************************************
      */
-	
+
 	protected final void _writeBinary(Base64Variant b64variant, byte[] input, int inputPtr, final int inputEnd) throws IOException, JsonGenerationException
 	{
 		// Encoding is by chunks of 3 input, 4 output chars, so:
@@ -1731,7 +1736,7 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 		// Let's also reserve room for possible (and quoted) lf char each round
 		int safeOutputEnd = _outputEnd - 6;
 		int chunksBeforeLF = b64variant.getMaxLineLength() >> 2;
-		
+
 		// Ok, first we loop through all full triplets of data:
 		while(inputPtr <= safeInputEnd)
 		{
@@ -1752,7 +1757,7 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 				chunksBeforeLF = b64variant.getMaxLineLength() >> 2;
 			}
 		}
-		
+
 		// And then we may have 1 or 2 leftover bytes to encode
 		int inputLeft = inputEnd - inputPtr; // 0, 1 or 2
 		if(inputLeft > 0)
@@ -1769,18 +1774,18 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 			_outputTail = b64variant.encodeBase64Partial(b24, inputLeft, _outputBuffer, _outputTail);
 		}
 	}
-	
+
 	// write-method called when length is definitely known
 	protected final int _writeBinary(Base64Variant b64variant, InputStream data, byte[] readBuffer, int bytesLeft) throws IOException, JsonGenerationException
 	{
 		int inputPtr = 0;
 		int inputEnd = 0;
 		int lastFullOffset = -3;
-		
+
 		// Let's also reserve room for possible (and quoted) lf char each round
 		int safeOutputEnd = _outputEnd - 6;
 		int chunksBeforeLF = b64variant.getMaxLineLength() >> 2;
-		
+
 		while(bytesLeft > 2)
 		{ // main loop for full triplets
 			if(inputPtr > lastFullOffset)
@@ -1809,7 +1814,7 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 				chunksBeforeLF = b64variant.getMaxLineLength() >> 2;
 			}
 		}
-		
+
 		// And then we may have 1 or 2 leftover bytes to encode
 		if(bytesLeft > 0)
 		{
@@ -1838,7 +1843,7 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 		}
 		return bytesLeft;
 	}
-	
+
 	// write method when length is unknown
 	protected final int _writeBinary(Base64Variant b64variant, InputStream data, byte[] readBuffer) throws IOException, JsonGenerationException
 	{
@@ -1846,11 +1851,11 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 		int inputEnd = 0;
 		int lastFullOffset = -3;
 		int bytesDone = 0;
-		
+
 		// Let's also reserve room for possible (and quoted) LF char each round
 		int safeOutputEnd = _outputEnd - 6;
 		int chunksBeforeLF = b64variant.getMaxLineLength() >> 2;
-		
+
 		// Ok, first we loop through all full triplets of data:
 		while(true)
 		{
@@ -1881,7 +1886,7 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 				chunksBeforeLF = b64variant.getMaxLineLength() >> 2;
 			}
 		}
-		
+
 		// And then we may have 1 or 2 leftover bytes to encode
 		if(inputPtr < inputEnd)
 		{ // yes, but do we have room for output?
@@ -1901,7 +1906,7 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 		}
 		return bytesDone;
 	}
-	
+
 	private int _readMore(InputStream in, byte[] readBuffer, int inputPtr, int inputEnd, int maxRead) throws IOException
 	{
 		// anything to shift to front?
@@ -1913,7 +1918,7 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 		inputPtr = 0;
 		inputEnd = i;
 		maxRead = Math.min(maxRead, readBuffer.length);
-		
+
 		do
 		{
 			int length = maxRead - inputEnd;
@@ -1931,13 +1936,13 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 		while(inputEnd < 3);
 		return inputEnd;
 	}
-    
+
     /*
     /**********************************************************
     /* Internal methods, low-level writing, other
     /**********************************************************
      */
-	
+
 	private final void _writeNull() throws IOException
 	{
 		if((_outputTail + 4) >= _outputEnd)
@@ -1952,13 +1957,13 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 		buf[++ptr] = 'l';
 		_outputTail = ptr + 1;
 	}
-    
+
     /*
     /**********************************************************
     /* Internal methods, low-level writing, escapes
     /**********************************************************
      */
-	
+
 	/**
 	 * Method called to try to either prepend character escape at front of
 	 * given buffer; or if not possible, to write it out directly.
@@ -2039,7 +2044,7 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 			return;
 		}
 		String escape;
-		
+
 		if(_currentEscape == null)
 		{
 			escape = _characterEscapes.getEscapeSequence(ch).getValue();
@@ -2061,7 +2066,7 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 		_outputHead = _outputTail;
 		_writer.write(escape);
 	}
-	
+
 	/**
 	 * Method called to try to either prepend character escape at front of
 	 * given buffer; or if not possible, to write it out directly.
@@ -2165,7 +2170,7 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 		}
 		return ptr;
 	}
-	
+
 	/**
 	 * Method called to append escape sequence for given character, at the
 	 * end of standard output buffer; or if not possible, write out directly.
@@ -2233,7 +2238,7 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 		escape.getChars(0, len, _outputBuffer, _outputTail);
 		_outputTail += len;
 	}
-	
+
 	private char[] _allocateEntityBuffer()
 	{
 		char[] buf = new char[14];
@@ -2250,7 +2255,7 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 		_entityBuffer = buf;
 		return buf;
 	}
-	
+
 	/**
 	 * @since 2.9
 	 */
@@ -2262,7 +2267,7 @@ public class WriterBasedJsonGenerator extends JsonGeneratorImpl
 		}
 		return _charBuffer;
 	}
-	
+
 	protected void _flushBuffer() throws IOException
 	{
 		int len = _outputTail - _outputHead;

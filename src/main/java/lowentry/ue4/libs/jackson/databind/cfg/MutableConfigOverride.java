@@ -1,7 +1,11 @@
 package lowentry.ue4.libs.jackson.databind.cfg;
 
 
-import lowentry.ue4.libs.jackson.annotation.*;
+import lowentry.ue4.libs.jackson.annotation.JsonAutoDetect;
+import lowentry.ue4.libs.jackson.annotation.JsonFormat;
+import lowentry.ue4.libs.jackson.annotation.JsonIgnoreProperties;
+import lowentry.ue4.libs.jackson.annotation.JsonInclude;
+import lowentry.ue4.libs.jackson.annotation.JsonSetter;
 
 
 /**
@@ -16,28 +20,28 @@ import lowentry.ue4.libs.jackson.annotation.*;
 public class MutableConfigOverride extends ConfigOverride implements java.io.Serializable
 {
 	private static final long serialVersionUID = 1L;
-
+	
 	public MutableConfigOverride()
 	{
 		super();
 	}
-
+	
 	protected MutableConfigOverride(MutableConfigOverride src)
 	{
 		super(src);
 	}
-
+	
 	public MutableConfigOverride copy()
 	{
 		return new MutableConfigOverride(this);
 	}
-
+	
 	public MutableConfigOverride setFormat(JsonFormat.Value v)
 	{
 		_format = v;
 		return this;
 	}
-
+	
 	/**
 	 * Override inclusion setting for all properties contained in POJOs of the
 	 * associated type.
@@ -49,7 +53,7 @@ public class MutableConfigOverride extends ConfigOverride implements java.io.Ser
 		_include = v;
 		return this;
 	}
-
+	
 	/**
 	 * Override inclusion setting for properties of the associated type
 	 * regardless of the type of the POJO containing it.
@@ -63,19 +67,19 @@ public class MutableConfigOverride extends ConfigOverride implements java.io.Ser
 		_includeAsProperty = v;
 		return this;
 	}
-
+	
 	public MutableConfigOverride setIgnorals(JsonIgnoreProperties.Value v)
 	{
 		_ignorals = v;
 		return this;
 	}
-
+	
 	public MutableConfigOverride setIsIgnoredType(Boolean v)
 	{
 		_isIgnoredType = v;
 		return this;
 	}
-
+	
 	/**
 	 * @since 2.9
 	 */
@@ -84,7 +88,7 @@ public class MutableConfigOverride extends ConfigOverride implements java.io.Ser
 		_setterInfo = v;
 		return this;
 	}
-
+	
 	/**
 	 * @since 2.9
 	 */
@@ -93,7 +97,7 @@ public class MutableConfigOverride extends ConfigOverride implements java.io.Ser
 		_visibility = v;
 		return this;
 	}
-
+	
 	/**
 	 * @since 2.9
 	 */

@@ -4,7 +4,12 @@ package lowentry.ue4.libs.jackson.databind.deser.std;
 import lowentry.ue4.libs.jackson.annotation.JsonFormat;
 import lowentry.ue4.libs.jackson.core.JsonParser;
 import lowentry.ue4.libs.jackson.core.JsonToken;
-import lowentry.ue4.libs.jackson.databind.*;
+import lowentry.ue4.libs.jackson.databind.BeanProperty;
+import lowentry.ue4.libs.jackson.databind.DeserializationContext;
+import lowentry.ue4.libs.jackson.databind.DeserializationFeature;
+import lowentry.ue4.libs.jackson.databind.JavaType;
+import lowentry.ue4.libs.jackson.databind.JsonDeserializer;
+import lowentry.ue4.libs.jackson.databind.JsonMappingException;
 import lowentry.ue4.libs.jackson.databind.annotation.JacksonStdImpl;
 import lowentry.ue4.libs.jackson.databind.deser.ContextualDeserializer;
 import lowentry.ue4.libs.jackson.databind.deser.NullValueProvider;
@@ -23,28 +28,28 @@ import java.lang.reflect.Array;
 public class ObjectArrayDeserializer extends ContainerDeserializerBase<Object[]> implements ContextualDeserializer
 {
 	private static final long serialVersionUID = 1L;
-	
+
 	protected final static Object[] NO_OBJECTS = new Object[0];
-	
+
 	// // Configuration
-	
+
 	/**
 	 * Flag that indicates whether the component type is Object or not.
 	 * Used for minor optimization when constructing result.
 	 */
 	protected final boolean _untyped;
-	
+
 	/**
 	 * Type of contained elements: needed for constructing actual
 	 * result array
 	 */
 	protected final Class<?> _elementClass;
-	
+
 	/**
 	 * Element deserializer
 	 */
 	protected JsonDeserializer<Object> _elementDeserializer;
-	
+
 	/**
 	 * If element instances have polymorphic type information, this
 	 * is the type deserializer that can handle it
@@ -56,7 +61,7 @@ public class ObjectArrayDeserializer extends ContainerDeserializerBase<Object[]>
     /* Life-cycle
     /**********************************************************
      */
-	
+
 	public ObjectArrayDeserializer(JavaType arrayType, JsonDeserializer<Object> elemDeser, TypeDeserializer elemTypeDeser)
 	{
 		super(arrayType, null, null);
@@ -65,17 +70,17 @@ public class ObjectArrayDeserializer extends ContainerDeserializerBase<Object[]>
 		_elementDeserializer = elemDeser;
 		_elementTypeDeserializer = elemTypeDeser;
 	}
-	
+
 	protected ObjectArrayDeserializer(ObjectArrayDeserializer base, JsonDeserializer<Object> elemDeser, TypeDeserializer elemTypeDeser, NullValueProvider nuller, Boolean unwrapSingle)
 	{
 		super(base, nuller, unwrapSingle);
 		_elementClass = base._elementClass;
 		_untyped = base._untyped;
-		
+
 		_elementDeserializer = elemDeser;
 		_elementTypeDeserializer = elemTypeDeser;
 	}
-	
+
 	/**
 	 * Overridable fluent-factory method used to create contextual instances
 	 */
@@ -83,7 +88,7 @@ public class ObjectArrayDeserializer extends ContainerDeserializerBase<Object[]>
 	{
 		return withResolved(elemTypeDeser, elemDeser, _nullProvider, _unwrapSingle);
 	}
-	
+
 	/**
 	 * @since 2.7
 	 */
@@ -96,7 +101,7 @@ public class ObjectArrayDeserializer extends ContainerDeserializerBase<Object[]>
 		}
 		return new ObjectArrayDeserializer(this, (JsonDeserializer<Object>) elemDeser, elemTypeDeser, nuller, unwrapSingle);
 	}
-	
+
 	@Override // since 2.5
 	public boolean isCachable()
 	{
@@ -104,7 +109,7 @@ public class ObjectArrayDeserializer extends ContainerDeserializerBase<Object[]>
 		// custom deserializers
 		return (_elementDeserializer == null) && (_elementTypeDeserializer == null);
 	}
-	
+
 	@Override
 	public JsonDeserializer<?> createContextual(DeserializationContext ctxt, BeanProperty property) throws JsonMappingException
 	{
@@ -135,20 +140,20 @@ public class ObjectArrayDeserializer extends ContainerDeserializerBase<Object[]>
     /* ContainerDeserializerBase API
     /**********************************************************
      */
-	
+
 	@Override
 	public JsonDeserializer<Object> getContentDeserializer()
 	{
 		return _elementDeserializer;
 	}
-	
+
 	@Override // since 2.9
 	public AccessPattern getEmptyAccessPattern()
 	{
 		// immutable, shareable so:
 		return AccessPattern.CONSTANT;
 	}
-	
+
 	// need to override as we can't expose ValueInstantiator
 	@Override // since 2.9
 	public Object getEmptyValue(DeserializationContext ctxt) throws JsonMappingException
@@ -161,7 +166,7 @@ public class ObjectArrayDeserializer extends ContainerDeserializerBase<Object[]>
     /* JsonDeserializer API
     /**********************************************************
      */
-	
+
 	@Override
 	public Object[] deserialize(JsonParser p, DeserializationContext ctxt) throws IOException
 	{
@@ -170,20 +175,20 @@ public class ObjectArrayDeserializer extends ContainerDeserializerBase<Object[]>
 		{
 			return handleNonArray(p, ctxt);
 		}
-		
+
 		final ObjectBuffer buffer = ctxt.leaseObjectBuffer();
 		Object[] chunk = buffer.resetAndStart();
 		int ix = 0;
 		JsonToken t;
 		final TypeDeserializer typeDeser = _elementTypeDeserializer;
-		
+
 		try
 		{
 			while((t = p.nextToken()) != JsonToken.END_ARRAY)
 			{
 				// Note: must handle null explicitly here; value deserializers won't
 				Object value;
-				
+
 				if(t == JsonToken.VALUE_NULL)
 				{
 					if(_skipNullValues)
@@ -212,9 +217,9 @@ public class ObjectArrayDeserializer extends ContainerDeserializerBase<Object[]>
 		{
 			throw JsonMappingException.wrapWithPath(e, chunk, buffer.bufferedSize() + ix);
 		}
-		
+
 		Object[] result;
-		
+
 		if(_untyped)
 		{
 			result = buffer.completeAndClearBuffer(chunk, ix);
@@ -226,7 +231,7 @@ public class ObjectArrayDeserializer extends ContainerDeserializerBase<Object[]>
 		ctxt.returnObjectBuffer(buffer);
 		return result;
 	}
-	
+
 	@Override
 	public Object[] deserializeWithType(JsonParser p, DeserializationContext ctxt, TypeDeserializer typeDeserializer) throws IOException
 	{
@@ -234,7 +239,7 @@ public class ObjectArrayDeserializer extends ContainerDeserializerBase<Object[]>
 		// for now this should be enough:
 		return (Object[]) typeDeserializer.deserializeTypedFromArray(p, ctxt);
 	}
-	
+
 	@Override // since 2.9
 	public Object[] deserialize(JsonParser p, DeserializationContext ctxt, Object[] intoValue) throws IOException
 	{
@@ -251,19 +256,19 @@ public class ObjectArrayDeserializer extends ContainerDeserializerBase<Object[]>
 			System.arraycopy(arr, 0, result, offset, arr.length);
 			return result;
 		}
-		
+
 		final ObjectBuffer buffer = ctxt.leaseObjectBuffer();
 		int ix = intoValue.length;
 		Object[] chunk = buffer.resetAndStart(intoValue, ix);
 		JsonToken t;
 		final TypeDeserializer typeDeser = _elementTypeDeserializer;
-		
+
 		try
 		{
 			while((t = p.nextToken()) != JsonToken.END_ARRAY)
 			{
 				Object value;
-				
+
 				if(t == JsonToken.VALUE_NULL)
 				{
 					if(_skipNullValues)
@@ -292,9 +297,9 @@ public class ObjectArrayDeserializer extends ContainerDeserializerBase<Object[]>
 		{
 			throw JsonMappingException.wrapWithPath(e, chunk, buffer.bufferedSize() + ix);
 		}
-		
+
 		Object[] result;
-		
+
 		if(_untyped)
 		{
 			result = buffer.completeAndClearBuffer(chunk, ix);
@@ -312,7 +317,7 @@ public class ObjectArrayDeserializer extends ContainerDeserializerBase<Object[]>
     /* Internal methods
     /**********************************************************
      */
-	
+
 	protected Byte[] deserializeFromBase64(JsonParser p, DeserializationContext ctxt) throws IOException
 	{
 		// First same as what PrimitiveArrayDeserializers.ByteDeser does:
@@ -325,7 +330,7 @@ public class ObjectArrayDeserializer extends ContainerDeserializerBase<Object[]>
 		}
 		return result;
 	}
-	
+
 	protected Object[] handleNonArray(JsonParser p, DeserializationContext ctxt) throws IOException
 	{
 		// Empty String can become null...
@@ -337,7 +342,7 @@ public class ObjectArrayDeserializer extends ContainerDeserializerBase<Object[]>
 				return null;
 			}
 		}
-		
+
 		// Can we do implicit coercion to a single-element array still?
 		boolean canWrap = (_unwrapSingle == Boolean.TRUE) || ((_unwrapSingle == null) && ctxt.isEnabled(DeserializationFeature.ACCEPT_SINGLE_VALUE_AS_ARRAY));
 		if(!canWrap)
@@ -354,7 +359,7 @@ public class ObjectArrayDeserializer extends ContainerDeserializerBase<Object[]>
 		}
 		JsonToken t = p.getCurrentToken();
 		Object value;
-		
+
 		if(t == JsonToken.VALUE_NULL)
 		{
 			// 03-Feb-2017, tatu: Should this be skipped or not?
@@ -374,7 +379,7 @@ public class ObjectArrayDeserializer extends ContainerDeserializerBase<Object[]>
 		}
 		// Ok: bit tricky, since we may want T[], not just Object[]
 		Object[] result;
-		
+
 		if(_untyped)
 		{
 			result = new Object[1];

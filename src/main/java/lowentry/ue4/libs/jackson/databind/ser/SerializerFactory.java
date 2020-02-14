@@ -1,7 +1,11 @@
 package lowentry.ue4.libs.jackson.databind.ser;
 
 
-import lowentry.ue4.libs.jackson.databind.*;
+import lowentry.ue4.libs.jackson.databind.JavaType;
+import lowentry.ue4.libs.jackson.databind.JsonMappingException;
+import lowentry.ue4.libs.jackson.databind.JsonSerializer;
+import lowentry.ue4.libs.jackson.databind.SerializationConfig;
+import lowentry.ue4.libs.jackson.databind.SerializerProvider;
 import lowentry.ue4.libs.jackson.databind.jsontype.TypeSerializer;
 
 
@@ -17,7 +21,7 @@ public abstract class SerializerFactory
     /* Additional configuration methods
     /**********************************************************
      */
-	
+
 	/**
 	 * Convenience method for creating a new factory instance with additional serializer
 	 * provider; equivalent to calling
@@ -26,9 +30,9 @@ public abstract class SerializerFactory
 	 * </pre>
 	 */
 	public abstract SerializerFactory withAdditionalSerializers(Serializers additional);
-	
+
 	public abstract SerializerFactory withAdditionalKeySerializers(Serializers additional);
-	
+
 	/**
 	 * Convenience method for creating a new factory instance with additional bean
 	 * serializer modifier; equivalent to calling
@@ -37,13 +41,13 @@ public abstract class SerializerFactory
 	 * </pre>
 	 */
 	public abstract SerializerFactory withSerializerModifier(BeanSerializerModifier modifier);
-    
+
     /*
     /**********************************************************
     /* Basic SerializerFactory API:
     /**********************************************************
      */
-	
+
 	/**
 	 * Method called to create (or, for immutable serializers, reuse) a serializer for given type.
 	 *
@@ -53,7 +57,7 @@ public abstract class SerializerFactory
 	 * @since 2.1 (earlier versions had method with different signature)
 	 */
 	public abstract JsonSerializer<Object> createSerializer(SerializerProvider prov, JavaType baseType) throws JsonMappingException;
-	
+
 	/**
 	 * Method called to create a type information serializer for given base type,
 	 * if one is needed. If not needed (no polymorphic handling configured), should
@@ -64,7 +68,7 @@ public abstract class SerializerFactory
 	 * @return Type serializer to use for the base type, if one is needed; null if not.
 	 */
 	public abstract TypeSerializer createTypeSerializer(SerializationConfig config, JavaType baseType) throws JsonMappingException;
-	
+
 	/**
 	 * Method called to create serializer to use for serializing JSON property names (which must
 	 * be output as <code>JsonToken.FIELD_NAME</code>) for Map that has specified declared

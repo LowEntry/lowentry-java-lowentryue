@@ -14,7 +14,14 @@ import lowentry.ue4.libs.jackson.databind.cfg.MapperConfig;
 import lowentry.ue4.libs.jackson.databind.type.TypeFactory;
 import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
 
-import java.util.*;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Iterator;
+import java.util.Map;
+import java.util.NoSuchElementException;
+import java.util.Set;
 
 
 /**
@@ -30,40 +37,40 @@ public class POJOPropertyBuilder extends BeanPropertyDefinition implements Compa
 	 * @since 2.9
 	 */
 	private final static AnnotationIntrospector.ReferenceProperty NOT_REFEFERENCE_PROP = AnnotationIntrospector.ReferenceProperty.managed("");
-
+	
 	/**
 	 * Whether property is being composed for serialization
 	 * (true) or deserialization (false)
 	 */
 	protected final boolean _forSerialization;
-
+	
 	protected final MapperConfig<?> _config;
-
+	
 	protected final AnnotationIntrospector _annotationIntrospector;
-
+	
 	/**
 	 * External name of logical property; may change with
 	 * renaming (by new instance being constructed using
 	 * a new name)
 	 */
 	protected final PropertyName _name;
-
+	
 	/**
 	 * Original internal name, derived from accessor, of this
 	 * property. Will not be changed by renaming.
 	 */
 	protected final PropertyName _internalName;
-
+	
 	protected Linked<AnnotatedField> _fields;
-
+	
 	protected Linked<AnnotatedParameter> _ctorParameters;
-
+	
 	protected Linked<AnnotatedMethod> _getters;
-
+	
 	protected Linked<AnnotatedMethod> _setters;
-
+	
 	protected transient PropertyMetadata _metadata;
-
+	
 	/**
 	 * Lazily accessed information about this property iff it is a forward or
 	 * back reference.
@@ -71,12 +78,12 @@ public class POJOPropertyBuilder extends BeanPropertyDefinition implements Compa
 	 * @since 2.9
 	 */
 	protected transient AnnotationIntrospector.ReferenceProperty _referenceInfo;
-
+	
 	public POJOPropertyBuilder(MapperConfig<?> config, AnnotationIntrospector ai, boolean forSerialization, PropertyName internalName)
 	{
 		this(config, ai, forSerialization, internalName, internalName);
 	}
-
+	
 	protected POJOPropertyBuilder(MapperConfig<?> config, AnnotationIntrospector ai, boolean forSerialization, PropertyName internalName, PropertyName name)
 	{
 		_config = config;
@@ -85,7 +92,7 @@ public class POJOPropertyBuilder extends BeanPropertyDefinition implements Compa
 		_name = name;
 		_forSerialization = forSerialization;
 	}
-
+	
 	// protected since 2.9 (was public before)
 	protected POJOPropertyBuilder(POJOPropertyBuilder src, PropertyName newName)
 	{
@@ -105,13 +112,13 @@ public class POJOPropertyBuilder extends BeanPropertyDefinition implements Compa
     /* Mutant factory methods
     /**********************************************************
      */
-
+	
 	@Override
 	public POJOPropertyBuilder withName(PropertyName newName)
 	{
 		return new POJOPropertyBuilder(this, newName);
 	}
-
+	
 	@Override
 	public POJOPropertyBuilder withSimpleName(String newSimpleName)
 	{
@@ -126,7 +133,7 @@ public class POJOPropertyBuilder extends BeanPropertyDefinition implements Compa
     /* before other properties
     /**********************************************************
      */
-
+	
 	@Override
 	public int compareTo(POJOPropertyBuilder other)
 	{
@@ -153,31 +160,31 @@ public class POJOPropertyBuilder extends BeanPropertyDefinition implements Compa
     /* BeanPropertyDefinition implementation, name/type
     /**********************************************************
      */
-
+	
 	@Override
 	public String getName()
 	{
 		return (_name == null) ? null : _name.getSimpleName();
 	}
-
+	
 	@Override
 	public PropertyName getFullName()
 	{
 		return _name;
 	}
-
+	
 	@Override
 	public boolean hasName(PropertyName name)
 	{
 		return _name.equals(name);
 	}
-
+	
 	@Override
 	public String getInternalName()
 	{
 		return _internalName.getSimpleName();
 	}
-
+	
 	@Override
 	public PropertyName getWrapperName()
 	{
@@ -197,7 +204,7 @@ public class POJOPropertyBuilder extends BeanPropertyDefinition implements Compa
         });
         */
 	}
-
+	
 	@Override
 	public boolean isExplicitlyIncluded()
 	{
@@ -208,7 +215,7 @@ public class POJOPropertyBuilder extends BeanPropertyDefinition implements Compa
 //                || _anyExplicits(_ctorParameters)
 				|| _anyExplicitNames(_ctorParameters);
 	}
-
+	
 	@Override
 	public boolean isExplicitlyNamed()
 	{
@@ -220,7 +227,7 @@ public class POJOPropertyBuilder extends BeanPropertyDefinition implements Compa
     /* Simple metadata
     /**********************************************************
      */
-
+	
 	@Override
 	public PropertyMetadata getMetadata()
 	{
@@ -245,7 +252,7 @@ public class POJOPropertyBuilder extends BeanPropertyDefinition implements Compa
 		}
 		return _metadata;
 	}
-
+	
 	/**
 	 * Helper method that contains logic for accessing and merging all setter
 	 * information that we needed, regarding things like possible merging
@@ -256,12 +263,12 @@ public class POJOPropertyBuilder extends BeanPropertyDefinition implements Compa
 		boolean needMerge = true;
 		Nulls valueNulls = null;
 		Nulls contentNulls = null;
-
+		
 		// Slightly confusing: first, annotations should be accessed via primary member
 		// (mutator); but accessor is needed for actual merge operation. So:
 		AnnotatedMember prim = getPrimaryMember();
 		AnnotatedMember acc = getAccessor();
-
+		
 		if(prim != null)
 		{
 			// Ok, first: does property itself have something to say?
@@ -344,7 +351,7 @@ public class POJOPropertyBuilder extends BeanPropertyDefinition implements Compa
 		}
 		return metadata;
 	}
-
+	
 	/**
 	 * Type determined from the primary member for the property being built,
 	 * considering precedence according to whether we are processing serialization
@@ -391,7 +398,7 @@ public class POJOPropertyBuilder extends BeanPropertyDefinition implements Compa
 		}
 		return m.getType();
 	}
-
+	
 	@Override
 	public Class<?> getRawPrimaryType()
 	{
@@ -403,43 +410,43 @@ public class POJOPropertyBuilder extends BeanPropertyDefinition implements Compa
     /* BeanPropertyDefinition implementation, accessor access
     /**********************************************************
      */
-
+	
 	@Override
 	public boolean hasGetter()
 	{
 		return _getters != null;
 	}
-
+	
 	@Override
 	public boolean hasSetter()
 	{
 		return _setters != null;
 	}
-
+	
 	@Override
 	public boolean hasField()
 	{
 		return _fields != null;
 	}
-
+	
 	@Override
 	public boolean hasConstructorParameter()
 	{
 		return _ctorParameters != null;
 	}
-
+	
 	@Override
 	public boolean couldDeserialize()
 	{
 		return (_ctorParameters != null) || (_setters != null) || (_fields != null);
 	}
-
+	
 	@Override
 	public boolean couldSerialize()
 	{
 		return (_getters != null) || (_fields != null);
 	}
-
+	
 	@Override
 	public AnnotatedMethod getGetter()
 	{
@@ -482,7 +489,7 @@ public class POJOPropertyBuilder extends BeanPropertyDefinition implements Compa
 			 */
 			int priNext = _getterPriority(next.value);
 			int priCurr = _getterPriority(curr.value);
-
+			
 			if(priNext != priCurr)
 			{
 				if(priNext < priCurr)
@@ -497,7 +504,7 @@ public class POJOPropertyBuilder extends BeanPropertyDefinition implements Compa
 		_getters = curr.withoutNext();
 		return curr.value;
 	}
-
+	
 	@Override
 	public AnnotatedMethod getSetter()
 	{
@@ -532,7 +539,7 @@ public class POJOPropertyBuilder extends BeanPropertyDefinition implements Compa
 			}
 			AnnotatedMethod nextM = next.value;
 			AnnotatedMethod currM = curr.value;
-
+			
 			/* 30-May-2014, tatu: Two levels of precedence:
 			 *
 			 * 1. Regular setters ("setX(...)")
@@ -540,7 +547,7 @@ public class POJOPropertyBuilder extends BeanPropertyDefinition implements Compa
 			 */
 			int priNext = _setterPriority(nextM);
 			int priCurr = _setterPriority(currM);
-
+			
 			if(priNext != priCurr)
 			{
 				if(priNext < priCurr)
@@ -553,7 +560,7 @@ public class POJOPropertyBuilder extends BeanPropertyDefinition implements Compa
 			if(_annotationIntrospector != null)
 			{
 				AnnotatedMethod pref = _annotationIntrospector.resolveSetterConflict(_config, currM, nextM);
-
+				
 				// note: should be one of nextM/currM; but no need to check
 				if(pref == currM)
 				{
@@ -571,7 +578,7 @@ public class POJOPropertyBuilder extends BeanPropertyDefinition implements Compa
 		_setters = curr.withoutNext();
 		return curr.value;
 	}
-
+	
 	@Override
 	public AnnotatedField getField()
 	{
@@ -603,7 +610,7 @@ public class POJOPropertyBuilder extends BeanPropertyDefinition implements Compa
 		}
 		return field;
 	}
-
+	
 	@Override
 	public AnnotatedParameter getConstructorParameter()
 	{
@@ -631,7 +638,7 @@ public class POJOPropertyBuilder extends BeanPropertyDefinition implements Compa
 		while(curr != null);
 		return _ctorParameters.value;
 	}
-
+	
 	@Override
 	public Iterator<AnnotatedParameter> getConstructorParameters()
 	{
@@ -641,7 +648,7 @@ public class POJOPropertyBuilder extends BeanPropertyDefinition implements Compa
 		}
 		return new MemberIterator<>(_ctorParameters);
 	}
-
+	
 	@Override
 	public AnnotatedMember getPrimaryMember()
 	{
@@ -657,7 +664,7 @@ public class POJOPropertyBuilder extends BeanPropertyDefinition implements Compa
 		}
 		return m;
 	}
-
+	
 	protected int _getterPriority(AnnotatedMethod m)
 	{
 		final String name = m.getName();
@@ -673,7 +680,7 @@ public class POJOPropertyBuilder extends BeanPropertyDefinition implements Compa
 		}
 		return 3;
 	}
-
+	
 	protected int _setterPriority(AnnotatedMethod m)
 	{
 		final String name = m.getName();
@@ -690,7 +697,7 @@ public class POJOPropertyBuilder extends BeanPropertyDefinition implements Compa
     /* Implementations of refinement accessors
     /**********************************************************
      */
-
+	
 	@Override
 	public Class<?>[] findViews()
 	{
@@ -703,7 +710,7 @@ public class POJOPropertyBuilder extends BeanPropertyDefinition implements Compa
 			}
 		});
 	}
-
+	
 	@Override
 	public AnnotationIntrospector.ReferenceProperty findReferenceType()
 	{
@@ -729,7 +736,7 @@ public class POJOPropertyBuilder extends BeanPropertyDefinition implements Compa
 		_referenceInfo = (result == null) ? NOT_REFEFERENCE_PROP : result;
 		return result;
 	}
-
+	
 	@Override
 	public boolean isTypeId()
 	{
@@ -743,7 +750,7 @@ public class POJOPropertyBuilder extends BeanPropertyDefinition implements Compa
 		});
 		return (b != null) && b.booleanValue();
 	}
-
+	
 	protected Boolean _findRequired()
 	{
 		return fromMemberAnnotations(new WithMember<Boolean>()
@@ -755,7 +762,7 @@ public class POJOPropertyBuilder extends BeanPropertyDefinition implements Compa
 			}
 		});
 	}
-
+	
 	protected String _findDescription()
 	{
 		return fromMemberAnnotations(new WithMember<String>()
@@ -767,7 +774,7 @@ public class POJOPropertyBuilder extends BeanPropertyDefinition implements Compa
 			}
 		});
 	}
-
+	
 	protected Integer _findIndex()
 	{
 		return fromMemberAnnotations(new WithMember<Integer>()
@@ -779,7 +786,7 @@ public class POJOPropertyBuilder extends BeanPropertyDefinition implements Compa
 			}
 		});
 	}
-
+	
 	protected String _findDefaultValue()
 	{
 		return fromMemberAnnotations(new WithMember<String>()
@@ -791,7 +798,7 @@ public class POJOPropertyBuilder extends BeanPropertyDefinition implements Compa
 			}
 		});
 	}
-
+	
 	@Override
 	public ObjectIdInfo findObjectIdInfo()
 	{
@@ -809,7 +816,7 @@ public class POJOPropertyBuilder extends BeanPropertyDefinition implements Compa
 			}
 		});
 	}
-
+	
 	@Override
 	public JsonInclude.Value findInclusion()
 	{
@@ -821,7 +828,7 @@ public class POJOPropertyBuilder extends BeanPropertyDefinition implements Compa
 		JsonInclude.Value v = (_annotationIntrospector == null) ? null : _annotationIntrospector.findPropertyInclusion(a);
 		return (v == null) ? JsonInclude.Value.empty() : v;
 	}
-
+	
 	public JsonProperty.Access findAccess()
 	{
 		return fromMemberAnnotationsExcept(new WithMember<JsonProperty.Access>()
@@ -839,27 +846,27 @@ public class POJOPropertyBuilder extends BeanPropertyDefinition implements Compa
     /* Data aggregation
     /**********************************************************
      */
-
+	
 	public void addField(AnnotatedField a, PropertyName name, boolean explName, boolean visible, boolean ignored)
 	{
 		_fields = new Linked<>(a, _fields, name, explName, visible, ignored);
 	}
-
+	
 	public void addCtor(AnnotatedParameter a, PropertyName name, boolean explName, boolean visible, boolean ignored)
 	{
 		_ctorParameters = new Linked<>(a, _ctorParameters, name, explName, visible, ignored);
 	}
-
+	
 	public void addGetter(AnnotatedMethod a, PropertyName name, boolean explName, boolean visible, boolean ignored)
 	{
 		_getters = new Linked<>(a, _getters, name, explName, visible, ignored);
 	}
-
+	
 	public void addSetter(AnnotatedMethod a, PropertyName name, boolean explName, boolean visible, boolean ignored)
 	{
 		_setters = new Linked<>(a, _setters, name, explName, visible, ignored);
 	}
-
+	
 	/**
 	 * Method for adding all property members from specified collector into
 	 * this collector.
@@ -871,7 +878,7 @@ public class POJOPropertyBuilder extends BeanPropertyDefinition implements Compa
 		_getters = merge(_getters, src._getters);
 		_setters = merge(_setters, src._setters);
 	}
-
+	
 	private static <T> Linked<T> merge(Linked<T> chain1, Linked<T> chain2)
 	{
 		if(chain1 == null)
@@ -890,7 +897,7 @@ public class POJOPropertyBuilder extends BeanPropertyDefinition implements Compa
     /* Modifications
     /**********************************************************
      */
-
+	
 	/**
 	 * Method called to remove all entries that are marked as
 	 * ignored.
@@ -902,7 +909,7 @@ public class POJOPropertyBuilder extends BeanPropertyDefinition implements Compa
 		_setters = _removeIgnored(_setters);
 		_ctorParameters = _removeIgnored(_ctorParameters);
 	}
-
+	
 	/**
 	 * @param inferMutators Whether mutators can be "pulled in" by visible
 	 *                      accessors or not.
@@ -944,7 +951,7 @@ public class POJOPropertyBuilder extends BeanPropertyDefinition implements Compa
 			case AUTO: // the default case: base it on visibility
 				_getters = _removeNonVisible(_getters);
 				_ctorParameters = _removeNonVisible(_ctorParameters);
-
+				
 				if(!inferMutators || (_getters == null))
 				{
 					_fields = _removeNonVisible(_fields);
@@ -953,7 +960,7 @@ public class POJOPropertyBuilder extends BeanPropertyDefinition implements Compa
 		}
 		return acc;
 	}
-
+	
 	/**
 	 * Mutator that will simply drop any constructor parameters property may have.
 	 *
@@ -963,7 +970,7 @@ public class POJOPropertyBuilder extends BeanPropertyDefinition implements Compa
 	{
 		_ctorParameters = null;
 	}
-
+	
 	/**
 	 * Method called to trim unnecessary entries, such as implicit
 	 * getter if there is an explict one available. This is important
@@ -976,7 +983,7 @@ public class POJOPropertyBuilder extends BeanPropertyDefinition implements Compa
 		_setters = _trimByVisibility(_setters);
 		_ctorParameters = _trimByVisibility(_ctorParameters);
 	}
-
+	
 	@SuppressWarnings("unchecked")
 	public void mergeAnnotations(boolean forSerialization)
 	{
@@ -1012,7 +1019,7 @@ public class POJOPropertyBuilder extends BeanPropertyDefinition implements Compa
 			}
 		}
 	}
-
+	
 	private AnnotationMap _mergeAnnotations(int index, @SuppressWarnings("unchecked") Linked<? extends AnnotatedMember>... nodes)
 	{
 		AnnotationMap ann = _getAllAnnotations(nodes[index]);
@@ -1025,7 +1032,7 @@ public class POJOPropertyBuilder extends BeanPropertyDefinition implements Compa
 		}
 		return ann;
 	}
-
+	
 	/**
 	 * Replacement, as per [databind#868], of simple access to annotations, which
 	 * does "deep merge" if an as necessary.
@@ -1044,7 +1051,7 @@ public class POJOPropertyBuilder extends BeanPropertyDefinition implements Compa
 		}
 		return ann;
 	}
-
+	
 	/**
 	 * Helper method to handle recursive merging of annotations within accessor class,
 	 * to ensure no annotations are accidentally dropped within chain when non-visible
@@ -1064,7 +1071,7 @@ public class POJOPropertyBuilder extends BeanPropertyDefinition implements Compa
 		}
 		return node.withValue(value);
 	}
-
+	
 	private <T> Linked<T> _removeIgnored(Linked<T> node)
 	{
 		if(node == null)
@@ -1073,7 +1080,7 @@ public class POJOPropertyBuilder extends BeanPropertyDefinition implements Compa
 		}
 		return node.withoutIgnored();
 	}
-
+	
 	private <T> Linked<T> _removeNonVisible(Linked<T> node)
 	{
 		if(node == null)
@@ -1082,7 +1089,7 @@ public class POJOPropertyBuilder extends BeanPropertyDefinition implements Compa
 		}
 		return node.withoutNonVisible();
 	}
-
+	
 	private <T> Linked<T> _trimByVisibility(Linked<T> node)
 	{
 		if(node == null)
@@ -1097,7 +1104,7 @@ public class POJOPropertyBuilder extends BeanPropertyDefinition implements Compa
     /* Accessors for aggregate information
     /**********************************************************
      */
-
+	
 	private <T> boolean _anyExplicits(Linked<T> n)
 	{
 		for(; n != null; n = n.next)
@@ -1109,7 +1116,7 @@ public class POJOPropertyBuilder extends BeanPropertyDefinition implements Compa
 		}
 		return false;
 	}
-
+	
 	private <T> boolean _anyExplicitNames(Linked<T> n)
 	{
 		for(; n != null; n = n.next)
@@ -1121,12 +1128,12 @@ public class POJOPropertyBuilder extends BeanPropertyDefinition implements Compa
 		}
 		return false;
 	}
-
+	
 	public boolean anyVisible()
 	{
 		return _anyVisible(_fields) || _anyVisible(_getters) || _anyVisible(_setters) || _anyVisible(_ctorParameters);
 	}
-
+	
 	private <T> boolean _anyVisible(Linked<T> n)
 	{
 		for(; n != null; n = n.next)
@@ -1138,12 +1145,12 @@ public class POJOPropertyBuilder extends BeanPropertyDefinition implements Compa
 		}
 		return false;
 	}
-
+	
 	public boolean anyIgnorals()
 	{
 		return _anyIgnorals(_fields) || _anyIgnorals(_getters) || _anyIgnorals(_setters) || _anyIgnorals(_ctorParameters);
 	}
-
+	
 	private <T> boolean _anyIgnorals(Linked<T> n)
 	{
 		for(; n != null; n = n.next)
@@ -1155,7 +1162,7 @@ public class POJOPropertyBuilder extends BeanPropertyDefinition implements Compa
 		}
 		return false;
 	}
-
+	
 	/**
 	 * Method called to find out set of explicit names for accessors
 	 * bound together due to implicit name.
@@ -1175,7 +1182,7 @@ public class POJOPropertyBuilder extends BeanPropertyDefinition implements Compa
 		}
 		return renamed;
 	}
-
+	
 	/**
 	 * Method called when a previous call to {@link #findExplicitNames} found
 	 * multiple distinct explicit names, and the property this builder represents
@@ -1193,7 +1200,7 @@ public class POJOPropertyBuilder extends BeanPropertyDefinition implements Compa
 		_explode(newNames, props, _ctorParameters);
 		return props.values();
 	}
-
+	
 	@SuppressWarnings("unchecked")
 	private void _explode(Collection<PropertyName> newNames, Map<PropertyName,POJOPropertyBuilder> props, Linked<?> accessors)
 	{
@@ -1208,7 +1215,7 @@ public class POJOPropertyBuilder extends BeanPropertyDefinition implements Compa
 				{
 					continue;
 				}
-
+				
 				throw new IllegalStateException("Conflicting/ambiguous property name definitions (implicit name '" + _name + "'): found multiple explicit names: " + newNames + ", but also implicit accessor: " + node);
 			}
 			POJOPropertyBuilder prop = props.get(name);
@@ -1244,7 +1251,7 @@ public class POJOPropertyBuilder extends BeanPropertyDefinition implements Compa
 			}
 		}
 	}
-
+	
 	private Set<PropertyName> _findExplicitNames(Linked<? extends AnnotatedMember> node, Set<PropertyName> renamed)
 	{
 		for(; node != null; node = node.next)
@@ -1267,7 +1274,7 @@ public class POJOPropertyBuilder extends BeanPropertyDefinition implements Compa
 		}
 		return renamed;
 	}
-
+	
 	// For trouble-shooting
 	@Override
 	public String toString()
@@ -1283,7 +1290,7 @@ public class POJOPropertyBuilder extends BeanPropertyDefinition implements Compa
     /* Helper methods
     /**********************************************************
      */
-
+	
 	/**
 	 * Helper method used for finding annotation values, from accessors
 	 * relevant to current usage (deserialization, serialization)
@@ -1318,14 +1325,14 @@ public class POJOPropertyBuilder extends BeanPropertyDefinition implements Compa
 		}
 		return result;
 	}
-
+	
 	protected <T> T fromMemberAnnotationsExcept(WithMember<T> func, T defaultValue)
 	{
 		if(_annotationIntrospector == null)
 		{
 			return null;
 		}
-
+		
 		// NOTE: here we must ask ALL accessors, but the order varies between
 		// serialization, deserialization
 		if(_forSerialization)
@@ -1404,32 +1411,32 @@ public class POJOPropertyBuilder extends BeanPropertyDefinition implements Compa
     /* Helper classes
     /**********************************************************
      */
-
-
+	
+	
 	private interface WithMember<T>
 	{
 		public T withMember(AnnotatedMember member);
 	}
-
-
+	
+	
 	/**
 	 * @since 2.5
 	 */
 	protected static class MemberIterator<T extends AnnotatedMember> implements Iterator<T>
 	{
 		private Linked<T> next;
-
+		
 		public MemberIterator(Linked<T> first)
 		{
 			next = first;
 		}
-
+		
 		@Override
 		public boolean hasNext()
 		{
 			return (next != null);
 		}
-
+		
 		@Override
 		public T next()
 		{
@@ -1441,16 +1448,16 @@ public class POJOPropertyBuilder extends BeanPropertyDefinition implements Compa
 			next = next.next;
 			return result;
 		}
-
+		
 		@Override
 		public void remove()
 		{
 			throw new UnsupportedOperationException();
 		}
-
+		
 	}
-
-
+	
+	
 	/**
 	 * Node used for creating simple linked lists to efficiently store small sets
 	 * of things.
@@ -1459,19 +1466,19 @@ public class POJOPropertyBuilder extends BeanPropertyDefinition implements Compa
 	{
 		public final T         value;
 		public final Linked<T> next;
-
+		
 		public final PropertyName name;
 		public final boolean      isNameExplicit;
 		public final boolean      isVisible;
 		public final boolean      isMarkedIgnored;
-
+		
 		public Linked(T v, Linked<T> n, PropertyName name, boolean explName, boolean visible, boolean ignored)
 		{
 			value = v;
 			next = n;
 			// ensure that we'll never have missing names
 			this.name = (name == null || name.isEmpty()) ? null : name;
-
+			
 			if(explName)
 			{
 				if(this.name == null)
@@ -1485,12 +1492,12 @@ public class POJOPropertyBuilder extends BeanPropertyDefinition implements Compa
 					explName = false;
 				}
 			}
-
+			
 			isNameExplicit = explName;
 			isVisible = visible;
 			isMarkedIgnored = ignored;
 		}
-
+		
 		public Linked<T> withoutNext()
 		{
 			if(next == null)
@@ -1499,7 +1506,7 @@ public class POJOPropertyBuilder extends BeanPropertyDefinition implements Compa
 			}
 			return new Linked<>(value, null, name, isNameExplicit, isVisible, isMarkedIgnored);
 		}
-
+		
 		public Linked<T> withValue(T newValue)
 		{
 			if(newValue == value)
@@ -1508,7 +1515,7 @@ public class POJOPropertyBuilder extends BeanPropertyDefinition implements Compa
 			}
 			return new Linked<>(newValue, next, name, isNameExplicit, isVisible, isMarkedIgnored);
 		}
-
+		
 		public Linked<T> withNext(Linked<T> newNext)
 		{
 			if(newNext == next)
@@ -1517,7 +1524,7 @@ public class POJOPropertyBuilder extends BeanPropertyDefinition implements Compa
 			}
 			return new Linked<>(value, newNext, name, isNameExplicit, isVisible, isMarkedIgnored);
 		}
-
+		
 		public Linked<T> withoutIgnored()
 		{
 			if(isMarkedIgnored)
@@ -1534,13 +1541,13 @@ public class POJOPropertyBuilder extends BeanPropertyDefinition implements Compa
 			}
 			return this;
 		}
-
+		
 		public Linked<T> withoutNonVisible()
 		{
 			Linked<T> newNext = (next == null) ? null : next.withoutNonVisible();
 			return isVisible ? withNext(newNext) : newNext;
 		}
-
+		
 		/**
 		 * Method called to append given node(s) at the end of this
 		 * node chain.
@@ -1553,7 +1560,7 @@ public class POJOPropertyBuilder extends BeanPropertyDefinition implements Compa
 			}
 			return withNext(next.append(appendable));
 		}
-
+		
 		public Linked<T> trimByVisibility()
 		{
 			if(next == null)
@@ -1581,7 +1588,7 @@ public class POJOPropertyBuilder extends BeanPropertyDefinition implements Compa
 			}
 			return isVisible ? withNext(null) : newNext;
 		}
-
+		
 		@Override
 		public String toString()
 		{

@@ -5,7 +5,11 @@ import lowentry.ue4.libs.jackson.core.JsonParser;
 import lowentry.ue4.libs.jackson.core.JsonProcessingException;
 import lowentry.ue4.libs.jackson.core.JsonToken;
 import lowentry.ue4.libs.jackson.core.JsonTokenId;
-import lowentry.ue4.libs.jackson.databind.*;
+import lowentry.ue4.libs.jackson.databind.DeserializationConfig;
+import lowentry.ue4.libs.jackson.databind.DeserializationContext;
+import lowentry.ue4.libs.jackson.databind.DeserializationFeature;
+import lowentry.ue4.libs.jackson.databind.JsonDeserializer;
+import lowentry.ue4.libs.jackson.databind.JsonNode;
 import lowentry.ue4.libs.jackson.databind.jsontype.TypeDeserializer;
 import lowentry.ue4.libs.jackson.databind.node.ArrayNode;
 import lowentry.ue4.libs.jackson.databind.node.JsonNodeFactory;
@@ -28,7 +32,7 @@ public class JsonNodeDeserializer extends BaseNodeDeserializer<JsonNode>
 	 * Only used for types other than JSON Object and Array.
 	 */
 	private final static JsonNodeDeserializer instance = new JsonNodeDeserializer();
-	
+
 	protected JsonNodeDeserializer()
 	{
 		// `null` means that explicit "merge" is honored and may or may not work, but
@@ -36,7 +40,7 @@ public class JsonNodeDeserializer extends BaseNodeDeserializer<JsonNode>
 		// some node types (Object, Array) do support, others don't.
 		super(JsonNode.class, null);
 	}
-	
+
 	/**
 	 * Factory method for accessing deserializer for specific node type
 	 */
@@ -53,19 +57,19 @@ public class JsonNodeDeserializer extends BaseNodeDeserializer<JsonNode>
 		// For others, generic one works fine
 		return instance;
 	}
-    
+
     /*
     /**********************************************************
     /* Actual deserializer implementations
     /**********************************************************
      */
-	
+
 	@Override
 	public JsonNode getNullValue(DeserializationContext ctxt)
 	{
 		return NullNode.getInstance();
 	}
-	
+
 	/**
 	 * Implementation that will produce types of any JSON nodes; not just one
 	 * deserializer is registered to handle (in case of more specialized handler).
@@ -90,24 +94,24 @@ public class JsonNodeDeserializer extends BaseNodeDeserializer<JsonNode>
     /* Specific instances for more accurate types
     /**********************************************************
      */
-	
-	
+
+
 	final static class ObjectDeserializer extends BaseNodeDeserializer<ObjectNode>
 	{
 		private static final long serialVersionUID = 1L;
-		
+
 		protected final static ObjectDeserializer _instance = new ObjectDeserializer();
-		
+
 		protected ObjectDeserializer()
 		{
 			super(ObjectNode.class, true);
 		}
-		
+
 		public static ObjectDeserializer getInstance()
 		{
 			return _instance;
 		}
-		
+
 		@Override
 		public ObjectNode deserialize(JsonParser p, DeserializationContext ctxt) throws IOException
 		{
@@ -127,7 +131,7 @@ public class JsonNodeDeserializer extends BaseNodeDeserializer<JsonNode>
 			}
 			return (ObjectNode) ctxt.handleUnexpectedToken(ObjectNode.class, p);
 		}
-		
+
 		/**
 		 * Variant needed to support both root-level `updateValue()` and merging.
 		 *
@@ -143,24 +147,24 @@ public class JsonNodeDeserializer extends BaseNodeDeserializer<JsonNode>
 			return (ObjectNode) ctxt.handleUnexpectedToken(ObjectNode.class, p);
 		}
 	}
-	
-	
+
+
 	final static class ArrayDeserializer extends BaseNodeDeserializer<ArrayNode>
 	{
 		private static final long serialVersionUID = 1L;
-		
+
 		protected final static ArrayDeserializer _instance = new ArrayDeserializer();
-		
+
 		protected ArrayDeserializer()
 		{
 			super(ArrayNode.class, true);
 		}
-		
+
 		public static ArrayDeserializer getInstance()
 		{
 			return _instance;
 		}
-		
+
 		@Override
 		public ArrayNode deserialize(JsonParser p, DeserializationContext ctxt) throws IOException
 		{
@@ -170,7 +174,7 @@ public class JsonNodeDeserializer extends BaseNodeDeserializer<JsonNode>
 			}
 			return (ArrayNode) ctxt.handleUnexpectedToken(ArrayNode.class, p);
 		}
-		
+
 		/**
 		 * Variant needed to support both root-level `updateValue()` and merging.
 		 *
@@ -197,20 +201,20 @@ public class JsonNodeDeserializer extends BaseNodeDeserializer<JsonNode>
 abstract class BaseNodeDeserializer<T extends JsonNode> extends StdDeserializer<T>
 {
 	protected final Boolean _supportsUpdates;
-	
+
 	public BaseNodeDeserializer(Class<T> vc, Boolean supportsUpdates)
 	{
 		super(vc);
 		_supportsUpdates = supportsUpdates;
 	}
-	
+
 	@Override
 	public Object deserializeWithType(JsonParser p, DeserializationContext ctxt, TypeDeserializer typeDeserializer) throws IOException
 	{
 		// Output can be as JSON Object, Array or scalar: no way to know a priori:
 		return typeDeserializer.deserializeTypedFromAny(p, ctxt);
 	}
-	
+
 	/* 07-Nov-2014, tatu: When investigating [databind#604], realized that it makes
 	 *   sense to also mark this is cachable, since lookup not exactly free, and
 	 *   since it's not uncommon to "read anything"
@@ -220,7 +224,7 @@ abstract class BaseNodeDeserializer<T extends JsonNode> extends StdDeserializer<
 	{
 		return true;
 	}
-	
+
 	@Override // since 2.9
 	public Boolean supportsUpdate(DeserializationConfig config)
 	{
@@ -232,7 +236,7 @@ abstract class BaseNodeDeserializer<T extends JsonNode> extends StdDeserializer<
     /* Overridable methods
     /**********************************************************
      */
-	
+
 	/**
 	 * Method called when there is a duplicate value for a field.
 	 * By default we don't care, and the last value is used.
@@ -260,7 +264,7 @@ abstract class BaseNodeDeserializer<T extends JsonNode> extends StdDeserializer<
     /* Helper methods
     /**********************************************************
      */
-	
+
 	/**
 	 * Method called to deserialize Object node instance when there is no existing
 	 * node to modify.
@@ -314,7 +318,7 @@ abstract class BaseNodeDeserializer<T extends JsonNode> extends StdDeserializer<
 		}
 		return node;
 	}
-	
+
 	/**
 	 * Alternate deserialization method used when parser already points to first
 	 * FIELD_NAME and not START_OBJECT.
@@ -370,7 +374,7 @@ abstract class BaseNodeDeserializer<T extends JsonNode> extends StdDeserializer<
 		}
 		return node;
 	}
-	
+
 	/**
 	 * Alternate deserialization method that is to update existing {@link ObjectNode}
 	 * if possible.
@@ -396,7 +400,7 @@ abstract class BaseNodeDeserializer<T extends JsonNode> extends StdDeserializer<
 		{
 			// If not, fall through to regular handling
 			JsonToken t = p.nextToken();
-			
+
 			// First: see if we can merge things:
 			JsonNode old = node.get(key);
 			if(old != null)
@@ -463,7 +467,7 @@ abstract class BaseNodeDeserializer<T extends JsonNode> extends StdDeserializer<
 		}
 		return node;
 	}
-	
+
 	protected final ArrayNode deserializeArray(JsonParser p, DeserializationContext ctxt, final JsonNodeFactory nodeFactory) throws IOException
 	{
 		ArrayNode node = nodeFactory.arrayNode();
@@ -504,7 +508,7 @@ abstract class BaseNodeDeserializer<T extends JsonNode> extends StdDeserializer<
 			}
 		}
 	}
-	
+
 	/**
 	 * Alternate deserialization method that is to update existing {@link ObjectNode}
 	 * if possible.
@@ -551,7 +555,7 @@ abstract class BaseNodeDeserializer<T extends JsonNode> extends StdDeserializer<
 			}
 		}
 	}
-	
+
 	protected final JsonNode deserializeAny(JsonParser p, DeserializationContext ctxt, final JsonNodeFactory nodeFactory) throws IOException
 	{
 		switch(p.getCurrentTokenId())
@@ -581,18 +585,18 @@ abstract class BaseNodeDeserializer<T extends JsonNode> extends StdDeserializer<
         case JsonTokenId.ID_START_ARRAY:
             return deserializeArray(p, ctxt, nodeFactory);
             */
-			
-			
+
+
 			// These states cannot be mapped; input stream is
 			// off by an event or two
-			
+
 			//case END_OBJECT:
 			//case END_ARRAY:
 			default:
 		}
 		return (JsonNode) ctxt.handleUnexpectedToken(handledType(), p);
 	}
-	
+
 	protected final JsonNode _fromInt(JsonParser p, DeserializationContext ctxt, JsonNodeFactory nodeFactory) throws IOException
 	{
 		JsonParser.NumberType nt;
@@ -626,7 +630,7 @@ abstract class BaseNodeDeserializer<T extends JsonNode> extends StdDeserializer<
 		}
 		return nodeFactory.numberNode(p.getBigIntegerValue());
 	}
-	
+
 	protected final JsonNode _fromFloat(JsonParser p, DeserializationContext ctxt, final JsonNodeFactory nodeFactory) throws IOException
 	{
 		JsonParser.NumberType nt = p.getNumberType();
@@ -650,7 +654,7 @@ abstract class BaseNodeDeserializer<T extends JsonNode> extends StdDeserializer<
 		}
 		return nodeFactory.numberNode(p.getDoubleValue());
 	}
-	
+
 	protected final JsonNode _fromEmbedded(JsonParser p, DeserializationContext ctxt, JsonNodeFactory nodeFactory) throws IOException
 	{
 		Object ob = p.getEmbeddedObject();

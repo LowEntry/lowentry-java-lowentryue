@@ -4,14 +4,27 @@ package lowentry.ue4.libs.jackson.databind.deser;
 import lowentry.ue4.libs.jackson.core.JsonParser;
 import lowentry.ue4.libs.jackson.core.JsonToken;
 import lowentry.ue4.libs.jackson.core.JsonTokenId;
-import lowentry.ue4.libs.jackson.databind.*;
-import lowentry.ue4.libs.jackson.databind.deser.impl.*;
+import lowentry.ue4.libs.jackson.databind.BeanDescription;
+import lowentry.ue4.libs.jackson.databind.DeserializationContext;
+import lowentry.ue4.libs.jackson.databind.JavaType;
+import lowentry.ue4.libs.jackson.databind.JsonDeserializer;
+import lowentry.ue4.libs.jackson.databind.JsonMappingException;
+import lowentry.ue4.libs.jackson.databind.deser.impl.BeanAsArrayDeserializer;
+import lowentry.ue4.libs.jackson.databind.deser.impl.BeanPropertyMap;
+import lowentry.ue4.libs.jackson.databind.deser.impl.ExternalTypeHandler;
+import lowentry.ue4.libs.jackson.databind.deser.impl.ObjectIdReader;
+import lowentry.ue4.libs.jackson.databind.deser.impl.PropertyBasedCreator;
+import lowentry.ue4.libs.jackson.databind.deser.impl.PropertyValueBuffer;
 import lowentry.ue4.libs.jackson.databind.deser.impl.ReadableObjectId.Referring;
 import lowentry.ue4.libs.jackson.databind.util.NameTransformer;
 import lowentry.ue4.libs.jackson.databind.util.TokenBuffer;
 
 import java.io.IOException;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 
 /**
@@ -30,9 +43,9 @@ public class BeanDeserializer extends BeanDeserializerBase implements java.io.Se
 	 * Also: need to ensure efficient impl of those methods for Smile, CBOR
 	 * at least (in addition to JSON)
 	 */
-	
+
 	private static final long serialVersionUID = 1L;
-	
+
 	/**
 	 * Lazily constructed exception used as root cause if reporting problem
 	 * with creator method that returns <code>null</code> (which is not allowed)
@@ -40,7 +53,7 @@ public class BeanDeserializer extends BeanDeserializerBase implements java.io.Se
 	 * @since 2.8
 	 */
 	protected transient Exception _nullFromCreator;
-	
+
 	/**
 	 * State marker we need in order to avoid infinite recursion for some cases
 	 * (not very clean, alas, but has to do for now)
@@ -54,7 +67,7 @@ public class BeanDeserializer extends BeanDeserializerBase implements java.io.Se
     /* Life-cycle, construction, initialization
     /**********************************************************
      */
-	
+
 	/**
 	 * Constructor used by {@link BeanDeserializerBuilder}.
 	 */
@@ -62,7 +75,7 @@ public class BeanDeserializer extends BeanDeserializerBase implements java.io.Se
 	{
 		super(builder, beanDesc, properties, backRefs, ignorableProps, ignoreAllUnknown, hasViews);
 	}
-	
+
 	/**
 	 * Copy-constructor that can be used by sub-classes to allow
 	 * copy-on-write style copying of settings of an existing instance.
@@ -71,32 +84,32 @@ public class BeanDeserializer extends BeanDeserializerBase implements java.io.Se
 	{
 		super(src, src._ignoreAllUnknown);
 	}
-	
+
 	protected BeanDeserializer(BeanDeserializerBase src, boolean ignoreAllUnknown)
 	{
 		super(src, ignoreAllUnknown);
 	}
-	
+
 	protected BeanDeserializer(BeanDeserializerBase src, NameTransformer unwrapper)
 	{
 		super(src, unwrapper);
 	}
-	
+
 	public BeanDeserializer(BeanDeserializerBase src, ObjectIdReader oir)
 	{
 		super(src, oir);
 	}
-	
+
 	public BeanDeserializer(BeanDeserializerBase src, Set<String> ignorableProps)
 	{
 		super(src, ignorableProps);
 	}
-	
+
 	public BeanDeserializer(BeanDeserializerBase src, BeanPropertyMap props)
 	{
 		super(src, props);
 	}
-	
+
 	@Override
 	public JsonDeserializer<Object> unwrappingDeserializer(NameTransformer transformer)
 	{
@@ -122,25 +135,25 @@ public class BeanDeserializer extends BeanDeserializerBase implements java.io.Se
 			_currentlyTransforming = null;
 		}
 	}
-	
+
 	@Override
 	public BeanDeserializer withObjectIdReader(ObjectIdReader oir)
 	{
 		return new BeanDeserializer(this, oir);
 	}
-	
+
 	@Override
 	public BeanDeserializer withIgnorableProperties(Set<String> ignorableProps)
 	{
 		return new BeanDeserializer(this, ignorableProps);
 	}
-	
+
 	@Override
 	public BeanDeserializerBase withBeanProperties(BeanPropertyMap props)
 	{
 		return new BeanDeserializer(this, props);
 	}
-	
+
 	@Override
 	protected BeanDeserializerBase asArrayDeserializer()
 	{
@@ -153,7 +166,7 @@ public class BeanDeserializer extends BeanDeserializerBase implements java.io.Se
     /* JsonDeserializer implementation
     /**********************************************************
      */
-	
+
 	/**
 	 * Main deserialization method for bean-based objects (POJOs).
 	 */
@@ -178,7 +191,7 @@ public class BeanDeserializer extends BeanDeserializerBase implements java.io.Se
 		}
 		return _deserializeOther(p, ctxt, p.getCurrentToken());
 	}
-	
+
 	protected final Object _deserializeOther(JsonParser p, DeserializationContext ctxt, JsonToken t) throws IOException
 	{
 		// and then others, generally requiring use of @JsonCreator
@@ -218,13 +231,13 @@ public class BeanDeserializer extends BeanDeserializerBase implements java.io.Se
 		}
 		return ctxt.handleUnexpectedToken(handledType(), p);
 	}
-	
+
 	@Deprecated // since 2.8; remove unless getting used
 	protected Object _missingToken(JsonParser p, DeserializationContext ctxt) throws IOException
 	{
 		throw ctxt.endOfInputException(handledType());
 	}
-	
+
 	/**
 	 * Secondary deserialization method, called in cases where POJO
 	 * instance is created as part of deserialization, potentially
@@ -248,7 +261,7 @@ public class BeanDeserializer extends BeanDeserializerBase implements java.io.Se
 			return deserializeWithExternalTypeId(p, ctxt, bean);
 		}
 		String propName;
-		
+
 		// 23-Mar-2010, tatu: In some cases, we start with full JSON object too...
 		if(p.isExpectedStartObjectToken())
 		{
@@ -281,7 +294,7 @@ public class BeanDeserializer extends BeanDeserializerBase implements java.io.Se
 		{
 			p.nextToken();
 			SettableBeanProperty prop = _beanProperties.find(propName);
-			
+
 			if(prop != null)
 			{ // normal case
 				try
@@ -305,7 +318,7 @@ public class BeanDeserializer extends BeanDeserializerBase implements java.io.Se
     /* Concrete deserialization methods
     /**********************************************************
      */
-	
+
 	/**
 	 * Streamlined version that is only used when no "special"
 	 * features are enabled.
@@ -322,7 +335,7 @@ public class BeanDeserializer extends BeanDeserializerBase implements java.io.Se
 			{
 				p.nextToken();
 				SettableBeanProperty prop = _beanProperties.find(propName);
-				
+
 				if(prop != null)
 				{ // normal case
 					try
@@ -341,7 +354,7 @@ public class BeanDeserializer extends BeanDeserializerBase implements java.io.Se
 		}
 		return bean;
 	}
-	
+
 	/**
 	 * General version used when handling needs more advanced features.
 	 */
@@ -439,7 +452,7 @@ public class BeanDeserializer extends BeanDeserializerBase implements java.io.Se
 		}
 		return bean;
 	}
-	
+
 	/**
 	 * Method called to deserialize bean using "property-based creator":
 	 * this means that a non-default constructor or factory method is
@@ -456,7 +469,7 @@ public class BeanDeserializer extends BeanDeserializerBase implements java.io.Se
 		PropertyValueBuffer buffer = creator.startBuilding(p, ctxt, _objectIdReader);
 		TokenBuffer unknown = null;
 		final Class<?> activeView = _needViewProcesing ? ctxt.getActiveView() : null;
-		
+
 		JsonToken t = p.getCurrentToken();
 		List<BeanReferring> referrings = null;
 		for(; t == JsonToken.FIELD_NAME; t = p.nextToken())
@@ -498,7 +511,7 @@ public class BeanDeserializer extends BeanDeserializerBase implements java.io.Se
 					}
 					// [databind#631]: Assign current value, to be accessible by custom serializers
 					p.setCurrentValue(bean);
-					
+
 					//  polymorphic?
 					if(bean.getClass() != _beanType.getRawClass())
 					{
@@ -562,7 +575,7 @@ public class BeanDeserializer extends BeanDeserializerBase implements java.io.Se
 			unknown.writeFieldName(propName);
 			unknown.copyCurrentStructure(p);
 		}
-		
+
 		// We hit END_OBJECT, so:
 		Object bean;
 		try
@@ -593,7 +606,7 @@ public class BeanDeserializer extends BeanDeserializerBase implements java.io.Se
 		}
 		return bean;
 	}
-	
+
 	/**
 	 * @since 2.8
 	 */
@@ -603,7 +616,7 @@ public class BeanDeserializer extends BeanDeserializerBase implements java.io.Se
 		reference.getRoid().appendReferring(referring);
 		return referring;
 	}
-	
+
 	protected final Object _deserializeWithErrorWrapping(JsonParser p, DeserializationContext ctxt, SettableBeanProperty prop) throws IOException
 	{
 		try
@@ -617,7 +630,7 @@ public class BeanDeserializer extends BeanDeserializerBase implements java.io.Se
 			return null;
 		}
 	}
-	
+
 	/**
 	 * Helper method called for rare case of pointing to {@link JsonToken#VALUE_NULL}
 	 * token. While this is most often an erroneous condition, there is one specific
@@ -652,7 +665,7 @@ public class BeanDeserializer extends BeanDeserializerBase implements java.io.Se
     /* Deserializing when we have to consider an active View
     /**********************************************************
      */
-	
+
 	protected final Object deserializeWithView(JsonParser p, DeserializationContext ctxt, Object bean, Class<?> activeView) throws IOException
 	{
 		if(p.hasTokenId(JsonTokenId.ID_FIELD_NAME))
@@ -686,13 +699,13 @@ public class BeanDeserializer extends BeanDeserializerBase implements java.io.Se
 		}
 		return bean;
 	}
-    
+
     /*
     /**********************************************************
     /* Handling for cases where we have "unwrapped" values
     /**********************************************************
      */
-	
+
 	/**
 	 * Method called when there are declared "unwrapped" properties
 	 * which need special handling
@@ -711,17 +724,17 @@ public class BeanDeserializer extends BeanDeserializerBase implements java.io.Se
 		TokenBuffer tokens = new TokenBuffer(p, ctxt);
 		tokens.writeStartObject();
 		final Object bean = _valueInstantiator.createUsingDefault(ctxt);
-		
+
 		// [databind#631]: Assign current value, to be accessible by custom serializers
 		p.setCurrentValue(bean);
-		
+
 		if(_injectables != null)
 		{
 			injectValues(ctxt, bean);
 		}
 		final Class<?> activeView = _needViewProcesing ? ctxt.getActiveView() : null;
 		String propName = p.hasTokenId(JsonTokenId.ID_FIELD_NAME) ? p.getCurrentName() : null;
-		
+
 		for(; propName != null; propName = p.nextFieldName())
 		{
 			p.nextToken();
@@ -777,7 +790,7 @@ public class BeanDeserializer extends BeanDeserializerBase implements java.io.Se
 		_unwrappedPropertyHandler.processUnwrapped(p, ctxt, bean, tokens);
 		return bean;
 	}
-	
+
 	@SuppressWarnings("resource")
 	protected Object deserializeWithUnwrapped(JsonParser p, DeserializationContext ctxt, Object bean) throws IOException
 	{
@@ -847,20 +860,20 @@ public class BeanDeserializer extends BeanDeserializerBase implements java.io.Se
 		_unwrappedPropertyHandler.processUnwrapped(p, ctxt, bean, tokens);
 		return bean;
 	}
-	
+
 	@SuppressWarnings("resource")
 	protected Object deserializeUsingPropertyBasedWithUnwrapped(JsonParser p, DeserializationContext ctxt) throws IOException
 	{
 		// 01-Dec-2016, tatu: Note: This IS legal to call, but only when unwrapped
 		//    value itself is NOT passed via `CreatorProperty` (which isn't supported).
 		//    Ok however to pass via setter or field.
-		
+
 		final PropertyBasedCreator creator = _propertyBasedCreator;
 		PropertyValueBuffer buffer = creator.startBuilding(p, ctxt, _objectIdReader);
-		
+
 		TokenBuffer tokens = new TokenBuffer(p, ctxt);
 		tokens.writeStartObject();
-		
+
 		JsonToken t = p.getCurrentToken();
 		for(; t == JsonToken.FIELD_NAME; t = p.nextToken())
 		{
@@ -955,7 +968,7 @@ public class BeanDeserializer extends BeanDeserializerBase implements java.io.Se
 				continue;
 			}
 		}
-		
+
 		// We hit END_OBJECT, so:
 		Object bean;
 		try
@@ -976,7 +989,7 @@ public class BeanDeserializer extends BeanDeserializerBase implements java.io.Se
     /* external type id
     /**********************************************************
      */
-	
+
 	protected Object deserializeWithExternalTypeId(JsonParser p, DeserializationContext ctxt) throws IOException
 	{
 		if(_propertyBasedCreator != null)
@@ -992,15 +1005,15 @@ public class BeanDeserializer extends BeanDeserializerBase implements java.io.Se
 			 */
 			return _valueInstantiator.createUsingDelegate(ctxt, _delegateDeserializer.deserialize(p, ctxt));
 		}
-		
+
 		return deserializeWithExternalTypeId(p, ctxt, _valueInstantiator.createUsingDefault(ctxt));
 	}
-	
+
 	protected Object deserializeWithExternalTypeId(JsonParser p, DeserializationContext ctxt, Object bean) throws IOException
 	{
 		final Class<?> activeView = _needViewProcesing ? ctxt.getActiveView() : null;
 		final ExternalTypeHandler ext = _externalTypeIdHandler.start();
-		
+
 		for(JsonToken t = p.getCurrentToken(); t == JsonToken.FIELD_NAME; t = p.nextToken())
 		{
 			String propName = p.getCurrentName();
@@ -1058,17 +1071,17 @@ public class BeanDeserializer extends BeanDeserializerBase implements java.io.Se
 		// and when we get this far, let's try finalizing the deal:
 		return ext.complete(p, ctxt, bean);
 	}
-	
+
 	@SuppressWarnings("resource")
 	protected Object deserializeUsingPropertyBasedWithExternalTypeId(JsonParser p, DeserializationContext ctxt) throws IOException
 	{
 		final ExternalTypeHandler ext = _externalTypeIdHandler.start();
 		final PropertyBasedCreator creator = _propertyBasedCreator;
 		PropertyValueBuffer buffer = creator.startBuilding(p, ctxt, _objectIdReader);
-		
+
 		TokenBuffer tokens = new TokenBuffer(p, ctxt);
 		tokens.writeStartObject();
-		
+
 		JsonToken t = p.getCurrentToken();
 		for(; t == JsonToken.FIELD_NAME; t = p.nextToken())
 		{
@@ -1149,7 +1162,7 @@ public class BeanDeserializer extends BeanDeserializerBase implements java.io.Se
 			}
 		}
 		tokens.writeEndObject();
-		
+
 		// We hit END_OBJECT; resolve the pieces:
 		try
 		{
@@ -1160,7 +1173,7 @@ public class BeanDeserializer extends BeanDeserializerBase implements java.io.Se
 			return wrapInstantiationProblem(e, ctxt);
 		}
 	}
-	
+
 	/**
 	 * Helper method for getting a lazily construct exception to be reported
 	 * to {@link DeserializationContext#handleInstantiationProblem(Class, Object, Throwable)}.
@@ -1175,7 +1188,7 @@ public class BeanDeserializer extends BeanDeserializerBase implements java.io.Se
 		}
 		return _nullFromCreator;
 	}
-	
+
 	/**
 	 * @since 2.8
 	 */
@@ -1184,19 +1197,19 @@ public class BeanDeserializer extends BeanDeserializerBase implements java.io.Se
 		private final DeserializationContext _context;
 		private final SettableBeanProperty   _prop;
 		private       Object                 _bean;
-		
+
 		BeanReferring(DeserializationContext ctxt, UnresolvedForwardReference ref, JavaType valueType, PropertyValueBuffer buffer, SettableBeanProperty prop)
 		{
 			super(ref, valueType);
 			_context = ctxt;
 			_prop = prop;
 		}
-		
+
 		public void setBean(Object bean)
 		{
 			_bean = bean;
 		}
-		
+
 		@Override
 		public void handleResolvedForwardReference(Object id, Object value) throws IOException
 		{

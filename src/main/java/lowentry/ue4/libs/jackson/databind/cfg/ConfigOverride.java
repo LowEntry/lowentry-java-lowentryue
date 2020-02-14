@@ -1,7 +1,11 @@
 package lowentry.ue4.libs.jackson.databind.cfg;
 
 
-import lowentry.ue4.libs.jackson.annotation.*;
+import lowentry.ue4.libs.jackson.annotation.JsonAutoDetect;
+import lowentry.ue4.libs.jackson.annotation.JsonFormat;
+import lowentry.ue4.libs.jackson.annotation.JsonIgnoreProperties;
+import lowentry.ue4.libs.jackson.annotation.JsonInclude;
+import lowentry.ue4.libs.jackson.annotation.JsonSetter;
 
 
 /**

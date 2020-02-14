@@ -1,7 +1,12 @@
 package lowentry.ue4.examples;
 
 
-import lowentry.ue4.classes.http.*;
+import lowentry.ue4.classes.http.HttpClient;
+import lowentry.ue4.classes.http.HttpRequest;
+import lowentry.ue4.classes.http.HttpResponse;
+import lowentry.ue4.classes.http.HttpServer;
+import lowentry.ue4.classes.http.HttpServerListener;
+import lowentry.ue4.classes.http.ThreadedHttpServer;
 import lowentry.ue4.classes.sockets.LatentResponse;
 import lowentry.ue4.classes.sockets.SocketClient;
 import lowentry.ue4.classes.sockets.SocketServer;

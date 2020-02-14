@@ -3,7 +3,14 @@ package lowentry.ue4.libs.jackson.databind.deser;
 
 import lowentry.ue4.libs.jackson.core.JsonParser;
 import lowentry.ue4.libs.jackson.core.JsonToken;
-import lowentry.ue4.libs.jackson.databind.*;
+import lowentry.ue4.libs.jackson.databind.BeanProperty;
+import lowentry.ue4.libs.jackson.databind.DeserializationConfig;
+import lowentry.ue4.libs.jackson.databind.DeserializationContext;
+import lowentry.ue4.libs.jackson.databind.JavaType;
+import lowentry.ue4.libs.jackson.databind.JsonDeserializer;
+import lowentry.ue4.libs.jackson.databind.JsonMappingException;
+import lowentry.ue4.libs.jackson.databind.KeyDeserializer;
+import lowentry.ue4.libs.jackson.databind.MapperFeature;
 import lowentry.ue4.libs.jackson.databind.deser.impl.ReadableObjectId.Referring;
 import lowentry.ue4.libs.jackson.databind.introspect.AnnotatedField;
 import lowentry.ue4.libs.jackson.databind.introspect.AnnotatedMember;
@@ -26,26 +33,26 @@ import java.util.Map;
 public class SettableAnyProperty implements java.io.Serializable
 {
 	private static final long serialVersionUID = 1L;
-	
+
 	/**
 	 * Method used for setting "any" properties, along with annotation
 	 * information. Retained to allow contextualization of any properties.
 	 */
 	protected final BeanProperty _property;
-	
+
 	/**
 	 * Annotated variant is needed for JDK serialization only
 	 */
 	final protected AnnotatedMember _setter;
-	
+
 	final boolean _setterIsField;
-	
+
 	protected final JavaType _type;
-	
+
 	protected JsonDeserializer<Object> _valueDeserializer;
-	
+
 	protected final TypeDeserializer _valueTypeDeserializer;
-	
+
 	/**
 	 * @since 2.9
 	 */
@@ -56,7 +63,7 @@ public class SettableAnyProperty implements java.io.Serializable
     /* Life-cycle
     /**********************************************************
      */
-	
+
 	public SettableAnyProperty(BeanProperty property, AnnotatedMember setter, JavaType type, KeyDeserializer keyDeser, JsonDeserializer<Object> valueDeser, TypeDeserializer typeDeser)
 	{
 		_property = property;
@@ -67,18 +74,18 @@ public class SettableAnyProperty implements java.io.Serializable
 		_keyDeserializer = keyDeser;
 		_setterIsField = setter instanceof AnnotatedField;
 	}
-	
+
 	@Deprecated // since 2.9
 	public SettableAnyProperty(BeanProperty property, AnnotatedMember setter, JavaType type, JsonDeserializer<Object> valueDeser, TypeDeserializer typeDeser)
 	{
 		this(property, setter, type, null, valueDeser, typeDeser);
 	}
-	
+
 	public SettableAnyProperty withValueDeserializer(JsonDeserializer<Object> deser)
 	{
 		return new SettableAnyProperty(_property, _setter, _type, _keyDeserializer, deser, _valueTypeDeserializer);
 	}
-	
+
 	public void fixAccess(DeserializationConfig config)
 	{
 		_setter.fixAccess(config.isEnabled(MapperFeature.OVERRIDE_PUBLIC_ACCESS_MODIFIERS));
@@ -89,7 +96,7 @@ public class SettableAnyProperty implements java.io.Serializable
     /* JDK serialization handling
     /**********************************************************
      */
-	
+
 	/**
 	 * Need to define this to verify that we retain actual Method reference
 	 */
@@ -102,23 +109,23 @@ public class SettableAnyProperty implements java.io.Serializable
 		}
 		return this;
 	}
-    
+
     /*
     /**********************************************************
     /* Public API, accessors
     /**********************************************************
      */
-	
+
 	public BeanProperty getProperty()
 	{
 		return _property;
 	}
-	
+
 	public boolean hasValueDeserializer()
 	{
 		return (_valueDeserializer != null);
 	}
-	
+
 	public JavaType getType()
 	{
 		return _type;
@@ -129,7 +136,7 @@ public class SettableAnyProperty implements java.io.Serializable
     /* Public API, deserialization
     /**********************************************************
      */
-	
+
 	/**
 	 * Method called to deserialize appropriate value, given parser (and
 	 * context), and set it using appropriate method (a setter method).
@@ -151,7 +158,7 @@ public class SettableAnyProperty implements java.io.Serializable
 			reference.getRoid().appendReferring(referring);
 		}
 	}
-	
+
 	public Object deserialize(JsonParser p, DeserializationContext ctxt) throws IOException
 	{
 		JsonToken t = p.getCurrentToken();
@@ -165,7 +172,7 @@ public class SettableAnyProperty implements java.io.Serializable
 		}
 		return _valueDeserializer.deserialize(p, ctxt);
 	}
-	
+
 	@SuppressWarnings("unchecked")
 	public void set(Object instance, Object propName, Object value) throws IOException
 	{
@@ -204,7 +211,7 @@ public class SettableAnyProperty implements java.io.Serializable
     /* Helper methods
     /**********************************************************
      */
-	
+
 	/**
 	 * @param e        Exception to re-throw or wrap
 	 * @param propName Name of property (from Json input) to set
@@ -235,24 +242,24 @@ public class SettableAnyProperty implements java.io.Serializable
 		Throwable t = ClassUtil.getRootCause(e);
 		throw new JsonMappingException(null, ClassUtil.exceptionMessage(t), t);
 	}
-	
+
 	private String getClassName()
 	{
 		return _setter.getDeclaringClass().getName();
 	}
-	
+
 	@Override
 	public String toString()
 	{
 		return "[any property on class " + getClassName() + "]";
 	}
-	
+
 	private static class AnySetterReferring extends Referring
 	{
 		private final SettableAnyProperty _parent;
 		private final Object              _pojo;
 		private final String              _propName;
-		
+
 		public AnySetterReferring(SettableAnyProperty parent, UnresolvedForwardReference reference, Class<?> type, Object instance, String propName)
 		{
 			super(reference, type);
@@ -260,7 +267,7 @@ public class SettableAnyProperty implements java.io.Serializable
 			_pojo = instance;
 			_propName = propName;
 		}
-		
+
 		@Override
 		public void handleResolvedForwardReference(Object id, Object value) throws IOException
 		{

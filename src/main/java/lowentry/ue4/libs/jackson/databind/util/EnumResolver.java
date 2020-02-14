@@ -4,7 +4,11 @@ package lowentry.ue4.libs.jackson.databind.util;
 import lowentry.ue4.libs.jackson.databind.AnnotationIntrospector;
 import lowentry.ue4.libs.jackson.databind.introspect.AnnotatedMember;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.List;
 
 
 /**
@@ -14,15 +18,15 @@ import java.util.*;
 public class EnumResolver implements java.io.Serializable
 {
 	private static final long serialVersionUID = 1L;
-	
+
 	protected final Class<Enum<?>> _enumClass;
-	
+
 	protected final Enum<?>[] _enums;
-	
+
 	protected final HashMap<String,Enum<?>> _enumsById;
-	
+
 	protected final Enum<?> _defaultValue;
-	
+
 	protected EnumResolver(Class<Enum<?>> enumClass, Enum<?>[] enums, HashMap<String,Enum<?>> map, Enum<?> defaultValue)
 	{
 		_enumClass = enumClass;
@@ -30,7 +34,7 @@ public class EnumResolver implements java.io.Serializable
 		_enumsById = map;
 		_defaultValue = defaultValue;
 	}
-	
+
 	/**
 	 * Factory method for constructing resolver that maps from Enum.name() into
 	 * Enum value
@@ -53,12 +57,12 @@ public class EnumResolver implements java.io.Serializable
 			}
 			map.put(name, enumValues[i]);
 		}
-		
+
 		Enum<?> defaultEnum = ai.findDefaultEnumValue(enumCls);
-		
+
 		return new EnumResolver(enumCls, enumValues, map, defaultEnum);
 	}
-	
+
 	/**
 	 * @deprecated Since 2.8, use {@link #constructUsingToString(Class, AnnotationIntrospector)} instead
 	 */
@@ -67,7 +71,7 @@ public class EnumResolver implements java.io.Serializable
 	{
 		return constructUsingToString(enumCls, null);
 	}
-	
+
 	/**
 	 * Factory method for constructing resolver that maps from Enum.toString() into
 	 * Enum value
@@ -87,7 +91,7 @@ public class EnumResolver implements java.io.Serializable
 		Enum<?> defaultEnum = (ai == null) ? null : ai.findDefaultEnumValue(enumCls);
 		return new EnumResolver(enumCls, enumValues, map, defaultEnum);
 	}
-	
+
 	/**
 	 * @since 2.9
 	 */
@@ -115,7 +119,7 @@ public class EnumResolver implements java.io.Serializable
 		Enum<?> defaultEnum = (ai != null) ? ai.findDefaultEnumValue(enumCls) : null;
 		return new EnumResolver(enumCls, enumValues, map, defaultEnum);
 	}
-	
+
 	/**
 	 * This method is needed because of the dynamic nature of constructing Enum
 	 * resolvers.
@@ -129,7 +133,7 @@ public class EnumResolver implements java.io.Serializable
 		Class<Enum<?>> enumCls = (Class<Enum<?>>) rawEnumCls;
 		return constructFor(enumCls, ai);
 	}
-	
+
 	/**
 	 * Method that needs to be used instead of {@link #constructUsingToString}
 	 * if static type of enum is not known.
@@ -143,7 +147,7 @@ public class EnumResolver implements java.io.Serializable
 		Class<Enum<?>> enumCls = (Class<Enum<?>>) rawEnumCls;
 		return constructUsingToString(enumCls, ai);
 	}
-	
+
 	/**
 	 * Method used when actual String serialization is indicated using @JsonValue
 	 * on a method.
@@ -157,17 +161,17 @@ public class EnumResolver implements java.io.Serializable
 		Class<Enum<?>> enumCls = (Class<Enum<?>>) rawEnumCls;
 		return constructUsingMethod(enumCls, accessor, ai);
 	}
-	
+
 	public CompactStringObjectMap constructLookup()
 	{
 		return CompactStringObjectMap.construct(_enumsById);
 	}
-	
+
 	public Enum<?> findEnum(String key)
 	{
 		return _enumsById.get(key);
 	}
-	
+
 	public Enum<?> getEnum(int index)
 	{
 		if(index < 0 || index >= _enums.length)
@@ -176,24 +180,24 @@ public class EnumResolver implements java.io.Serializable
 		}
 		return _enums[index];
 	}
-	
+
 	public Enum<?> getDefaultValue()
 	{
 		return _defaultValue;
 	}
-	
+
 	public Enum<?>[] getRawEnums()
 	{
 		return _enums;
 	}
-	
+
 	public List<Enum<?>> getEnums()
 	{
 		ArrayList<Enum<?>> enums = new ArrayList<>(_enums.length);
 		enums.addAll(Arrays.asList(_enums));
 		return enums;
 	}
-	
+
 	/**
 	 * @since 2.7.3
 	 */
@@ -201,12 +205,12 @@ public class EnumResolver implements java.io.Serializable
 	{
 		return _enumsById.keySet();
 	}
-	
+
 	public Class<Enum<?>> getEnumClass()
 	{
 		return _enumClass;
 	}
-	
+
 	public int lastValidIndex()
 	{
 		return _enums.length - 1;

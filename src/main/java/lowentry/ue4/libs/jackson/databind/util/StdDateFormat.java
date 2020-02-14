@@ -3,8 +3,16 @@ package lowentry.ue4.libs.jackson.databind.util;
 
 import lowentry.ue4.libs.jackson.core.io.NumberInput;
 
-import java.text.*;
-import java.util.*;
+import java.text.DateFormat;
+import java.text.FieldPosition;
+import java.text.ParseException;
+import java.text.ParsePosition;
+import java.text.SimpleDateFormat;
+import java.util.Calendar;
+import java.util.Date;
+import java.util.GregorianCalendar;
+import java.util.Locale;
+import java.util.TimeZone;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -24,9 +32,9 @@ public class StdDateFormat extends DateFormat
 	 *   anyway.
 	 */
 	protected final static String PATTERN_PLAIN_STR = "\\d\\d\\d\\d[-]\\d\\d[-]\\d\\d";
-	
+
 	protected final static Pattern PATTERN_PLAIN = Pattern.compile(PATTERN_PLAIN_STR);
-	
+
 	protected final static Pattern PATTERN_ISO8601;
 	static
 	{
@@ -44,32 +52,32 @@ public class StdDateFormat extends DateFormat
 		}
 		PATTERN_ISO8601 = p;
 	}
-	
+
 	/**
 	 * Defines a commonly used date format that conforms
 	 * to ISO-8601 date formatting standard, when it includes basic undecorated
 	 * timezone definition.
 	 */
 	public final static String DATE_FORMAT_STR_ISO8601 = "yyyy-MM-dd'T'HH:mm:ss.SSSZ";
-	
+
 	/**
 	 * ISO-8601 with just the Date part, no time: needed for error messages
 	 */
 	protected final static String DATE_FORMAT_STR_PLAIN = "yyyy-MM-dd";
-	
+
 	/**
 	 * This constant defines the date format specified by
 	 * RFC 1123 / RFC 822. Used for parsing via `SimpleDateFormat` as well as
 	 * error messages.
 	 */
 	protected final static String DATE_FORMAT_STR_RFC1123 = "EEE, dd MMM yyyy HH:mm:ss zzz";
-	
+
 	/**
 	 * For error messages we'll also need a list of all formats.
 	 */
 	protected final static String[] ALL_FORMATS = new String[]{DATE_FORMAT_STR_ISO8601, "yyyy-MM-dd'T'HH:mm:ss.SSS", // ISO-8601 but no timezone
 			DATE_FORMAT_STR_RFC1123, DATE_FORMAT_STR_PLAIN};
-	
+
 	/**
 	 * By default we use UTC for everything, with Jackson 2.7 and later
 	 * (2.6 and earlier relied on GMT)
@@ -79,13 +87,13 @@ public class StdDateFormat extends DateFormat
 	{
 		DEFAULT_TIMEZONE = TimeZone.getTimeZone("UTC"); // since 2.7
 	}
-	
+
 	protected final static Locale DEFAULT_LOCALE = Locale.US;
-	
+
 	protected final static DateFormat DATE_FORMAT_RFC1123;
-	
+
 	protected final static DateFormat DATE_FORMAT_ISO8601;
-	
+
 	/* Let's construct "blueprint" date format instances: cannot be used
 	 * as is, due to thread-safety issues, but can be used for constructing
 	 * actual instances more cheaply (avoids re-parsing).
@@ -99,12 +107,12 @@ public class StdDateFormat extends DateFormat
 		DATE_FORMAT_ISO8601 = new SimpleDateFormat(DATE_FORMAT_STR_ISO8601, DEFAULT_LOCALE);
 		DATE_FORMAT_ISO8601.setTimeZone(DEFAULT_TIMEZONE);
 	}
-	
+
 	/**
 	 * A singleton instance can be used for cloning purposes, as a blueprint of sorts.
 	 */
 	public final static StdDateFormat instance = new StdDateFormat();
-	
+
 	/**
 	 * Blueprint "Calendar" instance for use during formatting. Cannot be used as is,
 	 * due to thread-safety issues, but can be used for constructing actual instances
@@ -113,15 +121,15 @@ public class StdDateFormat extends DateFormat
 	 * @since 2.9.1
 	 */
 	protected static final Calendar CALENDAR = new GregorianCalendar(DEFAULT_TIMEZONE, DEFAULT_LOCALE);
-	
+
 	/**
 	 * Caller may want to explicitly override timezone to use; if so,
 	 * we will have non-null value here.
 	 */
 	protected transient TimeZone _timezone;
-	
+
 	protected final Locale _locale;
-	
+
 	/**
 	 * Explicit override for leniency, if specified.
 	 * <p>
@@ -131,46 +139,46 @@ public class StdDateFormat extends DateFormat
 	 * @since 2.7
 	 */
 	protected Boolean _lenient;
-	
+
 	/**
 	 * Lazily instantiated calendar used by this instance for serialization ({@link #format(Date)}).
 	 *
 	 * @since 2.9.1
 	 */
 	private transient Calendar _calendar;
-	
+
 	private transient DateFormat _formatRFC1123;
-	
+
 	/**
 	 * Whether the TZ offset must be formatted with a colon between hours and minutes ({@code HH:mm} format)
 	 *
 	 * @since 2.9.1
 	 */
 	private boolean _tzSerializedWithColon = false;
-    
+
     /*
     /**********************************************************
     /* Life cycle, accessing singleton "standard" formats
     /**********************************************************
      */
-	
+
 	public StdDateFormat()
 	{
 		_locale = DEFAULT_LOCALE;
 	}
-	
+
 	@Deprecated // since 2.7
 	public StdDateFormat(TimeZone tz, Locale loc)
 	{
 		_timezone = tz;
 		_locale = loc;
 	}
-	
+
 	protected StdDateFormat(TimeZone tz, Locale loc, Boolean lenient)
 	{
 		this(tz, loc, lenient, false);
 	}
-	
+
 	/**
 	 * @since 2.9.1
 	 */
@@ -181,12 +189,12 @@ public class StdDateFormat extends DateFormat
 		_lenient = lenient;
 		_tzSerializedWithColon = formatTzOffsetWithColon;
 	}
-	
+
 	public static TimeZone getDefaultTimeZone()
 	{
 		return DEFAULT_TIMEZONE;
 	}
-	
+
 	/**
 	 * Method used for creating a new instance with specified timezone;
 	 * if no timezone specified, defaults to the default timezone (UTC).
@@ -203,7 +211,7 @@ public class StdDateFormat extends DateFormat
 		}
 		return new StdDateFormat(tz, _locale, _lenient, _tzSerializedWithColon);
 	}
-	
+
 	/**
 	 * "Mutant factory" method that will return an instance that uses specified
 	 * {@code Locale}:
@@ -218,7 +226,7 @@ public class StdDateFormat extends DateFormat
 		}
 		return new StdDateFormat(_timezone, loc, _lenient, _tzSerializedWithColon);
 	}
-	
+
 	/**
 	 * "Mutant factory" method that will return an instance that has specified leniency
 	 * setting: either {@code this} instance (if setting would not change), or newly
@@ -234,7 +242,7 @@ public class StdDateFormat extends DateFormat
 		}
 		return new StdDateFormat(_timezone, _locale, b, _tzSerializedWithColon);
 	}
-	
+
 	/**
 	 * "Mutant factory" method that will return an instance that has specified
 	 * handling of colon when serializing timezone (timezone either written
@@ -256,7 +264,7 @@ public class StdDateFormat extends DateFormat
 		}
 		return new StdDateFormat(_timezone, _locale, _lenient, b);
 	}
-	
+
 	@Override
 	public StdDateFormat clone()
 	{
@@ -264,7 +272,7 @@ public class StdDateFormat extends DateFormat
 		// orchestrate a bit, mostly since timezones may be changed
 		return new StdDateFormat(_timezone, _locale, _lenient, _tzSerializedWithColon);
 	}
-	
+
 	/**
 	 * Method for getting a non-shared DateFormat instance
 	 * that uses specified timezone and can handle simple ISO-8601
@@ -278,7 +286,7 @@ public class StdDateFormat extends DateFormat
 	{
 		return _cloneFormat(DATE_FORMAT_ISO8601, DATE_FORMAT_STR_ISO8601, tz, loc, null);
 	}
-	
+
 	/**
 	 * Method for getting a non-shared DateFormat instance
 	 * that uses specific timezone and can handle RFC-1123
@@ -298,13 +306,13 @@ public class StdDateFormat extends DateFormat
     /* Public API, configuration
     /**********************************************************
      */
-	
+
 	@Override // since 2.6
 	public TimeZone getTimeZone()
 	{
 		return _timezone;
 	}
-	
+
 	@Override
 	public void setTimeZone(TimeZone tz)
 	{
@@ -317,7 +325,7 @@ public class StdDateFormat extends DateFormat
 			_timezone = tz;
 		}
 	}
-	
+
 	/**
 	 * Need to override since we need to keep track of leniency locally,
 	 * and not via underlying {@link Calendar} instance like base class
@@ -334,14 +342,14 @@ public class StdDateFormat extends DateFormat
 			_clearFormats();
 		}
 	}
-	
+
 	@Override // since 2.7
 	public boolean isLenient()
 	{
 		// default is, I believe, true
 		return (_lenient == null) || _lenient.booleanValue();
 	}
-	
+
 	/**
 	 * Accessor for checking whether this instance would include colon
 	 * within timezone serialization or not: if {code true}, timezone offset
@@ -365,7 +373,7 @@ public class StdDateFormat extends DateFormat
     /* Public API, parsing
     /**********************************************************
      */
-	
+
 	@Override
 	public Date parse(String dateStr) throws ParseException
 	{
@@ -392,7 +400,7 @@ public class StdDateFormat extends DateFormat
 		sb.append('"');
 		throw new ParseException(String.format("Cannot parse date \"%s\": not compatible with any of standard forms (%s)", dateStr, sb.toString()), pos.getErrorIndex());
 	}
-	
+
 	// 24-Jun-2017, tatu: I don't think this ever gets called. So could... just not implement?
 	@Override
 	public Date parse(String dateStr, ParsePosition pos)
@@ -407,7 +415,7 @@ public class StdDateFormat extends DateFormat
 		}
 		return null;
 	}
-	
+
 	protected Date _parseDate(String dateStr, ParsePosition pos) throws ParseException
 	{
 		if(looksLikeISO8601(dateStr))
@@ -443,7 +451,7 @@ public class StdDateFormat extends DateFormat
     /* Public API, writing
     /**********************************************************
      */
-	
+
 	@Override
 	public StringBuffer format(Date date, StringBuffer toAppendTo, FieldPosition fieldPosition)
 	{
@@ -455,14 +463,14 @@ public class StdDateFormat extends DateFormat
 		_format(tz, _locale, date, toAppendTo);
 		return toAppendTo;
 	}
-	
+
 	protected void _format(TimeZone tz, Locale loc, Date date, StringBuffer buffer)
 	{
 		Calendar cal = _getCalendar(tz);
 		cal.setTime(date);
 		// [databind#2167]: handle range beyond [1, 9999]
 		final int year = cal.get(Calendar.YEAR);
-		
+
 		// Assuming GregorianCalendar, special handling needed for BCE (aka BC)
 		if(cal.get(Calendar.ERA) == GregorianCalendar.BC)
 		{
@@ -493,7 +501,7 @@ public class StdDateFormat extends DateFormat
 		pad2(buffer, cal.get(Calendar.SECOND));
 		buffer.append('.');
 		pad3(buffer, cal.get(Calendar.MILLISECOND));
-		
+
 		int offset = tz.getOffset(cal.getTimeInMillis());
 		if(offset != 0)
 		{
@@ -522,7 +530,7 @@ public class StdDateFormat extends DateFormat
 			}
 		}
 	}
-	
+
 	protected void _formatBCEYear(StringBuffer buffer, int bceYearNoSign)
 	{
 		// Ok. First of all, BCE 1 output (given as value `1` in era BCE) needs to become
@@ -539,7 +547,7 @@ public class StdDateFormat extends DateFormat
 		// But `pad4()` deals with "big" numbers now so:
 		pad4(buffer, isoYear);
 	}
-	
+
 	private static void pad2(StringBuffer buffer, int value)
 	{
 		int tens = value / 10;
@@ -554,7 +562,7 @@ public class StdDateFormat extends DateFormat
 		}
 		buffer.append((char) ('0' + value));
 	}
-	
+
 	private static void pad3(StringBuffer buffer, int value)
 	{
 		int h = value / 100;
@@ -569,7 +577,7 @@ public class StdDateFormat extends DateFormat
 		}
 		pad2(buffer, value);
 	}
-	
+
 	private static void pad4(StringBuffer buffer, int value)
 	{
 		int h = value / 100;
@@ -591,19 +599,19 @@ public class StdDateFormat extends DateFormat
 		}
 		pad2(buffer, value);
 	}
-    
+
     /*
     /**********************************************************
     /* Std overrides
     /**********************************************************
      */
-	
+
 	@Override
 	public String toString()
 	{
 		return String.format("DateFormat %s: (timezone: %s, locale: %s, lenient: %s)", getClass().getName(), _timezone, _locale, _lenient);
 	}
-	
+
 	public String toPattern()
 	{ // same as SimpleDateFormat
 		StringBuilder sb = new StringBuilder(100);
@@ -611,13 +619,13 @@ public class StdDateFormat extends DateFormat
 		sb.append(Boolean.FALSE.equals(_lenient) ? "strict" : "lenient").append(")]");
 		return sb.toString();
 	}
-	
+
 	@Override // since 2.7[.2], as per [databind#1130]
 	public boolean equals(Object o)
 	{
 		return (o == this);
 	}
-	
+
 	@Override // since 2.7[.2], as per [databind#1130]
 	public int hashCode()
 	{
@@ -629,7 +637,7 @@ public class StdDateFormat extends DateFormat
     /* Helper methods, parsing
     /**********************************************************
      */
-	
+
 	/**
 	 * Helper method used to figure out if input looks like valid
 	 * ISO-8601 string.
@@ -643,7 +651,7 @@ public class StdDateFormat extends DateFormat
 		}
 		return false;
 	}
-	
+
 	private Date _parseDateFromLong(String longStr, ParsePosition pos) throws ParseException
 	{
 		long ts;
@@ -657,7 +665,7 @@ public class StdDateFormat extends DateFormat
 		}
 		return new Date(ts);
 	}
-	
+
 	protected Date parseAsISO8601(String dateStr, ParsePosition pos) throws ParseException
 	{
 		try
@@ -669,7 +677,7 @@ public class StdDateFormat extends DateFormat
 			throw new ParseException(String.format("Cannot parse date \"%s\", problem: %s", dateStr, e.getMessage()), pos.getErrorIndex());
 		}
 	}
-	
+
 	protected Date _parseAsISO8601(String dateStr, ParsePosition bogus) throws IllegalArgumentException, ParseException
 	{
 		final int totalLen = dateStr.length();
@@ -690,7 +698,7 @@ public class StdDateFormat extends DateFormat
 				int year = _parse4D(dateStr, 0);
 				int month = _parse2D(dateStr, 5) - 1;
 				int day = _parse2D(dateStr, 8);
-				
+
 				cal.set(year, month, day, 0, 0, 0);
 				cal.set(Calendar.MILLISECOND, 0);
 				return cal.getTime();
@@ -703,7 +711,7 @@ public class StdDateFormat extends DateFormat
 			if(m.matches())
 			{
 				// Important! START with optional time zone; otherwise Calendar will explode
-				
+
 				int start = m.start(2);
 				int end = m.end(2);
 				int len = end - start;
@@ -727,15 +735,15 @@ public class StdDateFormat extends DateFormat
 					// 23-Jun-2017, tatu: Not sure why, but this appears to be needed too:
 					cal.set(Calendar.DST_OFFSET, 0);
 				}
-				
+
 				int year = _parse4D(dateStr, 0);
 				int month = _parse2D(dateStr, 5) - 1;
 				int day = _parse2D(dateStr, 8);
-				
+
 				// So: 10 chars for date, then `T`, so starts at 11
 				int hour = _parse2D(dateStr, 11);
 				int minute = _parse2D(dateStr, 14);
-				
+
 				// Seconds are actually optional... so
 				int seconds;
 				if((totalLen > 16) && dateStr.charAt(16) == ':')
@@ -747,7 +755,7 @@ public class StdDateFormat extends DateFormat
 					seconds = 0;
 				}
 				cal.set(year, month, day, hour, minute, seconds);
-				
+
 				// Optional milliseconds
 				start = m.start(1) + 1;
 				end = m.end(1);
@@ -764,7 +772,7 @@ public class StdDateFormat extends DateFormat
 					switch(fractLen)
 					{
 						default: // [databind#1745] Allow longer fractions... for now, cap at nanoseconds tho
-							
+
 							if(fractLen > 9)
 							{ // only allow up to nanos
 								throw new ParseException(String.format("Cannot parse date \"%s\": invalid fractional seconds '%s'; can use at most 9 digits", dateStr, m.group(1).substring(1)), start);
@@ -786,23 +794,23 @@ public class StdDateFormat extends DateFormat
 			}
 			formatStr = DATE_FORMAT_STR_ISO8601;
 		}
-		
+
 		throw new ParseException(String.format("Cannot parse date \"%s\": while it seems to fit format '%s', parsing fails (leniency? %s)", dateStr, formatStr, _lenient),
 				// [databind#1742]: Might be able to give actual location, some day, but for now
 				//  we can't give anything more indicative
 				0);
 	}
-	
+
 	private static int _parse4D(String str, int index)
 	{
 		return (1000 * (str.charAt(index) - '0')) + (100 * (str.charAt(index + 1) - '0')) + (10 * (str.charAt(index + 2) - '0')) + (str.charAt(index + 3) - '0');
 	}
-	
+
 	private static int _parse2D(String str, int index)
 	{
 		return (10 * (str.charAt(index) - '0')) + (str.charAt(index + 1) - '0');
 	}
-	
+
 	protected Date parseAsRFC1123(String dateStr, ParsePosition pos)
 	{
 		if(_formatRFC1123 == null)
@@ -817,7 +825,7 @@ public class StdDateFormat extends DateFormat
     /* Helper methods, other
     /**********************************************************
      */
-	
+
 	private final static DateFormat _cloneFormat(DateFormat df, String format, TimeZone tz, Locale loc, Boolean lenient)
 	{
 		if(!loc.equals(DEFAULT_LOCALE))
@@ -839,12 +847,12 @@ public class StdDateFormat extends DateFormat
 		}
 		return df;
 	}
-	
+
 	protected void _clearFormats()
 	{
 		_formatRFC1123 = null;
 	}
-	
+
 	protected Calendar _getCalendar(TimeZone tz)
 	{
 		Calendar cal = _calendar;
@@ -859,7 +867,7 @@ public class StdDateFormat extends DateFormat
 		cal.setLenient(isLenient());
 		return cal;
 	}
-	
+
 	protected static <T> boolean _equals(T value1, T value2)
 	{
 		if(value1 == value2)

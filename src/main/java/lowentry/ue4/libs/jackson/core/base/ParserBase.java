@@ -1,7 +1,12 @@
 package lowentry.ue4.libs.jackson.core.base;
 
 
-import lowentry.ue4.libs.jackson.core.*;
+import lowentry.ue4.libs.jackson.core.Base64Variant;
+import lowentry.ue4.libs.jackson.core.JsonLocation;
+import lowentry.ue4.libs.jackson.core.JsonParseException;
+import lowentry.ue4.libs.jackson.core.JsonParser;
+import lowentry.ue4.libs.jackson.core.JsonToken;
+import lowentry.ue4.libs.jackson.core.Version;
 import lowentry.ue4.libs.jackson.core.io.IOContext;
 import lowentry.ue4.libs.jackson.core.io.NumberInput;
 import lowentry.ue4.libs.jackson.core.json.DupDetector;
@@ -28,13 +33,13 @@ public abstract class ParserBase extends ParserMinimalBase
     /* Generic I/O state
     /**********************************************************
      */
-
+	
 	/**
 	 * I/O context for this reader. It handles buffer allocation
 	 * for the reader.
 	 */
 	final protected IOContext _ioContext;
-
+	
 	/**
 	 * Flag that indicates whether parser is closed or not. Gets
 	 * set when parser is either closed by explicit call
@@ -47,14 +52,14 @@ public abstract class ParserBase extends ParserMinimalBase
     /* Current input data
     /**********************************************************
      */
-
+	
 	// Note: type of actual buffer depends on sub-class, can't include
-
+	
 	/**
 	 * Pointer to next available character in buffer
 	 */
 	protected int _inputPtr;
-
+	
 	/**
 	 * Index of character after last available one in the buffer.
 	 */
@@ -65,19 +70,19 @@ public abstract class ParserBase extends ParserMinimalBase
     /* Current input location information
     /**********************************************************
      */
-
+	
 	/**
 	 * Number of characters/bytes that were contained in previous blocks
 	 * (blocks that were already processed prior to the current buffer).
 	 */
 	protected long _currInputProcessed;
-
+	
 	/**
 	 * Current row location of current point in input buffer, starting
 	 * from 1, if available.
 	 */
 	protected int _currInputRow = 1;
-
+	
 	/**
 	 * Current index of the first character of the current row in input
 	 * buffer. Needed to calculate column position, if necessary; benefit
@@ -92,21 +97,21 @@ public abstract class ParserBase extends ParserMinimalBase
     /* Reader is pointing to; updated on-demand
     /**********************************************************
      */
-
+	
 	// // // Location info at point when current token was started
-
+	
 	/**
 	 * Total number of bytes/characters read before start of current token.
 	 * For big (gigabyte-sized) sizes are possible, needs to be long,
 	 * unlike pointers and sizes related to in-memory buffers.
 	 */
 	protected long _tokenInputTotal;
-
+	
 	/**
 	 * Input row on which current token starts, 1-based
 	 */
 	protected int _tokenInputRow = 1;
-
+	
 	/**
 	 * Column on input row that current token starts; 0-based (although
 	 * in the end it'll be converted to 1-based)
@@ -118,13 +123,13 @@ public abstract class ParserBase extends ParserMinimalBase
     /* Parsing state
     /**********************************************************
      */
-
+	
 	/**
 	 * Information about parser context, context in which
 	 * the next token is to be parsed (root, array, object).
 	 */
 	protected JsonReadContext _parsingContext;
-
+	
 	/**
 	 * Secondary token related to the next token after current one;
 	 * used if its type is known. This may be value token that
@@ -137,34 +142,34 @@ public abstract class ParserBase extends ParserMinimalBase
     /* Buffer(s) for local name(s) and text content
     /**********************************************************
      */
-
+	
 	/**
 	 * Buffer that contains contents of String values, including
 	 * field names if necessary (name split across boundary,
 	 * contains escape sequence, or access needed to char array)
 	 */
 	protected final TextBuffer _textBuffer;
-
+	
 	/**
 	 * Temporary buffer that is needed if field name is accessed
 	 * using {@link #getTextCharacters} method (instead of String
 	 * returning alternatives)
 	 */
 	protected char[] _nameCopyBuffer;
-
+	
 	/**
 	 * Flag set to indicate whether the field name is available
 	 * from the name copy buffer or not (in addition to its String
 	 * representation  being available via read context)
 	 */
 	protected boolean _nameCopied;
-
+	
 	/**
 	 * ByteArrayBuilder is needed if 'getBinaryValue' is called. If so,
 	 * we better reuse it for remainder of content.
 	 */
 	protected ByteArrayBuilder _byteArrayBuilder;
-
+	
 	/**
 	 * We will hold on to decoded binary data, for duration of
 	 * current event, so that multiple calls to
@@ -172,51 +177,51 @@ public abstract class ParserBase extends ParserMinimalBase
 	 * than once.
 	 */
 	protected byte[] _binaryValue;
-
+	
 	// Numeric value holders: multiple fields used for
 	// for efficiency
-
+	
 	/**
 	 * Bitfield that indicates which numeric representations
 	 * have been calculated for the current type
 	 */
 	protected int _numTypesValid = NR_UNKNOWN;
-
+	
 	// First primitives
-
+	
 	protected int _numberInt;
-
+	
 	protected long _numberLong;
-
+	
 	protected double _numberDouble;
-
+	
 	// And then object types
-
+	
 	protected BigInteger _numberBigInt;
-
+	
 	protected BigDecimal _numberBigDecimal;
-
+	
 	// And then other information about value itself
-
+	
 	/**
 	 * Flag that indicates whether numeric value has a negative
 	 * value. That is, whether its textual representation starts
 	 * with minus character.
 	 */
 	protected boolean _numberNegative;
-
+	
 	/**
 	 * Length of integer part of the number, in characters
 	 */
 	protected int _intLength;
-
+	
 	/**
 	 * Length of the fractional part (not including decimal
 	 * point or exponent), in characters.
 	 * Not used for  pure integer values.
 	 */
 	protected int _fractLength;
-
+	
 	/**
 	 * Length of the exponent part of the number, if any, not
 	 * including 'e' marker or sign, just digits.
@@ -229,7 +234,7 @@ public abstract class ParserBase extends ParserMinimalBase
     /* Life-cycle
     /**********************************************************
      */
-
+	
 	protected ParserBase(IOContext ctxt, int features)
 	{
 		super(features);
@@ -238,19 +243,19 @@ public abstract class ParserBase extends ParserMinimalBase
 		DupDetector dups = Feature.STRICT_DUPLICATE_DETECTION.enabledIn(features) ? DupDetector.rootDetector(this) : null;
 		_parsingContext = JsonReadContext.createRootContext(dups);
 	}
-
+	
 	@Override
 	public Version version()
 	{
 		return PackageVersion.VERSION;
 	}
-
+	
 	@Override
 	public Object getCurrentValue()
 	{
 		return _parsingContext.getCurrentValue();
 	}
-
+	
 	@Override
 	public void setCurrentValue(Object v)
 	{
@@ -262,7 +267,7 @@ public abstract class ParserBase extends ParserMinimalBase
     /* Overrides for Feature handling
     /**********************************************************
      */
-
+	
 	@Override
 	public JsonParser enable(Feature f)
 	{
@@ -276,7 +281,7 @@ public abstract class ParserBase extends ParserMinimalBase
 		}
 		return this;
 	}
-
+	
 	@Override
 	public JsonParser disable(Feature f)
 	{
@@ -287,7 +292,7 @@ public abstract class ParserBase extends ParserMinimalBase
 		}
 		return this;
 	}
-
+	
 	@Override
 	@Deprecated
 	public JsonParser setFeatureMask(int newMask)
@@ -300,7 +305,7 @@ public abstract class ParserBase extends ParserMinimalBase
 		}
 		return this;
 	}
-
+	
 	@Override // since 2.7
 	public JsonParser overrideStdFeatures(int values, int mask)
 	{
@@ -314,7 +319,7 @@ public abstract class ParserBase extends ParserMinimalBase
 		}
 		return this;
 	}
-
+	
 	/**
 	 * Helper method called to verify changes to standard features.
 	 *
@@ -327,7 +332,7 @@ public abstract class ParserBase extends ParserMinimalBase
 	protected void _checkStdFeatureChanges(int newFeatureFlags, int changedFeatures)
 	{
 		int f = Feature.STRICT_DUPLICATE_DETECTION.getMask();
-
+		
 		if((changedFeatures & f) != 0)
 		{
 			if((newFeatureFlags & f) != 0)
@@ -349,7 +354,7 @@ public abstract class ParserBase extends ParserMinimalBase
     /* JsonParser impl
     /**********************************************************
      */
-
+	
 	/**
 	 * Method that can be called to get the name associated with
 	 * the current event.
@@ -368,7 +373,7 @@ public abstract class ParserBase extends ParserMinimalBase
 		}
 		return _parsingContext.getCurrentName();
 	}
-
+	
 	@Override
 	public void overrideCurrentName(String name)
 	{
@@ -390,7 +395,7 @@ public abstract class ParserBase extends ParserMinimalBase
 			throw new IllegalStateException(e);
 		}
 	}
-
+	
 	@Override
 	public void close() throws IOException
 	{
@@ -411,7 +416,7 @@ public abstract class ParserBase extends ParserMinimalBase
 			}
 		}
 	}
-
+	
 	@Override
 	public boolean isClosed()
 	{
@@ -422,7 +427,7 @@ public abstract class ParserBase extends ParserMinimalBase
 	{
 		return _parsingContext;
 	}
-
+	
 	/**
 	 * Method that return the <b>starting</b> location of the current
 	 * token; that is, position of the first character from input
@@ -434,7 +439,7 @@ public abstract class ParserBase extends ParserMinimalBase
 		return new JsonLocation(_getSourceReference(), -1L, getTokenCharacterOffset(), // bytes, chars
 				getTokenLineNr(), getTokenColumnNr());
 	}
-
+	
 	/**
 	 * Method that returns location of the last processed character;
 	 * usually for error reporting purposes
@@ -452,7 +457,7 @@ public abstract class ParserBase extends ParserMinimalBase
     /* Public API, access to token information, text and similar
     /**********************************************************
      */
-
+	
 	@Override
 	public boolean hasTextCharacters()
 	{
@@ -466,7 +471,7 @@ public abstract class ParserBase extends ParserMinimalBase
 		}
 		return false;
 	}
-
+	
 	@SuppressWarnings("resource")
 	@Override // since 2.7
 	public byte[] getBinaryValue(Base64Variant variant) throws IOException
@@ -489,7 +494,7 @@ public abstract class ParserBase extends ParserMinimalBase
     /* Public low-level accessors
     /**********************************************************
      */
-
+	
 	public long getTokenCharacterOffset()
 	{
 		return _tokenInputTotal;
@@ -510,7 +515,7 @@ public abstract class ParserBase extends ParserMinimalBase
     /* Abstract methods for sub-classes to implement
     /**********************************************************
      */
-
+	
 	protected abstract void _closeInput() throws IOException;
 
     /*
@@ -518,7 +523,7 @@ public abstract class ParserBase extends ParserMinimalBase
     /* Low-level reading, other
     /**********************************************************
      */
-
+	
 	/**
 	 * Method called to release internal buffers owned by the base
 	 * reader. This may be called along with {@link #_closeInput} (for
@@ -535,7 +540,7 @@ public abstract class ParserBase extends ParserMinimalBase
 			_ioContext.releaseNameCopyBuffer(buf);
 		}
 	}
-
+	
 	/**
 	 * Method called when an EOF is encountered between tokens.
 	 * If so, it may be a legitimate EOF, but only iff there
@@ -550,7 +555,7 @@ public abstract class ParserBase extends ParserMinimalBase
 			_reportInvalidEOF(String.format(": expected close marker for %s (start marker at %s)", marker, _parsingContext.getStartLocation(_getSourceReference())), null);
 		}
 	}
-
+	
 	/**
 	 * @since 2.4
 	 */
@@ -565,7 +570,7 @@ public abstract class ParserBase extends ParserMinimalBase
     /* Internal/package methods: shared/reusable builders
     /**********************************************************
      */
-
+	
 	public ByteArrayBuilder _getByteArrayBuilder()
 	{
 		if(_byteArrayBuilder == null)
@@ -584,9 +589,9 @@ public abstract class ParserBase extends ParserMinimalBase
     /* Methods from former JsonNumericParserBase
     /**********************************************************
      */
-
+	
 	// // // Life-cycle of number-parsing
-
+	
 	protected final JsonToken reset(boolean negative, int intLen, int fractLen, int expLen)
 	{
 		if(fractLen < 1 && expLen < 1)
@@ -595,7 +600,7 @@ public abstract class ParserBase extends ParserMinimalBase
 		}
 		return resetFloat(negative, intLen, fractLen, expLen);
 	}
-
+	
 	protected final JsonToken resetInt(boolean negative, int intLen)
 	{
 		_numberNegative = negative;
@@ -605,7 +610,7 @@ public abstract class ParserBase extends ParserMinimalBase
 		_numTypesValid = NR_UNKNOWN; // to force parsing
 		return JsonToken.VALUE_NUMBER_INT;
 	}
-
+	
 	protected final JsonToken resetFloat(boolean negative, int intLen, int fractLen, int expLen)
 	{
 		_numberNegative = negative;
@@ -615,7 +620,7 @@ public abstract class ParserBase extends ParserMinimalBase
 		_numTypesValid = NR_UNKNOWN; // to force parsing
 		return JsonToken.VALUE_NUMBER_FLOAT;
 	}
-
+	
 	protected final JsonToken resetAsNaN(String valueStr, double value)
 	{
 		_textBuffer.resetWithString(valueStr);
@@ -623,7 +628,7 @@ public abstract class ParserBase extends ParserMinimalBase
 		_numTypesValid = NR_DOUBLE;
 		return JsonToken.VALUE_NUMBER_FLOAT;
 	}
-
+	
 	@Override
 	public boolean isNaN()
 	{
@@ -644,7 +649,7 @@ public abstract class ParserBase extends ParserMinimalBase
     /* Numeric accessors of public API
     /**********************************************************
      */
-
+	
 	@Override
 	public Number getNumberValue() throws IOException
 	{
@@ -670,7 +675,7 @@ public abstract class ParserBase extends ParserMinimalBase
 			// Shouldn't get this far but if we do
 			return _numberBigDecimal;
 		}
-
+		
 		/* And then floating point types. But here optimal type
 		 * needs to be big decimal, to avoid losing any data?
 		 */
@@ -684,7 +689,7 @@ public abstract class ParserBase extends ParserMinimalBase
 		}
 		return _numberDouble;
 	}
-
+	
 	@Override
 	public NumberType getNumberType() throws IOException
 	{
@@ -704,7 +709,7 @@ public abstract class ParserBase extends ParserMinimalBase
 			}
 			return NumberType.BIG_INTEGER;
 		}
-
+		
 		/* And then floating point types. Here optimal type
 		 * needs to be big decimal, to avoid losing any data?
 		 * However... using BD is slow, so let's allow returning
@@ -717,7 +722,7 @@ public abstract class ParserBase extends ParserMinimalBase
 		}
 		return NumberType.DOUBLE;
 	}
-
+	
 	@Override
 	public int getIntValue() throws IOException
 	{
@@ -734,7 +739,7 @@ public abstract class ParserBase extends ParserMinimalBase
 		}
 		return _numberInt;
 	}
-
+	
 	@Override
 	public long getLongValue() throws IOException
 	{
@@ -751,7 +756,7 @@ public abstract class ParserBase extends ParserMinimalBase
 		}
 		return _numberLong;
 	}
-
+	
 	@Override
 	public BigInteger getBigIntegerValue() throws IOException
 	{
@@ -768,7 +773,7 @@ public abstract class ParserBase extends ParserMinimalBase
 		}
 		return _numberBigInt;
 	}
-
+	
 	@Override
 	public float getFloatValue() throws IOException
 	{
@@ -783,7 +788,7 @@ public abstract class ParserBase extends ParserMinimalBase
         */
 		return (float) value;
 	}
-
+	
 	@Override
 	public double getDoubleValue() throws IOException
 	{
@@ -800,7 +805,7 @@ public abstract class ParserBase extends ParserMinimalBase
 		}
 		return _numberDouble;
 	}
-
+	
 	@Override
 	public BigDecimal getDecimalValue() throws IOException
 	{
@@ -823,7 +828,7 @@ public abstract class ParserBase extends ParserMinimalBase
     /* Conversion from textual to numeric representation
     /**********************************************************
      */
-
+	
 	/**
 	 * Method that will parse actual numeric value out of a syntactically
 	 * valid number value. Type it will parse into depends on whether
@@ -886,7 +891,7 @@ public abstract class ParserBase extends ParserMinimalBase
 		}
 		_reportError("Current token (%s) not numeric, can not use numeric value accessors", _currToken);
 	}
-
+	
 	/**
 	 * @since 2.6
 	 */
@@ -911,7 +916,7 @@ public abstract class ParserBase extends ParserMinimalBase
 		}
 		return _numberInt;
 	}
-
+	
 	private void _parseSlowFloat(int expType) throws IOException
 	{
 		/* Nope: floating point. Here we need to be careful to get
@@ -941,7 +946,7 @@ public abstract class ParserBase extends ParserMinimalBase
 			_wrapError("Malformed numeric value (" + _longNumberDesc(_textBuffer.contentsAsString()) + ")", nex);
 		}
 	}
-
+	
 	private void _parseSlowInt(int expType) throws IOException
 	{
 		String numStr = _textBuffer.contentsAsString();
@@ -987,7 +992,7 @@ public abstract class ParserBase extends ParserMinimalBase
 			_wrapError("Malformed numeric value (" + _longNumberDesc(numStr) + ")", nex);
 		}
 	}
-
+	
 	// @since 2.9.8
 	protected void _reportTooLongInt(int expType, String rawNum) throws IOException
 	{
@@ -1000,7 +1005,7 @@ public abstract class ParserBase extends ParserMinimalBase
     /* Numeric conversions
     /**********************************************************
      */
-
+	
 	protected void convertNumberToInt() throws IOException
 	{
 		// First, converting from long ought to be easy
@@ -1045,7 +1050,7 @@ public abstract class ParserBase extends ParserMinimalBase
 		}
 		_numTypesValid |= NR_INT;
 	}
-
+	
 	protected void convertNumberToLong() throws IOException
 	{
 		if((_numTypesValid & NR_INT) != 0)
@@ -1083,7 +1088,7 @@ public abstract class ParserBase extends ParserMinimalBase
 		}
 		_numTypesValid |= NR_LONG;
 	}
-
+	
 	protected void convertNumberToBigInteger() throws IOException
 	{
 		if((_numTypesValid & NR_BIGDECIMAL) != 0)
@@ -1109,7 +1114,7 @@ public abstract class ParserBase extends ParserMinimalBase
 		}
 		_numTypesValid |= NR_BIGINT;
 	}
-
+	
 	protected void convertNumberToDouble() throws IOException
 	{
 		/* 05-Aug-2008, tatus: Important note: this MUST start with
@@ -1117,7 +1122,7 @@ public abstract class ParserBase extends ParserMinimalBase
 		 *   value is the original one (others get generated when
 		 *   requested)
 		 */
-
+		
 		if((_numTypesValid & NR_BIGDECIMAL) != 0)
 		{
 			_numberDouble = _numberBigDecimal.doubleValue();
@@ -1140,7 +1145,7 @@ public abstract class ParserBase extends ParserMinimalBase
 		}
 		_numTypesValid |= NR_DOUBLE;
 	}
-
+	
 	protected void convertNumberToBigDecimal() throws IOException
 	{
 		/* 05-Aug-2008, tatus: Important note: this MUST start with
@@ -1148,7 +1153,7 @@ public abstract class ParserBase extends ParserMinimalBase
 		 *   value is the original one (others get generated when
 		 *   requested)
 		 */
-
+		
 		if((_numTypesValid & NR_DOUBLE) != 0)
 		{
 			/* Let's actually parse from String representation, to avoid
@@ -1180,7 +1185,7 @@ public abstract class ParserBase extends ParserMinimalBase
     /* Internal/package methods: Error reporting
     /**********************************************************
      */
-
+	
 	protected void _reportMismatchedEndMarker(int actCh, char expCh) throws JsonParseException
 	{
 		JsonReadContext ctxt = getParsingContext();
@@ -1192,7 +1197,7 @@ public abstract class ParserBase extends ParserMinimalBase
     /* Base64 handling support
     /**********************************************************
      */
-
+	
 	/**
 	 * Method that sub-classes must implement to support escaped sequences
 	 * in base64-encoded sections.
@@ -1202,7 +1207,7 @@ public abstract class ParserBase extends ParserMinimalBase
 	{
 		throw new UnsupportedOperationException();
 	}
-
+	
 	protected final int _decodeBase64Escape(Base64Variant b64variant, int ch, int index) throws IOException
 	{
 		// 17-May-2011, tatu: As per [JACKSON-xxx], need to handle escaped chars
@@ -1230,7 +1235,7 @@ public abstract class ParserBase extends ParserMinimalBase
 		}
 		return bits;
 	}
-
+	
 	protected final int _decodeBase64Escape(Base64Variant b64variant, char ch, int index) throws IOException
 	{
 		if(ch != '\\')
@@ -1258,12 +1263,12 @@ public abstract class ParserBase extends ParserMinimalBase
 		}
 		return bits;
 	}
-
+	
 	protected IllegalArgumentException reportInvalidBase64Char(Base64Variant b64variant, int ch, int bindex) throws IllegalArgumentException
 	{
 		return reportInvalidBase64Char(b64variant, ch, bindex, null);
 	}
-
+	
 	/**
 	 * @param bindex Relative index within base64 character unit; between 0
 	 *               and 3 (as unit has exactly 4 characters)
@@ -1294,7 +1299,7 @@ public abstract class ParserBase extends ParserMinimalBase
 		}
 		return new IllegalArgumentException(base);
 	}
-
+	
 	// since 2.9.8
 	protected void _handleBase64MissingPadding(Base64Variant b64variant) throws IOException
 	{
@@ -1306,7 +1311,7 @@ public abstract class ParserBase extends ParserMinimalBase
     /* Internal/package methods: other
     /**********************************************************
      */
-
+	
 	/**
 	 * Helper method used to encapsulate logic of including (or not) of
 	 * "source reference" when constructing {@link JsonLocation} instances.
@@ -1321,7 +1326,7 @@ public abstract class ParserBase extends ParserMinimalBase
 		}
 		return null;
 	}
-
+	
 	protected static int[] growArrayBy(int[] arr, int more)
 	{
 		if(arr == null)
@@ -1337,7 +1342,7 @@ public abstract class ParserBase extends ParserMinimalBase
     /* is not mandatory in 2.8 or above.
     /**********************************************************
      */
-
+	
 	@Deprecated // since 2.8
 	protected void loadMoreGuaranteed() throws IOException
 	{
@@ -1346,13 +1351,13 @@ public abstract class ParserBase extends ParserMinimalBase
 			_reportInvalidEOF();
 		}
 	}
-
+	
 	@Deprecated // since 2.8
 	protected boolean loadMore() throws IOException
 	{
 		return false;
 	}
-
+	
 	// Can't declare as deprecated, for now, but shouldn't be needed
 	protected void _finishString() throws IOException
 	{

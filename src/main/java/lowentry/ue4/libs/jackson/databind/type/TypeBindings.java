@@ -5,7 +5,15 @@ import lowentry.ue4.libs.jackson.databind.JavaType;
 import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
 
 import java.lang.reflect.TypeVariable;
-import java.util.*;
+import java.util.AbstractList;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 
 /**
@@ -14,42 +22,42 @@ import java.util.*;
 public class TypeBindings implements java.io.Serializable
 {
 	private static final long serialVersionUID = 1L;
-	
+
 	private final static String[] NO_STRINGS = new String[0];
-	
+
 	private final static JavaType[] NO_TYPES = new JavaType[0];
-	
+
 	private final static TypeBindings EMPTY = new TypeBindings(NO_STRINGS, NO_TYPES, null);
-	
+
 	// // // Pre-resolved instances for minor optimizations
-	
+
 	// // // Actual member information
-	
+
 	/**
 	 * Array of type (type variable) names.
 	 */
 	private final String[] _names;
-	
+
 	/**
 	 * Types matching names
 	 */
 	private final JavaType[] _types;
-	
+
 	/**
 	 * Names of potentially unresolved type variables.
 	 *
 	 * @since 2.3
 	 */
 	private final String[] _unboundVariables;
-	
+
 	private final int _hashCode;
-    
+
     /*
     /**********************************************************************
     /* Construction
     /**********************************************************************
      */
-	
+
 	private TypeBindings(String[] names, JavaType[] types, String[] uvars)
 	{
 		_names = (names == null) ? NO_STRINGS : names;
@@ -66,12 +74,12 @@ public class TypeBindings implements java.io.Serializable
 		_unboundVariables = uvars;
 		_hashCode = h;
 	}
-	
+
 	public static TypeBindings emptyBindings()
 	{
 		return EMPTY;
 	}
-	
+
 	// Let's just canonicalize serialized EMPTY back to static instance, if need be
 	protected Object readResolve()
 	{
@@ -81,7 +89,7 @@ public class TypeBindings implements java.io.Serializable
 		}
 		return this;
 	}
-	
+
 	/**
 	 * Factory method for constructing bindings for given class using specified type
 	 * parameters.
@@ -91,7 +99,7 @@ public class TypeBindings implements java.io.Serializable
 		JavaType[] types = (typeList == null || typeList.isEmpty()) ? NO_TYPES : typeList.toArray(new JavaType[0]);
 		return create(erasedType, types);
 	}
-	
+
 	public static TypeBindings create(Class<?> erasedType, JavaType[] types)
 	{
 		if(types == null)
@@ -130,7 +138,7 @@ public class TypeBindings implements java.io.Serializable
 		}
 		return new TypeBindings(names, types, null);
 	}
-	
+
 	public static TypeBindings create(Class<?> erasedType, JavaType typeArg1)
 	{
 		// 30-Oct-2015, tatu: Minor optimization for relatively common cases
@@ -142,7 +150,7 @@ public class TypeBindings implements java.io.Serializable
 		}
 		return new TypeBindings(new String[]{vars[0].getName()}, new JavaType[]{typeArg1}, null);
 	}
-	
+
 	public static TypeBindings create(Class<?> erasedType, JavaType typeArg1, JavaType typeArg2)
 	{
 		// 30-Oct-2015, tatu: Minor optimization for relatively common cases
@@ -154,7 +162,7 @@ public class TypeBindings implements java.io.Serializable
 		}
 		return new TypeBindings(new String[]{vars[0].getName(), vars[1].getName()}, new JavaType[]{typeArg1, typeArg2}, null);
 	}
-	
+
 	/**
 	 * Alternate factory method that may be called if it is possible that type
 	 * does or does not require type parameters; this is mostly useful for
@@ -174,7 +182,7 @@ public class TypeBindings implements java.io.Serializable
 		}
 		return new TypeBindings(new String[]{vars[0].getName()}, new JavaType[]{typeArg1}, null);
 	}
-	
+
 	/**
 	 * Alternate factory method that may be called if it is possible that type
 	 * does or does not require type parameters; this is mostly useful for
@@ -204,7 +212,7 @@ public class TypeBindings implements java.io.Serializable
 		}
 		return new TypeBindings(names, types, null);
 	}
-	
+
 	/**
 	 * Method for creating an instance that has same bindings as this object,
 	 * plus an indicator for additional type variable that may be unbound within
@@ -223,7 +231,7 @@ public class TypeBindings implements java.io.Serializable
     /* Accessors
     /**********************************************************************
      */
-	
+
 	/**
 	 * Find type bound to specified name, if there is one; returns bound type if so, null if not.
 	 */
@@ -260,12 +268,12 @@ name, i, t.getRawClass()));
 		}
 		return null;
 	}
-	
+
 	public boolean isEmpty()
 	{
 		return (_types.length == 0);
 	}
-	
+
 	/**
 	 * Returns number of bindings contained
 	 */
@@ -273,7 +281,7 @@ name, i, t.getRawClass()));
 	{
 		return _types.length;
 	}
-	
+
 	public String getBoundName(int index)
 	{
 		if(index < 0 || index >= _names.length)
@@ -282,7 +290,7 @@ name, i, t.getRawClass()));
 		}
 		return _names[index];
 	}
-	
+
 	public JavaType getBoundType(int index)
 	{
 		if(index < 0 || index >= _types.length)
@@ -291,7 +299,7 @@ name, i, t.getRawClass()));
 		}
 		return _types[index];
 	}
-	
+
 	/**
 	 * Accessor for getting bound types in declaration order
 	 */
@@ -303,7 +311,7 @@ name, i, t.getRawClass()));
 		}
 		return Arrays.asList(_types);
 	}
-	
+
 	/**
 	 * @since 2.3
 	 */
@@ -321,7 +329,7 @@ name, i, t.getRawClass()));
 		}
 		return false;
 	}
-	
+
 	/**
 	 * Factory method that will create an object that can be used as a key for
 	 * caching purposes by {@link TypeFactory}
@@ -340,7 +348,7 @@ name, i, t.getRawClass()));
     /* Standard methods
     /**********************************************************************
      */
-	
+
 	@Override
 	public String toString()
 	{
@@ -363,13 +371,13 @@ name, i, t.getRawClass()));
 		sb.append('>');
 		return sb.toString();
 	}
-	
+
 	@Override
 	public int hashCode()
 	{
 		return _hashCode;
 	}
-	
+
 	@Override
 	public boolean equals(Object o)
 	{
@@ -403,7 +411,7 @@ name, i, t.getRawClass()));
     /* Package accessible methods
     /**********************************************************************
      */
-	
+
 	protected JavaType[] typeParameterArray()
 	{
 		return _types;
@@ -414,12 +422,12 @@ name, i, t.getRawClass()));
     /* Helper classes
     /**********************************************************************
      */
-	
+
 	// 30-Oct-2015, tatu: Surprising, but looks like type parameters access can be bit of
 	//    a hot spot. So avoid for a small number of common generic types. Note that we do
 	//    need both common abstract types and concrete ones; latter for specialization
-	
-	
+
+
 	/**
 	 * Helper class that contains simple logic for avoiding repeated lookups via
 	 * {@link Class#getTypeParameters()} as that can be a performance issue for
@@ -434,11 +442,11 @@ name, i, t.getRawClass()));
 		private final static TypeVariable<?>[] VARS_ITERABLE      = Iterable.class.getTypeParameters();
 		private final static TypeVariable<?>[] VARS_LIST          = List.class.getTypeParameters();
 		private final static TypeVariable<?>[] VARS_ARRAY_LIST    = ArrayList.class.getTypeParameters();
-		
+
 		private final static TypeVariable<?>[] VARS_MAP             = Map.class.getTypeParameters();
 		private final static TypeVariable<?>[] VARS_HASH_MAP        = HashMap.class.getTypeParameters();
 		private final static TypeVariable<?>[] VARS_LINKED_HASH_MAP = LinkedHashMap.class.getTypeParameters();
-		
+
 		public static TypeVariable<?>[] paramsFor1(Class<?> erasedType)
 		{
 			if(erasedType == Collection.class)
@@ -463,7 +471,7 @@ name, i, t.getRawClass()));
 			}
 			return erasedType.getTypeParameters();
 		}
-		
+
 		public static TypeVariable<?>[] paramsFor2(Class<?> erasedType)
 		{
 			if(erasedType == Map.class)
@@ -481,8 +489,8 @@ name, i, t.getRawClass()));
 			return erasedType.getTypeParameters();
 		}
 	}
-	
-	
+
+
 	/**
 	 * Helper type used to allow caching of generic types
 	 *
@@ -493,20 +501,20 @@ name, i, t.getRawClass()));
 		private final Class<?>   _raw;
 		private final JavaType[] _params;
 		private final int        _hash;
-		
+
 		public AsKey(Class<?> raw, JavaType[] params, int hash)
 		{
 			_raw = raw;
 			_params = params;
 			_hash = hash;
 		}
-		
+
 		@Override
 		public int hashCode()
 		{
 			return _hash;
 		}
-		
+
 		@Override
 		public boolean equals(Object o)
 		{
@@ -523,12 +531,12 @@ name, i, t.getRawClass()));
 				return false;
 			}
 			AsKey other = (AsKey) o;
-			
+
 			if((_hash == other._hash) && (_raw == other._raw))
 			{
 				final JavaType[] otherParams = other._params;
 				final int len = _params.length;
-				
+
 				if(len == otherParams.length)
 				{
 					for(int i = 0; i < len; ++i)
@@ -543,7 +551,7 @@ name, i, t.getRawClass()));
 			}
 			return false;
 		}
-		
+
 		@Override
 		public String toString()
 		{

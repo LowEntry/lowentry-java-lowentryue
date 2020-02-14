@@ -3,7 +3,14 @@ package lowentry.ue4.libs.jackson.databind.ser.std;
 
 import lowentry.ue4.libs.jackson.annotation.JsonInclude;
 import lowentry.ue4.libs.jackson.core.JsonGenerator;
-import lowentry.ue4.libs.jackson.databind.*;
+import lowentry.ue4.libs.jackson.databind.AnnotationIntrospector;
+import lowentry.ue4.libs.jackson.databind.BeanProperty;
+import lowentry.ue4.libs.jackson.databind.JavaType;
+import lowentry.ue4.libs.jackson.databind.JsonMappingException;
+import lowentry.ue4.libs.jackson.databind.JsonSerializer;
+import lowentry.ue4.libs.jackson.databind.MapperFeature;
+import lowentry.ue4.libs.jackson.databind.RuntimeJsonMappingException;
+import lowentry.ue4.libs.jackson.databind.SerializerProvider;
 import lowentry.ue4.libs.jackson.databind.annotation.JsonSerialize;
 import lowentry.ue4.libs.jackson.databind.introspect.Annotated;
 import lowentry.ue4.libs.jackson.databind.jsonFormatVisitors.JsonFormatVisitorWrapper;
@@ -28,34 +35,34 @@ import java.io.IOException;
 public abstract class ReferenceTypeSerializer<T> extends StdSerializer<T> implements ContextualSerializer
 {
 	private static final long serialVersionUID = 1L;
-	
+
 	/**
 	 * @since 2.9
 	 */
 	public final static Object MARKER_FOR_EMPTY = JsonInclude.Include.NON_EMPTY;
-	
+
 	/**
 	 * Value type
 	 */
 	protected final JavaType _referredType;
-	
+
 	protected final BeanProperty _property;
-	
+
 	/**
 	 * Type serializer used for values, if any.
 	 */
 	protected final TypeSerializer _valueTypeSerializer;
-	
+
 	/**
 	 * Serializer for content values, if statically known.
 	 */
 	protected final JsonSerializer<Object> _valueSerializer;
-	
+
 	/**
 	 * In case of unwrapping, need name transformer.
 	 */
 	protected final NameTransformer _unwrapper;
-	
+
 	/**
 	 * If element type cannot be statically determined, mapping from
 	 * runtime type to serializer is handled using this object
@@ -67,7 +74,7 @@ public abstract class ReferenceTypeSerializer<T> extends StdSerializer<T> implem
     /* Config settings, filtering
     /**********************************************************
      */
-	
+
 	/**
 	 * Value that indicates suppression mechanism to use for <b>values contained</b>;
 	 * either "filter" (of which <code>equals()</code> is called), or marker
@@ -79,7 +86,7 @@ public abstract class ReferenceTypeSerializer<T> extends StdSerializer<T> implem
 	 * @since 2.9
 	 */
 	protected final Object _suppressableValue;
-	
+
 	/**
 	 * Flag that indicates what to do with `null` values, distinct from
 	 * handling of {@link #_suppressableValue}
@@ -93,7 +100,7 @@ public abstract class ReferenceTypeSerializer<T> extends StdSerializer<T> implem
     /* Constructors, factory methods
     /**********************************************************
      */
-	
+
 	public ReferenceTypeSerializer(ReferenceType fullType, boolean staticTyping, TypeSerializer vts, JsonSerializer<Object> ser)
 	{
 		super(fullType);
@@ -106,7 +113,7 @@ public abstract class ReferenceTypeSerializer<T> extends StdSerializer<T> implem
 		_suppressNulls = false;
 		_dynamicSerializers = PropertySerializerMap.emptyForProperties();
 	}
-	
+
 	@SuppressWarnings("unchecked")
 	protected ReferenceTypeSerializer(ReferenceTypeSerializer<?> base, BeanProperty property, TypeSerializer vts, JsonSerializer<?> valueSer, NameTransformer unwrapper, Object suppressableValue, boolean suppressNulls)
 	{
@@ -121,7 +128,7 @@ public abstract class ReferenceTypeSerializer<T> extends StdSerializer<T> implem
 		_suppressableValue = suppressableValue;
 		_suppressNulls = suppressNulls;
 	}
-	
+
 	@Override
 	public JsonSerializer<T> unwrappingSerializer(NameTransformer transformer)
 	{
@@ -143,7 +150,7 @@ public abstract class ReferenceTypeSerializer<T> extends StdSerializer<T> implem
     /* Abstract methods to implement
     /**********************************************************
      */
-	
+
 	/**
 	 * Mutant factory method called when changes are needed; should construct
 	 * newly configured instance with new values as indicated.
@@ -154,7 +161,7 @@ public abstract class ReferenceTypeSerializer<T> extends StdSerializer<T> implem
 	 * @since 2.9
 	 */
 	protected abstract ReferenceTypeSerializer<T> withResolved(BeanProperty prop, TypeSerializer vts, JsonSerializer<?> valueSer, NameTransformer unwrapper);
-	
+
 	/**
 	 * Mutant factory method called to create a differently constructed instance,
 	 * specifically with different exclusion rules for contained value.
@@ -165,7 +172,7 @@ public abstract class ReferenceTypeSerializer<T> extends StdSerializer<T> implem
 	 * @since 2.9
 	 */
 	public abstract ReferenceTypeSerializer<T> withContentInclusion(Object suppressableValue, boolean suppressNulls);
-	
+
 	/**
 	 * Method called to see if there is a value present or not.
 	 * Note that value itself may still be `null`, even if present,
@@ -173,9 +180,9 @@ public abstract class ReferenceTypeSerializer<T> extends StdSerializer<T> implem
 	 * present-non-null); some only allow two (absent, present-non-null).
 	 */
 	protected abstract boolean _isValuePresent(T value);
-	
+
 	protected abstract Object _getReferenced(T value);
-	
+
 	protected abstract Object _getReferencedIfPresent(T value);
 
     /*
@@ -183,7 +190,7 @@ public abstract class ReferenceTypeSerializer<T> extends StdSerializer<T> implem
     /* Contextualization (support for property annotations)
     /**********************************************************
      */
-	
+
 	@Override
 	public JsonSerializer<?> createContextual(SerializerProvider provider, BeanProperty property) throws JsonMappingException
 	{
@@ -221,7 +228,7 @@ public abstract class ReferenceTypeSerializer<T> extends StdSerializer<T> implem
 		{
 			refSer = withResolved(property, typeSer, ser, _unwrapper);
 		}
-		
+
 		// and then see if we have property-inclusion overrides
 		if(property != null)
 		{
@@ -229,7 +236,7 @@ public abstract class ReferenceTypeSerializer<T> extends StdSerializer<T> implem
 			if(inclV != null)
 			{
 				JsonInclude.Include incl = inclV.getContentInclusion();
-				
+
 				if(incl != JsonInclude.Include.USE_DEFAULTS)
 				{
 					Object valueToSuppress;
@@ -285,7 +292,7 @@ public abstract class ReferenceTypeSerializer<T> extends StdSerializer<T> implem
 		}
 		return refSer;
 	}
-	
+
 	protected boolean _useStatic(SerializerProvider provider, BeanProperty property, JavaType referredType)
 	{
 		// First: no serializer for `Object.class`, must be dynamic
@@ -330,7 +337,7 @@ public abstract class ReferenceTypeSerializer<T> extends StdSerializer<T> implem
     /* Accessors
     /**********************************************************
      */
-	
+
 	@Override
 	public boolean isEmpty(SerializerProvider provider, T value)
 	{
@@ -366,13 +373,13 @@ public abstract class ReferenceTypeSerializer<T> extends StdSerializer<T> implem
 		}
 		return _suppressableValue.equals(contents);
 	}
-	
+
 	@Override
 	public boolean isUnwrappingSerializer()
 	{
 		return (_unwrapper != null);
 	}
-	
+
 	/**
 	 * @since 2.9
 	 */
@@ -386,7 +393,7 @@ public abstract class ReferenceTypeSerializer<T> extends StdSerializer<T> implem
     /* Serialization methods
     /**********************************************************
      */
-	
+
 	@Override
 	public void serialize(T ref, JsonGenerator g, SerializerProvider provider) throws IOException
 	{
@@ -413,7 +420,7 @@ public abstract class ReferenceTypeSerializer<T> extends StdSerializer<T> implem
 			ser.serialize(value, g, provider);
 		}
 	}
-	
+
 	@Override
 	public void serializeWithType(T ref, JsonGenerator g, SerializerProvider provider, TypeSerializer typeSer) throws IOException
 	{
@@ -426,11 +433,11 @@ public abstract class ReferenceTypeSerializer<T> extends StdSerializer<T> implem
 			}
 			return;
 		}
-		
+
 		// 19-Apr-2016, tatu: In order to basically "skip" the whole wrapper level
 		//    (which is what non-polymorphic serialization does too), we will need
 		//    to simply delegate call, I think, and NOT try to use it here.
-		
+
 		// Otherwise apply type-prefix/suffix, then std serialize:
         /*
         typeSer.writeTypePrefixForScalar(ref, g);
@@ -450,7 +457,7 @@ public abstract class ReferenceTypeSerializer<T> extends StdSerializer<T> implem
     /* Introspection support
     /**********************************************************
      */
-	
+
 	@Override
 	public void acceptJsonFormatVisitor(JsonFormatVisitorWrapper visitor, JavaType typeHint) throws JsonMappingException
 	{
@@ -471,7 +478,7 @@ public abstract class ReferenceTypeSerializer<T> extends StdSerializer<T> implem
     /* Helper methods
     /**********************************************************
      */
-	
+
 	/**
 	 * Helper method that encapsulates logic of retrieving and caching required
 	 * serializer.
@@ -503,7 +510,7 @@ public abstract class ReferenceTypeSerializer<T> extends StdSerializer<T> implem
 		}
 		return ser;
 	}
-	
+
 	private final JsonSerializer<Object> _findSerializer(SerializerProvider provider, JavaType type, BeanProperty prop) throws JsonMappingException
 	{
 		// 13-Mar-2017, tatu: Used to call `findTypeValueSerializer()`, but contextualization

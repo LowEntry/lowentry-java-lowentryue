@@ -1,7 +1,13 @@
 package lowentry.ue4.libs.jackson.core.json;
 
 
-import lowentry.ue4.libs.jackson.core.*;
+import lowentry.ue4.libs.jackson.core.Base64Variant;
+import lowentry.ue4.libs.jackson.core.JsonLocation;
+import lowentry.ue4.libs.jackson.core.JsonParseException;
+import lowentry.ue4.libs.jackson.core.JsonParser;
+import lowentry.ue4.libs.jackson.core.JsonToken;
+import lowentry.ue4.libs.jackson.core.ObjectCodec;
+import lowentry.ue4.libs.jackson.core.SerializableString;
 import lowentry.ue4.libs.jackson.core.base.ParserBase;
 import lowentry.ue4.libs.jackson.core.io.CharTypes;
 import lowentry.ue4.libs.jackson.core.io.IOContext;
@@ -13,7 +19,10 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.Writer;
 
-import static lowentry.ue4.libs.jackson.core.JsonTokenId.*;
+import static lowentry.ue4.libs.jackson.core.JsonTokenId.ID_FIELD_NAME;
+import static lowentry.ue4.libs.jackson.core.JsonTokenId.ID_NUMBER_FLOAT;
+import static lowentry.ue4.libs.jackson.core.JsonTokenId.ID_NUMBER_INT;
+import static lowentry.ue4.libs.jackson.core.JsonTokenId.ID_STRING;
 
 
 /**
@@ -23,14 +32,14 @@ import static lowentry.ue4.libs.jackson.core.JsonTokenId.*;
 public class UTF8StreamJsonParser extends ParserBase
 {
 	final static byte BYTE_LF = (byte) '\n';
-
+	
 	// This is the main input-code lookup table, fetched eagerly
 	private final static int[] _icUTF8 = CharTypes.getInputCodeUtf8();
-
+	
 	// Latin1 encoding is not supported, but we do use 8-bit subset for
 	// pre-processing task, to simplify first pass, keep it fast.
 	protected final static int[] _icLatin1 = CharTypes.getInputCodeLatin1();
-
+	
 	protected final static int FEAT_MASK_TRAILING_COMMA = Feature.ALLOW_TRAILING_COMMA.getMask();
 
     /*
@@ -38,14 +47,14 @@ public class UTF8StreamJsonParser extends ParserBase
     /* Configuration
     /**********************************************************
      */
-
+	
 	/**
 	 * Codec used for data binding when (if) requested; typically full
 	 * <code>ObjectMapper</code>, but that abstract is not part of core
 	 * package.
 	 */
 	protected ObjectCodec _objectCodec;
-
+	
 	/**
 	 * Symbol table that contains field names encountered so far
 	 */
@@ -56,24 +65,24 @@ public class UTF8StreamJsonParser extends ParserBase
     /* Parsing state
     /**********************************************************
      */
-
+	
 	/**
 	 * Temporary buffer used for name parsing.
 	 */
 	protected int[] _quadBuffer = new int[16];
-
+	
 	/**
 	 * Flag that indicates that the current token has not yet
 	 * been fully processed, and needs to be finished for
 	 * some access (or skipped to obtain the next token)
 	 */
 	protected boolean _tokenIncomplete;
-
+	
 	/**
 	 * Temporary storage for partially parsed name bytes.
 	 */
 	private int _quad1;
-
+	
 	/**
 	 * Value of {@link #_inputPtr} at the time when the first character of
 	 * name token was read. Used for calculating token location when requested;
@@ -83,12 +92,12 @@ public class UTF8StreamJsonParser extends ParserBase
 	 * @since 2.7
 	 */
 	protected int _nameStartOffset;
-
+	
 	/**
 	 * @since 2.7
 	 */
 	protected int _nameStartRow;
-
+	
 	/**
 	 * @since 2.7
 	 */
@@ -99,7 +108,7 @@ public class UTF8StreamJsonParser extends ParserBase
     /* Input buffering (from former 'StreamBasedParserBase')
     /**********************************************************
      */
-
+	
 	protected InputStream _inputStream;
 
     /*
@@ -107,14 +116,14 @@ public class UTF8StreamJsonParser extends ParserBase
     /* Current input data
     /**********************************************************
      */
-
+	
 	/**
 	 * Current buffer from which data is read; generally data is read into
 	 * buffer from input source, but in some cases pre-loaded buffer
 	 * is handed to the parser.
 	 */
 	protected byte[] _inputBuffer;
-
+	
 	/**
 	 * Flag that indicates whether the input buffer is recycable (and
 	 * needs to be returned to recycler once we are done) or not.
@@ -129,7 +138,7 @@ public class UTF8StreamJsonParser extends ParserBase
     /* Life-cycle
     /**********************************************************
      */
-
+	
 	public UTF8StreamJsonParser(IOContext ctxt, int features, InputStream in, ObjectCodec codec, ByteQuadsCanonicalizer sym, byte[] inputBuffer, int start, int end, boolean bufferRecyclable)
 	{
 		super(ctxt, features);
@@ -144,13 +153,13 @@ public class UTF8StreamJsonParser extends ParserBase
 		_currInputProcessed = -start;
 		_bufferRecyclable = bufferRecyclable;
 	}
-
+	
 	@Override
 	public ObjectCodec getCodec()
 	{
 		return _objectCodec;
 	}
-
+	
 	@Override
 	public void setCodec(ObjectCodec c)
 	{
@@ -162,7 +171,7 @@ public class UTF8StreamJsonParser extends ParserBase
     /* Overrides for life-cycle
     /**********************************************************
      */
-
+	
 	@Override
 	public int releaseBuffered(OutputStream out) throws IOException
 	{
@@ -176,7 +185,7 @@ public class UTF8StreamJsonParser extends ParserBase
 		out.write(_inputBuffer, origPtr, count);
 		return count;
 	}
-
+	
 	@Override
 	public Object getInputSource()
 	{
@@ -188,19 +197,19 @@ public class UTF8StreamJsonParser extends ParserBase
     /* Overrides, low-level reading
     /**********************************************************
      */
-
+	
 	protected final boolean _loadMore() throws IOException
 	{
 		final int bufSize = _inputEnd;
-
+		
 		_currInputProcessed += _inputEnd;
 		_currInputRowStart -= _inputEnd;
-
+		
 		// 26-Nov-2015, tatu: Since name-offset requires it too, must offset
 		//   this increase to avoid "moving" name-offset, resulting most likely
 		//   in negative value, which is fine as combine value remains unchanged.
 		_nameStartOffset -= bufSize;
-
+		
 		if(_inputStream != null)
 		{
 			int space = _inputBuffer.length;
@@ -208,7 +217,7 @@ public class UTF8StreamJsonParser extends ParserBase
 			{ // only occurs when we've been closed
 				return false;
 			}
-
+			
 			int count = _inputStream.read(_inputBuffer, 0, space);
 			if(count > 0)
 			{
@@ -226,7 +235,7 @@ public class UTF8StreamJsonParser extends ParserBase
 		}
 		return false;
 	}
-
+	
 	@Override
 	protected void _closeInput() throws IOException
 	{
@@ -241,7 +250,7 @@ public class UTF8StreamJsonParser extends ParserBase
 			_inputStream = null;
 		}
 	}
-
+	
 	/**
 	 * Method called to release internal buffers owned by the base
 	 * reader. This may be called along with {@link #_closeInput} (for
@@ -272,7 +281,7 @@ public class UTF8StreamJsonParser extends ParserBase
     /* Public API, data access
     /**********************************************************
      */
-
+	
 	@Override
 	public String getText() throws IOException
 	{
@@ -287,7 +296,7 @@ public class UTF8StreamJsonParser extends ParserBase
 		}
 		return _getText2(_currToken);
 	}
-
+	
 	@Override // since 2.8
 	public int getText(Writer writer) throws IOException
 	{
@@ -319,9 +328,9 @@ public class UTF8StreamJsonParser extends ParserBase
 		}
 		return 0;
 	}
-
+	
 	// // // Let's override default impls for improved performance
-
+	
 	// @since 2.1
 	@Override
 	public String getValueAsString() throws IOException
@@ -341,7 +350,7 @@ public class UTF8StreamJsonParser extends ParserBase
 		}
 		return super.getValueAsString(null);
 	}
-
+	
 	// @since 2.1
 	@Override
 	public String getValueAsString(String defValue) throws IOException
@@ -361,7 +370,7 @@ public class UTF8StreamJsonParser extends ParserBase
 		}
 		return super.getValueAsString(defValue);
 	}
-
+	
 	// since 2.6
 	@Override
 	public int getValueAsInt() throws IOException
@@ -385,7 +394,7 @@ public class UTF8StreamJsonParser extends ParserBase
 		}
 		return super.getValueAsInt(0);
 	}
-
+	
 	// since 2.6
 	@Override
 	public int getValueAsInt(int defValue) throws IOException
@@ -409,7 +418,7 @@ public class UTF8StreamJsonParser extends ParserBase
 		}
 		return super.getValueAsInt(defValue);
 	}
-
+	
 	protected final String _getText2(JsonToken t)
 	{
 		if(t == null)
@@ -420,7 +429,7 @@ public class UTF8StreamJsonParser extends ParserBase
 		{
 			case ID_FIELD_NAME:
 				return _parsingContext.getCurrentName();
-
+			
 			case ID_STRING:
 				// fall through
 			case ID_NUMBER_INT:
@@ -430,7 +439,7 @@ public class UTF8StreamJsonParser extends ParserBase
 				return t.asString();
 		}
 	}
-
+	
 	@Override
 	public char[] getTextCharacters() throws IOException
 	{
@@ -438,7 +447,7 @@ public class UTF8StreamJsonParser extends ParserBase
 		{ // null only before/after document
 			switch(_currToken.id())
 			{
-
+				
 				case ID_FIELD_NAME:
 					if(!_nameCopied)
 					{
@@ -456,7 +465,7 @@ public class UTF8StreamJsonParser extends ParserBase
 						_nameCopied = true;
 					}
 					return _nameCopyBuffer;
-
+				
 				case ID_STRING:
 					if(_tokenIncomplete)
 					{
@@ -467,14 +476,14 @@ public class UTF8StreamJsonParser extends ParserBase
 				case ID_NUMBER_INT:
 				case ID_NUMBER_FLOAT:
 					return _textBuffer.getTextBuffer();
-
+				
 				default:
 					return _currToken.asCharArray();
 			}
 		}
 		return null;
 	}
-
+	
 	@Override
 	public int getTextLength() throws IOException
 	{
@@ -482,7 +491,7 @@ public class UTF8StreamJsonParser extends ParserBase
 		{ // null only before/after document
 			switch(_currToken.id())
 			{
-
+				
 				case ID_FIELD_NAME:
 					return _parsingContext.getCurrentName().length();
 				case ID_STRING:
@@ -495,14 +504,14 @@ public class UTF8StreamJsonParser extends ParserBase
 				case ID_NUMBER_INT:
 				case ID_NUMBER_FLOAT:
 					return _textBuffer.size();
-
+				
 				default:
 					return _currToken.asCharArray().length;
 			}
 		}
 		return 0;
 	}
-
+	
 	@Override
 	public int getTextOffset() throws IOException
 	{
@@ -528,7 +537,7 @@ public class UTF8StreamJsonParser extends ParserBase
 		}
 		return 0;
 	}
-
+	
 	@Override
 	public byte[] getBinaryValue(Base64Variant b64variant) throws IOException
 	{
@@ -562,7 +571,7 @@ public class UTF8StreamJsonParser extends ParserBase
 		}
 		return _binaryValue;
 	}
-
+	
 	@Override
 	public int readBinaryValue(Base64Variant b64variant, OutputStream out) throws IOException
 	{
@@ -584,13 +593,13 @@ public class UTF8StreamJsonParser extends ParserBase
 			_ioContext.releaseBase64Buffer(buf);
 		}
 	}
-
+	
 	protected int _readBinary(Base64Variant b64variant, OutputStream out, byte[] buffer) throws IOException
 	{
 		int outputPtr = 0;
 		final int outputEnd = buffer.length - 3;
 		int outputCount = 0;
-
+		
 		while(true)
 		{
 			// first, we'll skip preceding white space, if any
@@ -617,7 +626,7 @@ public class UTF8StreamJsonParser extends ParserBase
 					continue;
 				}
 			}
-
+			
 			// enough room? If not, flush
 			if(outputPtr > outputEnd)
 			{
@@ -625,11 +634,11 @@ public class UTF8StreamJsonParser extends ParserBase
 				out.write(buffer, 0, outputPtr);
 				outputPtr = 0;
 			}
-
+			
 			int decodedData = bits;
-
+			
 			// then second base64 char; can't get padding yet, nor ws
-
+			
 			if(_inputPtr >= _inputEnd)
 			{
 				_loadMoreGuaranteed();
@@ -641,7 +650,7 @@ public class UTF8StreamJsonParser extends ParserBase
 				bits = _decodeBase64Escape(b64variant, ch, 1);
 			}
 			decodedData = (decodedData << 6) | bits;
-
+			
 			// third base64 char; can be padding, but not ws
 			if(_inputPtr >= _inputEnd)
 			{
@@ -649,7 +658,7 @@ public class UTF8StreamJsonParser extends ParserBase
 			}
 			ch = _inputBuffer[_inputPtr++] & 0xFF;
 			bits = b64variant.decodeBase64Char(ch);
-
+			
 			// First branch: can get padding (-> 1 byte)
 			if(bits < 0)
 			{
@@ -752,7 +761,7 @@ public class UTF8StreamJsonParser extends ParserBase
     /* Public API, traversal, basic
     /**********************************************************
      */
-
+	
 	/**
 	 * @return Next token from the stream, if any found, or null
 	 * to indicate end-of-input
@@ -784,7 +793,7 @@ public class UTF8StreamJsonParser extends ParserBase
 		}
 		// clear any data retained so far
 		_binaryValue = null;
-
+		
 		// Closing scope?
 		if(i == INT_RBRACKET)
 		{
@@ -796,7 +805,7 @@ public class UTF8StreamJsonParser extends ParserBase
 			_closeObjectScope();
 			return (_currToken = JsonToken.END_OBJECT);
 		}
-
+		
 		// Nope: do we then expect a comma?
 		if(_parsingContext.expectComma())
 		{
@@ -814,7 +823,7 @@ public class UTF8StreamJsonParser extends ParserBase
 				}
 			}
 		}
-
+		
 		/* And should we now have a name? Always true for Object contexts
 		 * since the intermediate 'expect-value' state is never retained.
 		 */
@@ -828,10 +837,10 @@ public class UTF8StreamJsonParser extends ParserBase
 		String n = _parseName(i);
 		_parsingContext.setCurrentName(n);
 		_currToken = JsonToken.FIELD_NAME;
-
+		
 		i = _skipColon();
 		_updateLocation();
-
+		
 		// Ok: we must have a value... what is it? Strings are very common, check first:
 		if(i == INT_QUOTE)
 		{
@@ -840,13 +849,13 @@ public class UTF8StreamJsonParser extends ParserBase
 			return _currToken;
 		}
 		JsonToken t;
-
+		
 		switch(i)
 		{
 			case '-':
 				t = _parseNegNumber();
 				break;
-
+			
 			// Should we have separate handling for plus? Although it is not allowed per se,
 			// it may be erroneously used, and could be indicate by a more specific error message.
 			case '0':
@@ -879,14 +888,14 @@ public class UTF8StreamJsonParser extends ParserBase
 			case '{':
 				t = JsonToken.START_OBJECT;
 				break;
-
+			
 			default:
 				t = _handleUnexpectedValue(i);
 		}
 		_nextToken = t;
 		return _currToken;
 	}
-
+	
 	private final JsonToken _nextTokenNotInObject(int i) throws IOException
 	{
 		if(i == INT_QUOTE)
@@ -913,7 +922,7 @@ public class UTF8StreamJsonParser extends ParserBase
 				return (_currToken = JsonToken.VALUE_NULL);
 			case '-':
 				return (_currToken = _parseNegNumber());
-
+			
 			// Should we have separate handling for plus? Although it is not allowed per se,
 			// it may be erroneously used, and could be indicate by a more specific error message.
 			case '0':
@@ -930,15 +939,15 @@ public class UTF8StreamJsonParser extends ParserBase
 		}
 		return (_currToken = _handleUnexpectedValue(i));
 	}
-
+	
 	private final JsonToken _nextAfterName()
 	{
 		_nameCopied = false; // need to invalidate if it was copied
 		JsonToken t = _nextToken;
 		_nextToken = null;
-
+		
 		// !!! 16-Nov-2015, tatu: TODO: fix [databind#37], copy next location to current here
-
+		
 		// Also: may need to start new context?
 		if(t == JsonToken.START_ARRAY)
 		{
@@ -950,7 +959,7 @@ public class UTF8StreamJsonParser extends ParserBase
 		}
 		return (_currToken = t);
 	}
-
+	
 	@Override
 	public void finishToken() throws IOException
 	{
@@ -966,7 +975,7 @@ public class UTF8StreamJsonParser extends ParserBase
     /* Public API, traversal, nextXxxValue/nextFieldName
     /**********************************************************
      */
-
+	
 	@Override
 	public boolean nextFieldName(SerializableString str) throws IOException
 	{
@@ -989,7 +998,7 @@ public class UTF8StreamJsonParser extends ParserBase
 			return false;
 		}
 		_binaryValue = null;
-
+		
 		// Closing scope?
 		if(i == INT_RBRACKET)
 		{
@@ -1003,7 +1012,7 @@ public class UTF8StreamJsonParser extends ParserBase
 			_currToken = JsonToken.END_OBJECT;
 			return false;
 		}
-
+		
 		// Nope: do we then expect a comma?
 		if(_parsingContext.expectComma())
 		{
@@ -1012,7 +1021,7 @@ public class UTF8StreamJsonParser extends ParserBase
 				_reportUnexpectedChar(i, "was expecting comma to separate " + _parsingContext.typeDesc() + " entries");
 			}
 			i = _skipWS();
-
+			
 			// Was that a trailing comma?
 			if((_features & FEAT_MASK_TRAILING_COMMA) != 0)
 			{
@@ -1029,7 +1038,7 @@ public class UTF8StreamJsonParser extends ParserBase
 			_nextTokenNotInObject(i);
 			return false;
 		}
-
+		
 		// // // This part differs, name parsing
 		_updateNameLocation();
 		if(i == INT_QUOTE)
@@ -1068,7 +1077,7 @@ public class UTF8StreamJsonParser extends ParserBase
 		}
 		return _isNextTokenNameMaybe(i, str);
 	}
-
+	
 	@Override
 	public String nextFieldName() throws IOException
 	{
@@ -1091,7 +1100,7 @@ public class UTF8StreamJsonParser extends ParserBase
 			return null;
 		}
 		_binaryValue = null;
-
+		
 		if(i == INT_RBRACKET)
 		{
 			_closeArrayScope();
@@ -1104,7 +1113,7 @@ public class UTF8StreamJsonParser extends ParserBase
 			_currToken = JsonToken.END_OBJECT;
 			return null;
 		}
-
+		
 		// Nope: do we then expect a comma?
 		if(_parsingContext.expectComma())
 		{
@@ -1123,19 +1132,19 @@ public class UTF8StreamJsonParser extends ParserBase
 				}
 			}
 		}
-
+		
 		if(!_parsingContext.inObject())
 		{
 			_updateLocation();
 			_nextTokenNotInObject(i);
 			return null;
 		}
-
+		
 		_updateNameLocation();
 		final String nameStr = _parseName(i);
 		_parsingContext.setCurrentName(nameStr);
 		_currToken = JsonToken.FIELD_NAME;
-
+		
 		i = _skipColon();
 		_updateLocation();
 		if(i == INT_QUOTE)
@@ -1180,14 +1189,14 @@ public class UTF8StreamJsonParser extends ParserBase
 			case '{':
 				t = JsonToken.START_OBJECT;
 				break;
-
+			
 			default:
 				t = _handleUnexpectedValue(i);
 		}
 		_nextToken = t;
 		return nameStr;
 	}
-
+	
 	// Variant called when we know there's at least 4 more bytes available
 	private final int _skipColonFast(int ptr) throws IOException
 	{
@@ -1251,12 +1260,12 @@ public class UTF8StreamJsonParser extends ParserBase
 		_inputPtr = ptr - 1;
 		return _skipColon2(false);
 	}
-
+	
 	private final void _isNextTokenNameYes(int i) throws IOException
 	{
 		_currToken = JsonToken.FIELD_NAME;
 		_updateLocation();
-
+		
 		switch(i)
 		{
 			case '"':
@@ -1299,18 +1308,18 @@ public class UTF8StreamJsonParser extends ParserBase
 		}
 		_nextToken = _handleUnexpectedValue(i);
 	}
-
+	
 	private final boolean _isNextTokenNameMaybe(int i, SerializableString str) throws IOException
 	{
 		// // // and this is back to standard nextToken()
-
+		
 		String n = _parseName(i);
 		_parsingContext.setCurrentName(n);
 		final boolean match = n.equals(str.getValue());
 		_currToken = JsonToken.FIELD_NAME;
 		i = _skipColon();
 		_updateLocation();
-
+		
 		// Ok: we must have a value... what is it? Strings are very common, check first:
 		if(i == INT_QUOTE)
 		{
@@ -1319,7 +1328,7 @@ public class UTF8StreamJsonParser extends ParserBase
 			return match;
 		}
 		JsonToken t;
-
+		
 		switch(i)
 		{
 			case '[':
@@ -1361,7 +1370,7 @@ public class UTF8StreamJsonParser extends ParserBase
 		_nextToken = t;
 		return match;
 	}
-
+	
 	@Override
 	public String nextTextValue() throws IOException
 	{
@@ -1394,7 +1403,7 @@ public class UTF8StreamJsonParser extends ParserBase
 		// !!! TODO: optimize this case as well
 		return (nextToken() == JsonToken.VALUE_STRING) ? getText() : null;
 	}
-
+	
 	@Override
 	public int nextIntValue(int defaultValue) throws IOException
 	{
@@ -1422,7 +1431,7 @@ public class UTF8StreamJsonParser extends ParserBase
 		// !!! TODO: optimize this case as well
 		return (nextToken() == JsonToken.VALUE_NUMBER_INT) ? getIntValue() : defaultValue;
 	}
-
+	
 	@Override
 	public long nextLongValue(long defaultValue) throws IOException
 	{
@@ -1450,7 +1459,7 @@ public class UTF8StreamJsonParser extends ParserBase
 		// !!! TODO: optimize this case as well
 		return (nextToken() == JsonToken.VALUE_NUMBER_INT) ? getLongValue() : defaultValue;
 	}
-
+	
 	@Override
 	public Boolean nextBooleanValue() throws IOException
 	{
@@ -1479,7 +1488,7 @@ public class UTF8StreamJsonParser extends ParserBase
 			}
 			return null;
 		}
-
+		
 		JsonToken t = nextToken();
 		if(t == JsonToken.VALUE_TRUE)
 		{
@@ -1497,7 +1506,7 @@ public class UTF8StreamJsonParser extends ParserBase
     /* Internal methods, number parsing
     /**********************************************************
      */
-
+	
 	/**
 	 * Initial parsing method for number values. It needs to be able
 	 * to parse enough input to be able to determine whether the
@@ -1557,12 +1566,12 @@ public class UTF8StreamJsonParser extends ParserBase
 		// And there we have it!
 		return resetInt(false, intLen);
 	}
-
+	
 	protected JsonToken _parseNegNumber() throws IOException
 	{
 		char[] outBuf = _textBuffer.emptyAndGetCurrentSegment();
 		int outPtr = 0;
-
+		
 		// Need to prepend sign?
 		outBuf[outPtr++] = '-';
 		// Must have something after sign too
@@ -1585,11 +1594,11 @@ public class UTF8StreamJsonParser extends ParserBase
 		{
 			return _handleInvalidNumberStart(c, true);
 		}
-
+		
 		// Ok: we can first just add digit we saw first:
 		outBuf[outPtr++] = (char) c;
 		int intLen = 1;
-
+		
 		// And then figure out how far we can read without further checks
 		// for either input or output
 		final int end = Math.min(_inputEnd, _inputPtr + outBuf.length - outPtr);
@@ -1613,7 +1622,7 @@ public class UTF8StreamJsonParser extends ParserBase
 		{
 			return _parseFloat(outBuf, outPtr, c, true, intLen);
 		}
-
+		
 		--_inputPtr; // to push back trailing char (comma etc)
 		_textBuffer.setCurrentLength(outPtr);
 		// As per #105, need separating space between root values; check here
@@ -1621,11 +1630,11 @@ public class UTF8StreamJsonParser extends ParserBase
 		{
 			_verifyRootSpace(c);
 		}
-
+		
 		// And there we have it!
 		return resetInt(true, intLen);
 	}
-
+	
 	/**
 	 * Method called to handle parsing when input is split across buffer boundary
 	 * (or output is longer than segment used to store it)
@@ -1664,12 +1673,12 @@ public class UTF8StreamJsonParser extends ParserBase
 		{
 			_verifyRootSpace(_inputBuffer[_inputPtr++] & 0xFF);
 		}
-
+		
 		// And there we have it!
 		return resetInt(negative, intPartLength);
-
+		
 	}
-
+	
 	/**
 	 * Method called when we have seen one zero, and want to ensure
 	 * it is not followed by another
@@ -1712,12 +1721,12 @@ public class UTF8StreamJsonParser extends ParserBase
 		}
 		return ch;
 	}
-
+	
 	private final JsonToken _parseFloat(char[] outBuf, int outPtr, int c, boolean negative, int integerPartLength) throws IOException
 	{
 		int fractLen = 0;
 		boolean eof = false;
-
+		
 		// And then see if we get other parts
 		if(c == INT_PERIOD)
 		{ // yes, fraction
@@ -1727,7 +1736,7 @@ public class UTF8StreamJsonParser extends ParserBase
 				outPtr = 0;
 			}
 			outBuf[outPtr++] = (char) c;
-
+			
 			fract_loop:
 			while(true)
 			{
@@ -1755,7 +1764,7 @@ public class UTF8StreamJsonParser extends ParserBase
 				reportUnexpectedNumberChar(c, "Decimal point not followed by a digit");
 			}
 		}
-
+		
 		int expLen = 0;
 		if(c == INT_e || c == INT_E)
 		{ // exponent?
@@ -1787,7 +1796,7 @@ public class UTF8StreamJsonParser extends ParserBase
 				}
 				c = (int) _inputBuffer[_inputPtr++] & 0xFF;
 			}
-
+			
 			exp_loop:
 			while(c >= INT_0 && c <= INT_9)
 			{
@@ -1811,7 +1820,7 @@ public class UTF8StreamJsonParser extends ParserBase
 				reportUnexpectedNumberChar(c, "Exponent indicator not followed by a digit");
 			}
 		}
-
+		
 		// Ok; unless we hit end-of-input, need to push last char read back
 		if(!eof)
 		{
@@ -1823,11 +1832,11 @@ public class UTF8StreamJsonParser extends ParserBase
 			}
 		}
 		_textBuffer.setCurrentLength(outPtr);
-
+		
 		// And there we have it!
 		return resetFloat(negative, integerPartLength, fractLen, expLen);
 	}
-
+	
 	/**
 	 * Method called to ensure that a root-value is followed by a space
 	 * token.
@@ -1861,7 +1870,7 @@ public class UTF8StreamJsonParser extends ParserBase
     /* Internal methods, secondary parsing
     /**********************************************************
      */
-
+	
 	protected final String _parseName(int i) throws IOException
 	{
 		if(i != INT_QUOTE)
@@ -1873,7 +1882,7 @@ public class UTF8StreamJsonParser extends ParserBase
 		{ // Need up to 12 chars, plus one trailing (quote)
 			return slowParseName();
 		}
-
+		
 		// If so, can also unroll loops nicely
 		/* 25-Nov-2008, tatu: This may seem weird, but here we do
 		 *   NOT want to worry about UTF-8 decoding. Rather, we'll
@@ -1882,9 +1891,9 @@ public class UTF8StreamJsonParser extends ParserBase
 		 */
 		final byte[] input = _inputBuffer;
 		final int[] codes = _icLatin1;
-
+		
 		int q = input[_inputPtr++] & 0xFF;
-
+		
 		if(codes[q] == 0)
 		{
 			i = input[_inputPtr++] & 0xFF;
@@ -1935,12 +1944,12 @@ public class UTF8StreamJsonParser extends ParserBase
 		}
 		return parseName(0, q, 0); // quoting or invalid char
 	}
-
+	
 	protected final String parseMediumName(int q2) throws IOException
 	{
 		final byte[] input = _inputBuffer;
 		final int[] codes = _icLatin1;
-
+		
 		// Ok, got 5 name bytes so far
 		int i = input[_inputPtr++] & 0xFF;
 		if(codes[i] != 0)
@@ -1983,7 +1992,7 @@ public class UTF8StreamJsonParser extends ParserBase
 		}
 		return parseMediumName2(i, q2);
 	}
-
+	
 	/**
 	 * @since 2.6
 	 */
@@ -1991,7 +2000,7 @@ public class UTF8StreamJsonParser extends ParserBase
 	{
 		final byte[] input = _inputBuffer;
 		final int[] codes = _icLatin1;
-
+		
 		// Got 9 name bytes so far
 		int i = input[_inputPtr++] & 0xFF;
 		if(codes[i] != 0)
@@ -2034,18 +2043,18 @@ public class UTF8StreamJsonParser extends ParserBase
 		}
 		return parseLongName(i, q2, q3);
 	}
-
+	
 	protected final String parseLongName(int q, final int q2, int q3) throws IOException
 	{
 		_quadBuffer[0] = _quad1;
 		_quadBuffer[1] = q2;
 		_quadBuffer[2] = q3;
-
+		
 		// As explained above, will ignore UTF-8 encoding at this point
 		final byte[] input = _inputBuffer;
 		final int[] codes = _icLatin1;
 		int qlen = 3;
-
+		
 		while((_inputPtr + 4) <= _inputEnd)
 		{
 			int i = input[_inputPtr++] & 0xFF;
@@ -2057,7 +2066,7 @@ public class UTF8StreamJsonParser extends ParserBase
 				}
 				return parseEscapedName(_quadBuffer, qlen, q, i, 1);
 			}
-
+			
 			q = (q << 8) | i;
 			i = input[_inputPtr++] & 0xFF;
 			if(codes[i] != 0)
@@ -2068,7 +2077,7 @@ public class UTF8StreamJsonParser extends ParserBase
 				}
 				return parseEscapedName(_quadBuffer, qlen, q, i, 2);
 			}
-
+			
 			q = (q << 8) | i;
 			i = input[_inputPtr++] & 0xFF;
 			if(codes[i] != 0)
@@ -2079,7 +2088,7 @@ public class UTF8StreamJsonParser extends ParserBase
 				}
 				return parseEscapedName(_quadBuffer, qlen, q, i, 3);
 			}
-
+			
 			q = (q << 8) | i;
 			i = input[_inputPtr++] & 0xFF;
 			if(codes[i] != 0)
@@ -2090,7 +2099,7 @@ public class UTF8StreamJsonParser extends ParserBase
 				}
 				return parseEscapedName(_quadBuffer, qlen, q, i, 4);
 			}
-
+			
 			// Nope, no end in sight. Need to grow quad array etc
 			if(qlen >= _quadBuffer.length)
 			{
@@ -2099,14 +2108,14 @@ public class UTF8StreamJsonParser extends ParserBase
 			_quadBuffer[qlen++] = q;
 			q = i;
 		}
-
+		
 		/* Let's offline if we hit buffer boundary (otherwise would
 		 * need to [try to] align input, which is bit complicated
 		 * and may not always be possible)
 		 */
 		return parseEscapedName(_quadBuffer, qlen, 0, q, 0);
 	}
-
+	
 	/**
 	 * Method called when not even first 8 bytes are guaranteed
 	 * to come consecutively. Happens rarely, so this is offlined;
@@ -2128,25 +2137,25 @@ public class UTF8StreamJsonParser extends ParserBase
 		}
 		return parseEscapedName(_quadBuffer, 0, 0, i, 0);
 	}
-
+	
 	private final String parseName(int q1, int ch, int lastQuadBytes) throws IOException
 	{
 		return parseEscapedName(_quadBuffer, 0, q1, ch, lastQuadBytes);
 	}
-
+	
 	private final String parseName(int q1, int q2, int ch, int lastQuadBytes) throws IOException
 	{
 		_quadBuffer[0] = q1;
 		return parseEscapedName(_quadBuffer, 1, q2, ch, lastQuadBytes);
 	}
-
+	
 	private final String parseName(int q1, int q2, int q3, int ch, int lastQuadBytes) throws IOException
 	{
 		_quadBuffer[0] = q1;
 		_quadBuffer[1] = q2;
 		return parseEscapedName(_quadBuffer, 2, q3, ch, lastQuadBytes);
 	}
-
+	
 	/**
 	 * Slower parsing method which is generally branched to when an escape
 	 * sequence is detected (or alternatively for long names, one crossing
@@ -2159,7 +2168,7 @@ public class UTF8StreamJsonParser extends ParserBase
 		// UTF-8 decoding yet. Rather, we'll assume that part is ok (if not it will get
 		// caught later on), and just handle quotes and backslashes here.
 		final int[] codes = _icLatin1;
-
+		
 		while(true)
 		{
 			if(codes[ch] != 0)
@@ -2248,7 +2257,7 @@ public class UTF8StreamJsonParser extends ParserBase
 			}
 			ch = _inputBuffer[_inputPtr++] & 0xFF;
 		}
-
+		
 		if(currQuadBytes > 0)
 		{
 			if(qlen >= quads.length)
@@ -2264,7 +2273,7 @@ public class UTF8StreamJsonParser extends ParserBase
 		}
 		return name;
 	}
-
+	
 	/**
 	 * Method called when we see non-white space character other
 	 * than double quote, when expecting a field name.
@@ -2294,7 +2303,7 @@ public class UTF8StreamJsonParser extends ParserBase
 		{
 			_reportUnexpectedChar(ch, "was expecting either valid name character (for unquoted name) or double-quote (for quoted) to start field name");
 		}
-
+		
 		// Ok, now; instead of ultra-optimizing parsing here (as with regular
 		// JSON names), let's just use the generic "slow" variant.
 		// Can measure its impact later on if need be.
@@ -2302,7 +2311,7 @@ public class UTF8StreamJsonParser extends ParserBase
 		int qlen = 0;
 		int currQuad = 0;
 		int currQuadBytes = 0;
-
+		
 		while(true)
 		{
 			// Ok, we have one more byte to add at any rate:
@@ -2335,7 +2344,7 @@ public class UTF8StreamJsonParser extends ParserBase
 			}
 			++_inputPtr;
 		}
-
+		
 		if(currQuadBytes > 0)
 		{
 			if(qlen >= quads.length)
@@ -2351,7 +2360,7 @@ public class UTF8StreamJsonParser extends ParserBase
 		}
 		return name;
 	}
-
+	
 	/* Parsing to support [JACKSON-173]. Plenty of duplicated code;
 	 * main reason being to try to avoid slowing down fast path
 	 * for valid JSON -- more alternatives, more code, generally
@@ -2375,11 +2384,11 @@ public class UTF8StreamJsonParser extends ParserBase
 		int qlen = 0;
 		int currQuad = 0;
 		int currQuadBytes = 0;
-
+		
 		// Copied from parseEscapedFieldName, with minor mods:
-
+		
 		final int[] codes = _icLatin1;
-
+		
 		while(true)
 		{
 			if(ch == INT_APOS)
@@ -2467,7 +2476,7 @@ public class UTF8StreamJsonParser extends ParserBase
 			}
 			ch = _inputBuffer[_inputPtr++] & 0xFF;
 		}
-
+		
 		if(currQuadBytes > 0)
 		{
 			if(qlen >= quads.length)
@@ -2489,7 +2498,7 @@ public class UTF8StreamJsonParser extends ParserBase
     /* Internal methods, symbol (name) handling
     /**********************************************************
      */
-
+	
 	private final String findName(int q1, int lastQuadBytes) throws JsonParseException
 	{
 		q1 = _padLastQuad(q1, lastQuadBytes);
@@ -2503,7 +2512,7 @@ public class UTF8StreamJsonParser extends ParserBase
 		_quadBuffer[0] = q1;
 		return addName(_quadBuffer, 1, lastQuadBytes);
 	}
-
+	
 	private final String findName(int q1, int q2, int lastQuadBytes) throws JsonParseException
 	{
 		q2 = _padLastQuad(q2, lastQuadBytes);
@@ -2518,7 +2527,7 @@ public class UTF8StreamJsonParser extends ParserBase
 		_quadBuffer[1] = q2;
 		return addName(_quadBuffer, 2, lastQuadBytes);
 	}
-
+	
 	private final String findName(int q1, int q2, int q3, int lastQuadBytes) throws JsonParseException
 	{
 		q3 = _padLastQuad(q3, lastQuadBytes);
@@ -2533,7 +2542,7 @@ public class UTF8StreamJsonParser extends ParserBase
 		quads[2] = _padLastQuad(q3, lastQuadBytes);
 		return addName(quads, 3, lastQuadBytes);
 	}
-
+	
 	private final String findName(int[] quads, int qlen, int lastQuad, int lastQuadBytes) throws JsonParseException
 	{
 		if(qlen >= quads.length)
@@ -2548,7 +2557,7 @@ public class UTF8StreamJsonParser extends ParserBase
 		}
 		return name;
 	}
-
+	
 	/**
 	 * This is the main workhorse method used when we take a symbol
 	 * table miss. It needs to demultiplex individual bytes, decode
@@ -2563,14 +2572,14 @@ public class UTF8StreamJsonParser extends ParserBase
 		 */
 		// 4 bytes per quad, except last one maybe less
 		int byteLen = (qlen << 2) - 4 + lastQuadBytes;
-
+		
 		/* And last one is not correctly aligned (leading zero bytes instead
 		 * need to shift a bit, instead of trailing). Only need to shift it
 		 * for UTF-8 decoding; need revert for storage (since key will not
 		 * be aligned, to optimize lookup speed)
 		 */
 		int lastQuad;
-
+		
 		if(lastQuadBytes < 4)
 		{
 			lastQuad = quads[qlen - 1];
@@ -2581,18 +2590,18 @@ public class UTF8StreamJsonParser extends ParserBase
 		{
 			lastQuad = 0;
 		}
-
+		
 		// Need some working space, TextBuffer works well:
 		char[] cbuf = _textBuffer.emptyAndGetCurrentSegment();
 		int cix = 0;
-
+		
 		for(int ix = 0; ix < byteLen; )
 		{
 			int ch = quads[ix >> 2]; // current quad, need to shift+mask
 			int byteIx = (ix & 3);
 			ch = (ch >> ((3 - byteIx) << 3)) & 0xFF;
 			++ix;
-
+			
 			if(ch > 127)
 			{ // multi-byte
 				int needed;
@@ -2620,13 +2629,13 @@ public class UTF8StreamJsonParser extends ParserBase
 				{
 					_reportInvalidEOF(" in field name", JsonToken.FIELD_NAME);
 				}
-
+				
 				// Ok, always need at least one more:
 				int ch2 = quads[ix >> 2]; // current quad, need to shift+mask
 				byteIx = (ix & 3);
 				ch2 = (ch2 >> ((3 - byteIx) << 3));
 				++ix;
-
+				
 				if((ch2 & 0xC0) != 0x080)
 				{
 					_reportInvalidOther(ch2);
@@ -2638,7 +2647,7 @@ public class UTF8StreamJsonParser extends ParserBase
 					byteIx = (ix & 3);
 					ch2 = (ch2 >> ((3 - byteIx) << 3));
 					++ix;
-
+					
 					if((ch2 & 0xC0) != 0x080)
 					{
 						_reportInvalidOther(ch2);
@@ -2674,7 +2683,7 @@ public class UTF8StreamJsonParser extends ParserBase
 			}
 			cbuf[cix++] = (char) ch;
 		}
-
+		
 		// Ok. Now we have the character array, and can construct the String
 		String baseName = new String(cbuf, 0, cix);
 		// And finally, un-align if necessary
@@ -2684,7 +2693,7 @@ public class UTF8StreamJsonParser extends ParserBase
 		}
 		return _symbols.addName(baseName, quads, qlen);
 	}
-
+	
 	/**
 	 * Helper method needed to fix [jackson-core#148], masking of 0x00 character
 	 */
@@ -2698,7 +2707,7 @@ public class UTF8StreamJsonParser extends ParserBase
     /* Internal methods, String value parsing
     /**********************************************************
      */
-
+	
 	protected void _loadMoreGuaranteed() throws IOException
 	{
 		if(!_loadMore())
@@ -2706,7 +2715,7 @@ public class UTF8StreamJsonParser extends ParserBase
 			_reportInvalidEOF();
 		}
 	}
-
+	
 	@Override
 	protected void _finishString() throws IOException
 	{
@@ -2720,7 +2729,7 @@ public class UTF8StreamJsonParser extends ParserBase
 		int outPtr = 0;
 		char[] outBuf = _textBuffer.emptyAndGetCurrentSegment();
 		final int[] codes = _icUTF8;
-
+		
 		final int max = Math.min(_inputEnd, (ptr + outBuf.length));
 		final byte[] inputBuffer = _inputBuffer;
 		while(ptr < max)
@@ -2742,7 +2751,7 @@ public class UTF8StreamJsonParser extends ParserBase
 		_inputPtr = ptr;
 		_finishString2(outBuf, outPtr);
 	}
-
+	
 	/**
 	 * @since 2.6
 	 */
@@ -2758,7 +2767,7 @@ public class UTF8StreamJsonParser extends ParserBase
 		int outPtr = 0;
 		char[] outBuf = _textBuffer.emptyAndGetCurrentSegment();
 		final int[] codes = _icUTF8;
-
+		
 		final int max = Math.min(_inputEnd, (ptr + outBuf.length));
 		final byte[] inputBuffer = _inputBuffer;
 		while(ptr < max)
@@ -2780,15 +2789,15 @@ public class UTF8StreamJsonParser extends ParserBase
 		_finishString2(outBuf, outPtr);
 		return _textBuffer.contentsAsString();
 	}
-
+	
 	private final void _finishString2(char[] outBuf, int outPtr) throws IOException
 	{
 		int c;
-
+		
 		// Here we do want to do full decoding, hence:
 		final int[] codes = _icUTF8;
 		final byte[] inputBuffer = _inputBuffer;
-
+		
 		main_loop:
 		while(true)
 		{
@@ -2825,7 +2834,7 @@ public class UTF8StreamJsonParser extends ParserBase
 			{
 				break main_loop;
 			}
-
+			
 			switch(codes[c])
 			{
 				case 1: // backslash
@@ -2879,7 +2888,7 @@ public class UTF8StreamJsonParser extends ParserBase
 		}
 		_textBuffer.setCurrentLength(outPtr);
 	}
-
+	
 	/**
 	 * Method called to skim through rest of unparsed String value,
 	 * if it is not needed. This can be done bit faster if contents
@@ -2888,16 +2897,16 @@ public class UTF8StreamJsonParser extends ParserBase
 	protected void _skipString() throws IOException
 	{
 		_tokenIncomplete = false;
-
+		
 		// Need to be fully UTF-8 aware here:
 		final int[] codes = _icUTF8;
 		final byte[] inputBuffer = _inputBuffer;
-
+		
 		main_loop:
 		while(true)
 		{
 			int c;
-
+			
 			ascii_loop:
 			while(true)
 			{
@@ -2925,7 +2934,7 @@ public class UTF8StreamJsonParser extends ParserBase
 			{
 				break main_loop;
 			}
-
+			
 			switch(codes[c])
 			{
 				case 1: // backslash
@@ -2953,7 +2962,7 @@ public class UTF8StreamJsonParser extends ParserBase
 			}
 		}
 	}
-
+	
 	/**
 	 * Method for handling cases where first non-space character
 	 * of an expected value token is not legal for standard JSON content.
@@ -3031,18 +3040,18 @@ public class UTF8StreamJsonParser extends ParserBase
 		_reportUnexpectedChar(c, "expected a valid value (number, String, array, object, 'true', 'false' or 'null')");
 		return null;
 	}
-
+	
 	protected JsonToken _handleApos() throws IOException
 	{
 		int c = 0;
 		// Otherwise almost verbatim copy of _finishString()
 		int outPtr = 0;
 		char[] outBuf = _textBuffer.emptyAndGetCurrentSegment();
-
+		
 		// Here we do want to do full decoding, hence:
 		final int[] codes = _icUTF8;
 		final byte[] inputBuffer = _inputBuffer;
-
+		
 		main_loop:
 		while(true)
 		{
@@ -3077,13 +3086,13 @@ public class UTF8StreamJsonParser extends ParserBase
 					outBuf[outPtr++] = (char) c;
 				}
 			}
-
+			
 			// Ok: end marker, escape or multi-byte?
 			if(c == INT_APOS)
 			{
 				break main_loop;
 			}
-
+			
 			switch(codes[c])
 			{
 				case 1: // backslash
@@ -3132,7 +3141,7 @@ public class UTF8StreamJsonParser extends ParserBase
 			outBuf[outPtr++] = (char) c;
 		}
 		_textBuffer.setCurrentLength(outPtr);
-
+		
 		return JsonToken.VALUE_STRING;
 	}
 
@@ -3141,7 +3150,7 @@ public class UTF8StreamJsonParser extends ParserBase
     /* Internal methods, well-known token decoding
     /**********************************************************
      */
-
+	
 	/**
 	 * Method called if expected numeric value (due to leading sign) does not
 	 * look like a number
@@ -3181,7 +3190,7 @@ public class UTF8StreamJsonParser extends ParserBase
 		reportUnexpectedNumberChar(ch, "expected digit (0-9) to follow minus sign, for valid numeric value");
 		return null;
 	}
-
+	
 	// NOTE: first character already decoded
 	protected final void _matchTrue() throws IOException
 	{
@@ -3201,7 +3210,7 @@ public class UTF8StreamJsonParser extends ParserBase
 		}
 		_matchToken2("true", 1);
 	}
-
+	
 	protected final void _matchFalse() throws IOException
 	{
 		int ptr = _inputPtr;
@@ -3220,7 +3229,7 @@ public class UTF8StreamJsonParser extends ParserBase
 		}
 		_matchToken2("false", 1);
 	}
-
+	
 	protected final void _matchNull() throws IOException
 	{
 		int ptr = _inputPtr;
@@ -3239,7 +3248,7 @@ public class UTF8StreamJsonParser extends ParserBase
 		}
 		_matchToken2("null", 1);
 	}
-
+	
 	protected final void _matchToken(String matchStr, int i) throws IOException
 	{
 		final int len = matchStr.length();
@@ -3257,14 +3266,14 @@ public class UTF8StreamJsonParser extends ParserBase
 			++_inputPtr;
 		}
 		while(++i < len);
-
+		
 		int ch = _inputBuffer[_inputPtr] & 0xFF;
 		if(ch >= '0' && ch != ']' && ch != '}')
 		{ // expected/allowed chars
 			_checkMatchEnd(matchStr, i, ch);
 		}
 	}
-
+	
 	private final void _matchToken2(String matchStr, int i) throws IOException
 	{
 		final int len = matchStr.length();
@@ -3277,7 +3286,7 @@ public class UTF8StreamJsonParser extends ParserBase
 			++_inputPtr;
 		}
 		while(++i < len);
-
+		
 		// but let's also ensure we either get EOF, or non-alphanum char...
 		if(_inputPtr >= _inputEnd && !_loadMore())
 		{
@@ -3289,7 +3298,7 @@ public class UTF8StreamJsonParser extends ParserBase
 			_checkMatchEnd(matchStr, i, ch);
 		}
 	}
-
+	
 	private final void _checkMatchEnd(String matchStr, int i, int ch) throws IOException
 	{
 		// but actually only alphanums are problematic
@@ -3305,7 +3314,7 @@ public class UTF8StreamJsonParser extends ParserBase
     /* Internal methods, ws skipping, escape/unescape
     /**********************************************************
      */
-
+	
 	private final int _skipWS() throws IOException
 	{
 		while(_inputPtr < _inputEnd)
@@ -3339,7 +3348,7 @@ public class UTF8StreamJsonParser extends ParserBase
 		}
 		return _skipWS2();
 	}
-
+	
 	private final int _skipWS2() throws IOException
 	{
 		while(_inputPtr < _inputEnd || _loadMore())
@@ -3380,7 +3389,7 @@ public class UTF8StreamJsonParser extends ParserBase
 		}
 		throw _constructError("Unexpected end-of-input within/between " + _parsingContext.typeDesc() + " entries");
 	}
-
+	
 	private final int _skipWSOrEnd() throws IOException
 	{
 		// Let's handle first character separately since it is likely that
@@ -3418,7 +3427,7 @@ public class UTF8StreamJsonParser extends ParserBase
 				_throwInvalidSpace(i);
 			}
 		}
-
+		
 		while(_inputPtr < _inputEnd)
 		{
 			i = _inputBuffer[_inputPtr++] & 0xFF;
@@ -3450,7 +3459,7 @@ public class UTF8StreamJsonParser extends ParserBase
 		}
 		return _skipWSOrEnd2();
 	}
-
+	
 	private final int _skipWSOrEnd2() throws IOException
 	{
 		while((_inputPtr < _inputEnd) || _loadMore())
@@ -3492,7 +3501,7 @@ public class UTF8StreamJsonParser extends ParserBase
 		// We ran out of input...
 		return _eofAsNextChar();
 	}
-
+	
 	private final int _skipColon() throws IOException
 	{
 		if((_inputPtr + 4) >= _inputEnd)
@@ -3561,13 +3570,13 @@ public class UTF8StreamJsonParser extends ParserBase
 		}
 		return _skipColon2(false);
 	}
-
+	
 	private final int _skipColon2(boolean gotColon) throws IOException
 	{
 		while(_inputPtr < _inputEnd || _loadMore())
 		{
 			int i = _inputBuffer[_inputPtr++] & 0xFF;
-
+			
 			if(i > INT_SPACE)
 			{
 				if(i == INT_SLASH)
@@ -3612,7 +3621,7 @@ public class UTF8StreamJsonParser extends ParserBase
 		_reportInvalidEOF(" within/between " + _parsingContext.typeDesc() + " entries", null);
 		return -1;
 	}
-
+	
 	private final void _skipComment() throws IOException
 	{
 		if(!isEnabled(Feature.ALLOW_COMMENTS))
@@ -3638,12 +3647,12 @@ public class UTF8StreamJsonParser extends ParserBase
 			_reportUnexpectedChar(c, "was expecting either '*' or '/' for a comment");
 		}
 	}
-
+	
 	private final void _skipCComment() throws IOException
 	{
 		// Need to be UTF-8 aware here to decode content (for skipping)
 		final int[] codes = CharTypes.getInputCodeComment();
-
+		
 		// Ok: need the matching '*/'
 		main_loop:
 		while((_inputPtr < _inputEnd) || _loadMore())
@@ -3689,7 +3698,7 @@ public class UTF8StreamJsonParser extends ParserBase
 		}
 		_reportInvalidEOF(" in a comment", null);
 	}
-
+	
 	private final boolean _skipYAMLComment() throws IOException
 	{
 		if(!isEnabled(Feature.ALLOW_YAML_COMMENTS))
@@ -3699,7 +3708,7 @@ public class UTF8StreamJsonParser extends ParserBase
 		_skipLine();
 		return true;
 	}
-
+	
 	/**
 	 * Method for skipping contents of an input line; usually for CPP
 	 * and YAML style comments.
@@ -3744,7 +3753,7 @@ public class UTF8StreamJsonParser extends ParserBase
 			}
 		}
 	}
-
+	
 	@Override
 	protected char _decodeEscaped() throws IOException
 	{
@@ -3756,7 +3765,7 @@ public class UTF8StreamJsonParser extends ParserBase
 			}
 		}
 		int c = (int) _inputBuffer[_inputPtr++];
-
+		
 		switch(c)
 		{
 			// First, ones that are mapped
@@ -3770,20 +3779,20 @@ public class UTF8StreamJsonParser extends ParserBase
 				return '\f';
 			case 'r':
 				return '\r';
-
+			
 			// And these are to be returned as they are
 			case '"':
 			case '/':
 			case '\\':
 				return (char) c;
-
+			
 			case 'u': // and finally hex-escaped
 				break;
-
+			
 			default:
 				return _handleUnrecognizedCharacterEscape((char) _decodeCharForError(c));
 		}
-
+		
 		// Ok, a hex escape. Need 4 characters
 		int value = 0;
 		for(int i = 0; i < 4; ++i)
@@ -3805,14 +3814,14 @@ public class UTF8StreamJsonParser extends ParserBase
 		}
 		return (char) value;
 	}
-
+	
 	protected int _decodeCharForError(int firstByte) throws IOException
 	{
 		int c = firstByte & 0xFF;
 		if(c > 0x7F)
 		{ // if >= 0, is ascii and fine as is
 			int needed;
-
+			
 			// Ok; if we end here, we got multi-byte combination
 			if((c & 0xE0) == 0xC0)
 			{ // 2 bytes (0x0080 - 0x07FF)
@@ -3835,14 +3844,14 @@ public class UTF8StreamJsonParser extends ParserBase
 				_reportInvalidInitial(c & 0xFF);
 				needed = 1; // never gets here
 			}
-
+			
 			int d = nextByte();
 			if((d & 0xC0) != 0x080)
 			{
 				_reportInvalidOther(d & 0xFF);
 			}
 			c = (c << 6) | (d & 0x3F);
-
+			
 			if(needed > 1)
 			{ // needed == 1 means 2 bytes total
 				d = nextByte(); // 3rd byte
@@ -3870,7 +3879,7 @@ public class UTF8StreamJsonParser extends ParserBase
     /* Internal methods,UTF8 decoding
     /**********************************************************
      */
-
+	
 	private final int _decodeUtf8_2(int c) throws IOException
 	{
 		if(_inputPtr >= _inputEnd)
@@ -3884,7 +3893,7 @@ public class UTF8StreamJsonParser extends ParserBase
 		}
 		return ((c & 0x1F) << 6) | (d & 0x3F);
 	}
-
+	
 	private final int _decodeUtf8_3(int c1) throws IOException
 	{
 		if(_inputPtr >= _inputEnd)
@@ -3910,7 +3919,7 @@ public class UTF8StreamJsonParser extends ParserBase
 		c = (c << 6) | (d & 0x3F);
 		return c;
 	}
-
+	
 	private final int _decodeUtf8_3fast(int c1) throws IOException
 	{
 		c1 &= 0x0F;
@@ -3928,7 +3937,7 @@ public class UTF8StreamJsonParser extends ParserBase
 		c = (c << 6) | (d & 0x3F);
 		return c;
 	}
-
+	
 	/**
 	 * @return Character value <b>minus 0x10000</c>; this so that caller
 	 * can readily expand it to actual surrogates
@@ -3945,7 +3954,7 @@ public class UTF8StreamJsonParser extends ParserBase
 			_reportInvalidOther(d & 0xFF, _inputPtr);
 		}
 		c = ((c & 0x07) << 6) | (d & 0x3F);
-
+		
 		if(_inputPtr >= _inputEnd)
 		{
 			_loadMoreGuaranteed();
@@ -3965,13 +3974,13 @@ public class UTF8StreamJsonParser extends ParserBase
 		{
 			_reportInvalidOther(d & 0xFF, _inputPtr);
 		}
-
+		
 		/* note: won't change it to negative here, since caller
 		 * already knows it'll need a surrogate
 		 */
 		return ((c << 6) | (d & 0x3F)) - 0x10000;
 	}
-
+	
 	private final void _skipUtf8_2() throws IOException
 	{
 		if(_inputPtr >= _inputEnd)
@@ -3984,7 +3993,7 @@ public class UTF8StreamJsonParser extends ParserBase
 			_reportInvalidOther(c & 0xFF, _inputPtr);
 		}
 	}
-
+	
 	/* Alas, can't heavily optimize skipping, since we still have to
 	 * do validity checks...
 	 */
@@ -4010,7 +4019,7 @@ public class UTF8StreamJsonParser extends ParserBase
 			_reportInvalidOther(c & 0xFF, _inputPtr);
 		}
 	}
-
+	
 	private final void _skipUtf8_4(int c) throws IOException
 	{
 		if(_inputPtr >= _inputEnd)
@@ -4047,7 +4056,7 @@ public class UTF8StreamJsonParser extends ParserBase
     /* Internal methods, input loading
     /**********************************************************
      */
-
+	
 	/**
 	 * We actually need to check the character value here
 	 * (to see if we have \n following \r).
@@ -4064,7 +4073,7 @@ public class UTF8StreamJsonParser extends ParserBase
 		++_currInputRow;
 		_currInputRowStart = _inputPtr;
 	}
-
+	
 	private int nextByte() throws IOException
 	{
 		if(_inputPtr >= _inputEnd)
@@ -4079,18 +4088,18 @@ public class UTF8StreamJsonParser extends ParserBase
     /* Internal methods, error reporting
     /**********************************************************
      */
-
+	
 	protected void _reportInvalidToken(String matchedPart, int ptr) throws IOException
 	{
 		_inputPtr = ptr;
 		_reportInvalidToken(matchedPart, "'null', 'true', 'false' or NaN");
 	}
-
+	
 	protected void _reportInvalidToken(String matchedPart) throws IOException
 	{
 		_reportInvalidToken(matchedPart, "'null', 'true', 'false' or NaN");
 	}
-
+	
 	protected void _reportInvalidToken(String matchedPart, String msg) throws IOException
 	{
 		/* Let's just try to find what appears to be the token, using
@@ -4117,7 +4126,7 @@ public class UTF8StreamJsonParser extends ParserBase
 		}
 		_reportError("Unrecognized token '%s': was expecting %s", sb, msg);
 	}
-
+	
 	protected void _reportInvalidChar(int c) throws JsonParseException
 	{
 		// Either invalid WS or illegal UTF-8 start char
@@ -4127,17 +4136,17 @@ public class UTF8StreamJsonParser extends ParserBase
 		}
 		_reportInvalidInitial(c);
 	}
-
+	
 	protected void _reportInvalidInitial(int mask) throws JsonParseException
 	{
 		_reportError("Invalid UTF-8 start byte 0x" + Integer.toHexString(mask));
 	}
-
+	
 	protected void _reportInvalidOther(int mask) throws JsonParseException
 	{
 		_reportError("Invalid UTF-8 middle byte 0x" + Integer.toHexString(mask));
 	}
-
+	
 	protected void _reportInvalidOther(int mask, int ptr) throws JsonParseException
 	{
 		_inputPtr = ptr;
@@ -4149,7 +4158,7 @@ public class UTF8StreamJsonParser extends ParserBase
     /* Internal methods, binary access
     /**********************************************************
      */
-
+	
 	/**
 	 * Efficient handling for incremental parsing of base64-encoded
 	 * textual content.
@@ -4158,7 +4167,7 @@ public class UTF8StreamJsonParser extends ParserBase
 	protected final byte[] _decodeBase64(Base64Variant b64variant) throws IOException
 	{
 		ByteArrayBuilder builder = _getByteArrayBuilder();
-
+		
 		while(true)
 		{
 			// first, we'll skip preceding white space, if any
@@ -4186,9 +4195,9 @@ public class UTF8StreamJsonParser extends ParserBase
 				}
 			}
 			int decodedData = bits;
-
+			
 			// then second base64 char; can't get padding yet, nor ws
-
+			
 			if(_inputPtr >= _inputEnd)
 			{
 				_loadMoreGuaranteed();
@@ -4200,7 +4209,7 @@ public class UTF8StreamJsonParser extends ParserBase
 				bits = _decodeBase64Escape(b64variant, ch, 1);
 			}
 			decodedData = (decodedData << 6) | bits;
-
+			
 			// third base64 char; can be padding, but not ws
 			if(_inputPtr >= _inputEnd)
 			{
@@ -4208,7 +4217,7 @@ public class UTF8StreamJsonParser extends ParserBase
 			}
 			ch = _inputBuffer[_inputPtr++] & 0xFF;
 			bits = b64variant.decodeBase64Char(ch);
-
+			
 			// First branch: can get padding (-> 1 byte)
 			if(bits < 0)
 			{
@@ -4297,7 +4306,7 @@ public class UTF8StreamJsonParser extends ParserBase
     /* Improved location updating (refactored in 2.7)
     /**********************************************************
      */
-
+	
 	// As per [core#108], must ensure we call the right method
 	@Override
 	public JsonLocation getTokenLocation()
@@ -4309,7 +4318,7 @@ public class UTF8StreamJsonParser extends ParserBase
 		}
 		return new JsonLocation(_getSourceReference(), _tokenInputTotal - 1, -1L, _tokenInputRow, _tokenInputCol);
 	}
-
+	
 	// As per [core#108], must ensure we call the right method
 	@Override
 	public JsonLocation getCurrentLocation()
@@ -4318,7 +4327,7 @@ public class UTF8StreamJsonParser extends ParserBase
 		return new JsonLocation(_getSourceReference(), _currInputProcessed + _inputPtr, -1L, // bytes, chars
 				_currInputRow, col);
 	}
-
+	
 	// @since 2.7
 	private final void _updateLocation()
 	{
@@ -4327,7 +4336,7 @@ public class UTF8StreamJsonParser extends ParserBase
 		_tokenInputTotal = _currInputProcessed + ptr;
 		_tokenInputCol = ptr - _currInputRowStart;
 	}
-
+	
 	// @since 2.7
 	private final void _updateNameLocation()
 	{
@@ -4342,7 +4351,7 @@ public class UTF8StreamJsonParser extends ParserBase
     /* Internal methods, other
     /**********************************************************
      */
-
+	
 	private final JsonToken _closeScope(int i) throws JsonParseException
 	{
 		if(i == INT_RCURLY)
@@ -4353,7 +4362,7 @@ public class UTF8StreamJsonParser extends ParserBase
 		_closeArrayScope();
 		return (_currToken = JsonToken.END_ARRAY);
 	}
-
+	
 	private final void _closeArrayScope() throws JsonParseException
 	{
 		_updateLocation();
@@ -4363,7 +4372,7 @@ public class UTF8StreamJsonParser extends ParserBase
 		}
 		_parsingContext = _parsingContext.clearAndGetParent();
 	}
-
+	
 	private final void _closeObjectScope() throws JsonParseException
 	{
 		_updateLocation();

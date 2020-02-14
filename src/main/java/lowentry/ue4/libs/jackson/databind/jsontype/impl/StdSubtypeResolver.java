@@ -11,7 +11,15 @@ import lowentry.ue4.libs.jackson.databind.jsontype.NamedType;
 import lowentry.ue4.libs.jackson.databind.jsontype.SubtypeResolver;
 
 import java.lang.reflect.Modifier;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.Map;
+import java.util.Set;
 
 
 /**

@@ -7,7 +7,15 @@ import lowentry.ue4.libs.jackson.annotation.ObjectIdResolver;
 import lowentry.ue4.libs.jackson.core.JsonParser;
 import lowentry.ue4.libs.jackson.core.JsonToken;
 import lowentry.ue4.libs.jackson.core.JsonTokenId;
-import lowentry.ue4.libs.jackson.databind.*;
+import lowentry.ue4.libs.jackson.databind.AnnotationIntrospector;
+import lowentry.ue4.libs.jackson.databind.BeanDescription;
+import lowentry.ue4.libs.jackson.databind.BeanProperty;
+import lowentry.ue4.libs.jackson.databind.DeserializationConfig;
+import lowentry.ue4.libs.jackson.databind.DeserializationContext;
+import lowentry.ue4.libs.jackson.databind.JavaType;
+import lowentry.ue4.libs.jackson.databind.JsonDeserializer;
+import lowentry.ue4.libs.jackson.databind.JsonMappingException;
+import lowentry.ue4.libs.jackson.databind.PropertyName;
 import lowentry.ue4.libs.jackson.databind.deser.impl.ObjectIdReader;
 import lowentry.ue4.libs.jackson.databind.deser.impl.PropertyBasedObjectIdGenerator;
 import lowentry.ue4.libs.jackson.databind.deser.impl.ReadableObjectId;
@@ -29,17 +37,17 @@ public class AbstractDeserializer extends JsonDeserializer<Object> implements Co
 		java.io.Serializable
 {
 	private static final long serialVersionUID = 1L;
-	
+
 	protected final JavaType _baseType;
-	
+
 	protected final ObjectIdReader _objectIdReader;
-	
+
 	protected final Map<String,SettableBeanProperty> _backRefProperties;
-	
+
 	protected transient Map<String,SettableBeanProperty> _properties;
-	
+
 	// support for "native" types, which require special care:
-	
+
 	protected final boolean _acceptString;
 	protected final boolean _acceptBoolean;
 	protected final boolean _acceptInt;
@@ -50,7 +58,7 @@ public class AbstractDeserializer extends JsonDeserializer<Object> implements Co
     /* Life cycle
     /**********************************************************
      */
-	
+
 	/**
 	 * @param props Regular properties: currently only needed to support property-annotated
 	 *              Object Id handling with property inclusion (needed for determining type of Object Id
@@ -70,13 +78,13 @@ public class AbstractDeserializer extends JsonDeserializer<Object> implements Co
 		_acceptInt = (cls == Integer.TYPE) || cls.isAssignableFrom(Integer.class);
 		_acceptDouble = (cls == Double.TYPE) || cls.isAssignableFrom(Double.class);
 	}
-	
+
 	@Deprecated // since 2.9
 	public AbstractDeserializer(BeanDeserializerBuilder builder, BeanDescription beanDesc, Map<String,SettableBeanProperty> backRefProps)
 	{
 		this(builder, beanDesc, backRefProps, null);
 	}
-	
+
 	protected AbstractDeserializer(BeanDescription beanDesc)
 	{
 		_baseType = beanDesc.getType();
@@ -88,7 +96,7 @@ public class AbstractDeserializer extends JsonDeserializer<Object> implements Co
 		_acceptInt = (cls == Integer.TYPE) || cls.isAssignableFrom(Integer.class);
 		_acceptDouble = (cls == Double.TYPE) || cls.isAssignableFrom(Double.class);
 	}
-	
+
 	/**
 	 * @since 2.9
 	 */
@@ -100,11 +108,11 @@ public class AbstractDeserializer extends JsonDeserializer<Object> implements Co
 		_acceptBoolean = base._acceptBoolean;
 		_acceptInt = base._acceptInt;
 		_acceptDouble = base._acceptDouble;
-		
+
 		_objectIdReader = objectIdReader;
 		_properties = props;
 	}
-	
+
 	/**
 	 * Factory method used when constructing instances for non-POJO types, like
 	 * {@link java.util.Map}s.
@@ -115,7 +123,7 @@ public class AbstractDeserializer extends JsonDeserializer<Object> implements Co
 	{
 		return new AbstractDeserializer(beanDesc);
 	}
-	
+
 	@Override
 	public JsonDeserializer<?> createContextual(DeserializationContext ctxt, BeanProperty property) throws JsonMappingException
 	{
@@ -132,11 +140,11 @@ public class AbstractDeserializer extends JsonDeserializer<Object> implements Co
 					ObjectIdGenerator<?> idGen;
 					SettableBeanProperty idProp = null;
 					ObjectIdResolver resolver = ctxt.objectIdResolverInstance(accessor, objectIdInfo);
-					
+
 					// 2.1: allow modifications by "id ref" annotations as well:
 					objectIdInfo = intr.findObjectReferenceInfo(accessor, objectIdInfo);
 					Class<?> implClass = objectIdInfo.getGeneratorType();
-					
+
 					if(implClass == ObjectIdGenerators.PropertyGenerator.class)
 					{
 						PropertyName propName = objectIdInfo.getPropertyName();
@@ -180,19 +188,19 @@ handledType().getName()));
     /* Public accessors
     /**********************************************************
      */
-	
+
 	@Override
 	public Class<?> handledType()
 	{
 		return _baseType.getRawClass();
 	}
-	
+
 	@Override
 	public boolean isCachable()
 	{
 		return true;
 	}
-	
+
 	@Override // since 2.9
 	public Boolean supportsUpdate(DeserializationConfig config)
 	{
@@ -203,7 +211,7 @@ handledType().getName()));
 		 */
 		return null;
 	}
-	
+
 	/**
 	 * Overridden to return true for those instances that are
 	 * handling value for which Object Identity handling is enabled
@@ -214,7 +222,7 @@ handledType().getName()));
 	{
 		return _objectIdReader;
 	}
-	
+
 	/**
 	 * Method called by <code>BeanDeserializer</code> to resolve back reference
 	 * part of managed references.
@@ -224,13 +232,13 @@ handledType().getName()));
 	{
 		return (_backRefProperties == null) ? null : _backRefProperties.get(logicalName);
 	}
-    
+
     /*
     /**********************************************************
     /* Deserializer implementation
     /**********************************************************
      */
-	
+
 	@Override
 	public Object deserializeWithType(JsonParser p, DeserializationContext ctxt, TypeDeserializer typeDeserializer) throws IOException
 	{
@@ -265,7 +273,7 @@ handledType().getName()));
 		}
 		return typeDeserializer.deserializeTypedFromObject(p, ctxt);
 	}
-	
+
 	@Override
 	public Object deserialize(JsonParser p, DeserializationContext ctxt) throws IOException
 	{
@@ -281,7 +289,7 @@ handledType().getName()));
     /* Internal methods
     /**********************************************************
      */
-	
+
 	protected Object _deserializeIfNatural(JsonParser p, DeserializationContext ctxt) throws IOException
 	{
 		/* There is a chance we might be "natural" types
@@ -325,7 +333,7 @@ handledType().getName()));
 		}
 		return null;
 	}
-	
+
 	/**
 	 * Method called in cases where it looks like we got an Object Id
 	 * to parse and use as a reference.

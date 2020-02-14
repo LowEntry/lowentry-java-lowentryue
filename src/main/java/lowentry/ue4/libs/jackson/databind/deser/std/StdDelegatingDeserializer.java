@@ -2,7 +2,13 @@ package lowentry.ue4.libs.jackson.databind.deser.std;
 
 
 import lowentry.ue4.libs.jackson.core.JsonParser;
-import lowentry.ue4.libs.jackson.databind.*;
+import lowentry.ue4.libs.jackson.databind.BeanProperty;
+import lowentry.ue4.libs.jackson.databind.DeserializationConfig;
+import lowentry.ue4.libs.jackson.databind.DeserializationContext;
+import lowentry.ue4.libs.jackson.databind.JavaType;
+import lowentry.ue4.libs.jackson.databind.JsonDeserializer;
+import lowentry.ue4.libs.jackson.databind.JsonMappingException;
+import lowentry.ue4.libs.jackson.databind.JsonNode;
 import lowentry.ue4.libs.jackson.databind.deser.ContextualDeserializer;
 import lowentry.ue4.libs.jackson.databind.deser.ResolvableDeserializer;
 import lowentry.ue4.libs.jackson.databind.jsontype.TypeDeserializer;
@@ -35,17 +41,17 @@ import java.io.IOException;
 public class StdDelegatingDeserializer<T> extends StdDeserializer<T> implements ContextualDeserializer, ResolvableDeserializer
 {
 	private static final long serialVersionUID = 1L;
-	
+
 	/**
 	 * Converter that was used for creating {@link #_delegateDeserializer}.
 	 */
 	protected final Converter<Object,T> _converter;
-	
+
 	/**
 	 * Fully resolved delegate type, with generic information if any available.
 	 */
 	protected final JavaType _delegateType;
-	
+
 	/**
 	 * Underlying serializer for type <code>T</code>.
 	 */
@@ -56,7 +62,7 @@ public class StdDelegatingDeserializer<T> extends StdDeserializer<T> implements 
     /* Life-cycle
     /**********************************************************
      */
-	
+
 	@SuppressWarnings("unchecked")
 	public StdDelegatingDeserializer(Converter<?,T> converter)
 	{
@@ -65,7 +71,7 @@ public class StdDelegatingDeserializer<T> extends StdDeserializer<T> implements 
 		_delegateType = null;
 		_delegateDeserializer = null;
 	}
-	
+
 	@SuppressWarnings("unchecked")
 	public StdDelegatingDeserializer(Converter<Object,T> converter, JavaType delegateType, JsonDeserializer<?> delegateDeserializer)
 	{
@@ -74,7 +80,7 @@ public class StdDelegatingDeserializer<T> extends StdDeserializer<T> implements 
 		_delegateType = delegateType;
 		_delegateDeserializer = (JsonDeserializer<Object>) delegateDeserializer;
 	}
-	
+
 	/**
 	 * @since 2.5
 	 */
@@ -85,7 +91,7 @@ public class StdDelegatingDeserializer<T> extends StdDeserializer<T> implements 
 		_delegateType = src._delegateType;
 		_delegateDeserializer = src._delegateDeserializer;
 	}
-	
+
 	/**
 	 * Method used for creating resolved contextual instances. Must be
 	 * overridden when sub-classing.
@@ -101,7 +107,7 @@ public class StdDelegatingDeserializer<T> extends StdDeserializer<T> implements 
     /* Contextualization
     /**********************************************************
      */
-	
+
 	// Note: unlikely to get called since most likely instances explicitly constructed;
 	// if so, caller must ensure delegating deserializer is properly resolve()d.
 	@Override
@@ -112,7 +118,7 @@ public class StdDelegatingDeserializer<T> extends StdDeserializer<T> implements 
 			((ResolvableDeserializer) _delegateDeserializer).resolve(ctxt);
 		}
 	}
-	
+
 	@Override
 	public JsonDeserializer<?> createContextual(DeserializationContext ctxt, BeanProperty property) throws JsonMappingException
 	{
@@ -136,19 +142,19 @@ public class StdDelegatingDeserializer<T> extends StdDeserializer<T> implements 
     /* Accessors
     /**********************************************************
      */
-	
+
 	@Override
 	public JsonDeserializer<?> getDelegatee()
 	{
 		return _delegateDeserializer;
 	}
-	
+
 	@Override
 	public Class<?> handledType()
 	{
 		return _delegateDeserializer.handledType();
 	}
-	
+
 	@Override // since 2.9
 	public Boolean supportsUpdate(DeserializationConfig config)
 	{
@@ -160,7 +166,7 @@ public class StdDelegatingDeserializer<T> extends StdDeserializer<T> implements 
     /* Serialization
     /**********************************************************
      */
-	
+
 	@Override
 	public T deserialize(JsonParser p, DeserializationContext ctxt) throws IOException
 	{
@@ -171,7 +177,7 @@ public class StdDelegatingDeserializer<T> extends StdDeserializer<T> implements 
 		}
 		return convertValue(delegateValue);
 	}
-	
+
 	@Override
 	public Object deserializeWithType(JsonParser p, DeserializationContext ctxt, TypeDeserializer typeDeserializer) throws IOException
 	{
@@ -184,7 +190,7 @@ public class StdDelegatingDeserializer<T> extends StdDeserializer<T> implements 
 		 */
 		// method called up to 2.7.3:
 //        Object delegateValue = _delegateDeserializer.deserializeWithType(p, ctxt, typeDeserializer);
-		
+
 		// method called since 2.7.4
 		Object delegateValue = _delegateDeserializer.deserialize(p, ctxt);
 		if(delegateValue == null)
@@ -193,7 +199,7 @@ public class StdDelegatingDeserializer<T> extends StdDeserializer<T> implements 
 		}
 		return convertValue(delegateValue);
 	}
-	
+
 	@SuppressWarnings("unchecked")
 	@Override
 	public T deserialize(JsonParser p, DeserializationContext ctxt, Object intoValue) throws IOException
@@ -204,7 +210,7 @@ public class StdDelegatingDeserializer<T> extends StdDeserializer<T> implements 
 		}
 		return (T) _handleIncompatibleUpdateValue(p, ctxt, intoValue);
 	}
-	
+
 	/**
 	 * Overridable handler method called when {@link #deserialize(JsonParser, DeserializationContext, Object)}
 	 * has been called with a value that is not compatible with delegate value.
@@ -219,13 +225,13 @@ public class StdDelegatingDeserializer<T> extends StdDeserializer<T> implements 
 	{
 		throw new UnsupportedOperationException(String.format("Cannot update object of type %s (using deserializer for type %s)" + intoValue.getClass().getName(), _delegateType));
 	}
-    
+
     /*
     /**********************************************************
     /* Overridable methods
     /**********************************************************
      */
-	
+
 	/**
 	 * Method called to convert from "delegate value" (which was deserialized
 	 * from JSON using standard Jackson deserializer for delegate type)

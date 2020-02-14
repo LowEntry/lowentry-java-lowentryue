@@ -5,7 +5,14 @@ import lowentry.ue4.libs.jackson.annotation.JsonFormat;
 import lowentry.ue4.libs.jackson.core.JsonGenerator;
 import lowentry.ue4.libs.jackson.core.JsonToken;
 import lowentry.ue4.libs.jackson.core.type.WritableTypeId;
-import lowentry.ue4.libs.jackson.databind.*;
+import lowentry.ue4.libs.jackson.databind.AnnotationIntrospector;
+import lowentry.ue4.libs.jackson.databind.BeanProperty;
+import lowentry.ue4.libs.jackson.databind.JavaType;
+import lowentry.ue4.libs.jackson.databind.JsonMappingException;
+import lowentry.ue4.libs.jackson.databind.JsonNode;
+import lowentry.ue4.libs.jackson.databind.JsonSerializer;
+import lowentry.ue4.libs.jackson.databind.SerializationFeature;
+import lowentry.ue4.libs.jackson.databind.SerializerProvider;
 import lowentry.ue4.libs.jackson.databind.introspect.AnnotatedMember;
 import lowentry.ue4.libs.jackson.databind.jsonFormatVisitors.JsonFormatVisitorWrapper;
 import lowentry.ue4.libs.jackson.databind.jsonschema.SchemaAware;
@@ -28,14 +35,14 @@ import java.lang.reflect.Type;
 public abstract class AsArraySerializerBase<T> extends ContainerSerializer<T> implements ContextualSerializer
 {
 	protected final JavaType _elementType;
-	
+
 	/**
 	 * Collection-valued property being serialized with this instance
 	 */
 	protected final BeanProperty _property;
-	
+
 	protected final boolean _staticTyping;
-	
+
 	/**
 	 * Setting for specific local override for "unwrap single element arrays":
 	 * true for enable unwrapping, false for preventing it, `null` for using
@@ -44,17 +51,17 @@ public abstract class AsArraySerializerBase<T> extends ContainerSerializer<T> im
 	 * @since 2.6
 	 */
 	protected final Boolean _unwrapSingle;
-	
+
 	/**
 	 * Type serializer used for values, if any.
 	 */
 	protected final TypeSerializer _valueTypeSerializer;
-	
+
 	/**
 	 * Value serializer to use, if it can be statically determined
 	 */
 	protected final JsonSerializer<Object> _elementSerializer;
-	
+
 	/**
 	 * If element type cannot be statically determined, mapping from
 	 * runtime type to serializer is handled using this object
@@ -66,7 +73,7 @@ public abstract class AsArraySerializerBase<T> extends ContainerSerializer<T> im
     /* Life-cycle
     /**********************************************************
      */
-	
+
 	/**
 	 * Non-contextual, "blueprint" constructor typically called when the first
 	 * instance is created, without knowledge of property it was used via.
@@ -85,7 +92,7 @@ public abstract class AsArraySerializerBase<T> extends ContainerSerializer<T> im
 		_dynamicSerializers = PropertySerializerMap.emptyForProperties();
 		_unwrapSingle = null;
 	}
-	
+
 	/**
 	 * @deprecated Since 2.6 Use variants that either take 'src', or do NOT pass
 	 * BeanProperty
@@ -104,7 +111,7 @@ public abstract class AsArraySerializerBase<T> extends ContainerSerializer<T> im
 		_dynamicSerializers = PropertySerializerMap.emptyForProperties();
 		_unwrapSingle = null;
 	}
-	
+
 	@SuppressWarnings("unchecked")
 	protected AsArraySerializerBase(AsArraySerializerBase<?> src, BeanProperty property, TypeSerializer vts, JsonSerializer<?> elementSerializer, Boolean unwrapSingle)
 	{
@@ -118,7 +125,7 @@ public abstract class AsArraySerializerBase<T> extends ContainerSerializer<T> im
 		_dynamicSerializers = PropertySerializerMap.emptyForProperties();
 		_unwrapSingle = unwrapSingle;
 	}
-	
+
 	/**
 	 * @deprecated since 2.6: use the overloaded method that takes 'unwrapSingle'
 	 */
@@ -127,7 +134,7 @@ public abstract class AsArraySerializerBase<T> extends ContainerSerializer<T> im
 	{
 		this(src, property, vts, elementSerializer, src._unwrapSingle);
 	}
-	
+
 	/**
 	 * @deprecated since 2.6: use the overloaded method that takes 'unwrapSingle'
 	 */
@@ -136,7 +143,7 @@ public abstract class AsArraySerializerBase<T> extends ContainerSerializer<T> im
 	{
 		return withResolved(property, vts, elementSerializer, _unwrapSingle);
 	}
-	
+
 	/**
 	 * @since 2.6
 	 */
@@ -147,7 +154,7 @@ public abstract class AsArraySerializerBase<T> extends ContainerSerializer<T> im
     /* Post-processing
     /**********************************************************
      */
-	
+
 	/**
 	 * This method is needed to resolve contextual annotations like
 	 * per-property overrides, as well as do recursive call
@@ -165,7 +172,7 @@ public abstract class AsArraySerializerBase<T> extends ContainerSerializer<T> im
 		JsonSerializer<?> ser = null;
 		Boolean unwrapSingle = null;
 		// First: if we have a property, may have property-annotation overrides
-		
+
 		if(property != null)
 		{
 			final AnnotationIntrospector intr = serializers.getAnnotationIntrospector();
@@ -214,13 +221,13 @@ public abstract class AsArraySerializerBase<T> extends ContainerSerializer<T> im
     /* Accessors
     /**********************************************************
      */
-	
+
 	@Override
 	public JavaType getContentType()
 	{
 		return _elementType;
 	}
-	
+
 	@Override
 	public JsonSerializer<?> getContentSerializer()
 	{
@@ -232,7 +239,7 @@ public abstract class AsArraySerializerBase<T> extends ContainerSerializer<T> im
     /* Serialization
     /**********************************************************
      */
-	
+
 	// NOTE: as of 2.5, sub-classes SHOULD override (in 2.4 and before, was final),
 	// at least if they can provide access to actual size of value and use `writeStartArray()`
 	// variant that passes size of array to output, which is helpful with some data formats
@@ -250,7 +257,7 @@ public abstract class AsArraySerializerBase<T> extends ContainerSerializer<T> im
 		serializeContents(value, gen, provider);
 		gen.writeEndArray();
 	}
-	
+
 	@Override
 	public void serializeWithType(T value, JsonGenerator g, SerializerProvider provider, TypeSerializer typeSer) throws IOException
 	{
@@ -260,9 +267,9 @@ public abstract class AsArraySerializerBase<T> extends ContainerSerializer<T> im
 		serializeContents(value, g, provider);
 		typeSer.writeTypeSuffix(g, typeIdDef);
 	}
-	
+
 	protected abstract void serializeContents(T value, JsonGenerator gen, SerializerProvider provider) throws IOException;
-	
+
 	@SuppressWarnings("deprecation")
 	@Override
 	public JsonNode getSchema(SerializerProvider provider, Type typeHint) throws JsonMappingException
@@ -283,7 +290,7 @@ public abstract class AsArraySerializerBase<T> extends ContainerSerializer<T> im
 		}
 		return o;
 	}
-	
+
 	@Override
 	public void acceptJsonFormatVisitor(JsonFormatVisitorWrapper visitor, JavaType typeHint) throws JsonMappingException
 	{
@@ -299,7 +306,7 @@ public abstract class AsArraySerializerBase<T> extends ContainerSerializer<T> im
 		}
 		visitArrayFormat(visitor, typeHint, valueSer, _elementType);
 	}
-	
+
 	protected final JsonSerializer<Object> _findAndAddDynamic(PropertySerializerMap map, Class<?> type, SerializerProvider provider) throws JsonMappingException
 	{
 		PropertySerializerMap.SerializerAndMapResult result = map.findAndAddSecondarySerializer(type, provider, _property);
@@ -310,7 +317,7 @@ public abstract class AsArraySerializerBase<T> extends ContainerSerializer<T> im
 		}
 		return result.serializer;
 	}
-	
+
 	protected final JsonSerializer<Object> _findAndAddDynamic(PropertySerializerMap map, JavaType type, SerializerProvider provider) throws JsonMappingException
 	{
 		PropertySerializerMap.SerializerAndMapResult result = map.findAndAddSecondarySerializer(type, provider, _property);

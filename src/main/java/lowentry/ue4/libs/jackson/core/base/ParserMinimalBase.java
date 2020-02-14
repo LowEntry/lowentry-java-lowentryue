@@ -1,7 +1,13 @@
 package lowentry.ue4.libs.jackson.core.base;
 
 
-import lowentry.ue4.libs.jackson.core.*;
+import lowentry.ue4.libs.jackson.core.Base64Variant;
+import lowentry.ue4.libs.jackson.core.JsonParseException;
+import lowentry.ue4.libs.jackson.core.JsonParser;
+import lowentry.ue4.libs.jackson.core.JsonProcessingException;
+import lowentry.ue4.libs.jackson.core.JsonStreamContext;
+import lowentry.ue4.libs.jackson.core.JsonToken;
+import lowentry.ue4.libs.jackson.core.JsonTokenId;
 import lowentry.ue4.libs.jackson.core.io.JsonEOFException;
 import lowentry.ue4.libs.jackson.core.io.NumberInput;
 import lowentry.ue4.libs.jackson.core.util.ByteArrayBuilder;
@@ -12,7 +18,13 @@ import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 
-import static lowentry.ue4.libs.jackson.core.JsonTokenId.*;
+import static lowentry.ue4.libs.jackson.core.JsonTokenId.ID_EMBEDDED_OBJECT;
+import static lowentry.ue4.libs.jackson.core.JsonTokenId.ID_FALSE;
+import static lowentry.ue4.libs.jackson.core.JsonTokenId.ID_NULL;
+import static lowentry.ue4.libs.jackson.core.JsonTokenId.ID_NUMBER_FLOAT;
+import static lowentry.ue4.libs.jackson.core.JsonTokenId.ID_NUMBER_INT;
+import static lowentry.ue4.libs.jackson.core.JsonTokenId.ID_STRING;
+import static lowentry.ue4.libs.jackson.core.JsonTokenId.ID_TRUE;
 
 
 /**

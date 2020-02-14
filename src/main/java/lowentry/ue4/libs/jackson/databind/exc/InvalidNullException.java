@@ -16,7 +16,7 @@ import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
 public class InvalidNullException extends MismatchedInputException // since 2.9
 {
 	private static final long serialVersionUID = 1L; // silly Eclipse, warnings
-
+	
 	/**
 	 * Name of property, if known, for which null was encountered.
 	 */
@@ -27,13 +27,13 @@ public class InvalidNullException extends MismatchedInputException // since 2.9
     /* Life-cycle
     /**********************************************************
      */
-
+	
 	protected InvalidNullException(DeserializationContext ctxt, String msg, PropertyName pname)
 	{
 		super(ctxt.getParser(), msg);
 		_propertyName = pname;
 	}
-
+	
 	public static InvalidNullException from(DeserializationContext ctxt, PropertyName name, JavaType type)
 	{
 		String msg = String.format("Invalid `null` value encountered for property %s", ClassUtil.quotedOr(name, "<UNKNOWN>"));
@@ -44,7 +44,7 @@ public class InvalidNullException extends MismatchedInputException // since 2.9
 		}
 		return exc;
 	}
-
+	
 	public PropertyName getPropertyName()
 	{
 		return _propertyName;

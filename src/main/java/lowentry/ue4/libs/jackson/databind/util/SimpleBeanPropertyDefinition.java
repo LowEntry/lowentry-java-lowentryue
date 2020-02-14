@@ -7,7 +7,11 @@ import lowentry.ue4.libs.jackson.databind.JavaType;
 import lowentry.ue4.libs.jackson.databind.PropertyMetadata;
 import lowentry.ue4.libs.jackson.databind.PropertyName;
 import lowentry.ue4.libs.jackson.databind.cfg.MapperConfig;
-import lowentry.ue4.libs.jackson.databind.introspect.*;
+import lowentry.ue4.libs.jackson.databind.introspect.AnnotatedField;
+import lowentry.ue4.libs.jackson.databind.introspect.AnnotatedMember;
+import lowentry.ue4.libs.jackson.databind.introspect.AnnotatedMethod;
+import lowentry.ue4.libs.jackson.databind.introspect.AnnotatedParameter;
+import lowentry.ue4.libs.jackson.databind.introspect.BeanPropertyDefinition;
 import lowentry.ue4.libs.jackson.databind.type.TypeFactory;
 
 import java.util.Collections;
@@ -23,7 +27,7 @@ import java.util.Iterator;
 public class SimpleBeanPropertyDefinition extends BeanPropertyDefinition
 {
 	protected final AnnotationIntrospector _annotationIntrospector;
-	
+
 	/**
 	 * Member that defines logical property. Assumption is that it
 	 * should be a 'simple' accessor; meaning a zero-argument getter,
@@ -32,17 +36,17 @@ public class SimpleBeanPropertyDefinition extends BeanPropertyDefinition
 	 * NOTE: for "virtual" properties, this is null.
 	 */
 	protected final AnnotatedMember _member;
-	
+
 	/**
 	 * @since 2.5
 	 */
 	protected final PropertyMetadata _metadata;
-	
+
 	/**
 	 * @since 2.5
 	 */
 	protected final PropertyName _fullName;
-	
+
 	/**
 	 * @since 2.5
 	 */
@@ -53,7 +57,7 @@ public class SimpleBeanPropertyDefinition extends BeanPropertyDefinition
     /* Construction
     /**********************************************************
      */
-	
+
 	/**
 	 * @since 2.9
 	 */
@@ -65,7 +69,7 @@ public class SimpleBeanPropertyDefinition extends BeanPropertyDefinition
 		_metadata = (metadata == null) ? PropertyMetadata.STD_OPTIONAL : metadata;
 		_inclusion = inclusion;
 	}
-	
+
 	/**
 	 * @since 2.2
 	 */
@@ -73,7 +77,7 @@ public class SimpleBeanPropertyDefinition extends BeanPropertyDefinition
 	{
 		return new SimpleBeanPropertyDefinition(config.getAnnotationIntrospector(), member, PropertyName.construct(member.getName()), null, EMPTY_INCLUDE);
 	}
-	
+
 	/**
 	 * @since 2.5
 	 */
@@ -81,7 +85,7 @@ public class SimpleBeanPropertyDefinition extends BeanPropertyDefinition
 	{
 		return construct(config, member, name, null, EMPTY_INCLUDE);
 	}
-	
+
 	/**
 	 * Method called to create instance for virtual properties.
 	 *
@@ -92,7 +96,7 @@ public class SimpleBeanPropertyDefinition extends BeanPropertyDefinition
 		JsonInclude.Value inclValue = ((inclusion == null) || (inclusion == JsonInclude.Include.USE_DEFAULTS)) ? EMPTY_INCLUDE : JsonInclude.Value.construct(inclusion, null);
 		return new SimpleBeanPropertyDefinition(config.getAnnotationIntrospector(), member, name, metadata, inclValue);
 	}
-	
+
 	/**
 	 * @since 2.7
 	 */
@@ -106,7 +110,7 @@ public class SimpleBeanPropertyDefinition extends BeanPropertyDefinition
     /* Fluent factories
     /**********************************************************
      */
-	
+
 	@Override
 	public BeanPropertyDefinition withSimpleName(String newName)
 	{
@@ -116,7 +120,7 @@ public class SimpleBeanPropertyDefinition extends BeanPropertyDefinition
 		}
 		return new SimpleBeanPropertyDefinition(_annotationIntrospector, _member, new PropertyName(newName), _metadata, _inclusion);
 	}
-	
+
 	@Override
 	public BeanPropertyDefinition withName(PropertyName newName)
 	{
@@ -126,7 +130,7 @@ public class SimpleBeanPropertyDefinition extends BeanPropertyDefinition
 		}
 		return new SimpleBeanPropertyDefinition(_annotationIntrospector, _member, newName, _metadata, _inclusion);
 	}
-	
+
 	/**
 	 * @since 2.5
 	 */
@@ -138,7 +142,7 @@ public class SimpleBeanPropertyDefinition extends BeanPropertyDefinition
 		}
 		return new SimpleBeanPropertyDefinition(_annotationIntrospector, _member, _fullName, metadata, _inclusion);
 	}
-	
+
 	/**
 	 * @since 2.5
 	 */
@@ -156,31 +160,31 @@ public class SimpleBeanPropertyDefinition extends BeanPropertyDefinition
     /* Basic property information, name, type
     /**********************************************************
      */
-	
+
 	@Override
 	public String getName()
 	{
 		return _fullName.getSimpleName();
 	}
-	
+
 	@Override
 	public PropertyName getFullName()
 	{
 		return _fullName;
 	}
-	
+
 	@Override
 	public boolean hasName(PropertyName name)
 	{
 		return _fullName.equals(name);
 	}
-	
+
 	@Override
 	public String getInternalName()
 	{
 		return getName();
 	}
-	
+
 	@Override
 	public PropertyName getWrapperName()
 	{
@@ -190,9 +194,9 @@ public class SimpleBeanPropertyDefinition extends BeanPropertyDefinition
 		}
 		return _annotationIntrospector.findWrapperName(_member);
 	}
-	
+
 	// hmmh. what should we claim here?
-	
+
 	@Override
 	public boolean isExplicitlyIncluded()
 	{
@@ -203,7 +207,7 @@ public class SimpleBeanPropertyDefinition extends BeanPropertyDefinition
 	{
 		return false;
 	}
-	
+
 	/**
 	 * We will indicate that property is optional, since there is nothing
 	 * to indicate whether it might be required.
@@ -213,7 +217,7 @@ public class SimpleBeanPropertyDefinition extends BeanPropertyDefinition
 	{
 		return _metadata;
 	}
-	
+
 	@Override
 	public JavaType getPrimaryType()
 	{
@@ -223,7 +227,7 @@ public class SimpleBeanPropertyDefinition extends BeanPropertyDefinition
 		}
 		return _member.getType();
 	}
-	
+
 	@Override
 	public Class<?> getRawPrimaryType()
 	{
@@ -233,7 +237,7 @@ public class SimpleBeanPropertyDefinition extends BeanPropertyDefinition
 		}
 		return _member.getRawType();
 	}
-	
+
 	@Override
 	public JsonInclude.Value findInclusion()
 	{
@@ -245,31 +249,31 @@ public class SimpleBeanPropertyDefinition extends BeanPropertyDefinition
     /* Access to accessors (fields, methods etc)
     /**********************************************************
      */
-	
+
 	@Override
 	public boolean hasGetter()
 	{
 		return (getGetter() != null);
 	}
-	
+
 	@Override
 	public boolean hasSetter()
 	{
 		return (getSetter() != null);
 	}
-	
+
 	@Override
 	public boolean hasField()
 	{
 		return (_member instanceof AnnotatedField);
 	}
-	
+
 	@Override
 	public boolean hasConstructorParameter()
 	{
 		return (_member instanceof AnnotatedParameter);
 	}
-	
+
 	@Override
 	public AnnotatedMethod getGetter()
 	{
@@ -279,7 +283,7 @@ public class SimpleBeanPropertyDefinition extends BeanPropertyDefinition
 		}
 		return null;
 	}
-	
+
 	@Override
 	public AnnotatedMethod getSetter()
 	{
@@ -289,19 +293,19 @@ public class SimpleBeanPropertyDefinition extends BeanPropertyDefinition
 		}
 		return null;
 	}
-	
+
 	@Override
 	public AnnotatedField getField()
 	{
 		return (_member instanceof AnnotatedField) ? (AnnotatedField) _member : null;
 	}
-	
+
 	@Override
 	public AnnotatedParameter getConstructorParameter()
 	{
 		return (_member instanceof AnnotatedParameter) ? (AnnotatedParameter) _member : null;
 	}
-	
+
 	@Override
 	public Iterator<AnnotatedParameter> getConstructorParameters()
 	{
@@ -312,7 +316,7 @@ public class SimpleBeanPropertyDefinition extends BeanPropertyDefinition
 		}
 		return Collections.singleton(param).iterator();
 	}
-	
+
 	@Override
 	public AnnotatedMember getPrimaryMember()
 	{

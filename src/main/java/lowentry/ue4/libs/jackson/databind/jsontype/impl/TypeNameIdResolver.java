@@ -8,23 +8,27 @@ import lowentry.ue4.libs.jackson.databind.JavaType;
 import lowentry.ue4.libs.jackson.databind.cfg.MapperConfig;
 import lowentry.ue4.libs.jackson.databind.jsontype.NamedType;
 
-import java.util.*;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.TreeSet;
 
 
 public class TypeNameIdResolver extends TypeIdResolverBase
 {
 	protected final MapperConfig<?> _config;
-	
+
 	/**
 	 * Mappings from class name to type id, used for serialization
 	 */
 	protected final Map<String,String> _typeToId;
-	
+
 	/**
 	 * Mappings from type id to JavaType, used for deserialization
 	 */
 	protected final Map<String,JavaType> _idToType;
-	
+
 	protected TypeNameIdResolver(MapperConfig<?> config, JavaType baseType, Map<String,String> typeToId, Map<String,JavaType> idToType)
 	{
 		super(baseType, config.getTypeFactory());
@@ -32,7 +36,7 @@ public class TypeNameIdResolver extends TypeIdResolverBase
 		_typeToId = typeToId;
 		_idToType = idToType;
 	}
-	
+
 	public static TypeNameIdResolver construct(MapperConfig<?> config, JavaType baseType, Collection<NamedType> subtypes, boolean forSer, boolean forDeser)
 	{
 		// sanity check
@@ -42,7 +46,7 @@ public class TypeNameIdResolver extends TypeIdResolverBase
 		}
 		Map<String,String> typeToId = null;
 		Map<String,JavaType> idToType = null;
-		
+
 		if(forSer)
 		{
 			typeToId = new HashMap<>();
@@ -85,19 +89,19 @@ public class TypeNameIdResolver extends TypeIdResolverBase
 		}
 		return new TypeNameIdResolver(config, baseType, typeToId, idToType);
 	}
-	
+
 	@Override
 	public JsonTypeInfo.Id getMechanism()
 	{
 		return JsonTypeInfo.Id.NAME;
 	}
-	
+
 	@Override
 	public String idFromValue(Object value)
 	{
 		return idFromClass(value.getClass());
 	}
-	
+
 	protected String idFromClass(Class<?> clazz)
 	{
 		if(clazz == null)
@@ -107,7 +111,7 @@ public class TypeNameIdResolver extends TypeIdResolverBase
 		Class<?> cls = _typeFactory.constructType(clazz).getRawClass();
 		final String key = cls.getName();
 		String name;
-		
+
 		synchronized(_typeToId)
 		{
 			name = _typeToId.get(key);
@@ -130,7 +134,7 @@ public class TypeNameIdResolver extends TypeIdResolverBase
 		}
 		return name;
 	}
-	
+
 	@Override
 	public String idFromValueAndType(Object value, Class<?> type)
 	{
@@ -143,13 +147,13 @@ public class TypeNameIdResolver extends TypeIdResolverBase
 		}
 		return idFromValue(value);
 	}
-	
+
 	@Override
 	public JavaType typeFromId(DatabindContext context, String id)
 	{
 		return _typeFromId(id);
 	}
-	
+
 	protected JavaType _typeFromId(String id)
 	{
 		/* Now: if no type is found, should we try to locate it by
@@ -159,13 +163,13 @@ public class TypeNameIdResolver extends TypeIdResolverBase
 		 */
 		return _idToType.get(id);
 	}
-	
+
 	@Override
 	public String getDescForKnownTypeIds()
 	{
 		return new TreeSet<>(_idToType.keySet()).toString();
 	}
-	
+
 	@Override
 	public String toString()
 	{
@@ -177,7 +181,7 @@ public class TypeNameIdResolver extends TypeIdResolverBase
     /* Helper methods
     /*********************************************************
      */
-	
+
 	/**
 	 * If no name was explicitly given for a class, we will just
 	 * use non-qualified class name

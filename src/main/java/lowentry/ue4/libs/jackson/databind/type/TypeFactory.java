@@ -7,8 +7,24 @@ import lowentry.ue4.libs.jackson.databind.util.ArrayBuilders;
 import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
 import lowentry.ue4.libs.jackson.databind.util.LRUMap;
 
-import java.lang.reflect.*;
-import java.util.*;
+import java.lang.reflect.GenericArrayType;
+import java.lang.reflect.ParameterizedType;
+import java.lang.reflect.Type;
+import java.lang.reflect.TypeVariable;
+import java.lang.reflect.WildcardType;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.EnumMap;
+import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedList;
+import java.util.List;
+import java.util.Map;
+import java.util.Properties;
+import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.concurrent.atomic.AtomicReference;
 
 
@@ -36,16 +52,16 @@ import java.util.concurrent.atomic.AtomicReference;
 public final class TypeFactory implements java.io.Serializable
 {
 	private static final long serialVersionUID = 1L;
-	
+
 	private final static JavaType[] NO_TYPES = new JavaType[0];
-	
+
 	/**
 	 * Globally shared singleton. Not accessed directly; non-core
 	 * code should use per-ObjectMapper instance (via configuration objects).
 	 * Core Jackson code uses {@link #defaultInstance} for accessing it.
 	 */
 	protected final static TypeFactory instance = new TypeFactory();
-	
+
 	protected final static TypeBindings EMPTY_BINDINGS = TypeBindings.emptyBindings();
 
     /*
@@ -53,18 +69,18 @@ public final class TypeFactory implements java.io.Serializable
     /* Constants for "well-known" classes
     /**********************************************************
      */
-	
+
 	// // // Let's assume that a small set of core primitive/basic types
 	// // // will not be modified, and can be freely shared to streamline
 	// // // parts of processing
-	
+
 	private final static Class<?> CLS_STRING = String.class;
 	private final static Class<?> CLS_OBJECT = Object.class;
-	
+
 	private final static Class<?> CLS_COMPARABLE = Comparable.class;
 	private final static Class<?> CLS_CLASS      = Class.class;
 	private final static Class<?> CLS_ENUM       = Enum.class;
-	
+
 	private final static Class<?> CLS_BOOL = Boolean.TYPE;
 	private final static Class<?> CLS_INT  = Integer.TYPE;
 	private final static Class<?> CLS_LONG = Long.TYPE;
@@ -74,18 +90,18 @@ public final class TypeFactory implements java.io.Serializable
     /* Cached pre-constructed JavaType instances
     /**********************************************************
      */
-	
+
 	// note: these are primitive, hence no super types
 	protected final static SimpleType CORE_TYPE_BOOL = new SimpleType(CLS_BOOL);
 	protected final static SimpleType CORE_TYPE_INT  = new SimpleType(CLS_INT);
 	protected final static SimpleType CORE_TYPE_LONG = new SimpleType(CLS_LONG);
-	
+
 	// and as to String... well, for now, ignore its super types
 	protected final static SimpleType CORE_TYPE_STRING = new SimpleType(CLS_STRING);
-	
+
 	// @since 2.7
 	protected final static SimpleType CORE_TYPE_OBJECT = new SimpleType(CLS_OBJECT);
-	
+
 	/**
 	 * Cache {@link Comparable} because it is both parameteric (relatively costly to
 	 * resolve) and mostly useless (no special handling), better handle directly
@@ -93,7 +109,7 @@ public final class TypeFactory implements java.io.Serializable
 	 * @since 2.7
 	 */
 	protected final static SimpleType CORE_TYPE_COMPARABLE = new SimpleType(CLS_COMPARABLE);
-	
+
 	/**
 	 * Cache {@link Enum} because it is parametric AND self-referential (costly to
 	 * resolve) and useless in itself (no special handling).
@@ -101,7 +117,7 @@ public final class TypeFactory implements java.io.Serializable
 	 * @since 2.7
 	 */
 	protected final static SimpleType CORE_TYPE_ENUM = new SimpleType(CLS_ENUM);
-	
+
 	/**
 	 * Cache {@link Class} because it is nominally parametric, but has no really
 	 * useful information.
@@ -109,7 +125,7 @@ public final class TypeFactory implements java.io.Serializable
 	 * @since 2.7
 	 */
 	protected final static SimpleType CORE_TYPE_CLASS = new SimpleType(CLS_CLASS);
-	
+
 	/**
 	 * Since type resolution can be expensive (specifically when resolving
 	 * actual generic types), we will use small cache to avoid repetitive
@@ -122,15 +138,15 @@ public final class TypeFactory implements java.io.Serializable
     /* Configuration
     /**********************************************************
      */
-	
+
 	/**
 	 * Registered {@link TypeModifier}s: objects that can change details
 	 * of {@link JavaType} instances factory constructs.
 	 */
 	protected final TypeModifier[] _modifiers;
-	
+
 	protected final TypeParser _parser;
-	
+
 	/**
 	 * ClassLoader used by this factory [databind#624].
 	 */
@@ -141,12 +157,12 @@ public final class TypeFactory implements java.io.Serializable
     /* Life-cycle
     /**********************************************************
      */
-	
+
 	private TypeFactory()
 	{
 		this(null);
 	}
-	
+
 	/**
 	 * @since 2.8
 	 */
@@ -161,7 +177,7 @@ public final class TypeFactory implements java.io.Serializable
 		_modifiers = null;
 		_classLoader = null;
 	}
-	
+
 	protected TypeFactory(LRUMap<Object,JavaType> typeCache, TypeParser p, TypeModifier[] mods, ClassLoader classLoader)
 	{
 		if(typeCache == null)
@@ -174,7 +190,7 @@ public final class TypeFactory implements java.io.Serializable
 		_modifiers = mods;
 		_classLoader = classLoader;
 	}
-	
+
 	public TypeFactory withModifier(TypeModifier mod)
 	{
 		LRUMap<Object,JavaType> typeCache = _typeCache;
@@ -196,12 +212,12 @@ public final class TypeFactory implements java.io.Serializable
 		}
 		return new TypeFactory(typeCache, _parser, mods, _classLoader);
 	}
-	
+
 	public TypeFactory withClassLoader(ClassLoader classLoader)
 	{
 		return new TypeFactory(_typeCache, _parser, _modifiers, classLoader);
 	}
-	
+
 	/**
 	 * Mutant factory method that will construct new {@link TypeFactory} with
 	 * identical settings except for different cache; most likely one with
@@ -213,7 +229,7 @@ public final class TypeFactory implements java.io.Serializable
 	{
 		return new TypeFactory(cache, _parser, _modifiers, _classLoader);
 	}
-	
+
 	/**
 	 * Method used to access the globally shared instance, which has
 	 * no custom configuration. Used by <code>ObjectMapper</code> to
@@ -223,7 +239,7 @@ public final class TypeFactory implements java.io.Serializable
 	{
 		return instance;
 	}
-	
+
 	/**
 	 * Method that will clear up any cached type definitions that may
 	 * be cached by this {@link TypeFactory} instance.
@@ -238,18 +254,18 @@ public final class TypeFactory implements java.io.Serializable
 	{
 		_typeCache.clear();
 	}
-	
+
 	public ClassLoader getClassLoader()
 	{
 		return _classLoader;
 	}
-    
+
     /*
     /**********************************************************
     /* Static methods for non-instance-specific functionality
     /**********************************************************
      */
-	
+
 	/**
 	 * Method for constructing a marker type that indicates missing generic
 	 * type information, which is handled same as simple type for
@@ -259,7 +275,7 @@ public final class TypeFactory implements java.io.Serializable
 	{
 		return defaultInstance()._unknownType();
 	}
-	
+
 	/**
 	 * Static helper method that can be called to figure out type-erased
 	 * call for given JDK type. It can be called statically since type resolution
@@ -281,7 +297,7 @@ public final class TypeFactory implements java.io.Serializable
     /* Low-level helper methods
     /**********************************************************
      */
-	
+
 	/**
 	 * Low-level lookup method moved from {@link lowentry.ue4.libs.jackson.databind.util.ClassUtil},
 	 * to allow for overriding of lookup functionality in environments like OSGi.
@@ -330,17 +346,17 @@ public final class TypeFactory implements java.io.Serializable
 		ClassUtil.throwIfRTE(prob);
 		throw new ClassNotFoundException(prob.getMessage(), prob);
 	}
-	
+
 	protected Class<?> classForName(String name, boolean initialize, ClassLoader loader) throws ClassNotFoundException
 	{
 		return Class.forName(name, true, loader);
 	}
-	
+
 	protected Class<?> classForName(String name) throws ClassNotFoundException
 	{
 		return Class.forName(name);
 	}
-	
+
 	protected Class<?> _findPrimitive(String className)
 	{
 		if("int".equals(className))
@@ -381,13 +397,13 @@ public final class TypeFactory implements java.io.Serializable
 		}
 		return null;
 	}
-    
+
     /*
     /**********************************************************
     /* Type conversion, parameterization resolution methods
     /**********************************************************
      */
-	
+
 	/**
 	 * Factory method for creating a subtype of given base type, as defined
 	 * by specified subclass; but retaining generic type information if any.
@@ -403,9 +419,9 @@ public final class TypeFactory implements java.io.Serializable
 		{
 			return baseType;
 		}
-		
+
 		JavaType newType;
-		
+
 		// also: if we start from untyped, not much to save
 		do
 		{ // bogus loop to be able to break
@@ -419,7 +435,7 @@ public final class TypeFactory implements java.io.Serializable
 				throw new IllegalArgumentException(String.format("Class %s not subtype of %s", subclass.getName(), baseType));
 			}
 			// A few special cases where we can simplify handling:
-			
+
 			// (1) Original target type has no generics -- just resolve subtype
 			if(baseType.getBindings().isEmpty())
 			{
@@ -462,16 +478,16 @@ public final class TypeFactory implements java.io.Serializable
 			// (4) If all else fails, do the full traversal using placeholders
 			TypeBindings tb = _bindingsForSubtype(baseType, typeParamCount, subclass);
 			newType = _fromClass(null, subclass, tb);
-			
+
 		}
 		while(false);
-		
+
 		// 25-Sep-2016, tatu: As per [databind#1384] also need to ensure handlers get
 		//   copied as well
 		newType = newType.withHandlersFrom(baseType);
 		return newType;
 	}
-	
+
 	private TypeBindings _bindingsForSubtype(JavaType baseType, int typeParamCount, Class<?> subclass)
 	{
 		PlaceholderForType[] placeholders = new PlaceholderForType[typeParamCount];
@@ -494,7 +510,7 @@ public final class TypeFactory implements java.io.Serializable
 		{
 			throw new IllegalArgumentException("Failed to specialize base type " + baseType.toCanonical() + " as " + subclass.getName() + ", problem: " + error);
 		}
-		
+
 		final JavaType[] typeParams = new JavaType[typeParamCount];
 		for(int i = 0; i < typeParamCount; ++i)
 		{
@@ -510,7 +526,7 @@ public final class TypeFactory implements java.io.Serializable
 		}
 		return TypeBindings.create(subclass, typeParams);
 	}
-	
+
 	private String _resolveTypePlaceholders(JavaType sourceType, JavaType actualType) throws IllegalArgumentException
 	{
 		List<JavaType> expectedTypes = sourceType.getBindings().getTypeParameters();
@@ -519,7 +535,7 @@ public final class TypeFactory implements java.io.Serializable
 		{
 			JavaType exp = expectedTypes.get(i);
 			JavaType act = actualTypes.get(i);
-			
+
 			if(!_verifyAndResolvePlaceholders(exp, act))
 			{
 				// 14-May-2018, tatu: As per [databind#2034] it seems we better relax assignment
@@ -553,7 +569,7 @@ public final class TypeFactory implements java.io.Serializable
 		}
 		return null;
 	}
-	
+
 	private boolean _verifyAndResolvePlaceholders(JavaType exp, JavaType act)
 	{
 		// See if we have an actual type placeholder to resolve; if yes, replace
@@ -582,7 +598,7 @@ public final class TypeFactory implements java.io.Serializable
 		}
 		return true;
 	}
-	
+
 	/**
 	 * Method similar to {@link #constructSpecializedType}, but that creates a
 	 * less-specific type of given type. Usually this is as simple as simply
@@ -614,7 +630,7 @@ public final class TypeFactory implements java.io.Serializable
 		}
 		return superType;
 	}
-	
+
 	/**
 	 * Factory method for constructing a {@link JavaType} out of its canonical
 	 * representation (see {@link JavaType#toCanonical()}).
@@ -629,7 +645,7 @@ public final class TypeFactory implements java.io.Serializable
 	{
 		return _parser.parse(canonical);
 	}
-	
+
 	/**
 	 * Method that is to figure out actual type parameters that given
 	 * class binds to generic types defined by given (generic)
@@ -648,7 +664,7 @@ public final class TypeFactory implements java.io.Serializable
 		}
 		return match.getBindings().typeParameterArray();
 	}
-	
+
 	/**
 	 * @deprecated Since 2.7 resolve raw type first, then find type parameters
 	 */
@@ -657,7 +673,7 @@ public final class TypeFactory implements java.io.Serializable
 	{
 		return findTypeParameters(constructType(clz, bindings), expType);
 	}
-	
+
 	/**
 	 * @deprecated Since 2.7 resolve raw type first, then find type parameters
 	 */
@@ -666,7 +682,7 @@ public final class TypeFactory implements java.io.Serializable
 	{
 		return findTypeParameters(constructType(clz), expType);
 	}
-	
+
 	/**
 	 * Method that can be called to figure out more specific of two
 	 * types (if they are related; that is, one implements or extends the
@@ -700,28 +716,28 @@ public final class TypeFactory implements java.io.Serializable
 		}
 		return type1;
 	}
-    
+
     /*
     /**********************************************************
     /* Public factory methods
     /**********************************************************
      */
-	
+
 	public JavaType constructType(Type type)
 	{
 		return _fromAny(null, type, EMPTY_BINDINGS);
 	}
-	
+
 	public JavaType constructType(Type type, TypeBindings bindings)
 	{
 		return _fromAny(null, type, bindings);
 	}
-	
+
 	public JavaType constructType(TypeReference<?> typeRef)
 	{
 		// 19-Oct-2015, tatu: Simpler variant like so should work
 		return _fromAny(null, typeRef.getType(), EMPTY_BINDINGS);
-		
+
 		// but if not, due to funky sub-classing, type variables, what follows
 		// is a more complete processing a la Java ClassMate.
 
@@ -740,7 +756,7 @@ public final class TypeFactory implements java.io.Serializable
         return params[0];
         */
 	}
-	
+
 	/**
 	 * @deprecated Since 2.7 (accidentally removed in 2.7.0; added back in 2.7.1)
 	 */
@@ -750,7 +766,7 @@ public final class TypeFactory implements java.io.Serializable
 		JavaType contextType = (contextClass == null) ? null : constructType(contextClass);
 		return constructType(type, contextType);
 	}
-	
+
 	/**
 	 * @deprecated Since 2.7 (accidentally removed in 2.7.0; added back in 2.7.1)
 	 */
@@ -792,7 +808,7 @@ public final class TypeFactory implements java.io.Serializable
     /* Direct factory methods
     /**********************************************************
      */
-	
+
 	/**
 	 * Method for constructing an {@link ArrayType}.
 	 * <p>
@@ -803,7 +819,7 @@ public final class TypeFactory implements java.io.Serializable
 	{
 		return ArrayType.construct(_fromAny(null, elementType, null), null);
 	}
-	
+
 	/**
 	 * Method for constructing an {@link ArrayType}.
 	 * <p>
@@ -814,7 +830,7 @@ public final class TypeFactory implements java.io.Serializable
 	{
 		return ArrayType.construct(elementType, null);
 	}
-	
+
 	/**
 	 * Method for constructing a {@link CollectionType}.
 	 * <p>
@@ -825,7 +841,7 @@ public final class TypeFactory implements java.io.Serializable
 	{
 		return constructCollectionType(collectionClass, _fromClass(null, elementClass, EMPTY_BINDINGS));
 	}
-	
+
 	/**
 	 * Method for constructing a {@link CollectionType}.
 	 * <p>
@@ -849,7 +865,7 @@ public final class TypeFactory implements java.io.Serializable
 		}
 		return result;
 	}
-	
+
 	/**
 	 * Method for constructing a {@link CollectionLikeType}.
 	 * <p>
@@ -860,7 +876,7 @@ public final class TypeFactory implements java.io.Serializable
 	{
 		return constructCollectionLikeType(collectionClass, _fromClass(null, elementClass, EMPTY_BINDINGS));
 	}
-	
+
 	/**
 	 * Method for constructing a {@link CollectionLikeType}.
 	 * <p>
@@ -876,7 +892,7 @@ public final class TypeFactory implements java.io.Serializable
 		}
 		return CollectionLikeType.upgradeFrom(type, elementType);
 	}
-	
+
 	/**
 	 * Method for constructing a {@link MapType} instance
 	 * <p>
@@ -897,7 +913,7 @@ public final class TypeFactory implements java.io.Serializable
 		}
 		return constructMapType(mapClass, kt, vt);
 	}
-	
+
 	/**
 	 * Method for constructing a {@link MapType} instance
 	 * <p>
@@ -926,7 +942,7 @@ public final class TypeFactory implements java.io.Serializable
 		}
 		return result;
 	}
-	
+
 	/**
 	 * Method for constructing a {@link MapLikeType} instance
 	 * <p>
@@ -937,7 +953,7 @@ public final class TypeFactory implements java.io.Serializable
 	{
 		return constructMapLikeType(mapClass, _fromClass(null, keyClass, EMPTY_BINDINGS), _fromClass(null, valueClass, EMPTY_BINDINGS));
 	}
-	
+
 	/**
 	 * Method for constructing a {@link MapLikeType} instance
 	 * <p>
@@ -955,7 +971,7 @@ public final class TypeFactory implements java.io.Serializable
 		}
 		return MapLikeType.upgradeFrom(type, keyType, valueType);
 	}
-	
+
 	/**
 	 * Method for constructing a type instance with specified parameterization.
 	 * <p>
@@ -965,7 +981,7 @@ public final class TypeFactory implements java.io.Serializable
 	{
 		return _fromClass(null, rawType, TypeBindings.create(rawType, parameterTypes));
 	}
-	
+
 	/**
 	 * Method for constructing a type instance with specified parameterization.
 	 *
@@ -977,7 +993,7 @@ public final class TypeFactory implements java.io.Serializable
 	{
 		return constructSimpleType(rawType, parameterTypes);
 	}
-	
+
 	/**
 	 * @since 2.6
 	 */
@@ -987,7 +1003,7 @@ public final class TypeFactory implements java.io.Serializable
 				null, null, // or super-class, interfaces?
 				referredType);
 	}
-	
+
 	/**
 	 * Method that use by core Databind functionality, and that should NOT be called
 	 * by application code outside databind package.
@@ -1005,7 +1021,7 @@ public final class TypeFactory implements java.io.Serializable
 		// 18-Oct-2015, tatu: Not sure how much problem missing super-type info is here
 		return _constructSimple(cls, EMPTY_BINDINGS, null, null);
 	}
-	
+
 	/**
 	 * Factory method for constructing {@link JavaType} that
 	 * represents a parameterized type. For example, to represent
@@ -1043,7 +1059,7 @@ public final class TypeFactory implements java.io.Serializable
 		}
 		return constructParametricType(parametrized, pt);
 	}
-	
+
 	/**
 	 * Factory method for constructing {@link JavaType} that
 	 * represents a parameterized type. For example, to represent
@@ -1075,7 +1091,7 @@ public final class TypeFactory implements java.io.Serializable
 	{
 		return _fromClass(null, rawType, TypeBindings.create(rawType, parameterTypes));
 	}
-	
+
 	/**
 	 * @since 2.5 -- but will probably deprecated in 2.7 or 2.8 (not needed with 2.7)
 	 * @deprecated since 2.9 Use {@link #constructParametricType(Class, JavaType...)} instead
@@ -1085,7 +1101,7 @@ public final class TypeFactory implements java.io.Serializable
 	{
 		return constructParametricType(parametrized, parameterTypes);
 	}
-	
+
 	/**
 	 * @since 2.5 -- but will probably deprecated in 2.7 or 2.8 (not needed with 2.7)
 	 * @deprecated since 2.9 Use {@link #constructParametricType(Class, Class...)} instead
@@ -1102,7 +1118,7 @@ public final class TypeFactory implements java.io.Serializable
     /* parameterization is unknown
     /**********************************************************
      */
-	
+
 	/**
 	 * Method that can be used to construct "raw" Collection type; meaning that its
 	 * parameterization is unknown.
@@ -1118,7 +1134,7 @@ public final class TypeFactory implements java.io.Serializable
 	{
 		return constructCollectionType(collectionClass, unknownType());
 	}
-	
+
 	/**
 	 * Method that can be used to construct "raw" Collection-like type; meaning that its
 	 * parameterization is unknown.
@@ -1134,7 +1150,7 @@ public final class TypeFactory implements java.io.Serializable
 	{
 		return constructCollectionLikeType(collectionClass, unknownType());
 	}
-	
+
 	/**
 	 * Method that can be used to construct "raw" Map type; meaning that its
 	 * parameterization is unknown.
@@ -1150,7 +1166,7 @@ public final class TypeFactory implements java.io.Serializable
 	{
 		return constructMapType(mapClass, unknownType(), unknownType());
 	}
-	
+
 	/**
 	 * Method that can be used to construct "raw" Map-like type; meaning that its
 	 * parameterization is unknown.
@@ -1172,11 +1188,11 @@ public final class TypeFactory implements java.io.Serializable
     /* Low-level factory methods
     /**********************************************************
      */
-	
+
 	private JavaType _mapType(Class<?> rawClass, TypeBindings bindings, JavaType superClass, JavaType[] superInterfaces)
 	{
 		JavaType kt, vt;
-		
+
 		// 28-May-2015, tatu: Properties are special, as per [databind#810]; fake "correct" parameter sig
 		if(rawClass == Properties.class)
 		{
@@ -1201,7 +1217,7 @@ public final class TypeFactory implements java.io.Serializable
 		}
 		return MapType.construct(rawClass, bindings, superClass, superInterfaces, kt, vt);
 	}
-	
+
 	private JavaType _collectionType(Class<?> rawClass, TypeBindings bindings, JavaType superClass, JavaType[] superInterfaces)
 	{
 		List<JavaType> typeParams = bindings.getTypeParameters();
@@ -1221,7 +1237,7 @@ public final class TypeFactory implements java.io.Serializable
 		}
 		return CollectionType.construct(rawClass, bindings, superClass, superInterfaces, ct);
 	}
-	
+
 	private JavaType _referenceType(Class<?> rawClass, TypeBindings bindings, JavaType superClass, JavaType[] superInterfaces)
 	{
 		List<JavaType> typeParams = bindings.getTypeParameters();
@@ -1241,7 +1257,7 @@ public final class TypeFactory implements java.io.Serializable
 		}
 		return ReferenceType.construct(rawClass, bindings, superClass, superInterfaces, ct);
 	}
-	
+
 	/**
 	 * Factory method to call when no special {@link JavaType} is needed,
 	 * no generic parameters are passed. Default implementation may check
@@ -1262,7 +1278,7 @@ public final class TypeFactory implements java.io.Serializable
 		}
 		return _newSimpleType(raw, bindings, superClass, superInterfaces);
 	}
-	
+
 	/**
 	 * Factory method that is to create a new {@link SimpleType} with no
 	 * checks whatsoever. Default implementation calls the single argument
@@ -1274,7 +1290,7 @@ public final class TypeFactory implements java.io.Serializable
 	{
 		return new SimpleType(raw, bindings, superClass, superInterfaces);
 	}
-	
+
 	protected JavaType _unknownType()
 	{
 		/* 15-Sep-2015, tatu: Prior to 2.7, we constructed new instance for each call.
@@ -1284,7 +1300,7 @@ public final class TypeFactory implements java.io.Serializable
 		 */
 		return CORE_TYPE_OBJECT;
 	}
-	
+
 	/**
 	 * Helper method called to see if requested, non-generic-parameterized
 	 * type is one of common, "well-known" types, instances of which are
@@ -1328,7 +1344,7 @@ public final class TypeFactory implements java.io.Serializable
     /* Actual type resolution, traversal
     /**********************************************************
      */
-	
+
 	/**
 	 * Factory method that can be used if type information is passed
 	 * as Java typing returned from <code>getGenericXxx</code> methods
@@ -1337,7 +1353,7 @@ public final class TypeFactory implements java.io.Serializable
 	protected JavaType _fromAny(ClassStack context, Type type, TypeBindings bindings)
 	{
 		JavaType resultType;
-		
+
 		// simple class?
 		if(type instanceof Class<?>)
 		{
@@ -1393,7 +1409,7 @@ public final class TypeFactory implements java.io.Serializable
 		}
 		return resultType;
 	}
-	
+
 	/**
 	 * @param bindings Mapping of formal parameter declarations (for generic
 	 *                 types) into actual types
@@ -1421,7 +1437,7 @@ public final class TypeFactory implements java.io.Serializable
 		{
 			return result;
 		}
-		
+
 		// 15-Oct-2015, tatu: recursive reference?
 		if(context == null)
 		{
@@ -1440,7 +1456,7 @@ public final class TypeFactory implements java.io.Serializable
 			// no, but need to update context to allow for proper cycle resolution
 			context = context.child(rawType);
 		}
-		
+
 		// First: do we have an array type?
 		if(rawType.isArray())
 		{
@@ -1449,10 +1465,10 @@ public final class TypeFactory implements java.io.Serializable
 		else
 		{
 			// If not, need to proceed by first resolving parent type hierarchy
-			
+
 			JavaType superClass;
 			JavaType[] superInterfaces;
-			
+
 			if(rawType.isInterface())
 			{
 				superClass = null;
@@ -1464,7 +1480,7 @@ public final class TypeFactory implements java.io.Serializable
 				superClass = _resolveSuperClass(context, rawType, bindings);
 				superInterfaces = _resolveSuperInterfaces(context, rawType, bindings);
 			}
-			
+
 			// 19-Oct-2015, tatu: Bit messy, but we need to 'fix' java.util.Properties here...
 			if(rawType == Properties.class)
 			{
@@ -1500,7 +1516,7 @@ public final class TypeFactory implements java.io.Serializable
 		}
 		return result;
 	}
-	
+
 	protected JavaType _resolveSuperClass(ClassStack context, Class<?> rawType, TypeBindings parentBindings)
 	{
 		Type parent = ClassUtil.getGenericSuperclass(rawType);
@@ -1510,7 +1526,7 @@ public final class TypeFactory implements java.io.Serializable
 		}
 		return _fromAny(context, parent, parentBindings);
 	}
-	
+
 	protected JavaType[] _resolveSuperInterfaces(ClassStack context, Class<?> rawType, TypeBindings parentBindings)
 	{
 		Type[] types = ClassUtil.getGenericInterfaces(rawType);
@@ -1527,7 +1543,7 @@ public final class TypeFactory implements java.io.Serializable
 		}
 		return resolved;
 	}
-	
+
 	/**
 	 * Helper class used to check whether exact class for which type is being constructed
 	 * is one of well-known base interfaces or classes that indicates alternate
@@ -1539,7 +1555,7 @@ public final class TypeFactory implements java.io.Serializable
 		{
 			bindings = EMPTY_BINDINGS;
 		}
-		
+
 		// Quite simple when we resolving exact class/interface; start with that
 		if(rawType == Map.class)
 		{
@@ -1560,13 +1576,13 @@ public final class TypeFactory implements java.io.Serializable
 		//    example, is a weak, tag-on type). They may be detectable in future.
 		return null;
 	}
-	
+
 	protected JavaType _fromWellKnownInterface(ClassStack context, Class<?> rawType, TypeBindings bindings, JavaType superClass, JavaType[] superInterfaces)
 	{
 		// But that's not all: may be possible current type actually implements an
 		// interface type. So...
 		final int intCount = superInterfaces.length;
-		
+
 		for(int i = 0; i < intCount; ++i)
 		{
 			JavaType result = superInterfaces[i].refine(rawType, bindings, superClass, superInterfaces);
@@ -1577,7 +1593,7 @@ public final class TypeFactory implements java.io.Serializable
 		}
 		return null;
 	}
-	
+
 	/**
 	 * This method deals with parameterized types, that is,
 	 * first class generic classes.
@@ -1586,7 +1602,7 @@ public final class TypeFactory implements java.io.Serializable
 	{
 		// Assumption here is we'll always get Class, not one of other Types
 		Class<?> rawType = (Class<?>) ptype.getRawType();
-		
+
 		// 29-Oct-2015, tatu: For performance reasons, let's streamline handling of
 		//   couple of not-so-useful parametric types
 		if(rawType == CLS_ENUM)
@@ -1601,14 +1617,14 @@ public final class TypeFactory implements java.io.Serializable
 		{
 			return CORE_TYPE_CLASS;
 		}
-		
+
 		// First: what is the actual base type? One odd thing is that 'getRawType'
 		// returns Type, not Class<?> as one might expect. But let's assume it is
 		// always of type Class: if not, need to add more code to resolve it to Class.
 		Type[] args = ptype.getActualTypeArguments();
 		int paramCount = (args == null) ? 0 : args.length;
 		TypeBindings newBindings;
-		
+
 		if(paramCount == 0)
 		{
 			newBindings = EMPTY_BINDINGS;
@@ -1624,13 +1640,13 @@ public final class TypeFactory implements java.io.Serializable
 		}
 		return _fromClass(context, rawType, newBindings);
 	}
-	
+
 	protected JavaType _fromArrayType(ClassStack context, GenericArrayType type, TypeBindings bindings)
 	{
 		JavaType elementType = _fromAny(context, type.getGenericComponentType(), bindings);
 		return ArrayType.construct(elementType, bindings);
 	}
-	
+
 	protected JavaType _fromVariable(ClassStack context, TypeVariable<?> var, TypeBindings bindings)
 	{
 		// ideally should find it via bindings:
@@ -1651,11 +1667,11 @@ public final class TypeFactory implements java.io.Serializable
 			return CORE_TYPE_OBJECT;
 		}
 		bindings = bindings.withUnboundVariable(name);
-		
+
 		Type[] bounds = var.getBounds();
 		return _fromAny(context, bounds[0], bindings);
 	}
-	
+
 	protected JavaType _fromWildcard(ClassStack context, WildcardType type, TypeBindings bindings)
 	{
 		/* Similar to challenges with TypeVariable, we may have multiple upper bounds.

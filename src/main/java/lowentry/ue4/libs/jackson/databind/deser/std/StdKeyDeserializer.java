@@ -20,7 +20,11 @@ import java.lang.reflect.Method;
 import java.net.MalformedURLException;
 import java.net.URI;
 import java.net.URL;
-import java.util.*;
+import java.util.Calendar;
+import java.util.Currency;
+import java.util.Date;
+import java.util.Locale;
+import java.util.UUID;
 
 
 /**
@@ -34,7 +38,7 @@ import java.util.*;
 public class StdKeyDeserializer extends KeyDeserializer implements java.io.Serializable
 {
 	private static final long serialVersionUID = 1L;
-	
+
 	public final static int TYPE_BOOLEAN    = 1;
 	public final static int TYPE_BYTE       = 2;
 	public final static int TYPE_SHORT      = 3;
@@ -52,31 +56,31 @@ public class StdKeyDeserializer extends KeyDeserializer implements java.io.Seria
 	public final static int TYPE_CLASS      = 15;
 	public final static int TYPE_CURRENCY   = 16;
 	public final static int TYPE_BYTE_ARRAY = 17; // since 2.9
-	
+
 	final protected int      _kind;
 	final protected Class<?> _keyClass;
-	
+
 	/**
 	 * Some types that are deserialized using a helper deserializer.
 	 */
 	protected final FromStringDeserializer<?> _deser;
-	
+
 	protected StdKeyDeserializer(int kind, Class<?> cls)
 	{
 		this(kind, cls, null);
 	}
-	
+
 	protected StdKeyDeserializer(int kind, Class<?> cls, FromStringDeserializer<?> deser)
 	{
 		_kind = kind;
 		_keyClass = cls;
 		_deser = deser;
 	}
-	
+
 	public static StdKeyDeserializer forType(Class<?> raw)
 	{
 		int kind;
-		
+
 		// first common types:
 		if(raw == String.class || raw == Object.class || raw == CharSequence.class)
 		{
@@ -159,7 +163,7 @@ public class StdKeyDeserializer extends KeyDeserializer implements java.io.Seria
 		}
 		return new StdKeyDeserializer(kind, raw);
 	}
-	
+
 	@Override
 	public Object deserializeKey(String key, DeserializationContext ctxt) throws IOException
 	{
@@ -185,12 +189,12 @@ public class StdKeyDeserializer extends KeyDeserializer implements java.io.Seria
 		}
 		return ctxt.handleWeirdKey(_keyClass, key, "not a valid representation");
 	}
-	
+
 	public Class<?> getKeyClass()
 	{
 		return _keyClass;
 	}
-	
+
 	protected Object _parse(String key, DeserializationContext ctxt) throws Exception
 	{
 		switch(_kind)
@@ -233,10 +237,10 @@ public class StdKeyDeserializer extends KeyDeserializer implements java.io.Seria
 				return ctxt.handleWeirdKey(_keyClass, key, "can only convert 1-character Strings");
 			case TYPE_INT:
 				return _parseInt(key);
-			
+
 			case TYPE_LONG:
 				return _parseLong(key);
-			
+
 			case TYPE_FLOAT:
 				// Bounds/range checks would be tricky here, so let's not bother even trying...
 				return Float.valueOf((float) _parseDouble(key));
@@ -319,22 +323,22 @@ public class StdKeyDeserializer extends KeyDeserializer implements java.io.Seria
     /* Helper methods for sub-classes
     /**********************************************************
      */
-	
+
 	protected int _parseInt(String key) throws IllegalArgumentException
 	{
 		return Integer.parseInt(key);
 	}
-	
+
 	protected long _parseLong(String key) throws IllegalArgumentException
 	{
 		return Long.parseLong(key);
 	}
-	
+
 	protected double _parseDouble(String key) throws IllegalArgumentException
 	{
 		return NumberInput.parseDouble(key);
 	}
-	
+
 	// @since 2.9
 	protected Object _weirdKey(DeserializationContext ctxt, String key, Exception e) throws IOException
 	{
@@ -346,20 +350,20 @@ public class StdKeyDeserializer extends KeyDeserializer implements java.io.Seria
     /* First: the standard "String as String" deserializer
     /**********************************************************
      */
-	
-	
+
+
 	@JacksonStdImpl
 	final static class StringKD extends StdKeyDeserializer
 	{
 		private static final long     serialVersionUID = 1L;
 		private final static StringKD sString          = new StringKD(String.class);
 		private final static StringKD sObject          = new StringKD(Object.class);
-		
+
 		private StringKD(Class<?> nominalType)
 		{
 			super(-1, nominalType);
 		}
-		
+
 		public static StringKD forType(Class<?> nominalType)
 		{
 			if(nominalType == String.class)
@@ -372,7 +376,7 @@ public class StdKeyDeserializer extends KeyDeserializer implements java.io.Seria
 			}
 			return new StringKD(nominalType);
 		}
-		
+
 		@Override
 		public Object deserializeKey(String key, DeserializationContext ctxt) throws IOException, JsonProcessingException
 		{
@@ -385,8 +389,8 @@ public class StdKeyDeserializer extends KeyDeserializer implements java.io.Seria
     /* Key deserializer implementations; other
     /**********************************************************
      */
-	
-	
+
+
 	/**
 	 * Key deserializer that wraps a "regular" deserializer (but one
 	 * that must recognize FIELD_NAMEs as text!) to reuse existing
@@ -396,17 +400,17 @@ public class StdKeyDeserializer extends KeyDeserializer implements java.io.Seria
 			implements java.io.Serializable
 	{
 		private static final long serialVersionUID = 1L;
-		
+
 		final protected Class<?> _keyClass;
-		
+
 		protected final JsonDeserializer<?> _delegate;
-		
+
 		protected DelegatingKD(Class<?> cls, JsonDeserializer<?> deser)
 		{
 			_keyClass = cls;
 			_delegate = deser;
 		}
-		
+
 		@SuppressWarnings("resource")
 		@Override
 		public final Object deserializeKey(String key, DeserializationContext ctxt) throws IOException
@@ -434,23 +438,23 @@ public class StdKeyDeserializer extends KeyDeserializer implements java.io.Seria
 				return ctxt.handleWeirdKey(_keyClass, key, "not a valid representation: %s", re.getMessage());
 			}
 		}
-		
+
 		public Class<?> getKeyClass()
 		{
 			return _keyClass;
 		}
 	}
-	
-	
+
+
 	@JacksonStdImpl
 	final static class EnumKD extends StdKeyDeserializer
 	{
 		private static final long serialVersionUID = 1L;
-		
+
 		protected final EnumResolver _byNameResolver;
-		
+
 		protected final AnnotatedMethod _factory;
-		
+
 		/**
 		 * Lazily constructed alternative in case there is need to
 		 * use 'toString()' method as the source.
@@ -458,9 +462,9 @@ public class StdKeyDeserializer extends KeyDeserializer implements java.io.Seria
 		 * @since 2.7.3
 		 */
 		protected EnumResolver _byToStringResolver;
-		
+
 		protected final Enum<?> _enumDefaultValue;
-		
+
 		protected EnumKD(EnumResolver er, AnnotatedMethod factory)
 		{
 			super(-1, er.getEnumClass());
@@ -468,7 +472,7 @@ public class StdKeyDeserializer extends KeyDeserializer implements java.io.Seria
 			_factory = factory;
 			_enumDefaultValue = er.getDefaultValue();
 		}
-		
+
 		@Override
 		public Object _parse(String key, DeserializationContext ctxt) throws IOException
 		{
@@ -499,7 +503,7 @@ public class StdKeyDeserializer extends KeyDeserializer implements java.io.Seria
 			}
 			return e;
 		}
-		
+
 		private EnumResolver _getToStringResolver(DeserializationContext ctxt)
 		{
 			EnumResolver res = _byToStringResolver;
@@ -514,8 +518,8 @@ public class StdKeyDeserializer extends KeyDeserializer implements java.io.Seria
 			return res;
 		}
 	}
-	
-	
+
+
 	/**
 	 * Key deserializer that calls a single-string-arg constructor
 	 * to instantiate desired key type.
@@ -523,23 +527,23 @@ public class StdKeyDeserializer extends KeyDeserializer implements java.io.Seria
 	final static class StringCtorKeyDeserializer extends StdKeyDeserializer
 	{
 		private static final long serialVersionUID = 1L;
-		
+
 		protected final Constructor<?> _ctor;
-		
+
 		public StringCtorKeyDeserializer(Constructor<?> ctor)
 		{
 			super(-1, ctor.getDeclaringClass());
 			_ctor = ctor;
 		}
-		
+
 		@Override
 		public Object _parse(String key, DeserializationContext ctxt) throws Exception
 		{
 			return _ctor.newInstance(key);
 		}
 	}
-	
-	
+
+
 	/**
 	 * Key deserializer that calls a static no-args factory method
 	 * to instantiate desired key type.
@@ -547,15 +551,15 @@ public class StdKeyDeserializer extends KeyDeserializer implements java.io.Seria
 	final static class StringFactoryKeyDeserializer extends StdKeyDeserializer
 	{
 		private static final long serialVersionUID = 1L;
-		
+
 		final Method _factoryMethod;
-		
+
 		public StringFactoryKeyDeserializer(Method fm)
 		{
 			super(-1, fm.getDeclaringClass());
 			_factoryMethod = fm;
 		}
-		
+
 		@Override
 		public Object _parse(String key, DeserializationContext ctxt) throws Exception
 		{

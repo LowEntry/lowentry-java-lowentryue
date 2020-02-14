@@ -3,8 +3,19 @@ package lowentry.ue4.libs.jackson.databind.deser.std;
 
 import lowentry.ue4.libs.jackson.core.JsonParser;
 import lowentry.ue4.libs.jackson.core.JsonToken;
-import lowentry.ue4.libs.jackson.databind.*;
-import lowentry.ue4.libs.jackson.databind.deser.*;
+import lowentry.ue4.libs.jackson.databind.BeanProperty;
+import lowentry.ue4.libs.jackson.databind.DeserializationContext;
+import lowentry.ue4.libs.jackson.databind.DeserializationFeature;
+import lowentry.ue4.libs.jackson.databind.JavaType;
+import lowentry.ue4.libs.jackson.databind.JsonDeserializer;
+import lowentry.ue4.libs.jackson.databind.JsonMappingException;
+import lowentry.ue4.libs.jackson.databind.KeyDeserializer;
+import lowentry.ue4.libs.jackson.databind.MapperFeature;
+import lowentry.ue4.libs.jackson.databind.deser.ContextualDeserializer;
+import lowentry.ue4.libs.jackson.databind.deser.NullValueProvider;
+import lowentry.ue4.libs.jackson.databind.deser.ResolvableDeserializer;
+import lowentry.ue4.libs.jackson.databind.deser.SettableBeanProperty;
+import lowentry.ue4.libs.jackson.databind.deser.ValueInstantiator;
 import lowentry.ue4.libs.jackson.databind.deser.impl.PropertyBasedCreator;
 import lowentry.ue4.libs.jackson.databind.deser.impl.PropertyValueBuffer;
 import lowentry.ue4.libs.jackson.databind.jsontype.TypeDeserializer;
@@ -24,32 +35,32 @@ import java.util.EnumMap;
 public class EnumMapDeserializer extends ContainerDeserializerBase<EnumMap<?,?>> implements ContextualDeserializer, ResolvableDeserializer
 {
 	private static final long serialVersionUID = 1;
-	
+
 	protected final Class<?> _enumClass;
-	
+
 	protected KeyDeserializer _keyDeserializer;
-	
+
 	protected JsonDeserializer<Object> _valueDeserializer;
-	
+
 	/**
 	 * If value instances have polymorphic type information, this
 	 * is the type deserializer that can handle it
 	 */
 	protected final TypeDeserializer _valueTypeDeserializer;
-	
+
 	// // Instance construction settings:
-	
+
 	/**
 	 * @since 2.9
 	 */
 	protected final ValueInstantiator _valueInstantiator;
-	
+
 	/**
 	 * Deserializer that is used iff delegate-based creator is
 	 * to be used for deserializing from JSON Object.
 	 */
 	protected JsonDeserializer<Object> _delegateDeserializer;
-	
+
 	/**
 	 * If the Map is to be instantiated using non-default constructor
 	 * or factory method
@@ -63,7 +74,7 @@ public class EnumMapDeserializer extends ContainerDeserializerBase<EnumMap<?,?>>
     /* Life-cycle
     /**********************************************************
      */
-	
+
 	/**
 	 * @since 2.9
 	 */
@@ -76,7 +87,7 @@ public class EnumMapDeserializer extends ContainerDeserializerBase<EnumMap<?,?>>
 		_valueTypeDeserializer = vtd;
 		_valueInstantiator = valueInst;
 	}
-	
+
 	/**
 	 * @since 2.9
 	 */
@@ -87,18 +98,18 @@ public class EnumMapDeserializer extends ContainerDeserializerBase<EnumMap<?,?>>
 		_keyDeserializer = keyDeser;
 		_valueDeserializer = (JsonDeserializer<Object>) valueDeser;
 		_valueTypeDeserializer = vtd;
-		
+
 		_valueInstantiator = base._valueInstantiator;
 		_delegateDeserializer = base._delegateDeserializer;
 		_propertyBasedCreator = base._propertyBasedCreator;
 	}
-	
+
 	@Deprecated // since 2.9
 	public EnumMapDeserializer(JavaType mapType, KeyDeserializer keyDeser, JsonDeserializer<?> valueDeser, TypeDeserializer vtd)
 	{
 		this(mapType, null, keyDeser, valueDeser, vtd, null);
 	}
-	
+
 	public EnumMapDeserializer withResolved(KeyDeserializer keyDeserializer, JsonDeserializer<?> valueDeserializer, TypeDeserializer valueTypeDeser, NullValueProvider nuller)
 	{
 		if((keyDeserializer == _keyDeserializer) && (nuller == _nullProvider) && (valueDeserializer == _valueDeserializer) && (valueTypeDeser == _valueTypeDeserializer))
@@ -113,7 +124,7 @@ public class EnumMapDeserializer extends ContainerDeserializerBase<EnumMap<?,?>>
     /* Validation, post-processing (ResolvableDeserializer)
     /**********************************************************
      */
-	
+
 	@Override
 	public void resolve(DeserializationContext ctxt) throws JsonMappingException
 	{
@@ -149,7 +160,7 @@ public class EnumMapDeserializer extends ContainerDeserializerBase<EnumMap<?,?>>
 			}
 		}
 	}
-	
+
 	/**
 	 * Method called to finalize setup of this deserializer,
 	 * when it is known for which property deserializer is needed for.
@@ -182,7 +193,7 @@ public class EnumMapDeserializer extends ContainerDeserializerBase<EnumMap<?,?>>
 		}
 		return withResolved(keyDeser, valueDeser, vtd, findContentNullProvider(ctxt, property, valueDeser));
 	}
-	
+
 	/**
 	 * Because of costs associated with constructing Enum resolvers,
 	 * let's cache instances by default.
@@ -199,13 +210,13 @@ public class EnumMapDeserializer extends ContainerDeserializerBase<EnumMap<?,?>>
     /* ContainerDeserializerBase API
     /**********************************************************
      */
-	
+
 	@Override
 	public JsonDeserializer<Object> getContentDeserializer()
 	{
 		return _valueDeserializer;
 	}
-	
+
 	// Must override since we do not expose ValueInstantiator
 	@Override // since 2.9
 	public Object getEmptyValue(DeserializationContext ctxt) throws JsonMappingException
@@ -218,7 +229,7 @@ public class EnumMapDeserializer extends ContainerDeserializerBase<EnumMap<?,?>>
     /* Actual deserialization
     /**********************************************************
      */
-	
+
 	@Override
 	public EnumMap<?,?> deserialize(JsonParser p, DeserializationContext ctxt) throws IOException
 	{
@@ -245,16 +256,16 @@ public class EnumMapDeserializer extends ContainerDeserializerBase<EnumMap<?,?>>
 		EnumMap result = constructMap(ctxt);
 		return deserialize(p, ctxt, result);
 	}
-	
+
 	@Override
 	public EnumMap<?,?> deserialize(JsonParser p, DeserializationContext ctxt, EnumMap result) throws IOException
 	{
 		// [databind#631]: Assign current value, to be accessible by custom deserializers
 		p.setCurrentValue(result);
-		
+
 		final JsonDeserializer<Object> valueDes = _valueDeserializer;
 		final TypeDeserializer typeDeser = _valueTypeDeserializer;
-		
+
 		String keyStr;
 		if(p.isExpectedStartObjectToken())
 		{
@@ -273,7 +284,7 @@ public class EnumMapDeserializer extends ContainerDeserializerBase<EnumMap<?,?>>
 			}
 			keyStr = p.getCurrentName();
 		}
-		
+
 		for(; keyStr != null; keyStr = p.nextFieldName())
 		{
 			// but we need to let key deserializer handle it separately, nonetheless
@@ -294,7 +305,7 @@ public class EnumMapDeserializer extends ContainerDeserializerBase<EnumMap<?,?>>
 			// note: MUST check for nulls separately: deserializers will
 			// not handle them (and maybe fail or return bogus data)
 			Object value;
-			
+
 			try
 			{
 				if(t == JsonToken.VALUE_NULL)
@@ -322,14 +333,14 @@ public class EnumMapDeserializer extends ContainerDeserializerBase<EnumMap<?,?>>
 		}
 		return result;
 	}
-	
+
 	@Override
 	public Object deserializeWithType(JsonParser p, DeserializationContext ctxt, TypeDeserializer typeDeserializer) throws IOException
 	{
 		// In future could check current token... for now this should be enough:
 		return typeDeserializer.deserializeTypedFromObject(p, ctxt);
 	}
-	
+
 	protected EnumMap<?,?> constructMap(DeserializationContext ctxt) throws JsonMappingException
 	{
 		if(_valueInstantiator == null)
@@ -349,13 +360,13 @@ public class EnumMapDeserializer extends ContainerDeserializerBase<EnumMap<?,?>>
 			return ClassUtil.throwAsMappingException(ctxt, e);
 		}
 	}
-	
+
 	public EnumMap<?,?> _deserializeUsingProperties(JsonParser p, DeserializationContext ctxt) throws IOException
 	{
 		final PropertyBasedCreator creator = _propertyBasedCreator;
 		// null -> no ObjectIdReader for EnumMaps
 		PropertyValueBuffer buffer = creator.startBuilding(p, ctxt, null);
-		
+
 		String keyName;
 		if(p.isExpectedStartObjectToken())
 		{
@@ -369,7 +380,7 @@ public class EnumMapDeserializer extends ContainerDeserializerBase<EnumMap<?,?>>
 		{
 			keyName = null;
 		}
-		
+
 		for(; keyName != null; keyName = p.nextFieldName())
 		{
 			JsonToken t = p.nextToken(); // to get to value
@@ -410,7 +421,7 @@ public class EnumMapDeserializer extends ContainerDeserializerBase<EnumMap<?,?>>
 				continue;
 			}
 			Object value;
-			
+
 			try
 			{
 				if(t == JsonToken.VALUE_NULL)

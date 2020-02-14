@@ -8,7 +8,11 @@ import lowentry.ue4.libs.jackson.databind.MapperFeature;
 import lowentry.ue4.libs.jackson.databind.SerializationConfig;
 import lowentry.ue4.libs.jackson.databind.annotation.NoClass;
 import lowentry.ue4.libs.jackson.databind.cfg.MapperConfig;
-import lowentry.ue4.libs.jackson.databind.jsontype.*;
+import lowentry.ue4.libs.jackson.databind.jsontype.NamedType;
+import lowentry.ue4.libs.jackson.databind.jsontype.TypeDeserializer;
+import lowentry.ue4.libs.jackson.databind.jsontype.TypeIdResolver;
+import lowentry.ue4.libs.jackson.databind.jsontype.TypeResolverBuilder;
+import lowentry.ue4.libs.jackson.databind.jsontype.TypeSerializer;
 
 import java.util.Collection;
 
@@ -19,38 +23,38 @@ import java.util.Collection;
 public class StdTypeResolverBuilder implements TypeResolverBuilder<StdTypeResolverBuilder>
 {
 	// Configuration settings:
-	
+
 	protected JsonTypeInfo.Id _idType;
-	
+
 	protected JsonTypeInfo.As _includeAs;
-	
+
 	protected String _typeProperty;
-	
+
 	/**
 	 * Whether type id should be exposed to deserializers or not
 	 */
 	protected boolean _typeIdVisible = false;
-	
+
 	/**
 	 * Default class to use in case type information is not available
 	 * or is broken.
 	 */
 	protected Class<?> _defaultImpl;
-	
+
 	// Objects
-	
+
 	protected TypeIdResolver _customIdResolver;
-    
+
     /*
     /**********************************************************
     /* Construction, initialization, actual building
     /**********************************************************
      */
-	
+
 	public StdTypeResolverBuilder()
 	{
 	}
-	
+
 	/**
 	 * @since 2.9
 	 */
@@ -60,12 +64,12 @@ public class StdTypeResolverBuilder implements TypeResolverBuilder<StdTypeResolv
 		_includeAs = idAs;
 		_typeProperty = propName;
 	}
-	
+
 	public static StdTypeResolverBuilder noTypeInfoBuilder()
 	{
 		return new StdTypeResolverBuilder().init(JsonTypeInfo.Id.NONE, null);
 	}
-	
+
 	@Override
 	public StdTypeResolverBuilder init(JsonTypeInfo.Id idType, TypeIdResolver idRes)
 	{
@@ -80,7 +84,7 @@ public class StdTypeResolverBuilder implements TypeResolverBuilder<StdTypeResolv
 		_typeProperty = idType.getDefaultPropertyName();
 		return this;
 	}
-	
+
 	@Override
 	public TypeSerializer buildTypeSerializer(SerializationConfig config, JavaType baseType, Collection<NamedType> subtypes)
 	{
@@ -111,13 +115,13 @@ public class StdTypeResolverBuilder implements TypeResolverBuilder<StdTypeResolv
 		}
 		throw new IllegalStateException("Do not know how to construct standard type serializer for inclusion type: " + _includeAs);
 	}
-	
+
 	// as per [#368]
 	// removed when fix [#528]
 	//private IllegalArgumentException _noExisting() {
 	//    return new IllegalArgumentException("Inclusion type "+_includeAs+" not yet supported");
 	//}
-	
+
 	@Override
 	public TypeDeserializer buildTypeDeserializer(DeserializationConfig config, JavaType baseType, Collection<NamedType> subtypes)
 	{
@@ -131,11 +135,11 @@ public class StdTypeResolverBuilder implements TypeResolverBuilder<StdTypeResolv
 		{
 			return null;
 		}
-		
+
 		TypeIdResolver idRes = idResolver(config, baseType, subtypes, false, true);
-		
+
 		JavaType defaultImpl = defineDefaultImpl(config, baseType);
-		
+
 		// First, method for converting type info to type id:
 		switch(_includeAs)
 		{
@@ -151,7 +155,7 @@ public class StdTypeResolverBuilder implements TypeResolverBuilder<StdTypeResolv
 		}
 		throw new IllegalStateException("Do not know how to construct standard type serializer for inclusion type: " + _includeAs);
 	}
-	
+
 	protected JavaType defineDefaultImpl(DeserializationConfig config, JavaType baseType)
 	{
 		JavaType defaultImpl;
@@ -214,7 +218,7 @@ public class StdTypeResolverBuilder implements TypeResolverBuilder<StdTypeResolv
     /* Construction, configuration
     /**********************************************************
      */
-	
+
 	@Override
 	public StdTypeResolverBuilder inclusion(JsonTypeInfo.As includeAs)
 	{
@@ -225,7 +229,7 @@ public class StdTypeResolverBuilder implements TypeResolverBuilder<StdTypeResolv
 		_includeAs = includeAs;
 		return this;
 	}
-	
+
 	/**
 	 * Method for constructing an instance with specified type property name
 	 * (property name to use for type id when using "as-property" inclusion).
@@ -241,33 +245,33 @@ public class StdTypeResolverBuilder implements TypeResolverBuilder<StdTypeResolv
 		_typeProperty = typeIdPropName;
 		return this;
 	}
-	
+
 	@Override
 	public StdTypeResolverBuilder defaultImpl(Class<?> defaultImpl)
 	{
 		_defaultImpl = defaultImpl;
 		return this;
 	}
-	
+
 	@Override
 	public StdTypeResolverBuilder typeIdVisibility(boolean isVisible)
 	{
 		_typeIdVisible = isVisible;
 		return this;
 	}
-    
+
     /*
     /**********************************************************
     /* Accessors
     /**********************************************************
      */
-	
+
 	@Override
 	public Class<?> getDefaultImpl()
 	{
 		return _defaultImpl;
 	}
-	
+
 	public String getTypeProperty()
 	{
 		return _typeProperty;
@@ -276,13 +280,13 @@ public class StdTypeResolverBuilder implements TypeResolverBuilder<StdTypeResolv
 	{
 		return _typeIdVisible;
 	}
-    
+
     /*
     /**********************************************************
     /* Internal methods
     /**********************************************************
      */
-	
+
 	/**
 	 * Helper method that will either return configured custom
 	 * type id resolver, or construct a standard resolver

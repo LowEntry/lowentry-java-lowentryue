@@ -3,7 +3,14 @@ package lowentry.ue4.libs.jackson.databind.ser.impl;
 
 import lowentry.ue4.libs.jackson.annotation.JsonFormat;
 import lowentry.ue4.libs.jackson.core.JsonGenerator;
-import lowentry.ue4.libs.jackson.databind.*;
+import lowentry.ue4.libs.jackson.databind.AnnotationIntrospector;
+import lowentry.ue4.libs.jackson.databind.BeanProperty;
+import lowentry.ue4.libs.jackson.databind.JavaType;
+import lowentry.ue4.libs.jackson.databind.JsonMappingException;
+import lowentry.ue4.libs.jackson.databind.JsonNode;
+import lowentry.ue4.libs.jackson.databind.JsonSerializer;
+import lowentry.ue4.libs.jackson.databind.SerializationFeature;
+import lowentry.ue4.libs.jackson.databind.SerializerProvider;
 import lowentry.ue4.libs.jackson.databind.annotation.JacksonStdImpl;
 import lowentry.ue4.libs.jackson.databind.introspect.AnnotatedMember;
 import lowentry.ue4.libs.jackson.databind.jsonFormatVisitors.JsonFormatTypes;
@@ -30,9 +37,9 @@ public class StringArraySerializer extends ArraySerializerBase<String[]> impleme
 	 */
 	@SuppressWarnings("deprecation")
 	private final static JavaType VALUE_TYPE = TypeFactory.defaultInstance().uncheckedSimpleType(String.class);
-	
+
 	public final static StringArraySerializer instance = new StringArraySerializer();
-	
+
 	/**
 	 * Value serializer to use, if it's not the standard one
 	 * (if it is we can optimize serialization a lot)
@@ -44,26 +51,26 @@ public class StringArraySerializer extends ArraySerializerBase<String[]> impleme
     /* Life-cycle
     /**********************************************************
      */
-	
+
 	protected StringArraySerializer()
 	{
 		super(String[].class);
 		_elementSerializer = null;
 	}
-	
+
 	@SuppressWarnings("unchecked")
 	public StringArraySerializer(StringArraySerializer src, BeanProperty prop, JsonSerializer<?> ser, Boolean unwrapSingle)
 	{
 		super(src, prop, unwrapSingle);
 		_elementSerializer = (JsonSerializer<Object>) ser;
 	}
-	
+
 	@Override
 	public JsonSerializer<?> _withResolved(BeanProperty prop, Boolean unwrapSingle)
 	{
 		return new StringArraySerializer(this, prop, _elementSerializer, unwrapSingle);
 	}
-	
+
 	/**
 	 * Strings never add type info; hence, even if type serializer is suggested,
 	 * we'll ignore it...
@@ -79,7 +86,7 @@ public class StringArraySerializer extends ArraySerializerBase<String[]> impleme
     /* Post-processing
     /**********************************************************
      */
-	
+
 	@Override
 	public JsonSerializer<?> createContextual(SerializerProvider provider, BeanProperty property) throws JsonMappingException
 	{
@@ -88,7 +95,7 @@ public class StringArraySerializer extends ArraySerializerBase<String[]> impleme
 		 *    and it may have overrides
 		 */
 		JsonSerializer<?> ser = null;
-		
+
 		// First: if we have a property, may have property-annotation overrides
 		if(property != null)
 		{
@@ -134,37 +141,37 @@ public class StringArraySerializer extends ArraySerializerBase<String[]> impleme
     /* Simple accessors
     /**********************************************************
      */
-	
+
 	@Override
 	public JavaType getContentType()
 	{
 		return VALUE_TYPE;
 	}
-	
+
 	@Override
 	public JsonSerializer<?> getContentSerializer()
 	{
 		return _elementSerializer;
 	}
-	
+
 	@Override
 	public boolean isEmpty(SerializerProvider prov, String[] value)
 	{
 		return (value.length == 0);
 	}
-	
+
 	@Override
 	public boolean hasSingleElement(String[] value)
 	{
 		return (value.length == 1);
 	}
-    
+
     /*
     /**********************************************************
     /* Actual serialization
     /**********************************************************
      */
-	
+
 	@Override
 	public final void serialize(String[] value, JsonGenerator gen, SerializerProvider provider) throws IOException
 	{
@@ -181,7 +188,7 @@ public class StringArraySerializer extends ArraySerializerBase<String[]> impleme
 		serializeContents(value, gen, provider);
 		gen.writeEndArray();
 	}
-	
+
 	@Override
 	public void serializeContents(String[] value, JsonGenerator gen, SerializerProvider provider) throws IOException
 	{
@@ -208,7 +215,7 @@ public class StringArraySerializer extends ArraySerializerBase<String[]> impleme
 			}
 		}
 	}
-	
+
 	private void serializeContentsSlow(String[] value, JsonGenerator gen, SerializerProvider provider, JsonSerializer<Object> ser) throws IOException
 	{
 		for(int i = 0, len = value.length; i < len; ++i)
@@ -224,13 +231,13 @@ public class StringArraySerializer extends ArraySerializerBase<String[]> impleme
 			}
 		}
 	}
-	
+
 	@Override
 	public JsonNode getSchema(SerializerProvider provider, Type typeHint)
 	{
 		return createSchemaNode("array", true).set("items", createSchemaNode("string"));
 	}
-	
+
 	@Override
 	public void acceptJsonFormatVisitor(JsonFormatVisitorWrapper visitor, JavaType typeHint) throws JsonMappingException
 	{

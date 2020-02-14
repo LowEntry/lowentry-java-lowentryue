@@ -1,7 +1,12 @@
 package lowentry.ue4.libs.jackson.core.filter;
 
 
-import lowentry.ue4.libs.jackson.core.*;
+import lowentry.ue4.libs.jackson.core.Base64Variant;
+import lowentry.ue4.libs.jackson.core.JsonLocation;
+import lowentry.ue4.libs.jackson.core.JsonParser;
+import lowentry.ue4.libs.jackson.core.JsonStreamContext;
+import lowentry.ue4.libs.jackson.core.JsonToken;
+import lowentry.ue4.libs.jackson.core.JsonTokenId;
 import lowentry.ue4.libs.jackson.core.util.JsonParserDelegate;
 
 import java.io.IOException;
@@ -9,7 +14,11 @@ import java.io.OutputStream;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 
-import static lowentry.ue4.libs.jackson.core.JsonTokenId.*;
+import static lowentry.ue4.libs.jackson.core.JsonTokenId.ID_END_ARRAY;
+import static lowentry.ue4.libs.jackson.core.JsonTokenId.ID_END_OBJECT;
+import static lowentry.ue4.libs.jackson.core.JsonTokenId.ID_FIELD_NAME;
+import static lowentry.ue4.libs.jackson.core.JsonTokenId.ID_START_ARRAY;
+import static lowentry.ue4.libs.jackson.core.JsonTokenId.ID_START_OBJECT;
 
 
 /**

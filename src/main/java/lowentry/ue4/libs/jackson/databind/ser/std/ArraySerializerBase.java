@@ -5,7 +5,11 @@ import lowentry.ue4.libs.jackson.annotation.JsonFormat;
 import lowentry.ue4.libs.jackson.core.JsonGenerator;
 import lowentry.ue4.libs.jackson.core.JsonToken;
 import lowentry.ue4.libs.jackson.core.type.WritableTypeId;
-import lowentry.ue4.libs.jackson.databind.*;
+import lowentry.ue4.libs.jackson.databind.BeanProperty;
+import lowentry.ue4.libs.jackson.databind.JsonMappingException;
+import lowentry.ue4.libs.jackson.databind.JsonSerializer;
+import lowentry.ue4.libs.jackson.databind.SerializationFeature;
+import lowentry.ue4.libs.jackson.databind.SerializerProvider;
 import lowentry.ue4.libs.jackson.databind.jsontype.TypeSerializer;
 import lowentry.ue4.libs.jackson.databind.ser.ContainerSerializer;
 import lowentry.ue4.libs.jackson.databind.ser.ContextualSerializer;
@@ -23,7 +27,7 @@ import java.io.IOException;
 public abstract class ArraySerializerBase<T> extends ContainerSerializer<T> implements ContextualSerializer // for 'unwrapSingleElemArray'
 {
 	protected final BeanProperty _property;
-	
+
 	/**
 	 * Setting for specific local override for "unwrap single element arrays":
 	 * true for enable unwrapping, false for preventing it, `null` for using
@@ -32,14 +36,14 @@ public abstract class ArraySerializerBase<T> extends ContainerSerializer<T> impl
 	 * @since 2.6
 	 */
 	protected final Boolean _unwrapSingle;
-	
+
 	protected ArraySerializerBase(Class<T> cls)
 	{
 		super(cls);
 		_property = null;
 		_unwrapSingle = null;
 	}
-	
+
 	/**
 	 * Use either variant that just takes type (non-contextual), or,
 	 * copy constructor that allows passing of property.
@@ -53,14 +57,14 @@ public abstract class ArraySerializerBase<T> extends ContainerSerializer<T> impl
 		_property = property;
 		_unwrapSingle = null;
 	}
-	
+
 	protected ArraySerializerBase(ArraySerializerBase<?> src)
 	{
 		super(src._handledType, false);
 		_property = src._property;
 		_unwrapSingle = src._unwrapSingle;
 	}
-	
+
 	/**
 	 * @since 2.6
 	 */
@@ -70,7 +74,7 @@ public abstract class ArraySerializerBase<T> extends ContainerSerializer<T> impl
 		_property = property;
 		_unwrapSingle = unwrapSingle;
 	}
-	
+
 	/**
 	 * @deprecated Since 2.6
 	 */
@@ -81,17 +85,17 @@ public abstract class ArraySerializerBase<T> extends ContainerSerializer<T> impl
 		_property = property;
 		_unwrapSingle = src._unwrapSingle;
 	}
-	
+
 	/**
 	 * @since 2.6
 	 */
 	public abstract JsonSerializer<?> _withResolved(BeanProperty prop, Boolean unwrapSingle);
-	
+
 	@Override
 	public JsonSerializer<?> createContextual(SerializerProvider serializers, BeanProperty property) throws JsonMappingException
 	{
 		Boolean unwrapSingle = null;
-		
+
 		// First: if we have a property, may have property-annotation overrides
 		if(property != null)
 		{
@@ -107,7 +111,7 @@ public abstract class ArraySerializerBase<T> extends ContainerSerializer<T> impl
 		}
 		return this;
 	}
-	
+
 	// NOTE: as of 2.5, sub-classes SHOULD override (in 2.4 and before, was final),
 	// at least if they can provide access to actual size of value and use `writeStartArray()`
 	// variant that passes size of array to output, which is helpful with some data formats
@@ -128,7 +132,7 @@ public abstract class ArraySerializerBase<T> extends ContainerSerializer<T> impl
 		serializeContents(value, gen, provider);
 		gen.writeEndArray();
 	}
-	
+
 	@Override
 	public final void serializeWithType(T value, JsonGenerator g, SerializerProvider provider, TypeSerializer typeSer) throws IOException
 	{
@@ -138,9 +142,9 @@ public abstract class ArraySerializerBase<T> extends ContainerSerializer<T> impl
 		serializeContents(value, g, provider);
 		typeSer.writeTypeSuffix(g, typeIdDef);
 	}
-	
+
 	protected abstract void serializeContents(T value, JsonGenerator jgen, SerializerProvider provider) throws IOException;
-	
+
 	/**
 	 * @since 2.9
 	 */

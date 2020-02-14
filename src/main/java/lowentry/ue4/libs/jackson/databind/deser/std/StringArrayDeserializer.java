@@ -4,7 +4,13 @@ package lowentry.ue4.libs.jackson.databind.deser.std;
 import lowentry.ue4.libs.jackson.annotation.JsonFormat;
 import lowentry.ue4.libs.jackson.core.JsonParser;
 import lowentry.ue4.libs.jackson.core.JsonToken;
-import lowentry.ue4.libs.jackson.databind.*;
+import lowentry.ue4.libs.jackson.databind.BeanProperty;
+import lowentry.ue4.libs.jackson.databind.DeserializationConfig;
+import lowentry.ue4.libs.jackson.databind.DeserializationContext;
+import lowentry.ue4.libs.jackson.databind.DeserializationFeature;
+import lowentry.ue4.libs.jackson.databind.JavaType;
+import lowentry.ue4.libs.jackson.databind.JsonDeserializer;
+import lowentry.ue4.libs.jackson.databind.JsonMappingException;
 import lowentry.ue4.libs.jackson.databind.annotation.JacksonStdImpl;
 import lowentry.ue4.libs.jackson.databind.deser.ContextualDeserializer;
 import lowentry.ue4.libs.jackson.databind.deser.NullValueProvider;
@@ -29,23 +35,23 @@ public final class StringArrayDeserializer
 		extends StdDeserializer<String[]> implements ContextualDeserializer
 {
 	private static final long serialVersionUID = 2L;
-	
+
 	private final static String[] NO_STRINGS = new String[0];
-	
+
 	public final static StringArrayDeserializer instance = new StringArrayDeserializer();
-	
+
 	/**
 	 * Value serializer to use, if not the standard one (which is inlined)
 	 */
 	protected JsonDeserializer<String> _elementDeserializer;
-	
+
 	/**
 	 * Handler we need for dealing with nulls.
 	 *
 	 * @since 2.9
 	 */
 	protected final NullValueProvider _nullProvider;
-	
+
 	/**
 	 * Specific override for this instance (from proper, or global per-type overrides)
 	 * to indicate whether single value may be taken to mean an unwrapped one-element array
@@ -54,7 +60,7 @@ public final class StringArrayDeserializer
 	 * @since 2.7
 	 */
 	protected final Boolean _unwrapSingle;
-	
+
 	/**
 	 * Marker flag set if the <code>_nullProvider</code> indicates that all null
 	 * content values should be skipped (instead of being possibly converted).
@@ -62,12 +68,12 @@ public final class StringArrayDeserializer
 	 * @since 2.9
 	 */
 	protected final boolean _skipNullValues;
-	
+
 	public StringArrayDeserializer()
 	{
 		this(null, null, null);
 	}
-	
+
 	@SuppressWarnings("unchecked")
 	protected StringArrayDeserializer(JsonDeserializer<?> deser, NullValueProvider nuller, Boolean unwrapSingle)
 	{
@@ -77,26 +83,26 @@ public final class StringArrayDeserializer
 		_unwrapSingle = unwrapSingle;
 		_skipNullValues = NullsConstantProvider.isSkipper(nuller);
 	}
-	
+
 	@Override // since 2.9
 	public Boolean supportsUpdate(DeserializationConfig config)
 	{
 		return Boolean.TRUE;
 	}
-	
+
 	@Override // since 2.9
 	public AccessPattern getEmptyAccessPattern()
 	{
 		// immutable, shareable so:
 		return AccessPattern.CONSTANT;
 	}
-	
+
 	@Override // since 2.9
 	public Object getEmptyValue(DeserializationContext ctxt) throws JsonMappingException
 	{
 		return NO_STRINGS;
 	}
-	
+
 	/**
 	 * Contextualization is needed to see whether we can "inline" deserialization
 	 * of String values, or if we have to use separate value deserializer.
@@ -130,7 +136,7 @@ public final class StringArrayDeserializer
 		}
 		return new StringArrayDeserializer(deser, nuller, unwrapSingle);
 	}
-	
+
 	@Override
 	public String[] deserialize(JsonParser p, DeserializationContext ctxt) throws IOException
 	{
@@ -143,12 +149,12 @@ public final class StringArrayDeserializer
 		{
 			return _deserializeCustom(p, ctxt, null);
 		}
-		
+
 		final ObjectBuffer buffer = ctxt.leaseObjectBuffer();
 		Object[] chunk = buffer.resetAndStart();
-		
+
 		int ix = 0;
-		
+
 		try
 		{
 			while(true)
@@ -190,7 +196,7 @@ public final class StringArrayDeserializer
 		ctxt.returnObjectBuffer(buffer);
 		return result;
 	}
-	
+
 	/**
 	 * Offlined version used when we do not use the default deserialization method.
 	 */
@@ -199,7 +205,7 @@ public final class StringArrayDeserializer
 		final ObjectBuffer buffer = ctxt.leaseObjectBuffer();
 		int ix;
 		Object[] chunk;
-		
+
 		if(old == null)
 		{
 			ix = 0;
@@ -210,9 +216,9 @@ public final class StringArrayDeserializer
 			ix = old.length;
 			chunk = buffer.resetAndStart(old, ix);
 		}
-		
+
 		final JsonDeserializer<String> deser = _elementDeserializer;
-		
+
 		try
 		{
 			while(true)
@@ -265,13 +271,13 @@ public final class StringArrayDeserializer
 		ctxt.returnObjectBuffer(buffer);
 		return result;
 	}
-	
+
 	@Override
 	public Object deserializeWithType(JsonParser p, DeserializationContext ctxt, TypeDeserializer typeDeserializer) throws IOException
 	{
 		return typeDeserializer.deserializeTypedFromArray(p, ctxt);
 	}
-	
+
 	@Override
 	public String[] deserialize(JsonParser p, DeserializationContext ctxt, String[] intoValue) throws IOException
 	{
@@ -289,7 +295,7 @@ public final class StringArrayDeserializer
 			System.arraycopy(arr, 0, result, offset, arr.length);
 			return result;
 		}
-		
+
 		if(_elementDeserializer != null)
 		{
 			return _deserializeCustom(p, ctxt, intoValue);
@@ -297,7 +303,7 @@ public final class StringArrayDeserializer
 		final ObjectBuffer buffer = ctxt.leaseObjectBuffer();
 		int ix = intoValue.length;
 		Object[] chunk = buffer.resetAndStart(intoValue, ix);
-		
+
 		try
 		{
 			while(true)
@@ -340,7 +346,7 @@ public final class StringArrayDeserializer
 		ctxt.returnObjectBuffer(buffer);
 		return result;
 	}
-	
+
 	private final String[] handleNonArray(JsonParser p, DeserializationContext ctxt) throws IOException
 	{
 		// implicit arrays from single values?

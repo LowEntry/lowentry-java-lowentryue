@@ -5,7 +5,13 @@ import lowentry.ue4.libs.jackson.annotation.JsonFormat;
 import lowentry.ue4.libs.jackson.core.JsonParser;
 import lowentry.ue4.libs.jackson.core.JsonProcessingException;
 import lowentry.ue4.libs.jackson.core.JsonToken;
-import lowentry.ue4.libs.jackson.databind.*;
+import lowentry.ue4.libs.jackson.databind.BeanProperty;
+import lowentry.ue4.libs.jackson.databind.DeserializationConfig;
+import lowentry.ue4.libs.jackson.databind.DeserializationContext;
+import lowentry.ue4.libs.jackson.databind.DeserializationFeature;
+import lowentry.ue4.libs.jackson.databind.JavaType;
+import lowentry.ue4.libs.jackson.databind.JsonDeserializer;
+import lowentry.ue4.libs.jackson.databind.JsonMappingException;
 import lowentry.ue4.libs.jackson.databind.deser.ContextualDeserializer;
 import lowentry.ue4.libs.jackson.databind.jsontype.TypeDeserializer;
 
@@ -23,13 +29,13 @@ import java.util.EnumSet;
 public class EnumSetDeserializer extends StdDeserializer<EnumSet<?>> implements ContextualDeserializer
 {
 	private static final long serialVersionUID = 1L; // since 2.5
-	
+
 	protected final JavaType _enumType;
-	
+
 	protected final Class<Enum> _enumClass;
-	
+
 	protected JsonDeserializer<Enum<?>> _enumDeserializer;
-	
+
 	/**
 	 * Specific override for this instance (from proper, or global per-type overrides)
 	 * to indicate whether single value may be taken to mean an unwrapped one-element array
@@ -44,7 +50,7 @@ public class EnumSetDeserializer extends StdDeserializer<EnumSet<?>> implements 
     /* Life-cycle
     /**********************************************************
      */
-	
+
 	@SuppressWarnings("unchecked")
 	public EnumSetDeserializer(JavaType enumType, JsonDeserializer<?> deser)
 	{
@@ -59,7 +65,7 @@ public class EnumSetDeserializer extends StdDeserializer<EnumSet<?>> implements 
 		_enumDeserializer = (JsonDeserializer<Enum<?>>) deser;
 		_unwrapSingle = null;
 	}
-	
+
 	/**
 	 * @since 2.7
 	 */
@@ -72,7 +78,7 @@ public class EnumSetDeserializer extends StdDeserializer<EnumSet<?>> implements 
 		_enumDeserializer = (JsonDeserializer<Enum<?>>) deser;
 		_unwrapSingle = unwrapSingle;
 	}
-	
+
 	public EnumSetDeserializer withDeserializer(JsonDeserializer<?> deser)
 	{
 		if(_enumDeserializer == deser)
@@ -81,7 +87,7 @@ public class EnumSetDeserializer extends StdDeserializer<EnumSet<?>> implements 
 		}
 		return new EnumSetDeserializer(this, deser, _unwrapSingle);
 	}
-	
+
 	public EnumSetDeserializer withResolved(JsonDeserializer<?> deser, Boolean unwrapSingle)
 	{
 		if((_unwrapSingle == unwrapSingle) && (_enumDeserializer == deser))
@@ -90,7 +96,7 @@ public class EnumSetDeserializer extends StdDeserializer<EnumSet<?>> implements 
 		}
 		return new EnumSetDeserializer(this, deser, unwrapSingle);
 	}
-	
+
 	/**
 	 * Because of costs associated with constructing Enum resolvers,
 	 * let's cache instances by default.
@@ -105,13 +111,13 @@ public class EnumSetDeserializer extends StdDeserializer<EnumSet<?>> implements 
 		}
 		return true;
 	}
-	
+
 	@Override // since 2.9
 	public Boolean supportsUpdate(DeserializationConfig config)
 	{
 		return Boolean.TRUE;
 	}
-	
+
 	@Override
 	public JsonDeserializer<?> createContextual(DeserializationContext ctxt, BeanProperty property) throws JsonMappingException
 	{
@@ -133,7 +139,7 @@ public class EnumSetDeserializer extends StdDeserializer<EnumSet<?>> implements 
     /* JsonDeserializer API
     /**********************************************************
      */
-	
+
 	@Override
 	public EnumSet<?> deserialize(JsonParser p, DeserializationContext ctxt) throws IOException
 	{
@@ -145,7 +151,7 @@ public class EnumSetDeserializer extends StdDeserializer<EnumSet<?>> implements 
 		}
 		return _deserialize(p, ctxt, result);
 	}
-	
+
 	@Override
 	public EnumSet<?> deserialize(JsonParser p, DeserializationContext ctxt, EnumSet<?> result) throws IOException
 	{
@@ -156,12 +162,12 @@ public class EnumSetDeserializer extends StdDeserializer<EnumSet<?>> implements 
 		}
 		return _deserialize(p, ctxt, result);
 	}
-	
+
 	@SuppressWarnings("unchecked")
 	protected final EnumSet<?> _deserialize(JsonParser p, DeserializationContext ctxt, EnumSet result) throws IOException
 	{
 		JsonToken t;
-		
+
 		try
 		{
 			while((t = p.nextToken()) != JsonToken.END_ARRAY)
@@ -191,24 +197,24 @@ public class EnumSetDeserializer extends StdDeserializer<EnumSet<?>> implements 
 		}
 		return result;
 	}
-	
+
 	@Override
 	public Object deserializeWithType(JsonParser p, DeserializationContext ctxt, TypeDeserializer typeDeserializer) throws IOException, JsonProcessingException
 	{
 		return typeDeserializer.deserializeTypedFromArray(p, ctxt);
 	}
-	
+
 	@SuppressWarnings("unchecked")
 	private EnumSet constructSet()
 	{
 		return EnumSet.noneOf(_enumClass);
 	}
-	
+
 	@SuppressWarnings("unchecked")
 	protected EnumSet<?> handleNonArray(JsonParser p, DeserializationContext ctxt, EnumSet result) throws IOException
 	{
 		boolean canWrap = (_unwrapSingle == Boolean.TRUE) || ((_unwrapSingle == null) && ctxt.isEnabled(DeserializationFeature.ACCEPT_SINGLE_VALUE_AS_ARRAY));
-		
+
 		if(!canWrap)
 		{
 			return (EnumSet<?>) ctxt.handleUnexpectedToken(EnumSet.class, p);

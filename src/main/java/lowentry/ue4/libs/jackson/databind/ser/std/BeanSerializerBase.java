@@ -9,7 +9,16 @@ import lowentry.ue4.libs.jackson.core.JsonGenerationException;
 import lowentry.ue4.libs.jackson.core.JsonGenerator;
 import lowentry.ue4.libs.jackson.core.JsonToken;
 import lowentry.ue4.libs.jackson.core.type.WritableTypeId;
-import lowentry.ue4.libs.jackson.databind.*;
+import lowentry.ue4.libs.jackson.databind.AnnotationIntrospector;
+import lowentry.ue4.libs.jackson.databind.BeanDescription;
+import lowentry.ue4.libs.jackson.databind.BeanProperty;
+import lowentry.ue4.libs.jackson.databind.JavaType;
+import lowentry.ue4.libs.jackson.databind.JsonMappingException;
+import lowentry.ue4.libs.jackson.databind.JsonNode;
+import lowentry.ue4.libs.jackson.databind.JsonSerializer;
+import lowentry.ue4.libs.jackson.databind.PropertyName;
+import lowentry.ue4.libs.jackson.databind.SerializationConfig;
+import lowentry.ue4.libs.jackson.databind.SerializerProvider;
 import lowentry.ue4.libs.jackson.databind.introspect.AnnotatedMember;
 import lowentry.ue4.libs.jackson.databind.introspect.ObjectIdInfo;
 import lowentry.ue4.libs.jackson.databind.jsonFormatVisitors.JsonFormatVisitable;
@@ -19,7 +28,14 @@ import lowentry.ue4.libs.jackson.databind.jsonschema.JsonSerializableSchema;
 import lowentry.ue4.libs.jackson.databind.jsonschema.SchemaAware;
 import lowentry.ue4.libs.jackson.databind.jsontype.TypeSerializer;
 import lowentry.ue4.libs.jackson.databind.node.ObjectNode;
-import lowentry.ue4.libs.jackson.databind.ser.*;
+import lowentry.ue4.libs.jackson.databind.ser.AnyGetterWriter;
+import lowentry.ue4.libs.jackson.databind.ser.BeanPropertyWriter;
+import lowentry.ue4.libs.jackson.databind.ser.BeanSerializerBuilder;
+import lowentry.ue4.libs.jackson.databind.ser.ContainerSerializer;
+import lowentry.ue4.libs.jackson.databind.ser.ContextualSerializer;
+import lowentry.ue4.libs.jackson.databind.ser.PropertyFilter;
+import lowentry.ue4.libs.jackson.databind.ser.PropertyWriter;
+import lowentry.ue4.libs.jackson.databind.ser.ResolvableSerializer;
 import lowentry.ue4.libs.jackson.databind.ser.impl.MapEntrySerializer;
 import lowentry.ue4.libs.jackson.databind.ser.impl.ObjectIdWriter;
 import lowentry.ue4.libs.jackson.databind.ser.impl.PropertyBasedObjectIdGenerator;
@@ -30,7 +46,11 @@ import lowentry.ue4.libs.jackson.databind.util.NameTransformer;
 
 import java.io.IOException;
 import java.lang.reflect.Type;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Iterator;
+import java.util.Map;
+import java.util.Set;
 
 
 /**
@@ -43,7 +63,7 @@ import java.util.*;
 public abstract class BeanSerializerBase extends StdSerializer<Object> implements ContextualSerializer, ResolvableSerializer, JsonFormatVisitable, SchemaAware
 {
 	protected final static PropertyName NAME_FOR_OBJECT_REF = new PropertyName("#object-ref");
-	
+
 	final protected static BeanPropertyWriter[] NO_PROPS = new BeanPropertyWriter[0];
 
     /*
@@ -51,47 +71,47 @@ public abstract class BeanSerializerBase extends StdSerializer<Object> implement
     /* Configuration
     /**********************************************************
      */
-	
+
 	/**
 	 * @since 2.9
 	 */
 	final protected JavaType _beanType;
-	
+
 	/**
 	 * Writers used for outputting actual property values
 	 */
 	final protected BeanPropertyWriter[] _props;
-	
+
 	/**
 	 * Optional filters used to suppress output of properties that
 	 * are only to be included in certain views
 	 */
 	final protected BeanPropertyWriter[] _filteredProps;
-	
+
 	/**
 	 * Handler for {@link lowentry.ue4.libs.jackson.annotation.JsonAnyGetter}
 	 * annotated properties
 	 */
 	final protected AnyGetterWriter _anyGetterWriter;
-	
+
 	/**
 	 * Id of the bean property filter to use, if any; null if none.
 	 */
 	final protected Object _propertyFilterId;
-	
+
 	/**
 	 * If using custom type ids (usually via getter, or field), this is the
 	 * reference to that member.
 	 */
 	final protected AnnotatedMember _typeId;
-	
+
 	/**
 	 * If this POJO can be alternatively serialized using just an object id
 	 * to denote a reference to previously serialized object,
 	 * this Object will handle details.
 	 */
 	final protected ObjectIdWriter _objectIdWriter;
-	
+
 	/**
 	 * Requested shape from bean class annotations.
 	 */
@@ -102,7 +122,7 @@ public abstract class BeanSerializerBase extends StdSerializer<Object> implement
     /* Life-cycle: constructors
     /**********************************************************
      */
-	
+
 	/**
 	 * Constructor used by {@link BeanSerializerBuilder} to create an
 	 * instance
@@ -134,26 +154,26 @@ public abstract class BeanSerializerBase extends StdSerializer<Object> implement
 			_serializationShape = (format == null) ? null : format.getShape();
 		}
 	}
-	
+
 	public BeanSerializerBase(BeanSerializerBase src, BeanPropertyWriter[] properties, BeanPropertyWriter[] filteredProperties)
 	{
 		super(src._handledType);
 		_beanType = src._beanType;
 		_props = properties;
 		_filteredProps = filteredProperties;
-		
+
 		_typeId = src._typeId;
 		_anyGetterWriter = src._anyGetterWriter;
 		_objectIdWriter = src._objectIdWriter;
 		_propertyFilterId = src._propertyFilterId;
 		_serializationShape = src._serializationShape;
 	}
-	
+
 	protected BeanSerializerBase(BeanSerializerBase src, ObjectIdWriter objectIdWriter)
 	{
 		this(src, objectIdWriter, src._propertyFilterId);
 	}
-	
+
 	/**
 	 * @since 2.3
 	 */
@@ -163,32 +183,32 @@ public abstract class BeanSerializerBase extends StdSerializer<Object> implement
 		_beanType = src._beanType;
 		_props = src._props;
 		_filteredProps = src._filteredProps;
-		
+
 		_typeId = src._typeId;
 		_anyGetterWriter = src._anyGetterWriter;
 		_objectIdWriter = objectIdWriter;
 		_propertyFilterId = filterId;
 		_serializationShape = src._serializationShape;
 	}
-	
+
 	@Deprecated // since 2.8, remove soon
 	protected BeanSerializerBase(BeanSerializerBase src, String[] toIgnore)
 	{
 		this(src, ArrayBuilders.arrayToSet(toIgnore));
 	}
-	
+
 	protected BeanSerializerBase(BeanSerializerBase src, Set<String> toIgnore)
 	{
 		super(src._handledType);
-		
+
 		_beanType = src._beanType;
 		final BeanPropertyWriter[] propsIn = src._props;
 		final BeanPropertyWriter[] fpropsIn = src._filteredProps;
 		final int len = propsIn.length;
-		
+
 		ArrayList<BeanPropertyWriter> propsOut = new ArrayList<>(len);
 		ArrayList<BeanPropertyWriter> fpropsOut = (fpropsIn == null) ? null : new ArrayList<>(len);
-		
+
 		for(int i = 0; i < len; ++i)
 		{
 			BeanPropertyWriter bpw = propsIn[i];
@@ -205,14 +225,14 @@ public abstract class BeanSerializerBase extends StdSerializer<Object> implement
 		}
 		_props = propsOut.toArray(new BeanPropertyWriter[0]);
 		_filteredProps = (fpropsOut == null) ? null : fpropsOut.toArray(new BeanPropertyWriter[0]);
-		
+
 		_typeId = src._typeId;
 		_anyGetterWriter = src._anyGetterWriter;
 		_objectIdWriter = src._objectIdWriter;
 		_propertyFilterId = src._propertyFilterId;
 		_serializationShape = src._serializationShape;
 	}
-	
+
 	/**
 	 * Mutant factory used for creating a new instance with different
 	 * {@link ObjectIdWriter}.
@@ -220,7 +240,7 @@ public abstract class BeanSerializerBase extends StdSerializer<Object> implement
 	 * @since 2.0
 	 */
 	public abstract BeanSerializerBase withObjectIdWriter(ObjectIdWriter objectIdWriter);
-	
+
 	/**
 	 * Mutant factory used for creating a new instance with additional
 	 * set of properties to ignore (from properties this instance otherwise has)
@@ -228,7 +248,7 @@ public abstract class BeanSerializerBase extends StdSerializer<Object> implement
 	 * @since 2.8
 	 */
 	protected abstract BeanSerializerBase withIgnorals(Set<String> toIgnore);
-	
+
 	/**
 	 * Mutant factory used for creating a new instance with additional
 	 * set of properties to ignore (from properties this instance otherwise has)
@@ -240,7 +260,7 @@ public abstract class BeanSerializerBase extends StdSerializer<Object> implement
 	{
 		return withIgnorals(ArrayBuilders.arrayToSet(toIgnore));
 	}
-	
+
 	/**
 	 * Mutant factory for creating a variant that output POJO as a
 	 * JSON Array. Implementations may ignore this request if output
@@ -249,7 +269,7 @@ public abstract class BeanSerializerBase extends StdSerializer<Object> implement
 	 * @since 2.1
 	 */
 	protected abstract BeanSerializerBase asArraySerializer();
-	
+
 	/**
 	 * Mutant factory used for creating a new instance with different
 	 * filter id (used with <code>JsonFilter</code> annotation)
@@ -258,7 +278,7 @@ public abstract class BeanSerializerBase extends StdSerializer<Object> implement
 	 */
 	@Override
 	public abstract BeanSerializerBase withFilterId(Object filterId);
-	
+
 	/**
 	 * Copy-constructor that is useful for sub-classes that just want to
 	 * copy all super-class properties without modifications.
@@ -267,7 +287,7 @@ public abstract class BeanSerializerBase extends StdSerializer<Object> implement
 	{
 		this(src, src._props, src._filteredProps);
 	}
-	
+
 	/**
 	 * Copy-constructor that will also rename properties with given prefix
 	 * (if it's non-empty)
@@ -276,7 +296,7 @@ public abstract class BeanSerializerBase extends StdSerializer<Object> implement
 	{
 		this(src, rename(src._props, unwrapper), rename(src._filteredProps, unwrapper));
 	}
-	
+
 	private final static BeanPropertyWriter[] rename(BeanPropertyWriter[] props, NameTransformer transformer)
 	{
 		if(props == null || props.length == 0 || transformer == null || transformer == NameTransformer.NOP)
@@ -301,7 +321,7 @@ public abstract class BeanSerializerBase extends StdSerializer<Object> implement
     /* Post-constriction processing: resolvable, contextual
     /**********************************************************
      */
-	
+
 	/**
 	 * We need to implement {@link ResolvableSerializer} to be able to
 	 * properly handle cyclic type references.
@@ -331,7 +351,7 @@ public abstract class BeanSerializerBase extends StdSerializer<Object> implement
 					}
 				}
 			}
-			
+
 			if(prop.hasSerializer())
 			{
 				continue;
@@ -342,7 +362,7 @@ public abstract class BeanSerializerBase extends StdSerializer<Object> implement
 			{
 				// Was the serialization type hard-coded? If so, use it
 				JavaType type = prop.getSerializationType();
-				
+
 				// It not, we can use declared return type if and only if declared type is final:
 				// if not, we don't really know the actual type until we get the instance.
 				if(type == null)
@@ -392,7 +412,7 @@ public abstract class BeanSerializerBase extends StdSerializer<Object> implement
 			}
 			prop.assignSerializer(ser);
 		}
-		
+
 		// also, any-getter may need to be resolved
 		if(_anyGetterWriter != null)
 		{
@@ -400,7 +420,7 @@ public abstract class BeanSerializerBase extends StdSerializer<Object> implement
 			_anyGetterWriter.resolve(provider);
 		}
 	}
-	
+
 	/**
 	 * Helper method that can be used to see if specified property is annotated
 	 * to indicate use of a converter for property value (in case of container types,
@@ -429,7 +449,7 @@ public abstract class BeanSerializerBase extends StdSerializer<Object> implement
 		}
 		return null;
 	}
-	
+
 	@SuppressWarnings("incomplete-switch")
 	@Override
 	public JsonSerializer<?> createContextual(SerializerProvider provider, BeanProperty property) throws JsonMappingException
@@ -437,7 +457,7 @@ public abstract class BeanSerializerBase extends StdSerializer<Object> implement
 		final AnnotationIntrospector intr = provider.getAnnotationIntrospector();
 		final AnnotatedMember accessor = (property == null || intr == null) ? null : property.getMember();
 		final SerializationConfig config = provider.getConfig();
-		
+
 		// Let's start with one big transmutation: Enums that are annotated
 		// to serialize as Objects may want to revert
 		JsonFormat.Value format = findFormatOverrides(provider, property, handledType());
@@ -472,10 +492,10 @@ public abstract class BeanSerializerBase extends StdSerializer<Object> implement
 					else if(Map.Entry.class.isAssignableFrom(_handledType))
 					{
 						JavaType mapEntryType = _beanType.findSuperType(Map.Entry.class);
-						
+
 						JavaType kt = mapEntryType.containedTypeOrUnknown(0);
 						JavaType vt = mapEntryType.containedTypeOrUnknown(1);
-						
+
 						// 16-Oct-2016, tatu: could have problems with type handling, as we do not
 						//   see if "static" typing is needed, nor look for `TypeSerializer` yet...
 						JsonSerializer<?> ser = new MapEntrySerializer(_beanType, kt, vt, false, null, property);
@@ -484,11 +504,11 @@ public abstract class BeanSerializerBase extends StdSerializer<Object> implement
 				}
 			}
 		}
-		
+
 		ObjectIdWriter oiw = _objectIdWriter;
 		Set<String> ignoredProps = null;
 		Object newFilterId = null;
-		
+
 		// Then we may have an override for Object Id
 		if(accessor != null)
 		{
@@ -514,7 +534,7 @@ public abstract class BeanSerializerBase extends StdSerializer<Object> implement
 			{
 				// Ugh: mostly copied from BeanDeserializerBase: but can't easily change it
 				// to be able to move to SerializerProvider (where it really belongs)
-				
+
 				// 2.1: allow modifications by "id ref" annotations as well:
 				objectIdInfo = intr.findObjectReferenceInfo(accessor, objectIdInfo);
 				ObjectIdGenerator<?> gen;
@@ -526,7 +546,7 @@ public abstract class BeanSerializerBase extends StdSerializer<Object> implement
 				{ // most special one, needs extra work
 					String propName = objectIdInfo.getPropertyName().getSimpleName();
 					BeanPropertyWriter idProp = null;
-					
+
 					for(int i = 0, len = _props.length; ; ++i)
 					{
 						if(i == len)
@@ -611,7 +631,7 @@ public abstract class BeanSerializerBase extends StdSerializer<Object> implement
     /* Accessors
     /**********************************************************
      */
-	
+
 	@Override
 	public Iterator<PropertyWriter> properties()
 	{
@@ -623,17 +643,17 @@ public abstract class BeanSerializerBase extends StdSerializer<Object> implement
     /* Partial JsonSerializer implementation
     /**********************************************************
      */
-	
+
 	@Override
 	public boolean usesObjectId()
 	{
 		return (_objectIdWriter != null);
 	}
-	
+
 	// Main serialization method left unimplemented
 	@Override
 	public abstract void serialize(Object bean, JsonGenerator gen, SerializerProvider provider) throws IOException;
-	
+
 	// Type-info-augmented case implemented as it does not usually differ between impls
 	@Override
 	public void serializeWithType(Object bean, JsonGenerator gen, SerializerProvider provider, TypeSerializer typeSer) throws IOException
@@ -644,7 +664,7 @@ public abstract class BeanSerializerBase extends StdSerializer<Object> implement
 			_serializeWithObjectId(bean, gen, provider, typeSer);
 			return;
 		}
-		
+
 		gen.setCurrentValue(bean); // [databind#631]
 		WritableTypeId typeIdDef = _typeIdDef(typeSer, bean, JsonToken.START_OBJECT);
 		typeSer.writeTypePrefix(gen, typeIdDef);
@@ -658,7 +678,7 @@ public abstract class BeanSerializerBase extends StdSerializer<Object> implement
 		}
 		typeSer.writeTypeSuffix(gen, typeIdDef);
 	}
-	
+
 	protected final void _serializeWithObjectId(Object bean, JsonGenerator gen, SerializerProvider provider, boolean startEndObject) throws IOException
 	{
 		final ObjectIdWriter w = _objectIdWriter;
@@ -693,7 +713,7 @@ public abstract class BeanSerializerBase extends StdSerializer<Object> implement
 			gen.writeEndObject();
 		}
 	}
-	
+
 	protected final void _serializeWithObjectId(Object bean, JsonGenerator gen, SerializerProvider provider, TypeSerializer typeSer) throws IOException
 	{
 		final ObjectIdWriter w = _objectIdWriter;
@@ -712,12 +732,12 @@ public abstract class BeanSerializerBase extends StdSerializer<Object> implement
 		}
 		_serializeObjectId(bean, gen, provider, typeSer, objectId);
 	}
-	
+
 	protected void _serializeObjectId(Object bean, JsonGenerator g, SerializerProvider provider, TypeSerializer typeSer, WritableObjectId objectId) throws IOException
 	{
 		final ObjectIdWriter w = _objectIdWriter;
 		WritableTypeId typeIdDef = _typeIdDef(typeSer, bean, JsonToken.START_OBJECT);
-		
+
 		typeSer.writeTypePrefix(g, typeIdDef);
 		objectId.writeAsField(g, provider, w);
 		if(_propertyFilterId != null)
@@ -730,7 +750,7 @@ public abstract class BeanSerializerBase extends StdSerializer<Object> implement
 		}
 		typeSer.writeTypeSuffix(g, typeIdDef);
 	}
-	
+
 	/**
 	 * @since 2.9
 	 */
@@ -748,7 +768,7 @@ public abstract class BeanSerializerBase extends StdSerializer<Object> implement
 		}
 		return typeSer.typeId(bean, valueShape, typeId);
 	}
-	
+
 	@Deprecated // since 2.9
 	protected final String _customTypeId(Object bean)
 	{
@@ -765,7 +785,7 @@ public abstract class BeanSerializerBase extends StdSerializer<Object> implement
     /* Field serialization methods
     /**********************************************************
      */
-	
+
 	protected void serializeFields(Object bean, JsonGenerator gen, SerializerProvider provider) throws IOException
 	{
 		final BeanPropertyWriter[] props;
@@ -802,17 +822,17 @@ public abstract class BeanSerializerBase extends StdSerializer<Object> implement
 		{
 			// 04-Sep-2009, tatu: Dealing with this is tricky, since we don't have many
 			//   stack frames to spare... just one or two; can't make many calls.
-			
+
 			// 10-Dec-2015, tatu: and due to above, avoid "from" method, call ctor directly:
 			//JsonMappingException mapE = JsonMappingException.from(gen, "Infinite recursion (StackOverflowError)", e);
 			JsonMappingException mapE = new JsonMappingException(gen, "Infinite recursion (StackOverflowError)", e);
-			
+
 			String name = (i == props.length) ? "[anySetter]" : props[i].getName();
 			mapE.prependPath(new JsonMappingException.Reference(bean, name));
 			throw mapE;
 		}
 	}
-	
+
 	/**
 	 * Alternative serialization method that gets called when there is a
 	 * {@link PropertyFilter} that needs to be called to determine
@@ -870,7 +890,7 @@ public abstract class BeanSerializerBase extends StdSerializer<Object> implement
 			throw mapE;
 		}
 	}
-	
+
 	@Deprecated
 	@Override
 	public JsonNode getSchema(SerializerProvider provider, Type typeHint) throws JsonMappingException
@@ -887,7 +907,7 @@ public abstract class BeanSerializerBase extends StdSerializer<Object> implement
 				o.put("id", id);
 			}
 		}
-		
+
 		//todo: should the classname go in the title?
 		//o.put("title", _className);
 		ObjectNode propertiesNode = o.objectNode();
@@ -900,7 +920,7 @@ public abstract class BeanSerializerBase extends StdSerializer<Object> implement
 		{
 			filter = null;
 		}
-		
+
 		for(int i = 0; i < _props.length; i++)
 		{
 			BeanPropertyWriter prop = _props[i];
@@ -912,12 +932,12 @@ public abstract class BeanSerializerBase extends StdSerializer<Object> implement
 			{
 				filter.depositSchemaProperty(prop, propertiesNode, provider);
 			}
-			
+
 		}
 		o.set("properties", propertiesNode);
 		return o;
 	}
-	
+
 	@Override
 	public void acceptJsonFormatVisitor(JsonFormatVisitorWrapper visitor, JavaType typeHint) throws JsonMappingException
 	{
@@ -952,7 +972,7 @@ public abstract class BeanSerializerBase extends StdSerializer<Object> implement
 			{
 				props = _props;
 			}
-			
+
 			for(int i = 0, end = props.length; i < end; ++i)
 			{
 				BeanPropertyWriter prop = props[i];

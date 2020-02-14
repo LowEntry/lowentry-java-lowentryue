@@ -7,7 +7,11 @@ import lowentry.ue4.libs.jackson.annotation.JsonIgnoreProperties;
 import lowentry.ue4.libs.jackson.annotation.JsonInclude;
 import lowentry.ue4.libs.jackson.annotation.JsonSetter;
 import lowentry.ue4.libs.jackson.core.Base64Variant;
-import lowentry.ue4.libs.jackson.databind.*;
+import lowentry.ue4.libs.jackson.databind.AnnotationIntrospector;
+import lowentry.ue4.libs.jackson.databind.JavaType;
+import lowentry.ue4.libs.jackson.databind.MapperFeature;
+import lowentry.ue4.libs.jackson.databind.PropertyName;
+import lowentry.ue4.libs.jackson.databind.PropertyNamingStrategy;
 import lowentry.ue4.libs.jackson.databind.introspect.AnnotatedClass;
 import lowentry.ue4.libs.jackson.databind.introspect.ClassIntrospector;
 import lowentry.ue4.libs.jackson.databind.introspect.ClassIntrospector.MixInResolver;
@@ -31,9 +35,9 @@ public abstract class MapperConfigBase<CFG extends ConfigFeature, T extends Mapp
 	 * @since 2.9
 	 */
 	protected final static ConfigOverride EMPTY_OVERRIDE = ConfigOverride.empty();
-	
+
 	private final static int DEFAULT_MAPPER_FEATURES = collectFeatureDefaults(MapperFeature.class);
-	
+
 	/**
 	 * @since 2.9
 	 */
@@ -44,7 +48,7 @@ public abstract class MapperConfigBase<CFG extends ConfigFeature, T extends Mapp
     /* Immutable config
     /**********************************************************
      */
-	
+
 	/**
 	 * Mix-in annotation mappings to use, if any: immutable,
 	 * cannot be changed once defined.
@@ -52,7 +56,7 @@ public abstract class MapperConfigBase<CFG extends ConfigFeature, T extends Mapp
 	 * @since 2.6
 	 */
 	protected final SimpleMixInResolver _mixIns;
-	
+
 	/**
 	 * Registered concrete subtypes that can be used instead of (or
 	 * in addition to) ones declared using annotations.
@@ -61,14 +65,14 @@ public abstract class MapperConfigBase<CFG extends ConfigFeature, T extends Mapp
 	 * and may NOT be demoted down to {@link BaseSettings}.
 	 */
 	protected final SubtypeResolver _subtypeResolver;
-	
+
 	/**
 	 * Explicitly defined root name to use, if any; if empty
 	 * String, will disable root-name wrapping; if null, will
 	 * use defaults
 	 */
 	protected final PropertyName _rootName;
-	
+
 	/**
 	 * View to use for filtering out properties to serialize
 	 * or deserialize.
@@ -76,7 +80,7 @@ public abstract class MapperConfigBase<CFG extends ConfigFeature, T extends Mapp
 	 * is defined), meaning that all properties are to be included.
 	 */
 	protected final Class<?> _view;
-	
+
 	/**
 	 * Contextual attributes accessible (get and set) during processing,
 	 * on per-call basis.
@@ -84,7 +88,7 @@ public abstract class MapperConfigBase<CFG extends ConfigFeature, T extends Mapp
 	 * @since 2.3
 	 */
 	protected final ContextAttributes _attributes;
-	
+
 	/**
 	 * Simple cache used for finding out possible root name for root name
 	 * wrapping.
@@ -95,7 +99,7 @@ public abstract class MapperConfigBase<CFG extends ConfigFeature, T extends Mapp
 	 * @since 2.6
 	 */
 	protected final RootNameLookup _rootNames;
-	
+
 	/**
 	 * Configuration overrides to apply, keyed by type of property.
 	 *
@@ -108,7 +112,7 @@ public abstract class MapperConfigBase<CFG extends ConfigFeature, T extends Mapp
     /* Construction
     /**********************************************************
      */
-	
+
 	/**
 	 * Constructor used when creating a new instance (compared to
 	 * that of creating fluent copies)
@@ -127,7 +131,7 @@ public abstract class MapperConfigBase<CFG extends ConfigFeature, T extends Mapp
 		_attributes = ContextAttributes.getEmpty();
 		_configOverrides = configOverrides;
 	}
-	
+
 	/**
 	 * Copy constructor usually called to make a copy for use by
 	 * ObjectMapper that is copied.
@@ -147,7 +151,7 @@ public abstract class MapperConfigBase<CFG extends ConfigFeature, T extends Mapp
 		_attributes = src._attributes;
 		_configOverrides = configOverrides;
 	}
-	
+
 	/**
 	 * Pass-through constructor used when no changes are needed to the
 	 * base class.
@@ -163,7 +167,7 @@ public abstract class MapperConfigBase<CFG extends ConfigFeature, T extends Mapp
 		_attributes = src._attributes;
 		_configOverrides = src._configOverrides;
 	}
-	
+
 	protected MapperConfigBase(MapperConfigBase<CFG,T> src, BaseSettings base)
 	{
 		super(src, base);
@@ -175,7 +179,7 @@ public abstract class MapperConfigBase<CFG extends ConfigFeature, T extends Mapp
 		_attributes = src._attributes;
 		_configOverrides = src._configOverrides;
 	}
-	
+
 	protected MapperConfigBase(MapperConfigBase<CFG,T> src, int mapperFeatures)
 	{
 		super(src, mapperFeatures);
@@ -187,7 +191,7 @@ public abstract class MapperConfigBase<CFG extends ConfigFeature, T extends Mapp
 		_attributes = src._attributes;
 		_configOverrides = src._configOverrides;
 	}
-	
+
 	protected MapperConfigBase(MapperConfigBase<CFG,T> src, SubtypeResolver str)
 	{
 		super(src);
@@ -199,7 +203,7 @@ public abstract class MapperConfigBase<CFG extends ConfigFeature, T extends Mapp
 		_attributes = src._attributes;
 		_configOverrides = src._configOverrides;
 	}
-	
+
 	protected MapperConfigBase(MapperConfigBase<CFG,T> src, PropertyName rootName)
 	{
 		super(src);
@@ -211,7 +215,7 @@ public abstract class MapperConfigBase<CFG extends ConfigFeature, T extends Mapp
 		_attributes = src._attributes;
 		_configOverrides = src._configOverrides;
 	}
-	
+
 	protected MapperConfigBase(MapperConfigBase<CFG,T> src, Class<?> view)
 	{
 		super(src);
@@ -223,7 +227,7 @@ public abstract class MapperConfigBase<CFG extends ConfigFeature, T extends Mapp
 		_attributes = src._attributes;
 		_configOverrides = src._configOverrides;
 	}
-	
+
 	/**
 	 * @since 2.1
 	 */
@@ -238,7 +242,7 @@ public abstract class MapperConfigBase<CFG extends ConfigFeature, T extends Mapp
 		_attributes = src._attributes;
 		_configOverrides = src._configOverrides;
 	}
-	
+
 	/**
 	 * @since 2.3
 	 */
@@ -259,12 +263,12 @@ public abstract class MapperConfigBase<CFG extends ConfigFeature, T extends Mapp
     /* Abstract fluent factory methods to be implemented by subtypes
     /**********************************************************
      */
-	
+
 	/**
 	 * @since 2.9 (in this case, demoted from sub-classes)
 	 */
 	protected abstract T _withBase(BaseSettings newBase);
-	
+
 	/**
 	 * @since 2.9 (in this case, demoted from sub-classes)
 	 */
@@ -275,7 +279,7 @@ public abstract class MapperConfigBase<CFG extends ConfigFeature, T extends Mapp
     /* Additional shared fluent factory methods; features
     /**********************************************************
      */
-	
+
 	/**
 	 * Fluent factory method that will construct and return a new configuration
 	 * object instance with specified features enabled.
@@ -295,7 +299,7 @@ public abstract class MapperConfigBase<CFG extends ConfigFeature, T extends Mapp
 		}
 		return _withMapperFeatures(newMapperFlags);
 	}
-	
+
 	/**
 	 * Fluent factory method that will construct and return a new configuration
 	 * object instance with specified features disabled.
@@ -315,7 +319,7 @@ public abstract class MapperConfigBase<CFG extends ConfigFeature, T extends Mapp
 		}
 		return _withMapperFeatures(newMapperFlags);
 	}
-	
+
 	@SuppressWarnings("unchecked")
 	@Override
 	public final T with(MapperFeature feature, boolean state)
@@ -341,7 +345,7 @@ public abstract class MapperConfigBase<CFG extends ConfigFeature, T extends Mapp
     /* Additional shared fluent factory methods; introspectors
     /**********************************************************
      */
-	
+
 	/**
 	 * Method for constructing and returning a new instance with different
 	 * {@link AnnotationIntrospector} to use (replacing old one).
@@ -353,7 +357,7 @@ public abstract class MapperConfigBase<CFG extends ConfigFeature, T extends Mapp
 	{
 		return _withBase(_base.withAnnotationIntrospector(ai));
 	}
-	
+
 	/**
 	 * Method for constructing and returning a new instance with additional
 	 * {@link AnnotationIntrospector} appended (as the lowest priority one)
@@ -362,7 +366,7 @@ public abstract class MapperConfigBase<CFG extends ConfigFeature, T extends Mapp
 	{
 		return _withBase(_base.withAppendedAnnotationIntrospector(ai));
 	}
-	
+
 	/**
 	 * Method for constructing and returning a new instance with additional
 	 * {@link AnnotationIntrospector} inserted (as the highest priority one)
@@ -371,7 +375,7 @@ public abstract class MapperConfigBase<CFG extends ConfigFeature, T extends Mapp
 	{
 		return _withBase(_base.withInsertedAnnotationIntrospector(ai));
 	}
-	
+
 	/**
 	 * Method for constructing and returning a new instance with different
 	 * {@link ClassIntrospector}
@@ -390,7 +394,7 @@ public abstract class MapperConfigBase<CFG extends ConfigFeature, T extends Mapp
     /* Additional shared fluent factory methods; attributes
     /**********************************************************
      */
-	
+
 	/**
 	 * Method for constructing an instance that has specified
 	 * contextual attributes.
@@ -398,7 +402,7 @@ public abstract class MapperConfigBase<CFG extends ConfigFeature, T extends Mapp
 	 * @since 2.3
 	 */
 	public abstract T with(ContextAttributes attrs);
-	
+
 	/**
 	 * Method for constructing an instance that has only specified
 	 * attributes, removing any attributes that exist before the call.
@@ -409,7 +413,7 @@ public abstract class MapperConfigBase<CFG extends ConfigFeature, T extends Mapp
 	{
 		return with(getAttributes().withSharedAttributes(attributes));
 	}
-	
+
 	/**
 	 * Method for constructing an instance that has specified
 	 * value for attribute for given key.
@@ -420,7 +424,7 @@ public abstract class MapperConfigBase<CFG extends ConfigFeature, T extends Mapp
 	{
 		return with(getAttributes().withSharedAttribute(key, value));
 	}
-	
+
 	/**
 	 * Method for constructing an instance that has no
 	 * value for attribute for given key.
@@ -437,7 +441,7 @@ public abstract class MapperConfigBase<CFG extends ConfigFeature, T extends Mapp
     /* Additional shared fluent factory methods; factories
     /**********************************************************
      */
-	
+
 	/**
 	 * Method for constructing and returning a new instance with different
 	 * {@link TypeFactory}
@@ -447,7 +451,7 @@ public abstract class MapperConfigBase<CFG extends ConfigFeature, T extends Mapp
 	{
 		return _withBase(_base.withTypeFactory(tf));
 	}
-	
+
 	/**
 	 * Method for constructing and returning a new instance with different
 	 * {@link TypeResolverBuilder} to use.
@@ -456,7 +460,7 @@ public abstract class MapperConfigBase<CFG extends ConfigFeature, T extends Mapp
 	{
 		return _withBase(_base.withTypeResolverBuilder(trb));
 	}
-	
+
 	/**
 	 * Method for constructing and returning a new instance with different
 	 * {@link PropertyNamingStrategy}
@@ -469,7 +473,7 @@ public abstract class MapperConfigBase<CFG extends ConfigFeature, T extends Mapp
 	{
 		return _withBase(_base.withPropertyNamingStrategy(pns));
 	}
-	
+
 	/**
 	 * Method for constructing and returning a new instance with different
 	 * {@link HandlerInstantiator}
@@ -488,7 +492,7 @@ public abstract class MapperConfigBase<CFG extends ConfigFeature, T extends Mapp
     /* Additional shared fluent factory methods; other
     /**********************************************************
      */
-	
+
 	/**
 	 * Method for constructing and returning a new instance with different
 	 * default {@link Base64Variant} to use with base64-encoded binary values.
@@ -497,7 +501,7 @@ public abstract class MapperConfigBase<CFG extends ConfigFeature, T extends Mapp
 	{
 		return _withBase(_base.with(base64));
 	}
-	
+
 	/**
 	 * Method for constructing and returning a new instance with different
 	 * {@link DateFormat}
@@ -509,7 +513,7 @@ public abstract class MapperConfigBase<CFG extends ConfigFeature, T extends Mapp
 	{
 		return _withBase(_base.withDateFormat(df));
 	}
-	
+
 	/**
 	 * Method for constructing and returning a new instance with different
 	 * default {@link java.util.Locale} to use for formatting.
@@ -518,7 +522,7 @@ public abstract class MapperConfigBase<CFG extends ConfigFeature, T extends Mapp
 	{
 		return _withBase(_base.with(l));
 	}
-	
+
 	/**
 	 * Method for constructing and returning a new instance with different
 	 * default {@link java.util.TimeZone} to use for formatting of date values.
@@ -527,7 +531,7 @@ public abstract class MapperConfigBase<CFG extends ConfigFeature, T extends Mapp
 	{
 		return _withBase(_base.with(tz));
 	}
-	
+
 	/**
 	 * Method for constructing and returning a new instance with different
 	 * root name to use (none, if null).
@@ -545,7 +549,7 @@ public abstract class MapperConfigBase<CFG extends ConfigFeature, T extends Mapp
 	 * @since 2.6
 	 */
 	public abstract T withRootName(PropertyName rootName);
-	
+
 	public T withRootName(String rootName)
 	{
 		if(rootName == null)
@@ -554,7 +558,7 @@ public abstract class MapperConfigBase<CFG extends ConfigFeature, T extends Mapp
 		}
 		return withRootName(PropertyName.construct(rootName));
 	}
-	
+
 	/**
 	 * Method for constructing and returning a new instance with different
 	 * {@link SubtypeResolver}
@@ -564,7 +568,7 @@ public abstract class MapperConfigBase<CFG extends ConfigFeature, T extends Mapp
 	 * if directly calling this method.
 	 */
 	public abstract T with(SubtypeResolver str);
-	
+
 	/**
 	 * Method for constructing and returning a new instance with different
 	 * view to use.
@@ -576,7 +580,7 @@ public abstract class MapperConfigBase<CFG extends ConfigFeature, T extends Mapp
     /* Simple accessors
     /**********************************************************
      */
-	
+
 	/**
 	 * Accessor for object used for finding out all reachable subtypes
 	 * for supertypes; needed when a logical type name is used instead
@@ -587,7 +591,7 @@ public abstract class MapperConfigBase<CFG extends ConfigFeature, T extends Mapp
 	{
 		return _subtypeResolver;
 	}
-	
+
 	/**
 	 * @deprecated Since 2.6 use {@link #getFullRootName} instead.
 	 */
@@ -596,7 +600,7 @@ public abstract class MapperConfigBase<CFG extends ConfigFeature, T extends Mapp
 	{
 		return (_rootName == null) ? null : _rootName.getSimpleName();
 	}
-	
+
 	/**
 	 * @since 2.6
 	 */
@@ -604,13 +608,13 @@ public abstract class MapperConfigBase<CFG extends ConfigFeature, T extends Mapp
 	{
 		return _rootName;
 	}
-	
+
 	@Override
 	public final Class<?> getActiveView()
 	{
 		return _view;
 	}
-	
+
 	@Override
 	public final ContextAttributes getAttributes()
 	{
@@ -622,26 +626,26 @@ public abstract class MapperConfigBase<CFG extends ConfigFeature, T extends Mapp
     /* Configuration access; default/overrides
     /**********************************************************
      */
-	
+
 	@Override
 	public final ConfigOverride getConfigOverride(Class<?> type)
 	{
 		ConfigOverride override = _configOverrides.findOverride(type);
 		return (override == null) ? EMPTY_OVERRIDE : override;
 	}
-	
+
 	@Override
 	public final ConfigOverride findConfigOverride(Class<?> type)
 	{
 		return _configOverrides.findOverride(type);
 	}
-	
+
 	@Override
 	public final JsonInclude.Value getDefaultPropertyInclusion()
 	{
 		return _configOverrides.getDefaultInclusion();
 	}
-	
+
 	@Override
 	public final JsonInclude.Value getDefaultPropertyInclusion(Class<?> baseType)
 	{
@@ -653,7 +657,7 @@ public abstract class MapperConfigBase<CFG extends ConfigFeature, T extends Mapp
 		}
 		return def.withOverrides(v);
 	}
-	
+
 	@Override
 	public final JsonInclude.Value getDefaultInclusion(Class<?> baseType, Class<?> propertyType)
 	{
@@ -665,7 +669,7 @@ public abstract class MapperConfigBase<CFG extends ConfigFeature, T extends Mapp
 		}
 		return def.withOverrides(v);
 	}
-	
+
 	@Override
 	public final JsonFormat.Value getDefaultPropertyFormat(Class<?> type)
 	{
@@ -680,7 +684,7 @@ public abstract class MapperConfigBase<CFG extends ConfigFeature, T extends Mapp
 		}
 		return EMPTY_FORMAT;
 	}
-	
+
 	@Override
 	public final JsonIgnoreProperties.Value getDefaultPropertyIgnorals(Class<?> type)
 	{
@@ -697,7 +701,7 @@ public abstract class MapperConfigBase<CFG extends ConfigFeature, T extends Mapp
 		//   seems simpler as callers can avoid processing.
 		return null;
 	}
-	
+
 	@Override
 	public final JsonIgnoreProperties.Value getDefaultPropertyIgnorals(Class<?> baseType, AnnotatedClass actualClass)
 	{
@@ -706,7 +710,7 @@ public abstract class MapperConfigBase<CFG extends ConfigFeature, T extends Mapp
 		JsonIgnoreProperties.Value overrides = getDefaultPropertyIgnorals(baseType);
 		return JsonIgnoreProperties.Value.merge(base, overrides);
 	}
-	
+
 	@Override
 	public final VisibilityChecker<?> getDefaultVisibilityChecker()
 	{
@@ -738,7 +742,7 @@ public abstract class MapperConfigBase<CFG extends ConfigFeature, T extends Mapp
 		}
 		return vchecker;
 	}
-	
+
 	@Override // since 2.9
 	public final VisibilityChecker<?> getDefaultVisibilityChecker(Class<?> baseType, AnnotatedClass actualClass)
 	{
@@ -755,19 +759,19 @@ public abstract class MapperConfigBase<CFG extends ConfigFeature, T extends Mapp
 		}
 		return vc;
 	}
-	
+
 	@Override
 	public final JsonSetter.Value getDefaultSetterInfo()
 	{
 		return _configOverrides.getDefaultSetterInfo();
 	}
-	
+
 	@Override
 	public Boolean getDefaultMergeable()
 	{
 		return _configOverrides.getDefaultMergeable();
 	}
-	
+
 	@Override
 	public Boolean getDefaultMergeable(Class<?> baseType)
 	{
@@ -789,7 +793,7 @@ public abstract class MapperConfigBase<CFG extends ConfigFeature, T extends Mapp
     /* Other config access
     /**********************************************************
      */
-	
+
 	@Override
 	public PropertyName findRootName(JavaType rootType)
 	{
@@ -799,7 +803,7 @@ public abstract class MapperConfigBase<CFG extends ConfigFeature, T extends Mapp
 		}
 		return _rootNames.findRootName(rootType, this);
 	}
-	
+
 	@Override
 	public PropertyName findRootName(Class<?> rawRootType)
 	{
@@ -815,7 +819,7 @@ public abstract class MapperConfigBase<CFG extends ConfigFeature, T extends Mapp
     /* ClassIntrospector.MixInResolver impl:
     /**********************************************************
      */
-	
+
 	/**
 	 * Method that will check if there are "mix-in" classes (with mix-in
 	 * annotations) for given class
@@ -825,14 +829,14 @@ public abstract class MapperConfigBase<CFG extends ConfigFeature, T extends Mapp
 	{
 		return _mixIns.findMixInClassFor(cls);
 	}
-	
+
 	// Not really relevant here (should not get called)
 	@Override
 	public MixInResolver copy()
 	{
 		throw new UnsupportedOperationException();
 	}
-	
+
 	/**
 	 * Test-only method -- does not reflect possibly open-ended set that external
 	 * mix-in resolver might provide.

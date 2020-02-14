@@ -1,7 +1,18 @@
 package lowentry.ue4.libs.jackson.databind.util;
 
 
-import lowentry.ue4.libs.jackson.core.*;
+import lowentry.ue4.libs.jackson.core.Base64Variant;
+import lowentry.ue4.libs.jackson.core.JsonGenerationException;
+import lowentry.ue4.libs.jackson.core.JsonGenerator;
+import lowentry.ue4.libs.jackson.core.JsonLocation;
+import lowentry.ue4.libs.jackson.core.JsonParseException;
+import lowentry.ue4.libs.jackson.core.JsonParser;
+import lowentry.ue4.libs.jackson.core.JsonStreamContext;
+import lowentry.ue4.libs.jackson.core.JsonToken;
+import lowentry.ue4.libs.jackson.core.ObjectCodec;
+import lowentry.ue4.libs.jackson.core.SerializableString;
+import lowentry.ue4.libs.jackson.core.TreeNode;
+import lowentry.ue4.libs.jackson.core.Version;
 import lowentry.ue4.libs.jackson.core.base.ParserMinimalBase;
 import lowentry.ue4.libs.jackson.core.json.JsonWriteContext;
 import lowentry.ue4.libs.jackson.core.util.ByteArrayBuilder;
@@ -41,14 +52,14 @@ public class TokenBuffer
     /* Configuration
     /**********************************************************
      */
-	
+
 	/**
 	 * Object codec to use for stream-based object
 	 * conversion through parser/generator interfaces. If null,
 	 * such methods cannot be used.
 	 */
 	protected ObjectCodec _objectCodec;
-	
+
 	/**
 	 * Parse context from "parent" parser (one from which content to buffer is read,
 	 * if specified). Used, if available, when reading content, to present full
@@ -56,7 +67,7 @@ public class TokenBuffer
 	 * in error reporting and sometimes processing as well.
 	 */
 	protected JsonStreamContext _parentContext;
-	
+
 	/**
 	 * Bit flag composed of bits that indicate which
 	 * {@link lowentry.ue4.libs.jackson.core.JsonGenerator.Feature}s
@@ -65,24 +76,24 @@ public class TokenBuffer
 	 * NOTE: most features have no effect on this class
 	 */
 	protected int _generatorFeatures;
-	
+
 	protected boolean _closed;
-	
+
 	/**
 	 * @since 2.3
 	 */
 	protected boolean _hasNativeTypeIds;
-	
+
 	/**
 	 * @since 2.3
 	 */
 	protected boolean _hasNativeObjectIds;
-	
+
 	/**
 	 * @since 2.3
 	 */
 	protected boolean _mayHaveNativeIds;
-	
+
 	/**
 	 * Flag set during construction, if use of {@link BigDecimal} is to be forced
 	 * on all floating-point values.
@@ -90,41 +101,41 @@ public class TokenBuffer
 	 * @since 2.7
 	 */
 	protected boolean _forceBigDecimal;
-    
+
     /*
     /**********************************************************
     /* Token buffering state
     /**********************************************************
      */
-	
+
 	/**
 	 * First segment, for contents this buffer has
 	 */
 	protected Segment _first;
-	
+
 	/**
 	 * Last segment of this buffer, one that is used
 	 * for appending more tokens
 	 */
 	protected Segment _last;
-	
+
 	/**
 	 * Offset within last segment,
 	 */
 	protected int _appendAt;
-	
+
 	/**
 	 * If native type ids supported, this is the id for following
 	 * value (or first token of one) to be written.
 	 */
 	protected Object _typeId;
-	
+
 	/**
 	 * If native object ids supported, this is the id for following
 	 * value (or first token of one) to be written.
 	 */
 	protected Object _objectId;
-	
+
 	/**
 	 * Do we currently have a native type or object id buffered?
 	 */
@@ -135,7 +146,7 @@ public class TokenBuffer
     /* Output state
     /**********************************************************
      */
-	
+
 	protected JsonWriteContext _writeContext;
 
     /*
@@ -143,7 +154,7 @@ public class TokenBuffer
     /* Life-cycle
     /**********************************************************
      */
-	
+
 	/**
 	 * @param codec        Object codec to use for stream-based object
 	 *                     conversion through parser/generator interfaces. If null,
@@ -161,10 +172,10 @@ public class TokenBuffer
 		_appendAt = 0;
 		_hasNativeTypeIds = hasNativeIds;
 		_hasNativeObjectIds = hasNativeIds;
-		
+
 		_mayHaveNativeIds = _hasNativeTypeIds | _hasNativeObjectIds;
 	}
-	
+
 	/**
 	 * @since 2.3
 	 */
@@ -172,7 +183,7 @@ public class TokenBuffer
 	{
 		this(p, null);
 	}
-	
+
 	/**
 	 * @since 2.7
 	 */
@@ -190,7 +201,7 @@ public class TokenBuffer
 		_mayHaveNativeIds = _hasNativeTypeIds | _hasNativeObjectIds;
 		_forceBigDecimal = (ctxt == null) ? false : ctxt.isEnabled(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS);
 	}
-	
+
 	/**
 	 * Convenience method, equivalent to:
 	 * <pre>
@@ -207,7 +218,7 @@ public class TokenBuffer
 		b.copyCurrentStructure(p);
 		return b;
 	}
-	
+
 	/**
 	 * Method that allows explicitly specifying parent parse context to associate
 	 * with contents of this buffer. Usually context is assigned at construction,
@@ -221,7 +232,7 @@ public class TokenBuffer
 		_parentContext = ctxt;
 		return this;
 	}
-	
+
 	/**
 	 * @since 2.7
 	 */
@@ -230,13 +241,13 @@ public class TokenBuffer
 		_forceBigDecimal = b;
 		return this;
 	}
-	
+
 	@Override
 	public Version version()
 	{
 		return lowentry.ue4.libs.jackson.databind.cfg.PackageVersion.VERSION;
 	}
-	
+
 	/**
 	 * Method used to create a {@link JsonParser} that can read contents
 	 * stored in this buffer. Will use default <code>_objectCodec</code> for
@@ -251,7 +262,7 @@ public class TokenBuffer
 	{
 		return asParser(_objectCodec);
 	}
-	
+
 	/**
 	 * Same as:
 	 * <pre>
@@ -268,7 +279,7 @@ public class TokenBuffer
 		p.nextToken();
 		return p;
 	}
-	
+
 	/**
 	 * Method used to create a {@link JsonParser} that can read contents
 	 * stored in this buffer.
@@ -286,7 +297,7 @@ public class TokenBuffer
 	{
 		return new Parser(_first, codec, _hasNativeTypeIds, _hasNativeObjectIds, _parentContext);
 	}
-	
+
 	/**
 	 * @param src Parser to use for accessing source information
 	 *            like location, configured codec
@@ -303,7 +314,7 @@ public class TokenBuffer
     /* Additional accessors
     /**********************************************************
      */
-	
+
 	public JsonToken firstToken()
 	{
 		// no need to null check; never create without `_first`
@@ -315,7 +326,7 @@ public class TokenBuffer
     /* Other custom methods not needed for implementing interfaces
     /**********************************************************
      */
-	
+
 	/**
 	 * Helper method that will append contents of given buffer into this
 	 * buffer.
@@ -336,7 +347,7 @@ public class TokenBuffer
 			_hasNativeObjectIds = other.canWriteObjectId();
 		}
 		_mayHaveNativeIds = _hasNativeTypeIds | _hasNativeObjectIds;
-		
+
 		JsonParser p = other.asParser();
 		while(p.nextToken() != null)
 		{
@@ -344,7 +355,7 @@ public class TokenBuffer
 		}
 		return this;
 	}
-	
+
 	/**
 	 * Helper method that will write all contents of this buffer
 	 * using given {@link JsonGenerator}.
@@ -359,10 +370,10 @@ public class TokenBuffer
 	{
 		Segment segment = _first;
 		int ptr = -1;
-		
+
 		final boolean checkIds = _mayHaveNativeIds;
 		boolean hasIds = checkIds && (segment.hasIds());
-		
+
 		while(true)
 		{
 			if(++ptr >= Segment.TOKENS_PER_SEGMENT)
@@ -380,7 +391,7 @@ public class TokenBuffer
 			{
 				break;
 			}
-			
+
 			if(hasIds)
 			{
 				Object id = segment.findObjectId(ptr);
@@ -394,7 +405,7 @@ public class TokenBuffer
 					gen.writeTypeId(id);
 				}
 			}
-			
+
 			// Note: copied from 'copyCurrentEvent'...
 			switch(t)
 			{
@@ -525,7 +536,7 @@ public class TokenBuffer
 			}
 		}
 	}
-	
+
 	/**
 	 * Helper method used by standard deserializer.
 	 *
@@ -557,14 +568,14 @@ public class TokenBuffer
 		writeEndObject();
 		return this;
 	}
-	
+
 	@Override
 	@SuppressWarnings("resource")
 	public String toString()
 	{
 		// Let's print up to 100 first tokens...
 		final int MAX_COUNT = 100;
-		
+
 		StringBuilder sb = new StringBuilder();
 		sb.append("[TokenBuffer: ");
 
@@ -572,11 +583,11 @@ public class TokenBuffer
 sb.append("NativeTypeIds=").append(_hasNativeTypeIds).append(",");
 sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
 */
-		
+
 		JsonParser jp = asParser();
 		int count = 0;
 		final boolean hasNativeIds = _hasNativeTypeIds || _hasNativeObjectIds;
-		
+
 		while(true)
 		{
 			JsonToken t;
@@ -587,12 +598,12 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
 				{
 					break;
 				}
-				
+
 				if(hasNativeIds)
 				{
 					_appendNativeIds(sb);
 				}
-				
+
 				if(count < MAX_COUNT)
 				{
 					if(count > 0)
@@ -614,7 +625,7 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
 			}
 			++count;
 		}
-		
+
 		if(count >= MAX_COUNT)
 		{
 			sb.append(" ... (truncated ").append(count - MAX_COUNT).append(" entries)");
@@ -622,7 +633,7 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
 		sb.append(']');
 		return sb.toString();
 	}
-	
+
 	private final void _appendNativeIds(StringBuilder sb)
 	{
 		Object objectId = _last.findObjectId(_appendAt - 1);
@@ -636,41 +647,41 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
 			sb.append("[typeId=").append(String.valueOf(typeId)).append(']');
 		}
 	}
-    
+
     /*
     /**********************************************************
     /* JsonGenerator implementation: configuration
     /**********************************************************
      */
-	
+
 	@Override
 	public JsonGenerator enable(Feature f)
 	{
 		_generatorFeatures |= f.getMask();
 		return this;
 	}
-	
+
 	@Override
 	public JsonGenerator disable(Feature f)
 	{
 		_generatorFeatures &= ~f.getMask();
 		return this;
 	}
-	
+
 	//public JsonGenerator configure(SerializationFeature f, boolean state) { }
-	
+
 	@Override
 	public boolean isEnabled(Feature f)
 	{
 		return (_generatorFeatures & f.getMask()) != 0;
 	}
-	
+
 	@Override
 	public int getFeatureMask()
 	{
 		return _generatorFeatures;
 	}
-	
+
 	@Override
 	@Deprecated
 	public JsonGenerator setFeatureMask(int mask)
@@ -678,7 +689,7 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
 		_generatorFeatures = mask;
 		return this;
 	}
-	
+
 	@Override
 	public JsonGenerator overrideStdFeatures(int values, int mask)
 	{
@@ -686,27 +697,27 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
 		_generatorFeatures = (oldState & ~mask) | (values & mask);
 		return this;
 	}
-	
+
 	@Override
 	public JsonGenerator useDefaultPrettyPrinter()
 	{
 		// No-op: we don't indent
 		return this;
 	}
-	
+
 	@Override
 	public JsonGenerator setCodec(ObjectCodec oc)
 	{
 		_objectCodec = oc;
 		return this;
 	}
-	
+
 	@Override
 	public ObjectCodec getCodec()
 	{
 		return _objectCodec;
 	}
-	
+
 	@Override
 	public final JsonWriteContext getOutputContext()
 	{
@@ -718,7 +729,7 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
     /* JsonGenerator implementation: capability introspection
     /**********************************************************
      */
-	
+
 	/**
 	 * Since we can efficiently store <code>byte[]</code>, yes.
 	 */
@@ -727,23 +738,23 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
 	{
 		return true;
 	}
-    
+
     /*
     /**********************************************************
     /* JsonGenerator implementation: low-level output handling
     /**********************************************************
      */
-	
+
 	@Override
 	public void flush() throws IOException
 	{ /* NOP */ }
-	
+
 	@Override
 	public void close() throws IOException
 	{
 		_closed = true;
 	}
-	
+
 	@Override
 	public boolean isClosed()
 	{
@@ -755,7 +766,7 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
     /* JsonGenerator implementation: write methods, structural
     /**********************************************************
      */
-	
+
 	@Override
 	public final void writeStartArray() throws IOException
 	{
@@ -763,7 +774,7 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
 		_append(JsonToken.START_ARRAY);
 		_writeContext = _writeContext.createChildArrayContext();
 	}
-	
+
 	@Override
 	public final void writeEndArray() throws IOException
 	{
@@ -775,7 +786,7 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
 			_writeContext = c;
 		}
 	}
-	
+
 	@Override
 	public final void writeStartObject() throws IOException
 	{
@@ -783,7 +794,7 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
 		_append(JsonToken.START_OBJECT);
 		_writeContext = _writeContext.createChildObjectContext();
 	}
-	
+
 	@Override // since 2.8
 	public void writeStartObject(Object forValue) throws IOException
 	{
@@ -796,7 +807,7 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
 			ctxt.setCurrentValue(forValue);
 		}
 	}
-	
+
 	@Override
 	public final void writeEndObject() throws IOException
 	{
@@ -808,27 +819,27 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
 			_writeContext = c;
 		}
 	}
-	
+
 	@Override
 	public final void writeFieldName(String name) throws IOException
 	{
 		_writeContext.writeFieldName(name);
 		_append(JsonToken.FIELD_NAME, name);
 	}
-	
+
 	@Override
 	public void writeFieldName(SerializableString name) throws IOException
 	{
 		_writeContext.writeFieldName(name.getValue());
 		_append(JsonToken.FIELD_NAME, name);
 	}
-    
+
     /*
     /**********************************************************
     /* JsonGenerator implementation: write methods, textual
     /**********************************************************
      */
-	
+
 	@Override
 	public void writeString(String text) throws IOException
 	{
@@ -841,13 +852,13 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
 			_appendValue(JsonToken.VALUE_STRING, text);
 		}
 	}
-	
+
 	@Override
 	public void writeString(char[] text, int offset, int len) throws IOException
 	{
 		writeString(new String(text, offset, len));
 	}
-	
+
 	@Override
 	public void writeString(SerializableString text) throws IOException
 	{
@@ -860,57 +871,57 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
 			_appendValue(JsonToken.VALUE_STRING, text);
 		}
 	}
-	
+
 	@Override
 	public void writeRawUTF8String(byte[] text, int offset, int length) throws IOException
 	{
 		// could add support for buffering if we really want it...
 		_reportUnsupportedOperation();
 	}
-	
+
 	@Override
 	public void writeUTF8String(byte[] text, int offset, int length) throws IOException
 	{
 		// could add support for buffering if we really want it...
 		_reportUnsupportedOperation();
 	}
-	
+
 	@Override
 	public void writeRaw(String text) throws IOException
 	{
 		_reportUnsupportedOperation();
 	}
-	
+
 	@Override
 	public void writeRaw(String text, int offset, int len) throws IOException
 	{
 		_reportUnsupportedOperation();
 	}
-	
+
 	@Override
 	public void writeRaw(SerializableString text) throws IOException
 	{
 		_reportUnsupportedOperation();
 	}
-	
+
 	@Override
 	public void writeRaw(char[] text, int offset, int len) throws IOException
 	{
 		_reportUnsupportedOperation();
 	}
-	
+
 	@Override
 	public void writeRaw(char c) throws IOException
 	{
 		_reportUnsupportedOperation();
 	}
-	
+
 	@Override
 	public void writeRawValue(String text) throws IOException
 	{
 		_appendValue(JsonToken.VALUE_EMBEDDED_OBJECT, new RawValue(text));
 	}
-	
+
 	@Override
 	public void writeRawValue(String text, int offset, int len) throws IOException
 	{
@@ -920,7 +931,7 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
 		}
 		_appendValue(JsonToken.VALUE_EMBEDDED_OBJECT, new RawValue(text));
 	}
-	
+
 	@Override
 	public void writeRawValue(char[] text, int offset, int len) throws IOException
 	{
@@ -932,37 +943,37 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
     /* JsonGenerator implementation: write methods, primitive types
     /**********************************************************
      */
-	
+
 	@Override
 	public void writeNumber(short i) throws IOException
 	{
 		_appendValue(JsonToken.VALUE_NUMBER_INT, Short.valueOf(i));
 	}
-	
+
 	@Override
 	public void writeNumber(int i) throws IOException
 	{
 		_appendValue(JsonToken.VALUE_NUMBER_INT, Integer.valueOf(i));
 	}
-	
+
 	@Override
 	public void writeNumber(long l) throws IOException
 	{
 		_appendValue(JsonToken.VALUE_NUMBER_INT, Long.valueOf(l));
 	}
-	
+
 	@Override
 	public void writeNumber(double d) throws IOException
 	{
 		_appendValue(JsonToken.VALUE_NUMBER_FLOAT, Double.valueOf(d));
 	}
-	
+
 	@Override
 	public void writeNumber(float f) throws IOException
 	{
 		_appendValue(JsonToken.VALUE_NUMBER_FLOAT, Float.valueOf(f));
 	}
-	
+
 	@Override
 	public void writeNumber(BigDecimal dec) throws IOException
 	{
@@ -975,7 +986,7 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
 			_appendValue(JsonToken.VALUE_NUMBER_FLOAT, dec);
 		}
 	}
-	
+
 	@Override
 	public void writeNumber(BigInteger v) throws IOException
 	{
@@ -988,7 +999,7 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
 			_appendValue(JsonToken.VALUE_NUMBER_INT, v);
 		}
 	}
-	
+
 	@Override
 	public void writeNumber(String encodedValue) throws IOException
 	{
@@ -997,13 +1008,13 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
 		 */
 		_appendValue(JsonToken.VALUE_NUMBER_FLOAT, encodedValue);
 	}
-	
+
 	@Override
 	public void writeBoolean(boolean state) throws IOException
 	{
 		_appendValue(state ? JsonToken.VALUE_TRUE : JsonToken.VALUE_FALSE);
 	}
-	
+
 	@Override
 	public void writeNull() throws IOException
 	{
@@ -1015,7 +1026,7 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
     /* JsonGenerator implementation: write methods for POJOs/trees
     /***********************************************************
      */
-	
+
 	@Override
 	public void writeObject(Object value) throws IOException
 	{
@@ -1043,7 +1054,7 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
 			_objectCodec.writeValue(this, value);
 		}
 	}
-	
+
 	@Override
 	public void writeTree(TreeNode node) throws IOException
 	{
@@ -1052,7 +1063,7 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
 			writeNull();
 			return;
 		}
-		
+
 		if(_objectCodec == null)
 		{
 			// as with 'writeObject()', is codec optional?
@@ -1069,7 +1080,7 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
     /* JsonGenerator implementation; binary
     /***********************************************************
      */
-	
+
 	@Override
 	public void writeBinary(Base64Variant b64variant, byte[] data, int offset, int len) throws IOException
 	{
@@ -1083,7 +1094,7 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
 		System.arraycopy(data, offset, copy, 0, len);
 		writeObject(copy);
 	}
-	
+
 	/**
 	 * Although we could support this method, it does not necessarily make
 	 * sense: we cannot make good use of streaming because buffer must
@@ -1101,33 +1112,33 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
     /* JsonGenerator implementation: native ids
     /***********************************************************
      */
-	
+
 	@Override
 	public boolean canWriteTypeId()
 	{
 		return _hasNativeTypeIds;
 	}
-	
+
 	@Override
 	public boolean canWriteObjectId()
 	{
 		return _hasNativeObjectIds;
 	}
-	
+
 	@Override
 	public void writeTypeId(Object id)
 	{
 		_typeId = id;
 		_hasNativeId = true;
 	}
-	
+
 	@Override
 	public void writeObjectId(Object id)
 	{
 		_objectId = id;
 		_hasNativeId = true;
 	}
-	
+
 	@Override // since 2.8
 	public void writeEmbeddedObject(Object object) throws IOException
 	{
@@ -1139,7 +1150,7 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
     /* JsonGenerator implementation; pass-through copy
     /**********************************************************
      */
-	
+
 	@Override
 	public void copyCurrentEvent(JsonParser p) throws IOException
 	{
@@ -1228,12 +1239,12 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
 				throw new RuntimeException("Internal error: should never end up through this code path");
 		}
 	}
-	
+
 	@Override
 	public void copyCurrentStructure(JsonParser p) throws IOException
 	{
 		JsonToken t = p.getCurrentToken();
-		
+
 		// Let's handle field-name separately first
 		if(t == JsonToken.FIELD_NAME)
 		{
@@ -1245,12 +1256,12 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
 			t = p.nextToken();
 			// fall-through to copy the associated value
 		}
-		
+
 		if(_mayHaveNativeIds)
 		{
 			_checkNativeIds(p);
 		}
-		
+
 		switch(t)
 		{
 			case START_ARRAY:
@@ -1273,8 +1284,8 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
 				copyCurrentEvent(p);
 		}
 	}
-	
-	
+
+
 	private final void _checkNativeIds(JsonParser jp) throws IOException
 	{
 		if((_typeId = jp.getTypeId()) != null)
@@ -1286,13 +1297,13 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
 			_hasNativeId = true;
 		}
 	}
-    
+
     /*
     /**********************************************************
     /* Internal methods
     /**********************************************************
      */
-	
+
 	protected final void _append(JsonToken type)
 	{
 		Segment next = _hasNativeId ? _last.append(_appendAt, type, _objectId, _typeId) : _last.append(_appendAt, type);
@@ -1306,7 +1317,7 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
 			_appendAt = 1; // since we added first at 0
 		}
 	}
-	
+
 	protected final void _append(JsonToken type, Object value)
 	{
 		Segment next = _hasNativeId ? _last.append(_appendAt, type, value, _objectId, _typeId) : _last.append(_appendAt, type, value);
@@ -1320,7 +1331,7 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
 			_appendAt = 1;
 		}
 	}
-	
+
 	/**
 	 * Similar to {@link #_append(JsonToken)} but also updates context with
 	 * knowledge that a scalar value was written
@@ -1341,7 +1352,7 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
 			_appendAt = 1; // since we added first at 0
 		}
 	}
-	
+
 	/**
 	 * Similar to {@link #_append(JsonToken, Object)} but also updates context with
 	 * knowledge that a scalar value was written
@@ -1362,7 +1373,7 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
 			_appendAt = 1;
 		}
 	}
-	
+
 	// 21-Oct-2016, tatu: Does not seem to be used or needed
     /*
     protected final void _appendRaw(int rawType, Object value)
@@ -1378,20 +1389,20 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
         }
     }
     */
-	
+
 	@Override
 	protected void _reportUnsupportedOperation()
 	{
 		throw new UnsupportedOperationException("Called operation not supported for TokenBuffer");
 	}
-    
+
     /*
     /**********************************************************
     /* Supporting classes
     /**********************************************************
      */
-	
-	
+
+
 	protected final static class Parser extends ParserMinimalBase
 	{
         /*
@@ -1399,61 +1410,61 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
         /* Configuration
         /**********************************************************
          */
-		
+
 		protected ObjectCodec _codec;
-		
+
 		/**
 		 * @since 2.3
 		 */
 		protected final boolean _hasNativeTypeIds;
-		
+
 		/**
 		 * @since 2.3
 		 */
 		protected final boolean _hasNativeObjectIds;
-		
+
 		protected final boolean _hasNativeIds;
-        
+
         /*
         /**********************************************************
         /* Parsing state
         /**********************************************************
          */
-		
+
 		/**
 		 * Currently active segment
 		 */
 		protected Segment _segment;
-		
+
 		/**
 		 * Pointer to current token within current segment
 		 */
 		protected int _segmentPtr;
-		
+
 		/**
 		 * Information about parser context, context in which
 		 * the next token is to be parsed (root, array, object).
 		 */
 		protected TokenBufferReadContext _parsingContext;
-		
+
 		protected boolean _closed;
-		
+
 		protected transient ByteArrayBuilder _byteBuilder;
-		
+
 		protected JsonLocation _location = null;
-        
+
         /*
         /**********************************************************
         /* Construction, init
         /**********************************************************
          */
-		
+
 		@Deprecated // since 2.9
 		public Parser(Segment firstSeg, ObjectCodec codec, boolean hasNativeTypeIds, boolean hasNativeObjectIds)
 		{
 			this(firstSeg, codec, hasNativeTypeIds, hasNativeObjectIds, null);
 		}
-		
+
 		public Parser(Segment firstSeg, ObjectCodec codec, boolean hasNativeTypeIds, boolean hasNativeObjectIds, JsonStreamContext parentContext)
 		{
 			super(0);
@@ -1465,24 +1476,24 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
 			_hasNativeObjectIds = hasNativeObjectIds;
 			_hasNativeIds = (hasNativeTypeIds | hasNativeObjectIds);
 		}
-		
+
 		public void setLocation(JsonLocation l)
 		{
 			_location = l;
 		}
-		
+
 		@Override
 		public ObjectCodec getCodec()
 		{
 			return _codec;
 		}
-		
+
 		@Override
 		public void setCodec(ObjectCodec c)
 		{
 			_codec = c;
 		}
-		
+
 		@Override
 		public Version version()
 		{
@@ -1494,7 +1505,7 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
         /* Extended API beyond JsonParser
         /**********************************************************
          */
-		
+
 		public JsonToken peekNextToken() throws IOException
 		{
 			// closed? nothing more to peek, either
@@ -1511,13 +1522,13 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
 			}
 			return (seg == null) ? null : seg.type(ptr);
 		}
-        
+
         /*
         /**********************************************************
         /* Closeable implementation
         /**********************************************************
          */
-		
+
 		@Override
 		public void close() throws IOException
 		{
@@ -1532,7 +1543,7 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
         /* Public API, traversal
         /**********************************************************
          */
-		
+
 		@Override
 		public JsonToken nextToken() throws IOException
 		{
@@ -1541,7 +1552,7 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
 			{
 				return null;
 			}
-			
+
 			// Ok, then: any more tokens?
 			if(++_segmentPtr >= Segment.TOKENS_PER_SEGMENT)
 			{
@@ -1575,7 +1586,7 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
 			}
 			return _currToken;
 		}
-		
+
 		@Override
 		public String nextFieldName() throws IOException
 		{
@@ -1584,7 +1595,7 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
 			{
 				return null;
 			}
-			
+
 			int ptr = _segmentPtr + 1;
 			if((ptr < Segment.TOKENS_PER_SEGMENT) && (_segment.type(ptr) == JsonToken.FIELD_NAME))
 			{
@@ -1597,7 +1608,7 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
 			}
 			return (nextToken() == JsonToken.FIELD_NAME) ? getCurrentName() : null;
 		}
-		
+
 		@Override
 		public boolean isClosed()
 		{
@@ -1609,25 +1620,25 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
         /* Public API, token accessors
         /**********************************************************
          */
-		
+
 		@Override
 		public JsonStreamContext getParsingContext()
 		{
 			return _parsingContext;
 		}
-		
+
 		@Override
 		public JsonLocation getTokenLocation()
 		{
 			return getCurrentLocation();
 		}
-		
+
 		@Override
 		public JsonLocation getCurrentLocation()
 		{
 			return (_location == null) ? JsonLocation.NA : _location;
 		}
-		
+
 		@Override
 		public String getCurrentName()
 		{
@@ -1639,7 +1650,7 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
 			}
 			return _parsingContext.getCurrentName();
 		}
-		
+
 		@Override
 		public void overrideCurrentName(String name)
 		{
@@ -1667,7 +1678,7 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
         /* Public API, access to token information, text
         /**********************************************************
          */
-		
+
 		@Override
 		public String getText()
 		{
@@ -1694,27 +1705,27 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
 					return _currToken.asString();
 			}
 		}
-		
+
 		@Override
 		public char[] getTextCharacters()
 		{
 			String str = getText();
 			return (str == null) ? null : str.toCharArray();
 		}
-		
+
 		@Override
 		public int getTextLength()
 		{
 			String str = getText();
 			return (str == null) ? 0 : str.length();
 		}
-		
+
 		@Override
 		public int getTextOffset()
 		{
 			return 0;
 		}
-		
+
 		@Override
 		public boolean hasTextCharacters()
 		{
@@ -1727,7 +1738,7 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
         /* Public API, access to token information, numeric
         /**********************************************************
          */
-		
+
 		@Override
 		public boolean isNaN()
 		{
@@ -1748,7 +1759,7 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
 			}
 			return false;
 		}
-		
+
 		@Override
 		public BigInteger getBigIntegerValue() throws IOException
 		{
@@ -1764,7 +1775,7 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
 			// int/long is simple, but let's also just truncate float/double:
 			return BigInteger.valueOf(n.longValue());
 		}
-		
+
 		@Override
 		public BigDecimal getDecimalValue() throws IOException
 		{
@@ -1785,19 +1796,19 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
 			// float or double
 			return BigDecimal.valueOf(n.doubleValue());
 		}
-		
+
 		@Override
 		public double getDoubleValue() throws IOException
 		{
 			return getNumberValue().doubleValue();
 		}
-		
+
 		@Override
 		public float getFloatValue() throws IOException
 		{
 			return getNumberValue().floatValue();
 		}
-		
+
 		@Override
 		public int getIntValue() throws IOException
 		{
@@ -1808,7 +1819,7 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
 			}
 			return _convertNumberToInt(n);
 		}
-		
+
 		@Override
 		public long getLongValue() throws IOException
 		{
@@ -1819,7 +1830,7 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
 			}
 			return _convertNumberToLong(n);
 		}
-		
+
 		@Override
 		public NumberType getNumberType() throws IOException
 		{
@@ -1854,7 +1865,7 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
 			}
 			return null;
 		}
-		
+
 		@Override
 		public final Number getNumberValue() throws IOException
 		{
@@ -1882,19 +1893,19 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
 			}
 			throw new IllegalStateException("Internal error: entry should be a Number, but is of type " + value.getClass().getName());
 		}
-		
+
 		private final boolean _smallerThanInt(Number n)
 		{
 			return (n instanceof Short) || (n instanceof Byte);
 		}
-		
+
 		private final boolean _smallerThanLong(Number n)
 		{
 			return (n instanceof Integer) || (n instanceof Short) || (n instanceof Byte);
 		}
-		
+
 		// 02-Jan-2017, tatu: Modified from method(s) in `ParserBase`
-		
+
 		protected int _convertNumberToInt(Number n) throws IOException
 		{
 			if(n instanceof Long)
@@ -1939,7 +1950,7 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
 			}
 			return n.intValue();
 		}
-		
+
 		protected long _convertNumberToLong(Number n) throws IOException
 		{
 			if(n instanceof BigInteger)
@@ -1980,7 +1991,7 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
         /* Public API, access to token information, other
         /**********************************************************
          */
-		
+
 		@Override
 		public Object getEmbeddedObject()
 		{
@@ -1990,7 +2001,7 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
 			}
 			return null;
 		}
-		
+
 		@Override
 		@SuppressWarnings("resource")
 		public byte[] getBinaryValue(Base64Variant b64variant) throws IOException, JsonParseException
@@ -2027,7 +2038,7 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
 			_decodeBase64(str, builder, b64variant);
 			return builder.toByteArray();
 		}
-		
+
 		@Override
 		public int readBinaryValue(Base64Variant b64variant, OutputStream out) throws IOException
 		{
@@ -2045,42 +2056,42 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
         /* Public API, native ids
         /**********************************************************
          */
-		
+
 		@Override
 		public boolean canReadObjectId()
 		{
 			return _hasNativeObjectIds;
 		}
-		
+
 		@Override
 		public boolean canReadTypeId()
 		{
 			return _hasNativeTypeIds;
 		}
-		
+
 		@Override
 		public Object getTypeId()
 		{
 			return _segment.findTypeId(_segmentPtr);
 		}
-		
+
 		@Override
 		public Object getObjectId()
 		{
 			return _segment.findObjectId(_segmentPtr);
 		}
-        
+
         /*
         /**********************************************************
         /* Internal methods
         /**********************************************************
          */
-		
+
 		protected final Object _currentObject()
 		{
 			return _segment.get(_segmentPtr);
 		}
-		
+
 		protected final void _checkIsNumber() throws JsonParseException
 		{
 			if(_currToken == null || !_currToken.isNumeric())
@@ -2088,15 +2099,15 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
 				throw _constructError("Current token (" + _currToken + ") not numeric, cannot use numeric value accessors");
 			}
 		}
-		
+
 		@Override
 		protected void _handleEOF() throws JsonParseException
 		{
 			_throwInternal();
 		}
 	}
-	
-	
+
+
 	/**
 	 * Individual segment of TokenBuffer that can store up to 16 tokens
 	 * (limited by 4 bits per token type marker requirement).
@@ -2107,7 +2118,7 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
 	protected final static class Segment
 	{
 		public final static int TOKENS_PER_SEGMENT = 16;
-		
+
 		/**
 		 * Static array used for fast conversion between token markers and
 		 * matching {@link JsonToken} instances
@@ -2121,35 +2132,35 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
 			// and reserve entry 0 for "not available"
 			System.arraycopy(t, 1, TOKEN_TYPES_BY_INDEX, 1, Math.min(15, t.length - 1));
 		}
-		
+
 		// // // Linking
-		
+
 		protected Segment _next;
-		
+
 		// // // State
-		
+
 		/**
 		 * Bit field used to store types of buffered tokens; 4 bits per token.
 		 * Value 0 is reserved for "not in use"
 		 */
 		protected long _tokenTypes;
-		
-		
+
+
 		// Actual tokens
-		
+
 		protected final Object[] _tokens = new Object[TOKENS_PER_SEGMENT];
-		
+
 		/**
 		 * Lazily constructed Map for storing native type and object ids, if any
 		 */
 		protected TreeMap<Integer,Object> _nativeIds;
-		
+
 		public Segment()
 		{
 		}
-		
+
 		// // // Accessors
-		
+
 		public JsonToken type(int index)
 		{
 			long l = _tokenTypes;
@@ -2160,7 +2171,7 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
 			int ix = ((int) l) & 0xF;
 			return TOKEN_TYPES_BY_INDEX[ix];
 		}
-		
+
 		public int rawType(int index)
 		{
 			long l = _tokenTypes;
@@ -2171,17 +2182,17 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
 			int ix = ((int) l) & 0xF;
 			return ix;
 		}
-		
+
 		public Object get(int index)
 		{
 			return _tokens[index];
 		}
-		
+
 		public Segment next()
 		{
 			return _next;
 		}
-		
+
 		/**
 		 * Accessor for checking whether this segment may have native
 		 * type or object ids.
@@ -2190,9 +2201,9 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
 		{
 			return _nativeIds != null;
 		}
-		
+
 		// // // Mutators
-		
+
 		public Segment append(int index, JsonToken tokenType)
 		{
 			if(index < TOKENS_PER_SEGMENT)
@@ -2204,7 +2215,7 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
 			_next.set(0, tokenType);
 			return _next;
 		}
-		
+
 		public Segment append(int index, JsonToken tokenType, Object objectId, Object typeId)
 		{
 			if(index < TOKENS_PER_SEGMENT)
@@ -2216,7 +2227,7 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
 			_next.set(0, tokenType, objectId, typeId);
 			return _next;
 		}
-		
+
 		public Segment append(int index, JsonToken tokenType, Object value)
 		{
 			if(index < TOKENS_PER_SEGMENT)
@@ -2228,7 +2239,7 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
 			_next.set(0, tokenType, value);
 			return _next;
 		}
-		
+
 		public Segment append(int index, JsonToken tokenType, Object value, Object objectId, Object typeId)
 		{
 			if(index < TOKENS_PER_SEGMENT)
@@ -2286,7 +2297,7 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
             _tokenTypes |= typeCode;
         }
         */
-		
+
 		private void set(int index, JsonToken tokenType)
 		{
 			/* Assumption here is that there are no overwrites, just appends;
@@ -2299,7 +2310,7 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
 			}
 			_tokenTypes |= typeCode;
 		}
-		
+
 		private void set(int index, JsonToken tokenType, Object objectId, Object typeId)
 		{
 			long typeCode = tokenType.ordinal();
@@ -2310,7 +2321,7 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
 			_tokenTypes |= typeCode;
 			assignNativeIds(index, objectId, typeId);
 		}
-		
+
 		private void set(int index, JsonToken tokenType, Object value)
 		{
 			_tokens[index] = value;
@@ -2321,7 +2332,7 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
 			}
 			_tokenTypes |= typeCode;
 		}
-		
+
 		private void set(int index, JsonToken tokenType, Object value, Object objectId, Object typeId)
 		{
 			_tokens[index] = value;
@@ -2333,7 +2344,7 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
 			_tokenTypes |= typeCode;
 			assignNativeIds(index, objectId, typeId);
 		}
-		
+
 		private final void assignNativeIds(int index, Object objectId, Object typeId)
 		{
 			if(_nativeIds == null)
@@ -2349,7 +2360,7 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
 				_nativeIds.put(_typeIdIndex(index), typeId);
 			}
 		}
-		
+
 		/**
 		 * @since 2.3
 		 */
@@ -2357,7 +2368,7 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
 		{
 			return (_nativeIds == null) ? null : _nativeIds.get(_objectIdIndex(index));
 		}
-		
+
 		/**
 		 * @since 2.3
 		 */
@@ -2365,7 +2376,7 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
 		{
 			return (_nativeIds == null) ? null : _nativeIds.get(_typeIdIndex(index));
 		}
-		
+
 		private final int _typeIdIndex(int i)
 		{
 			return i + i;

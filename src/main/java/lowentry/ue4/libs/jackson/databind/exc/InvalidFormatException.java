@@ -15,7 +15,7 @@ import lowentry.ue4.libs.jackson.core.JsonParser;
 public class InvalidFormatException extends MismatchedInputException // since 2.9
 {
 	private static final long serialVersionUID = 1L; // silly Eclipse, warnings
-
+	
 	/**
 	 * Underlying value that could not be deserialized into
 	 * target type, if available.
@@ -27,7 +27,7 @@ public class InvalidFormatException extends MismatchedInputException // since 2.
     /* Life-cycle
     /**********************************************************
      */
-
+	
 	/**
 	 * @deprecated Since 2.7 Use variant that takes {@link JsonParser}
 	 */
@@ -38,7 +38,7 @@ public class InvalidFormatException extends MismatchedInputException // since 2.
 		_value = value;
 		_targetType = targetType;
 	}
-
+	
 	/**
 	 * @deprecated Since 2.7 Use variant that takes {@link JsonParser}
 	 */
@@ -49,7 +49,7 @@ public class InvalidFormatException extends MismatchedInputException // since 2.
 		_value = value;
 		_targetType = targetType;
 	}
-
+	
 	/**
 	 * @since 2.7
 	 */
@@ -58,7 +58,7 @@ public class InvalidFormatException extends MismatchedInputException // since 2.
 		super(p, msg, targetType);
 		_value = value;
 	}
-
+	
 	public static InvalidFormatException from(JsonParser p, String msg, Object value, Class<?> targetType)
 	{
 		return new InvalidFormatException(p, msg, value, targetType);
@@ -69,7 +69,7 @@ public class InvalidFormatException extends MismatchedInputException // since 2.
     /* Additional accessors
     /**********************************************************
      */
-
+	
 	/**
 	 * Accessor for checking source value (String, Number usually) that could not
 	 * be deserialized into target type ({@link #getTargetType}).

@@ -2,7 +2,11 @@ package lowentry.ue4.libs.jackson.databind.ser.std;
 
 
 import lowentry.ue4.libs.jackson.core.JsonGenerator;
-import lowentry.ue4.libs.jackson.databind.*;
+import lowentry.ue4.libs.jackson.databind.BeanProperty;
+import lowentry.ue4.libs.jackson.databind.JavaType;
+import lowentry.ue4.libs.jackson.databind.JsonSerializer;
+import lowentry.ue4.libs.jackson.databind.SerializationFeature;
+import lowentry.ue4.libs.jackson.databind.SerializerProvider;
 import lowentry.ue4.libs.jackson.databind.annotation.JacksonStdImpl;
 import lowentry.ue4.libs.jackson.databind.jsontype.TypeSerializer;
 import lowentry.ue4.libs.jackson.databind.ser.ContainerSerializer;
@@ -19,31 +23,31 @@ public class IterableSerializer extends AsArraySerializerBase<Iterable<?>>
 	{
 		super(Iterable.class, elemType, staticTyping, vts, null);
 	}
-	
+
 	public IterableSerializer(IterableSerializer src, BeanProperty property, TypeSerializer vts, JsonSerializer<?> valueSerializer, Boolean unwrapSingle)
 	{
 		super(src, property, vts, valueSerializer, unwrapSingle);
 	}
-	
+
 	@Override
 	public ContainerSerializer<?> _withValueTypeSerializer(TypeSerializer vts)
 	{
 		return new IterableSerializer(this, _property, vts, _elementSerializer, _unwrapSingle);
 	}
-	
+
 	@Override
 	public IterableSerializer withResolved(BeanProperty property, TypeSerializer vts, JsonSerializer<?> elementSerializer, Boolean unwrapSingle)
 	{
 		return new IterableSerializer(this, property, vts, elementSerializer, unwrapSingle);
 	}
-	
+
 	@Override
 	public boolean isEmpty(SerializerProvider prov, Iterable<?> value)
 	{
 		// Not really good way to implement this, but has to do for now:
 		return !value.iterator().hasNext();
 	}
-	
+
 	@Override
 	public boolean hasSingleElement(Iterable<?> value)
 	{
@@ -62,7 +66,7 @@ public class IterableSerializer extends AsArraySerializerBase<Iterable<?>>
 		}
 		return false;
 	}
-	
+
 	@Override
 	public final void serialize(Iterable<?> value, JsonGenerator gen, SerializerProvider provider) throws IOException
 	{
@@ -78,7 +82,7 @@ public class IterableSerializer extends AsArraySerializerBase<Iterable<?>>
 		serializeContents(value, gen, provider);
 		gen.writeEndArray();
 	}
-	
+
 	@Override
 	public void serializeContents(Iterable<?> value, JsonGenerator jgen, SerializerProvider provider) throws IOException
 	{
@@ -88,7 +92,7 @@ public class IterableSerializer extends AsArraySerializerBase<Iterable<?>>
 			final TypeSerializer typeSer = _valueTypeSerializer;
 			JsonSerializer<Object> prevSerializer = null;
 			Class<?> prevClass = null;
-			
+
 			do
 			{
 				Object elem = it.next();

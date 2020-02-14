@@ -1,7 +1,11 @@
 package lowentry.ue4.libs.jackson.core.json;
 
 
-import lowentry.ue4.libs.jackson.core.*;
+import lowentry.ue4.libs.jackson.core.Base64Variant;
+import lowentry.ue4.libs.jackson.core.JsonGenerationException;
+import lowentry.ue4.libs.jackson.core.JsonStreamContext;
+import lowentry.ue4.libs.jackson.core.ObjectCodec;
+import lowentry.ue4.libs.jackson.core.SerializableString;
 import lowentry.ue4.libs.jackson.core.io.CharTypes;
 import lowentry.ue4.libs.jackson.core.io.CharacterEscapes;
 import lowentry.ue4.libs.jackson.core.io.IOContext;
@@ -18,23 +22,23 @@ import java.math.BigInteger;
 public class UTF8JsonGenerator extends JsonGeneratorImpl
 {
 	private final static byte BYTE_u = (byte) 'u';
-	
+
 	private final static byte BYTE_0 = (byte) '0';
-	
+
 	private final static byte BYTE_LBRACKET = (byte) '[';
 	private final static byte BYTE_RBRACKET = (byte) ']';
 	private final static byte BYTE_LCURLY   = (byte) '{';
 	private final static byte BYTE_RCURLY   = (byte) '}';
-	
+
 	private final static byte BYTE_BACKSLASH = (byte) '\\';
 	private final static byte BYTE_COMMA     = (byte) ',';
 	private final static byte BYTE_COLON     = (byte) ':';
-	
+
 	// intermediate copies only made up to certain length...
 	private final static int MAX_BYTES_TO_BUFFER = 512;
-	
+
 	private final static byte[] HEX_CHARS = CharTypes.copyHexBytes();
-	
+
 	private final static byte[] NULL_BYTES  = {'n', 'u', 'l', 'l'};
 	private final static byte[] TRUE_BYTES  = {'t', 'r', 'u', 'e'};
 	private final static byte[] FALSE_BYTES = {'f', 'a', 'l', 's', 'e'};
@@ -44,12 +48,12 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
     /* Configuration
     /**********************************************************
      */
-	
+
 	/**
 	 * Underlying output stream used for writing JSON content.
 	 */
 	final protected OutputStream _outputStream;
-	
+
 	/**
 	 * Character used for quoting JSON Object property names
 	 * and String values.
@@ -57,54 +61,54 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 	 * @since 2.8
 	 */
 	protected byte _quoteChar = '"'; // TODO: make configurable
-    
+
     /*
     /**********************************************************
     /* Output buffering
     /**********************************************************
      */
-	
+
 	/**
 	 * Intermediate buffer in which contents are buffered before
 	 * being written using {@link #_outputStream}.
 	 */
 	protected byte[] _outputBuffer;
-	
+
 	/**
 	 * Pointer to the position right beyond the last character to output
 	 * (end marker; may be past the buffer)
 	 */
 	protected int _outputTail;
-	
+
 	/**
 	 * End marker of the output buffer; one past the last valid position
 	 * within the buffer.
 	 */
 	protected final int _outputEnd;
-	
+
 	/**
 	 * Maximum number of <code>char</code>s that we know will always fit
 	 * in the output buffer after escaping
 	 */
 	protected final int _outputMaxContiguous;
-	
+
 	/**
 	 * Intermediate buffer in which characters of a String are copied
 	 * before being encoded.
 	 */
 	protected char[] _charBuffer;
-	
+
 	/**
 	 * Length of <code>_charBuffer</code>
 	 */
 	protected final int _charBufferLength;
-	
+
 	/**
 	 * 6 character temporary buffer allocated if needed, for constructing
 	 * escape sequences
 	 */
 	protected byte[] _entityBuffer;
-	
+
 	/**
 	 * Flag that indicates whether the output buffer is recycable (and
 	 * needs to be returned to recycler once we are done) or not.
@@ -116,7 +120,7 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
     /* Life-cycle
     /**********************************************************
      */
-	
+
 	public UTF8JsonGenerator(IOContext ctxt, int features, ObjectCodec codec, OutputStream out)
 	{
 		super(ctxt, features, codec);
@@ -124,7 +128,7 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 		_bufferRecyclable = true;
 		_outputBuffer = ctxt.allocWriteEncodingBuffer();
 		_outputEnd = _outputBuffer.length;
-		
+
 		/* To be exact, each char can take up to 6 bytes when escaped (Unicode
 		 * escape with backslash, 'u' and 4 hex digits); but to avoid fluctuation,
 		 * we will actually round down to only do up to 1/8 number of chars
@@ -132,17 +136,17 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 		_outputMaxContiguous = _outputEnd >> 3;
 		_charBuffer = ctxt.allocConcatBuffer();
 		_charBufferLength = _charBuffer.length;
-		
+
 		// By default we use this feature to determine additional quoting
 		if(isEnabled(Feature.ESCAPE_NON_ASCII))
 		{
 			setHighestNonEscapedChar(127);
 		}
 	}
-	
+
 	public UTF8JsonGenerator(IOContext ctxt, int features, ObjectCodec codec, OutputStream out, byte[] outputBuffer, int outputOffset, boolean bufferRecyclable)
 	{
-		
+
 		super(ctxt, features, codec);
 		_outputStream = out;
 		_bufferRecyclable = bufferRecyclable;
@@ -160,13 +164,13 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
     /* Overridden configuration methods
     /**********************************************************
      */
-	
+
 	@Override
 	public Object getOutputTarget()
 	{
 		return _outputStream;
 	}
-	
+
 	@Override
 	public int getOutputBuffered()
 	{
@@ -179,7 +183,7 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
     /* Overridden methods
     /**********************************************************
      */
-	
+
 	@Override
 	public void writeFieldName(String name) throws IOException
 	{
@@ -241,7 +245,7 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 		}
 		_outputBuffer[_outputTail++] = _quoteChar;
 	}
-	
+
 	@Override
 	public void writeFieldName(SerializableString name) throws IOException
 	{
@@ -288,7 +292,7 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 		}
 		_outputBuffer[_outputTail++] = _quoteChar;
 	}
-	
+
 	private final void _writeUnq(SerializableString name) throws IOException
 	{
 		int len = name.appendQuotedUTF8(_outputBuffer, _outputTail);
@@ -301,13 +305,13 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 			_outputTail += len;
 		}
 	}
-    
+
     /*
     /**********************************************************
     /* Output method implementations, structural
     /**********************************************************
      */
-	
+
 	@Override
 	public final void writeStartArray() throws IOException
 	{
@@ -326,7 +330,7 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 			_outputBuffer[_outputTail++] = BYTE_LBRACKET;
 		}
 	}
-	
+
 	@Override
 	public final void writeEndArray() throws IOException
 	{
@@ -348,7 +352,7 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 		}
 		_writeContext = _writeContext.clearAndGetParent();
 	}
-	
+
 	@Override
 	public final void writeStartObject() throws IOException
 	{
@@ -367,7 +371,7 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 			_outputBuffer[_outputTail++] = BYTE_LCURLY;
 		}
 	}
-	
+
 	@Override // since 2.8
 	public void writeStartObject(Object forValue) throws IOException
 	{
@@ -391,7 +395,7 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 			_outputBuffer[_outputTail++] = '{';
 		}
 	}
-	
+
 	@Override
 	public final void writeEndObject() throws IOException
 	{
@@ -413,7 +417,7 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 		}
 		_writeContext = _writeContext.clearAndGetParent();
 	}
-	
+
 	/**
 	 * Specialized version of <code>_writeFieldName</code>, off-lined
 	 * to keep the "fast path" as simple (and hopefully fast) as possible.
@@ -469,7 +473,7 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 		}
 		_outputBuffer[_outputTail++] = _quoteChar;
 	}
-	
+
 	protected final void _writePPFieldName(SerializableString name) throws IOException
 	{
 		final int status = _writeContext.writeFieldName(name.getValue());
@@ -485,7 +489,7 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 		{
 			_cfgPrettyPrinter.beforeObjectEntries(this);
 		}
-		
+
 		final boolean addQuotes = !_cfgUnqNames; // standard
 		if(addQuotes)
 		{
@@ -505,13 +509,13 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 			_outputBuffer[_outputTail++] = _quoteChar;
 		}
 	}
-    
+
     /*
     /**********************************************************
     /* Output method implementations, textual
     /**********************************************************
      */
-	
+
 	@Override
 	public void writeString(String text) throws IOException
 	{
@@ -540,7 +544,7 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 		}
 		_outputBuffer[_outputTail++] = _quoteChar;
 	}
-	
+
 	@Override
 	public void writeString(Reader reader, int len) throws IOException
 	{
@@ -549,18 +553,18 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 		{
 			_reportError("null reader");
 		}
-		
+
 		int toRead = (len >= 0) ? len : Integer.MAX_VALUE;
-		
+
 		final char[] buf = _charBuffer;
-		
+
 		//Add leading quote
 		if((_outputTail + len) >= _outputEnd)
 		{
 			_flushBuffer();
 		}
 		_outputBuffer[_outputTail++] = _quoteChar;
-		
+
 		//read
 		while(toRead > 0)
 		{
@@ -578,20 +582,20 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 			//decrease tracker
 			toRead -= numRead;
 		}
-		
+
 		//Add trailing quote
 		if((_outputTail + len) >= _outputEnd)
 		{
 			_flushBuffer();
 		}
 		_outputBuffer[_outputTail++] = _quoteChar;
-		
+
 		if(toRead > 0 && len >= 0)
 		{
 			_reportError("Didn't read enough from reader");
 		}
 	}
-	
+
 	@Override
 	public void writeString(char[] text, int offset, int len) throws IOException
 	{
@@ -621,7 +625,7 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 		}
 		_outputBuffer[_outputTail++] = _quoteChar;
 	}
-	
+
 	@Override
 	public final void writeString(SerializableString text) throws IOException
 	{
@@ -646,7 +650,7 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 		}
 		_outputBuffer[_outputTail++] = _quoteChar;
 	}
-	
+
 	@Override
 	public void writeRawUTF8String(byte[] text, int offset, int length) throws IOException
 	{
@@ -663,7 +667,7 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 		}
 		_outputBuffer[_outputTail++] = _quoteChar;
 	}
-	
+
 	@Override
 	public void writeUTF8String(byte[] text, int offset, int len) throws IOException
 	{
@@ -694,7 +698,7 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
     /* Output method implementations, unprocessed ("raw")
     /**********************************************************
      */
-	
+
 	@Override
 	public void writeRaw(String text) throws IOException
 	{
@@ -710,13 +714,13 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 			writeRaw(text, 0, len);
 		}
 	}
-	
+
 	@Override
 	public void writeRaw(String text, int offset, int len) throws IOException
 	{
 		final char[] buf = _charBuffer;
 		final int cbufLen = buf.length;
-		
+
 		// minor optimization: see if we can just get and copy
 		if(len <= cbufLen)
 		{
@@ -724,13 +728,13 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 			writeRaw(buf, 0, len);
 			return;
 		}
-		
+
 		// If not, need segmented approach. For speed, let's also use input buffer
 		// size that is guaranteed to fit in output buffer; each char can expand to
 		// at most 3 bytes, so at most 1/3 of buffer size.
 		final int maxChunk = Math.min(cbufLen, (_outputEnd >> 2) + (_outputEnd >> 4)); // == (1/4 + 1/16) == 5/16
 		final int maxBytes = maxChunk * 3;
-		
+
 		while(len > 0)
 		{
 			int len2 = Math.min(maxChunk, len);
@@ -758,7 +762,7 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 			len -= len2;
 		}
 	}
-	
+
 	@Override
 	public void writeRaw(SerializableString text) throws IOException
 	{
@@ -768,7 +772,7 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 			_writeBytes(raw);
 		}
 	}
-	
+
 	// since 2.5
 	@Override
 	public void writeRawValue(SerializableString text) throws IOException
@@ -780,7 +784,7 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 			_writeBytes(raw);
 		}
 	}
-	
+
 	// @TODO: rewrite for speed...
 	@Override
 	public final void writeRaw(char[] cbuf, int offset, int len) throws IOException
@@ -801,7 +805,7 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 			}
 		}
 		len += offset; // now marks the end
-		
+
 		// Note: here we know there is enough room, hence no output boundary checks
 		main_loop:
 		while(offset < len)
@@ -832,7 +836,7 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 			}
 		}
 	}
-	
+
 	@Override
 	public void writeRaw(char ch) throws IOException
 	{
@@ -856,7 +860,7 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 			_outputRawMultiByteChar(ch, null, 0, 0);
 		}
 	}
-	
+
 	/**
 	 * Helper method called when it is possible that output of raw section
 	 * to output may cross buffer boundary
@@ -866,7 +870,7 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 		final int end = _outputEnd;
 		final byte[] bbuf = _outputBuffer;
 		final int inputEnd = offset + len;
-		
+
 		main_loop:
 		while(offset < inputEnd)
 		{
@@ -905,7 +909,7 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 			}
 		}
 	}
-	
+
 	/**
 	 * Helper method that is called for segmented write of raw content
 	 * when explicitly outputting a segment of longer thing.
@@ -952,7 +956,7 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
     /* Output method implementations, base64-encoded binary
     /**********************************************************
      */
-	
+
 	@Override
 	public void writeBinary(Base64Variant b64variant, byte[] data, int offset, int len) throws IOException, JsonGenerationException
 	{
@@ -971,7 +975,7 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 		}
 		_outputBuffer[_outputTail++] = _quoteChar;
 	}
-	
+
 	@Override
 	public int writeBinary(Base64Variant b64variant, InputStream data, int dataLength) throws IOException, JsonGenerationException
 	{
@@ -1012,13 +1016,13 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 		_outputBuffer[_outputTail++] = _quoteChar;
 		return bytes;
 	}
-    
+
     /*
     /**********************************************************
     /* Output method implementations, primitive
     /**********************************************************
      */
-	
+
 	@Override
 	public void writeNumber(short s) throws IOException
 	{
@@ -1035,7 +1039,7 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 		}
 		_outputTail = NumberOutput.outputInt(s, _outputBuffer, _outputTail);
 	}
-	
+
 	private final void _writeQuotedShort(short s) throws IOException
 	{
 		if((_outputTail + 8) >= _outputEnd)
@@ -1046,7 +1050,7 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 		_outputTail = NumberOutput.outputInt(s, _outputBuffer, _outputTail);
 		_outputBuffer[_outputTail++] = _quoteChar;
 	}
-	
+
 	@Override
 	public void writeNumber(int i) throws IOException
 	{
@@ -1063,7 +1067,7 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 		}
 		_outputTail = NumberOutput.outputInt(i, _outputBuffer, _outputTail);
 	}
-	
+
 	private final void _writeQuotedInt(int i) throws IOException
 	{
 		if((_outputTail + 13) >= _outputEnd)
@@ -1074,7 +1078,7 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 		_outputTail = NumberOutput.outputInt(i, _outputBuffer, _outputTail);
 		_outputBuffer[_outputTail++] = _quoteChar;
 	}
-	
+
 	@Override
 	public void writeNumber(long l) throws IOException
 	{
@@ -1091,7 +1095,7 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 		}
 		_outputTail = NumberOutput.outputLong(l, _outputBuffer, _outputTail);
 	}
-	
+
 	private final void _writeQuotedLong(long l) throws IOException
 	{
 		if((_outputTail + 23) >= _outputEnd)
@@ -1102,7 +1106,7 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 		_outputTail = NumberOutput.outputLong(l, _outputBuffer, _outputTail);
 		_outputBuffer[_outputTail++] = _quoteChar;
 	}
-	
+
 	@Override
 	public void writeNumber(BigInteger value) throws IOException
 	{
@@ -1120,8 +1124,8 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 			writeRaw(value.toString());
 		}
 	}
-	
-	
+
+
 	@Override
 	public void writeNumber(double d) throws IOException
 	{
@@ -1134,7 +1138,7 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 		_verifyValueWrite(WRITE_NUMBER);
 		writeRaw(String.valueOf(d));
 	}
-	
+
 	@Override
 	public void writeNumber(float f) throws IOException
 	{
@@ -1149,7 +1153,7 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 		_verifyValueWrite(WRITE_NUMBER);
 		writeRaw(String.valueOf(f));
 	}
-	
+
 	@Override
 	public void writeNumber(BigDecimal value) throws IOException
 	{
@@ -1168,7 +1172,7 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 			writeRaw(_asString(value));
 		}
 	}
-	
+
 	@Override
 	public void writeNumber(String encodedValue) throws IOException
 	{
@@ -1182,7 +1186,7 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 			writeRaw(encodedValue);
 		}
 	}
-	
+
 	private final void _writeQuotedRaw(String value) throws IOException
 	{
 		if(_outputTail >= _outputEnd)
@@ -1197,7 +1201,7 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 		}
 		_outputBuffer[_outputTail++] = _quoteChar;
 	}
-	
+
 	@Override
 	public void writeBoolean(boolean state) throws IOException
 	{
@@ -1211,7 +1215,7 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 		System.arraycopy(keyword, 0, _outputBuffer, _outputTail, len);
 		_outputTail += len;
 	}
-	
+
 	@Override
 	public void writeNull() throws IOException
 	{
@@ -1224,7 +1228,7 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
     /* Implementations for other methods
     /**********************************************************
      */
-	
+
 	@Override
 	protected final void _verifyValueWrite(String typeMsg) throws IOException
 	{
@@ -1273,7 +1277,7 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
     /* Low-level output handling
     /**********************************************************
      */
-	
+
 	@Override
 	public void flush() throws IOException
 	{
@@ -1286,12 +1290,12 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 			}
 		}
 	}
-	
+
 	@Override
 	public void close() throws IOException
 	{
 		super.close();
-		
+
 		/* 05-Dec-2008, tatu: To add [JACKSON-27], need to close open
 		 *   scopes.
 		 */
@@ -1317,7 +1321,7 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 		}
 		_flushBuffer();
 		_outputTail = 0; // just to ensure we don't think there's anything buffered
-		
+
 		/* 25-Nov-2008, tatus: As per [JACKSON-16] we are not to call close()
 		 *   on the underlying Reader, unless we "own" it, or auto-closing
 		 *   feature is enabled.
@@ -1339,7 +1343,7 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 		// Internal buffer(s) generator has can now be released as well
 		_releaseBuffers();
 	}
-	
+
 	@Override
 	protected void _releaseBuffers()
 	{
@@ -1362,7 +1366,7 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
     /* Internal methods, low-level writing, raw bytes
     /**********************************************************
      */
-	
+
 	private final void _writeBytes(byte[] bytes) throws IOException
 	{
 		final int len = bytes.length;
@@ -1379,7 +1383,7 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 		System.arraycopy(bytes, 0, _outputBuffer, _outputTail, len);
 		_outputTail += len;
 	}
-	
+
 	private final void _writeBytes(byte[] bytes, int offset, int len) throws IOException
 	{
 		if((_outputTail + len) > _outputEnd)
@@ -1401,7 +1405,7 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
     /* Internal methods, mid-level writing, String segments
     /**********************************************************
      */
-	
+
 	/**
 	 * Method called when String to write is long enough not to fit
 	 * completely in temporary copy buffer. If so, we will actually
@@ -1419,10 +1423,10 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 			}
 			_outputBuffer[_outputTail++] = _quoteChar;
 		}
-		
+
 		int left = text.length();
 		int offset = 0;
-		
+
 		while(left > 0)
 		{
 			int len = Math.min(_outputMaxContiguous, left);
@@ -1434,7 +1438,7 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 			offset += len;
 			left -= len;
 		}
-		
+
 		if(addQuotes)
 		{
 			if(_outputTail >= _outputEnd)
@@ -1444,7 +1448,7 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 			_outputBuffer[_outputTail++] = _quoteChar;
 		}
 	}
-	
+
 	/**
 	 * Method called when character sequence to write is long enough that
 	 * its maximum encoded and escaped form is not guaranteed to fit in
@@ -1466,7 +1470,7 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 		}
 		while(totalLen > 0);
 	}
-	
+
 	private final void _writeStringSegments(String text, int offset, int totalLen) throws IOException
 	{
 		do
@@ -1488,7 +1492,7 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
     /* Internal methods, low-level writing, text segments
     /**********************************************************
      */
-	
+
 	/**
 	 * This method called when the string content is already in
 	 * a char buffer, and its maximum total encoded and escaped length
@@ -1500,14 +1504,14 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 	private final void _writeStringSegment(char[] cbuf, int offset, int len) throws IOException
 	{
 		// note: caller MUST ensure (via flushing) there's room for ASCII only
-		
+
 		// Fast+tight loop for ASCII-only, no-escaping-needed output
 		len += offset; // becomes end marker, then
-		
+
 		int outputPtr = _outputTail;
 		final byte[] outputBuffer = _outputBuffer;
 		final int[] escCodes = _outputEscapes;
-		
+
 		while(offset < len)
 		{
 			int ch = cbuf[offset];
@@ -1536,20 +1540,20 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 			{
 				_writeStringSegmentASCII2(cbuf, offset, len);
 			}
-			
+
 		}
 	}
-	
+
 	private final void _writeStringSegment(String text, int offset, int len) throws IOException
 	{
 		// note: caller MUST ensure (via flushing) there's room for ASCII only
 		// Fast+tight loop for ASCII-only, no-escaping-needed output
 		len += offset; // becomes end marker, then
-		
+
 		int outputPtr = _outputTail;
 		final byte[] outputBuffer = _outputBuffer;
 		final int[] escCodes = _outputEscapes;
-		
+
 		while(offset < len)
 		{
 			int ch = text.charAt(offset);
@@ -1578,7 +1582,7 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 			}
 		}
 	}
-	
+
 	/**
 	 * Secondary method called when content contains characters to escape,
 	 * and/or multi-byte UTF-8 characters.
@@ -1590,12 +1594,12 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 		{
 			_flushBuffer();
 		}
-		
+
 		int outputPtr = _outputTail;
-		
+
 		final byte[] outputBuffer = _outputBuffer;
 		final int[] escCodes = _outputEscapes;
-		
+
 		while(offset < end)
 		{
 			int ch = cbuf[offset++];
@@ -1631,19 +1635,19 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 		}
 		_outputTail = outputPtr;
 	}
-	
+
 	private final void _writeStringSegment2(final String text, int offset, final int end) throws IOException
 	{
 		if((_outputTail + 6 * (end - offset)) > _outputEnd)
 		{
 			_flushBuffer();
 		}
-		
+
 		int outputPtr = _outputTail;
-		
+
 		final byte[] outputBuffer = _outputBuffer;
 		final int[] escCodes = _outputEscapes;
-		
+
 		while(offset < end)
 		{
 			int ch = text.charAt(offset++);
@@ -1679,14 +1683,14 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 		}
 		_outputTail = outputPtr;
 	}
-    
+
     /*
     /**********************************************************
     /* Internal methods, low-level writing, text segment
     /* with additional escaping (ASCII or such)
     /**********************************************************
      */
-	
+
 	/**
 	 * Same as <code>_writeStringSegment2(char[], ...)</code., but with
 	 * additional escaping for high-range code points
@@ -1698,13 +1702,13 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 		{
 			_flushBuffer();
 		}
-		
+
 		int outputPtr = _outputTail;
-		
+
 		final byte[] outputBuffer = _outputBuffer;
 		final int[] escCodes = _outputEscapes;
 		final int maxUnescaped = _maximumNonEscapedChar;
-		
+
 		while(offset < end)
 		{
 			int ch = cbuf[offset++];
@@ -1745,7 +1749,7 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 		}
 		_outputTail = outputPtr;
 	}
-	
+
 	private final void _writeStringSegmentASCII2(final String text, int offset, final int end) throws IOException
 	{
 		// Ok: caller guarantees buffer can have room; but that may require flushing:
@@ -1753,13 +1757,13 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 		{
 			_flushBuffer();
 		}
-		
+
 		int outputPtr = _outputTail;
-		
+
 		final byte[] outputBuffer = _outputBuffer;
 		final int[] escCodes = _outputEscapes;
 		final int maxUnescaped = _maximumNonEscapedChar;
-		
+
 		while(offset < end)
 		{
 			int ch = text.charAt(offset++);
@@ -1800,14 +1804,14 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 		}
 		_outputTail = outputPtr;
 	}
-    
+
     /*
     /**********************************************************
     /* Internal methods, low-level writing, text segment
     /* with fully custom escaping (and possibly escaping of non-ASCII
     /**********************************************************
      */
-	
+
 	/**
 	 * Same as <code>_writeStringSegmentASCII2(char[], ...)</code., but with
 	 * additional checking for completely custom escapes
@@ -1820,13 +1824,13 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 			_flushBuffer();
 		}
 		int outputPtr = _outputTail;
-		
+
 		final byte[] outputBuffer = _outputBuffer;
 		final int[] escCodes = _outputEscapes;
 		// may or may not have this limit
 		final int maxUnescaped = (_maximumNonEscapedChar <= 0) ? 0xFFFF : _maximumNonEscapedChar;
 		final CharacterEscapes customEscapes = _characterEscapes; // non-null
-		
+
 		while(offset < end)
 		{
 			int ch = cbuf[offset++];
@@ -1882,7 +1886,7 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 		}
 		_outputTail = outputPtr;
 	}
-	
+
 	private final void _writeCustomStringSegment2(final String text, int offset, final int end) throws IOException
 	{
 		// Ok: caller guarantees buffer can have room; but that may require flushing:
@@ -1891,13 +1895,13 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 			_flushBuffer();
 		}
 		int outputPtr = _outputTail;
-		
+
 		final byte[] outputBuffer = _outputBuffer;
 		final int[] escCodes = _outputEscapes;
 		// may or may not have this limit
 		final int maxUnescaped = (_maximumNonEscapedChar <= 0) ? 0xFFFF : _maximumNonEscapedChar;
 		final CharacterEscapes customEscapes = _characterEscapes; // non-null
-		
+
 		while(offset < end)
 		{
 			int ch = text.charAt(offset++);
@@ -1953,7 +1957,7 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 		}
 		_outputTail = outputPtr;
 	}
-	
+
 	private final int _writeCustomEscape(byte[] outputBuffer, int outputPtr, SerializableString esc, int remainingChars) throws IOException, JsonGenerationException
 	{
 		byte[] raw = esc.asUnquotedUTF8(); // must be escaped at this point, shouldn't double-quote
@@ -1966,7 +1970,7 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 		System.arraycopy(raw, 0, outputBuffer, outputPtr, len);
 		return (outputPtr + len);
 	}
-	
+
 	private final int _handleLongCustomEscape(byte[] outputBuffer, int outputPtr, int outputEnd, byte[] raw, int remainingChars) throws IOException, JsonGenerationException
 	{
 		int len = raw.length;
@@ -1997,7 +2001,7 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
     /* Internal methods, low-level writing, "raw UTF-8" segments
     /**********************************************************
      */
-	
+
 	/**
 	 * Method called when UTF-8 encoded (but NOT yet escaped!) content is not guaranteed
 	 * to fit in the output buffer after escaping; as such, we just need to
@@ -2014,12 +2018,12 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 		}
 		while(totalLen > 0);
 	}
-	
+
 	private final void _writeUTF8Segment(byte[] utf8, final int offset, final int len) throws IOException, JsonGenerationException
 	{
 		// fast loop to see if escaping is needed; don't copy, just look
 		final int[] escCodes = _outputEscapes;
-		
+
 		for(int ptr = offset, end = offset + len; ptr < end; )
 		{
 			// 28-Feb-2011, tatu: escape codes just cover 7-bit range, so:
@@ -2030,7 +2034,7 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 				return;
 			}
 		}
-		
+
 		// yes, fine, just copy the sucker
 		if((_outputTail + len) > _outputEnd)
 		{ // enough room or need to flush?
@@ -2039,22 +2043,22 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 		System.arraycopy(utf8, offset, _outputBuffer, _outputTail, len);
 		_outputTail += len;
 	}
-	
+
 	private final void _writeUTF8Segment2(final byte[] utf8, int offset, int len) throws IOException, JsonGenerationException
 	{
 		int outputPtr = _outputTail;
-		
+
 		// Ok: caller guarantees buffer can have room; but that may require flushing:
 		if((outputPtr + (len * 6)) > _outputEnd)
 		{
 			_flushBuffer();
 			outputPtr = _outputTail;
 		}
-		
+
 		final byte[] outputBuffer = _outputBuffer;
 		final int[] escCodes = _outputEscapes;
 		len += offset; // so 'len' becomes 'end'
-		
+
 		while(offset < len)
 		{
 			byte b = utf8[offset++];
@@ -2078,13 +2082,13 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 		}
 		_outputTail = outputPtr;
 	}
-    
+
     /*
     /**********************************************************
     /* Internal methods, low-level writing, base64 encoded
     /**********************************************************
      */
-	
+
 	protected final void _writeBinary(Base64Variant b64variant, byte[] input, int inputPtr, final int inputEnd) throws IOException, JsonGenerationException
 	{
 		// Encoding is by chunks of 3 input, 4 output chars, so:
@@ -2092,7 +2096,7 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 		// Let's also reserve room for possible (and quoted) lf char each round
 		int safeOutputEnd = _outputEnd - 6;
 		int chunksBeforeLF = b64variant.getMaxLineLength() >> 2;
-		
+
 		// Ok, first we loop through all full triplets of data:
 		while(inputPtr <= safeInputEnd)
 		{
@@ -2113,7 +2117,7 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 				chunksBeforeLF = b64variant.getMaxLineLength() >> 2;
 			}
 		}
-		
+
 		// And then we may have 1 or 2 leftover bytes to encode
 		int inputLeft = inputEnd - inputPtr; // 0, 1 or 2
 		if(inputLeft > 0)
@@ -2130,18 +2134,18 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 			_outputTail = b64variant.encodeBase64Partial(b24, inputLeft, _outputBuffer, _outputTail);
 		}
 	}
-	
+
 	// write-method called when length is definitely known
 	protected final int _writeBinary(Base64Variant b64variant, InputStream data, byte[] readBuffer, int bytesLeft) throws IOException, JsonGenerationException
 	{
 		int inputPtr = 0;
 		int inputEnd = 0;
 		int lastFullOffset = -3;
-		
+
 		// Let's also reserve room for possible (and quoted) LF char each round
 		int safeOutputEnd = _outputEnd - 6;
 		int chunksBeforeLF = b64variant.getMaxLineLength() >> 2;
-		
+
 		while(bytesLeft > 2)
 		{ // main loop for full triplets
 			if(inputPtr > lastFullOffset)
@@ -2170,7 +2174,7 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 				chunksBeforeLF = b64variant.getMaxLineLength() >> 2;
 			}
 		}
-		
+
 		// And then we may have 1 or 2 leftover bytes to encode
 		if(bytesLeft > 0)
 		{
@@ -2199,7 +2203,7 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 		}
 		return bytesLeft;
 	}
-	
+
 	// write method when length is unknown
 	protected final int _writeBinary(Base64Variant b64variant, InputStream data, byte[] readBuffer) throws IOException, JsonGenerationException
 	{
@@ -2207,11 +2211,11 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 		int inputEnd = 0;
 		int lastFullOffset = -3;
 		int bytesDone = 0;
-		
+
 		// Let's also reserve room for possible (and quoted) LF char each round
 		int safeOutputEnd = _outputEnd - 6;
 		int chunksBeforeLF = b64variant.getMaxLineLength() >> 2;
-		
+
 		// Ok, first we loop through all full triplets of data:
 		while(true)
 		{
@@ -2242,7 +2246,7 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 				chunksBeforeLF = b64variant.getMaxLineLength() >> 2;
 			}
 		}
-		
+
 		// And then we may have 1 or 2 leftover bytes to encode
 		if(inputPtr < inputEnd)
 		{ // yes, but do we have room for output?
@@ -2262,7 +2266,7 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 		}
 		return bytesDone;
 	}
-	
+
 	private final int _readMore(InputStream in, byte[] readBuffer, int inputPtr, int inputEnd, int maxRead) throws IOException
 	{
 		// anything to shift to front?
@@ -2274,7 +2278,7 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 		inputPtr = 0;
 		inputEnd = i;
 		maxRead = Math.min(maxRead, readBuffer.length);
-		
+
 		do
 		{
 			int length = maxRead - inputEnd;
@@ -2292,13 +2296,13 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 		while(inputEnd < 3);
 		return inputEnd;
 	}
-    
+
     /*
     /**********************************************************
     /* Internal methods, character escapes/encoding
     /**********************************************************
      */
-	
+
 	/**
 	 * Method called to output a character that is beyond range of
 	 * 1- and 2-byte UTF-8 encodings, when outputting "raw"
@@ -2326,7 +2330,7 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 		bbuf[_outputTail++] = (byte) (0x80 | (ch & 0x3f));
 		return inputOffset;
 	}
-	
+
 	protected final void _outputSurrogates(int surr1, int surr2) throws IOException
 	{
 		int c = _decodeSurrogate(surr1, surr2);
@@ -2340,7 +2344,7 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 		bbuf[_outputTail++] = (byte) (0x80 | ((c >> 6) & 0x3f));
 		bbuf[_outputTail++] = (byte) (0x80 | (c & 0x3f));
 	}
-	
+
 	/**
 	 * @param ch
 	 * @param outputPtr Position within output buffer to append multi-byte in
@@ -2359,7 +2363,7 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 //            if (Feature.ESCAPE_UTF8_SURROGATES.enabledIn(_features)) {
 			bbuf[outputPtr++] = BYTE_BACKSLASH;
 			bbuf[outputPtr++] = BYTE_u;
-			
+
 			bbuf[outputPtr++] = HEX_CHARS[(ch >> 12) & 0xF];
 			bbuf[outputPtr++] = HEX_CHARS[(ch >> 8) & 0xF];
 			bbuf[outputPtr++] = HEX_CHARS[(ch >> 4) & 0xF];
@@ -2374,7 +2378,7 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 		}
 		return outputPtr;
 	}
-	
+
 	private final void _writeNull() throws IOException
 	{
 		if((_outputTail + 4) >= _outputEnd)
@@ -2384,7 +2388,7 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 		System.arraycopy(NULL_BYTES, 0, _outputBuffer, _outputTail, 4);
 		_outputTail += 4;
 	}
-	
+
 	/**
 	 * Method called to write a generic Unicode escape for given character.
 	 *
@@ -2412,7 +2416,7 @@ public class UTF8JsonGenerator extends JsonGeneratorImpl
 		bbuf[outputPtr++] = HEX_CHARS[charToEscape & 0xF];
 		return outputPtr;
 	}
-	
+
 	protected final void _flushBuffer() throws IOException
 	{
 		int len = _outputTail;

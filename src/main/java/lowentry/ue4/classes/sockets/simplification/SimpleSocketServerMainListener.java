@@ -1,7 +1,11 @@
 package lowentry.ue4.classes.sockets.simplification;
 
 
-import lowentry.ue4.classes.sockets.*;
+import lowentry.ue4.classes.sockets.SimpleSocketClient;
+import lowentry.ue4.classes.sockets.SimpleSocketServer;
+import lowentry.ue4.classes.sockets.SimpleSocketServerListener;
+import lowentry.ue4.classes.sockets.ThreadedSimpleSocketConnection;
+import lowentry.ue4.classes.sockets.ThreadedSimpleSocketConnectionListener;
 import lowentry.ue4.libs.pyronet.craterstudio.util.concur.SimpleBlockingQueue;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroException;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroSelector;

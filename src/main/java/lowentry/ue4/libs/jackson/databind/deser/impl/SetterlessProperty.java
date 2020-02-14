@@ -3,7 +3,12 @@ package lowentry.ue4.libs.jackson.databind.deser.impl;
 
 import lowentry.ue4.libs.jackson.core.JsonParser;
 import lowentry.ue4.libs.jackson.core.JsonToken;
-import lowentry.ue4.libs.jackson.databind.*;
+import lowentry.ue4.libs.jackson.databind.DeserializationConfig;
+import lowentry.ue4.libs.jackson.databind.DeserializationContext;
+import lowentry.ue4.libs.jackson.databind.JavaType;
+import lowentry.ue4.libs.jackson.databind.JsonDeserializer;
+import lowentry.ue4.libs.jackson.databind.MapperFeature;
+import lowentry.ue4.libs.jackson.databind.PropertyName;
 import lowentry.ue4.libs.jackson.databind.deser.NullValueProvider;
 import lowentry.ue4.libs.jackson.databind.deser.SettableBeanProperty;
 import lowentry.ue4.libs.jackson.databind.introspect.AnnotatedMember;
@@ -24,42 +29,42 @@ import java.lang.reflect.Method;
 public final class SetterlessProperty extends SettableBeanProperty
 {
 	private static final long serialVersionUID = 1L;
-	
+
 	protected final AnnotatedMethod _annotated;
-	
+
 	/**
 	 * Get method for accessing property value used to access property
 	 * (of Collection or Map type) to modify.
 	 */
 	protected final Method _getter;
-	
+
 	public SetterlessProperty(BeanPropertyDefinition propDef, JavaType type, TypeDeserializer typeDeser, Annotations contextAnnotations, AnnotatedMethod method)
 	{
 		super(propDef, type, typeDeser, contextAnnotations);
 		_annotated = method;
 		_getter = method.getAnnotated();
 	}
-	
+
 	protected SetterlessProperty(SetterlessProperty src, JsonDeserializer<?> deser, NullValueProvider nva)
 	{
 		super(src, deser, nva);
 		_annotated = src._annotated;
 		_getter = src._getter;
 	}
-	
+
 	protected SetterlessProperty(SetterlessProperty src, PropertyName newName)
 	{
 		super(src, newName);
 		_annotated = src._annotated;
 		_getter = src._getter;
 	}
-	
+
 	@Override
 	public SettableBeanProperty withName(PropertyName newName)
 	{
 		return new SetterlessProperty(this, newName);
 	}
-	
+
 	@Override
 	public SettableBeanProperty withValueDeserializer(JsonDeserializer<?> deser)
 	{
@@ -69,13 +74,13 @@ public final class SetterlessProperty extends SettableBeanProperty
 		}
 		return new SetterlessProperty(this, deser, _nullProvider);
 	}
-	
+
 	@Override
 	public SettableBeanProperty withNullProvider(NullValueProvider nva)
 	{
 		return new SetterlessProperty(this, _valueDeserializer, nva);
 	}
-	
+
 	@Override
 	public void fixAccess(DeserializationConfig config)
 	{
@@ -87,13 +92,13 @@ public final class SetterlessProperty extends SettableBeanProperty
     /* BeanProperty impl
     /**********************************************************
      */
-	
+
 	@Override
 	public <A extends Annotation> A getAnnotation(Class<A> acls)
 	{
 		return _annotated.getAnnotation(acls);
 	}
-	
+
 	@Override
 	public AnnotatedMember getMember()
 	{
@@ -105,7 +110,7 @@ public final class SetterlessProperty extends SettableBeanProperty
     /* Overridden methods
     /**********************************************************
      */
-	
+
 	@Override
 	public final void deserializeAndSet(JsonParser p, DeserializationContext ctxt, Object instance) throws IOException
 	{
@@ -142,20 +147,20 @@ public final class SetterlessProperty extends SettableBeanProperty
 		}
 		_valueDeserializer.deserialize(p, ctxt, toModify);
 	}
-	
+
 	@Override
 	public Object deserializeSetAndReturn(JsonParser p, DeserializationContext ctxt, Object instance) throws IOException
 	{
 		deserializeAndSet(p, ctxt, instance);
 		return instance;
 	}
-	
+
 	@Override
 	public final void set(Object instance, Object value) throws IOException
 	{
 		throw new UnsupportedOperationException("Should never call `set()` on setterless property ('" + getName() + "')");
 	}
-	
+
 	@Override
 	public Object setAndReturn(Object instance, Object value) throws IOException
 	{

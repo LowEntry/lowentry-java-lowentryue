@@ -4,7 +4,13 @@ package lowentry.ue4.libs.jackson.databind.ser.std;
 import lowentry.ue4.libs.jackson.annotation.JsonFormat;
 import lowentry.ue4.libs.jackson.core.JsonGenerator;
 import lowentry.ue4.libs.jackson.core.JsonParser;
-import lowentry.ue4.libs.jackson.databind.*;
+import lowentry.ue4.libs.jackson.databind.BeanProperty;
+import lowentry.ue4.libs.jackson.databind.JavaType;
+import lowentry.ue4.libs.jackson.databind.JsonMappingException;
+import lowentry.ue4.libs.jackson.databind.JsonNode;
+import lowentry.ue4.libs.jackson.databind.JsonSerializer;
+import lowentry.ue4.libs.jackson.databind.SerializationFeature;
+import lowentry.ue4.libs.jackson.databind.SerializerProvider;
 import lowentry.ue4.libs.jackson.databind.jsonFormatVisitors.JsonFormatVisitorWrapper;
 import lowentry.ue4.libs.jackson.databind.jsonFormatVisitors.JsonValueFormat;
 import lowentry.ue4.libs.jackson.databind.ser.ContextualSerializer;
@@ -28,14 +34,14 @@ public abstract class DateTimeSerializerBase<T> extends StdScalarSerializer<T> i
 	 * Java timestamp, regardless of other settings.
 	 */
 	protected final Boolean _useTimestamp;
-	
+
 	/**
 	 * Specific format to use, if not default format: non null value
 	 * also indicates that serialization is to be done as JSON String,
 	 * not numeric timestamp, unless {@link #_useTimestamp} is true.
 	 */
 	protected final DateFormat _customFormat;
-	
+
 	/**
 	 * If {@link #_customFormat} is used, we will try to reuse instances in simplest
 	 * possible form; thread-safe, but without overhead of <code>ThreadLocal</code>
@@ -45,7 +51,7 @@ public abstract class DateTimeSerializerBase<T> extends StdScalarSerializer<T> i
 	 * @since 2.9
 	 */
 	protected final AtomicReference<DateFormat> _reusedCustomFormat;
-	
+
 	protected DateTimeSerializerBase(Class<T> type, Boolean useTimestamp, DateFormat customFormat)
 	{
 		super(type);
@@ -53,9 +59,9 @@ public abstract class DateTimeSerializerBase<T> extends StdScalarSerializer<T> i
 		_customFormat = customFormat;
 		_reusedCustomFormat = (customFormat == null) ? null : new AtomicReference<>();
 	}
-	
+
 	public abstract DateTimeSerializerBase<T> withFormat(Boolean timestamp, DateFormat customFormat);
-	
+
 	@Override
 	public JsonSerializer<?> createContextual(SerializerProvider serializers, BeanProperty property) throws JsonMappingException
 	{
@@ -72,7 +78,7 @@ public abstract class DateTimeSerializerBase<T> extends StdScalarSerializer<T> i
 		{
 			return withFormat(Boolean.TRUE, null);
 		}
-		
+
 		// 08-Jun-2017, tatu: With [databind#1648], this gets bit tricky..
 		// First: custom pattern will override things
 		if(format.hasPattern())
@@ -83,17 +89,17 @@ public abstract class DateTimeSerializerBase<T> extends StdScalarSerializer<T> i
 			df.setTimeZone(tz);
 			return withFormat(Boolean.FALSE, df);
 		}
-		
+
 		// Otherwise, need one of these changes:
 		final boolean hasLocale = format.hasLocale();
 		final boolean hasTZ = format.hasTimeZone();
 		final boolean asString = (shape == JsonFormat.Shape.STRING);
-		
+
 		if(!hasLocale && !hasTZ && !asString)
 		{
 			return this;
 		}
-		
+
 		DateFormat df0 = serializers.getConfig().getDateFormat();
 		// Jackson's own `StdDateFormat` is quite easy to deal with...
 		if(df0 instanceof StdDateFormat)
@@ -109,7 +115,7 @@ public abstract class DateTimeSerializerBase<T> extends StdScalarSerializer<T> i
 			}
 			return withFormat(Boolean.FALSE, std);
 		}
-		
+
 		// 08-Jun-2017, tatu: Unfortunately there's no generally usable
 		//    mechanism for changing `DateFormat` instances (or even clone()ing)
 		//    So: require it be `SimpleDateFormat`; can't config other types
@@ -141,7 +147,7 @@ public abstract class DateTimeSerializerBase<T> extends StdScalarSerializer<T> i
     /* Accessors
     /**********************************************************
      */
-	
+
 	@Override
 	public boolean isEmpty(SerializerProvider serializers, T value)
 	{
@@ -150,16 +156,16 @@ public abstract class DateTimeSerializerBase<T> extends StdScalarSerializer<T> i
 //        return _timestamp(value) == 0L;
 		return false;
 	}
-	
+
 	protected abstract long _timestamp(T value);
-	
+
 	@Override
 	public JsonNode getSchema(SerializerProvider serializers, Type typeHint)
 	{
 		//todo: (ryan) add a format for the date in the schema?
 		return createSchemaNode(_asTimestamp(serializers) ? "number" : "string", true);
 	}
-	
+
 	@Override
 	public void acceptJsonFormatVisitor(JsonFormatVisitorWrapper visitor, JavaType typeHint) throws JsonMappingException
 	{
@@ -171,7 +177,7 @@ public abstract class DateTimeSerializerBase<T> extends StdScalarSerializer<T> i
     /* Actual serialization
     /**********************************************************
      */
-	
+
 	@Override
 	public abstract void serialize(T value, JsonGenerator gen, SerializerProvider serializers) throws IOException;
 
@@ -180,7 +186,7 @@ public abstract class DateTimeSerializerBase<T> extends StdScalarSerializer<T> i
     /* Helper methods
     /**********************************************************
      */
-	
+
 	protected boolean _asTimestamp(SerializerProvider serializers)
 	{
 		if(_useTimestamp != null)
@@ -198,7 +204,7 @@ public abstract class DateTimeSerializerBase<T> extends StdScalarSerializer<T> i
 		}
 		return false;
 	}
-	
+
 	protected void _acceptJsonFormatVisitor(JsonFormatVisitorWrapper visitor, JavaType typeHint, boolean asNumber) throws JsonMappingException
 	{
 		if(asNumber)
@@ -210,7 +216,7 @@ public abstract class DateTimeSerializerBase<T> extends StdScalarSerializer<T> i
 			visitStringFormat(visitor, typeHint, JsonValueFormat.DATE_TIME);
 		}
 	}
-	
+
 	/**
 	 * @since 2.9
 	 */
@@ -221,14 +227,14 @@ public abstract class DateTimeSerializerBase<T> extends StdScalarSerializer<T> i
 			provider.defaultSerializeDateValue(value, g);
 			return;
 		}
-		
+
 		// 19-Jul-2017, tatu: Here we will try a simple but (hopefully) effective mechanism for
 		//    reusing formatter instance. This is our second attempt, after initially trying simple
 		//    synchronization (which turned out to be bottleneck for some users in production...).
 		//    While `ThreadLocal` could alternatively be used, it is likely that it would lead to
 		//    higher memory footprint, but without much upside -- if we can not reuse, we'll just
 		//    clone(), which has some overhead but not drastic one.
-		
+
 		DateFormat f = _reusedCustomFormat.getAndSet(null);
 		if(f == null)
 		{

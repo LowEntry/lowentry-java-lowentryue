@@ -4,7 +4,13 @@ package lowentry.ue4.libs.jackson.databind.ser.std;
 import lowentry.ue4.libs.jackson.core.JsonGenerator;
 import lowentry.ue4.libs.jackson.core.JsonToken;
 import lowentry.ue4.libs.jackson.core.type.WritableTypeId;
-import lowentry.ue4.libs.jackson.databind.*;
+import lowentry.ue4.libs.jackson.databind.BeanProperty;
+import lowentry.ue4.libs.jackson.databind.JavaType;
+import lowentry.ue4.libs.jackson.databind.JsonMappingException;
+import lowentry.ue4.libs.jackson.databind.JsonNode;
+import lowentry.ue4.libs.jackson.databind.JsonSerializer;
+import lowentry.ue4.libs.jackson.databind.SerializationFeature;
+import lowentry.ue4.libs.jackson.databind.SerializerProvider;
 import lowentry.ue4.libs.jackson.databind.annotation.JacksonStdImpl;
 import lowentry.ue4.libs.jackson.databind.jsonFormatVisitors.JsonFormatTypes;
 import lowentry.ue4.libs.jackson.databind.jsonFormatVisitors.JsonFormatVisitorWrapper;
@@ -38,11 +44,11 @@ public class StdArraySerializers
 		_arraySerializers.put(float[].class.getName(), new StdArraySerializers.FloatArraySerializer());
 		_arraySerializers.put(double[].class.getName(), new StdArraySerializers.DoubleArraySerializer());
 	}
-	
+
 	protected StdArraySerializers()
 	{
 	}
-	
+
 	/**
 	 * Accessor for checking to see if there is a standard serializer for
 	 * given primitive value type.
@@ -51,14 +57,14 @@ public class StdArraySerializers
 	{
 		return _arraySerializers.get(cls.getName());
 	}
-    
+
     /*
      ****************************************************************
     /* Intermediate base classes
      ****************************************************************
      */
-	
-	
+
+
 	/**
 	 * Intermediate base class used for cases where we may add
 	 * type information (excludes boolean/int/double arrays).
@@ -69,12 +75,12 @@ public class StdArraySerializers
 		{
 			super(cls);
 		}
-		
+
 		protected TypedPrimitiveArraySerializer(TypedPrimitiveArraySerializer<T> src, BeanProperty prop, Boolean unwrapSingle)
 		{
 			super(src, prop, unwrapSingle);
 		}
-		
+
 		// 01-Dec-2016, tatu: Only now realized that due strong typing of Java arrays,
 		//    we cannot really ever have value type serializers
 		@Override
@@ -90,31 +96,31 @@ public class StdArraySerializers
     /* Concrete serializers, arrays
     /****************************************************************
      */
-	
-	
+
+
 	@JacksonStdImpl
 	public static class BooleanArraySerializer extends ArraySerializerBase<boolean[]>
 	{
 		// as above, assuming no one re-defines primitive/wrapper types
 		@SuppressWarnings("deprecation")
 		private final static JavaType VALUE_TYPE = TypeFactory.defaultInstance().uncheckedSimpleType(Boolean.class);
-		
+
 		public BooleanArraySerializer()
 		{
 			super(boolean[].class);
 		}
-		
+
 		protected BooleanArraySerializer(BooleanArraySerializer src, BeanProperty prop, Boolean unwrapSingle)
 		{
 			super(src, prop, unwrapSingle);
 		}
-		
+
 		@Override
 		public JsonSerializer<?> _withResolved(BeanProperty prop, Boolean unwrapSingle)
 		{
 			return new BooleanArraySerializer(this, prop, unwrapSingle);
 		}
-		
+
 		/**
 		 * Booleans never add type info; hence, even if type serializer is suggested,
 		 * we'll ignore it...
@@ -124,32 +130,32 @@ public class StdArraySerializers
 		{
 			return this;
 		}
-		
+
 		@Override
 		public JavaType getContentType()
 		{
 			return VALUE_TYPE;
 		}
-		
+
 		@Override
 		public JsonSerializer<?> getContentSerializer()
 		{
 			// 14-Jan-2012, tatu: We could refer to an actual serializer if absolutely necessary
 			return null;
 		}
-		
+
 		@Override
 		public boolean isEmpty(SerializerProvider prov, boolean[] value)
 		{
 			return value.length == 0;
 		}
-		
+
 		@Override
 		public boolean hasSingleElement(boolean[] value)
 		{
 			return (value.length == 1);
 		}
-		
+
 		@Override
 		public final void serialize(boolean[] value, JsonGenerator g, SerializerProvider provider) throws IOException
 		{
@@ -164,7 +170,7 @@ public class StdArraySerializers
 			serializeContents(value, g, provider);
 			g.writeEndArray();
 		}
-		
+
 		@Override
 		public void serializeContents(boolean[] value, JsonGenerator g, SerializerProvider provider) throws IOException
 		{
@@ -173,7 +179,7 @@ public class StdArraySerializers
 				g.writeBoolean(value[i]);
 			}
 		}
-		
+
 		@Override
 		public JsonNode getSchema(SerializerProvider provider, Type typeHint)
 		{
@@ -181,22 +187,22 @@ public class StdArraySerializers
 			o.set("items", createSchemaNode("boolean"));
 			return o;
 		}
-		
+
 		@Override
 		public void acceptJsonFormatVisitor(JsonFormatVisitorWrapper visitor, JavaType typeHint) throws JsonMappingException
 		{
 			visitArrayFormat(visitor, typeHint, JsonFormatTypes.BOOLEAN);
 		}
 	}
-	
-	
+
+
 	@JacksonStdImpl
 	public static class ShortArraySerializer extends TypedPrimitiveArraySerializer<short[]>
 	{
 		// as above, assuming no one re-defines primitive/wrapper types
 		@SuppressWarnings("deprecation")
 		private final static JavaType VALUE_TYPE = TypeFactory.defaultInstance().uncheckedSimpleType(Short.TYPE);
-		
+
 		public ShortArraySerializer()
 		{
 			super(short[].class);
@@ -205,38 +211,38 @@ public class StdArraySerializers
 		{
 			super(src, prop, unwrapSingle);
 		}
-		
+
 		@Override
 		public JsonSerializer<?> _withResolved(BeanProperty prop, Boolean unwrapSingle)
 		{
 			return new ShortArraySerializer(this, prop, unwrapSingle);
 		}
-		
+
 		@Override
 		public JavaType getContentType()
 		{
 			return VALUE_TYPE;
 		}
-		
+
 		@Override
 		public JsonSerializer<?> getContentSerializer()
 		{
 			// 14-Jan-2012, tatu: We could refer to an actual serializer if absolutely necessary
 			return null;
 		}
-		
+
 		@Override
 		public boolean isEmpty(SerializerProvider prov, short[] value)
 		{
 			return value.length == 0;
 		}
-		
+
 		@Override
 		public boolean hasSingleElement(short[] value)
 		{
 			return (value.length == 1);
 		}
-		
+
 		@Override
 		public final void serialize(short[] value, JsonGenerator g, SerializerProvider provider) throws IOException
 		{
@@ -251,7 +257,7 @@ public class StdArraySerializers
 			serializeContents(value, g, provider);
 			g.writeEndArray();
 		}
-		
+
 		@Override
 		public void serializeContents(short[] value, JsonGenerator g, SerializerProvider provider) throws IOException
 		{
@@ -260,7 +266,7 @@ public class StdArraySerializers
 				g.writeNumber((int) value[i]);
 			}
 		}
-		
+
 		@Override
 		public JsonNode getSchema(SerializerProvider provider, Type typeHint)
 		{
@@ -268,15 +274,15 @@ public class StdArraySerializers
 			ObjectNode o = createSchemaNode("array", true);
 			return o.set("items", createSchemaNode("integer"));
 		}
-		
+
 		@Override
 		public void acceptJsonFormatVisitor(JsonFormatVisitorWrapper visitor, JavaType typeHint) throws JsonMappingException
 		{
 			visitArrayFormat(visitor, typeHint, JsonFormatTypes.INTEGER);
 		}
 	}
-	
-	
+
+
 	/**
 	 * Character arrays are different from other integral number arrays in that
 	 * they are most likely to be textual data, and should be written as
@@ -291,13 +297,13 @@ public class StdArraySerializers
 		{
 			super(char[].class);
 		}
-		
+
 		@Override
 		public boolean isEmpty(SerializerProvider prov, char[] value)
 		{
 			return value.length == 0;
 		}
-		
+
 		@Override
 		public void serialize(char[] value, JsonGenerator g, SerializerProvider provider) throws IOException
 		{
@@ -314,7 +320,7 @@ public class StdArraySerializers
 				g.writeString(value, 0, value.length);
 			}
 		}
-		
+
 		@Override
 		public void serializeWithType(char[] value, JsonGenerator g, SerializerProvider provider, TypeSerializer typeSer) throws IOException
 		{
@@ -333,7 +339,7 @@ public class StdArraySerializers
 			}
 			typeSer.writeTypeSuffix(g, typeIdDef);
 		}
-		
+
 		private final void _writeArrayContents(JsonGenerator g, char[] value) throws IOException
 		{
 			for(int i = 0, len = value.length; i < len; ++i)
@@ -341,7 +347,7 @@ public class StdArraySerializers
 				g.writeString(value, i, 1);
 			}
 		}
-		
+
 		@Override
 		public JsonNode getSchema(SerializerProvider provider, Type typeHint)
 		{
@@ -350,27 +356,27 @@ public class StdArraySerializers
 			itemSchema.put("type", "string");
 			return o.set("items", itemSchema);
 		}
-		
+
 		@Override
 		public void acceptJsonFormatVisitor(JsonFormatVisitorWrapper visitor, JavaType typeHint) throws JsonMappingException
 		{
 			visitArrayFormat(visitor, typeHint, JsonFormatTypes.STRING);
 		}
 	}
-	
-	
+
+
 	@JacksonStdImpl
 	public static class IntArraySerializer extends ArraySerializerBase<int[]>
 	{
 		// as above, assuming no one re-defines primitive/wrapper types
 		@SuppressWarnings("deprecation")
 		private final static JavaType VALUE_TYPE = TypeFactory.defaultInstance().uncheckedSimpleType(Integer.TYPE);
-		
+
 		public IntArraySerializer()
 		{
 			super(int[].class);
 		}
-		
+
 		/**
 		 * @since 2.6
 		 */
@@ -378,13 +384,13 @@ public class StdArraySerializers
 		{
 			super(src, prop, unwrapSingle);
 		}
-		
+
 		@Override
 		public JsonSerializer<?> _withResolved(BeanProperty prop, Boolean unwrapSingle)
 		{
 			return new IntArraySerializer(this, prop, unwrapSingle);
 		}
-		
+
 		/**
 		 * Ints never add type info; hence, even if type serializer is suggested,
 		 * we'll ignore it...
@@ -394,32 +400,32 @@ public class StdArraySerializers
 		{
 			return this;
 		}
-		
+
 		@Override
 		public JavaType getContentType()
 		{
 			return VALUE_TYPE;
 		}
-		
+
 		@Override
 		public JsonSerializer<?> getContentSerializer()
 		{
 			// 14-Jan-2012, tatu: We could refer to an actual serializer if absolutely necessary
 			return null;
 		}
-		
+
 		@Override
 		public boolean isEmpty(SerializerProvider prov, int[] value)
 		{
 			return value.length == 0;
 		}
-		
+
 		@Override
 		public boolean hasSingleElement(int[] value)
 		{
 			return (value.length == 1);
 		}
-		
+
 		@Override
 		public final void serialize(int[] value, JsonGenerator g, SerializerProvider provider) throws IOException
 		{
@@ -433,7 +439,7 @@ public class StdArraySerializers
 			g.setCurrentValue(value);
 			g.writeArray(value, 0, value.length);
 		}
-		
+
 		@Override
 		public void serializeContents(int[] value, JsonGenerator g, SerializerProvider provider) throws IOException
 		{
@@ -442,28 +448,28 @@ public class StdArraySerializers
 				g.writeNumber(value[i]);
 			}
 		}
-		
+
 		@Override
 		public JsonNode getSchema(SerializerProvider provider, Type typeHint)
 		{
 			return createSchemaNode("array", true).set("items", createSchemaNode("integer"));
 		}
-		
+
 		@Override
 		public void acceptJsonFormatVisitor(JsonFormatVisitorWrapper visitor, JavaType typeHint) throws JsonMappingException
 		{
 			visitArrayFormat(visitor, typeHint, JsonFormatTypes.INTEGER);
 		}
 	}
-	
-	
+
+
 	@JacksonStdImpl
 	public static class LongArraySerializer extends TypedPrimitiveArraySerializer<long[]>
 	{
 		// as above, assuming no one re-defines primitive/wrapper types
 		@SuppressWarnings("deprecation")
 		private final static JavaType VALUE_TYPE = TypeFactory.defaultInstance().uncheckedSimpleType(Long.TYPE);
-		
+
 		public LongArraySerializer()
 		{
 			super(long[].class);
@@ -472,38 +478,38 @@ public class StdArraySerializers
 		{
 			super(src, prop, unwrapSingle);
 		}
-		
+
 		@Override
 		public JsonSerializer<?> _withResolved(BeanProperty prop, Boolean unwrapSingle)
 		{
 			return new LongArraySerializer(this, prop, unwrapSingle);
 		}
-		
+
 		@Override
 		public JavaType getContentType()
 		{
 			return VALUE_TYPE;
 		}
-		
+
 		@Override
 		public JsonSerializer<?> getContentSerializer()
 		{
 			// 14-Jan-2012, tatu: We could refer to an actual serializer if absolutely necessary
 			return null;
 		}
-		
+
 		@Override
 		public boolean isEmpty(SerializerProvider prov, long[] value)
 		{
 			return value.length == 0;
 		}
-		
+
 		@Override
 		public boolean hasSingleElement(long[] value)
 		{
 			return (value.length == 1);
 		}
-		
+
 		@Override
 		public final void serialize(long[] value, JsonGenerator g, SerializerProvider provider) throws IOException
 		{
@@ -517,7 +523,7 @@ public class StdArraySerializers
 			g.setCurrentValue(value);
 			g.writeArray(value, 0, value.length);
 		}
-		
+
 		@Override
 		public void serializeContents(long[] value, JsonGenerator g, SerializerProvider provider) throws IOException
 		{
@@ -526,28 +532,28 @@ public class StdArraySerializers
 				g.writeNumber(value[i]);
 			}
 		}
-		
+
 		@Override
 		public JsonNode getSchema(SerializerProvider provider, Type typeHint)
 		{
 			return createSchemaNode("array", true).set("items", createSchemaNode("number", true));
 		}
-		
+
 		@Override
 		public void acceptJsonFormatVisitor(JsonFormatVisitorWrapper visitor, JavaType typeHint) throws JsonMappingException
 		{
 			visitArrayFormat(visitor, typeHint, JsonFormatTypes.NUMBER);
 		}
 	}
-	
-	
+
+
 	@JacksonStdImpl
 	public static class FloatArraySerializer extends TypedPrimitiveArraySerializer<float[]>
 	{
 		// as above, assuming no one re-defines primitive/wrapper types
 		@SuppressWarnings("deprecation")
 		private final static JavaType VALUE_TYPE = TypeFactory.defaultInstance().uncheckedSimpleType(Float.TYPE);
-		
+
 		public FloatArraySerializer()
 		{
 			super(float[].class);
@@ -556,38 +562,38 @@ public class StdArraySerializers
 		{
 			super(src, prop, unwrapSingle);
 		}
-		
+
 		@Override
 		public JsonSerializer<?> _withResolved(BeanProperty prop, Boolean unwrapSingle)
 		{
 			return new FloatArraySerializer(this, prop, unwrapSingle);
 		}
-		
+
 		@Override
 		public JavaType getContentType()
 		{
 			return VALUE_TYPE;
 		}
-		
+
 		@Override
 		public JsonSerializer<?> getContentSerializer()
 		{
 			// 14-Jan-2012, tatu: We could refer to an actual serializer if absolutely necessary
 			return null;
 		}
-		
+
 		@Override
 		public boolean isEmpty(SerializerProvider prov, float[] value)
 		{
 			return value.length == 0;
 		}
-		
+
 		@Override
 		public boolean hasSingleElement(float[] value)
 		{
 			return (value.length == 1);
 		}
-		
+
 		@Override
 		public final void serialize(float[] value, JsonGenerator g, SerializerProvider provider) throws IOException
 		{
@@ -602,7 +608,7 @@ public class StdArraySerializers
 			serializeContents(value, g, provider);
 			g.writeEndArray();
 		}
-		
+
 		@Override
 		public void serializeContents(float[] value, JsonGenerator g, SerializerProvider provider) throws IOException
 		{
@@ -611,33 +617,33 @@ public class StdArraySerializers
 				g.writeNumber(value[i]);
 			}
 		}
-		
+
 		@Override
 		public JsonNode getSchema(SerializerProvider provider, Type typeHint)
 		{
 			return createSchemaNode("array", true).set("items", createSchemaNode("number"));
 		}
-		
+
 		@Override
 		public void acceptJsonFormatVisitor(JsonFormatVisitorWrapper visitor, JavaType typeHint) throws JsonMappingException
 		{
 			visitArrayFormat(visitor, typeHint, JsonFormatTypes.NUMBER);
 		}
 	}
-	
-	
+
+
 	@JacksonStdImpl
 	public static class DoubleArraySerializer extends ArraySerializerBase<double[]>
 	{
 		// as above, assuming no one re-defines primitive/wrapper types
 		@SuppressWarnings("deprecation")
 		private final static JavaType VALUE_TYPE = TypeFactory.defaultInstance().uncheckedSimpleType(Double.TYPE);
-		
+
 		public DoubleArraySerializer()
 		{
 			super(double[].class);
 		}
-		
+
 		/**
 		 * @since 2.6
 		 */
@@ -645,13 +651,13 @@ public class StdArraySerializers
 		{
 			super(src, prop, unwrapSingle);
 		}
-		
+
 		@Override
 		public JsonSerializer<?> _withResolved(BeanProperty prop, Boolean unwrapSingle)
 		{
 			return new DoubleArraySerializer(this, prop, unwrapSingle);
 		}
-		
+
 		/**
 		 * Doubles never add type info; hence, even if type serializer is suggested,
 		 * we'll ignore it...
@@ -661,32 +667,32 @@ public class StdArraySerializers
 		{
 			return this;
 		}
-		
+
 		@Override
 		public JavaType getContentType()
 		{
 			return VALUE_TYPE;
 		}
-		
+
 		@Override
 		public JsonSerializer<?> getContentSerializer()
 		{
 			// 14-Jan-2012, tatu: We could refer to an actual serializer if absolutely necessary
 			return null;
 		}
-		
+
 		@Override
 		public boolean isEmpty(SerializerProvider prov, double[] value)
 		{
 			return value.length == 0;
 		}
-		
+
 		@Override
 		public boolean hasSingleElement(double[] value)
 		{
 			return (value.length == 1);
 		}
-		
+
 		@Override
 		public final void serialize(double[] value, JsonGenerator g, SerializerProvider provider) throws IOException
 		{
@@ -700,7 +706,7 @@ public class StdArraySerializers
 			// 11-May-2016, tatu: As per [core#277] we have efficient `writeArray(...)` available
 			g.writeArray(value, 0, value.length);
 		}
-		
+
 		@Override
 		public void serializeContents(double[] value, JsonGenerator g, SerializerProvider provider) throws IOException
 		{
@@ -709,13 +715,13 @@ public class StdArraySerializers
 				g.writeNumber(value[i]);
 			}
 		}
-		
+
 		@Override
 		public JsonNode getSchema(SerializerProvider provider, Type typeHint)
 		{
 			return createSchemaNode("array", true).set("items", createSchemaNode("number"));
 		}
-		
+
 		@Override
 		public void acceptJsonFormatVisitor(JsonFormatVisitorWrapper visitor, JavaType typeHint) throws JsonMappingException
 		{

@@ -3,7 +3,11 @@ package lowentry.ue4.libs.jackson.databind.util;
 
 import java.text.ParseException;
 import java.text.ParsePosition;
-import java.util.*;
+import java.util.Calendar;
+import java.util.Date;
+import java.util.GregorianCalendar;
+import java.util.Locale;
+import java.util.TimeZone;
 
 
 /**
@@ -18,7 +22,7 @@ import java.util.*;
 public class ISO8601Utils
 {
 	protected final static int DEF_8601_LEN = "yyyy-MM-ddThh:mm:ss.SSS+00:00".length();
-	
+
 	/**
 	 * Timezone we use for 'Z' in ISO-8601 date/time values: since 2.7
 	 * {@link #TIMEZONE_UTC}; with earlier versions up to 2.7 was {@link #TIMEZONE_GMT}.
@@ -30,7 +34,7 @@ public class ISO8601Utils
     /* Formatting
     /**********************************************************
      */
-	
+
 	/**
 	 * Format a date into 'yyyy-MM-ddThh:mm:ssZ' (default timezone, no milliseconds precision)
 	 *
@@ -42,7 +46,7 @@ public class ISO8601Utils
 	{
 		return format(date, false, TIMEZONE_Z);
 	}
-	
+
 	/**
 	 * Format a date into 'yyyy-MM-ddThh:mm:ss[.sss]Z' (GMT timezone)
 	 *
@@ -55,13 +59,13 @@ public class ISO8601Utils
 	{
 		return format(date, millis, TIMEZONE_Z);
 	}
-	
+
 	@Deprecated // since 2.9
 	public static String format(Date date, boolean millis, TimeZone tz)
 	{
 		return format(date, millis, tz, Locale.US);
 	}
-	
+
 	/**
 	 * Format date into yyyy-MM-ddThh:mm:ss[.sss][Z|[+-]hh:mm]
 	 *
@@ -76,7 +80,7 @@ public class ISO8601Utils
 	{
 		Calendar calendar = new GregorianCalendar(tz, loc);
 		calendar.setTime(date);
-		
+
 		// estimate capacity of buffer as close as we can (yeah, that's pedantic ;)
 		StringBuilder sb = new StringBuilder(30);
 		sb.append(String.format("%04d-%02d-%02dT%02d:%02d:%02d", calendar.get(Calendar.YEAR), calendar.get(Calendar.MONTH) + 1, calendar.get(Calendar.DAY_OF_MONTH), calendar.get(Calendar.HOUR_OF_DAY), calendar.get(Calendar.MINUTE), calendar.get(Calendar.SECOND)));
@@ -84,7 +88,7 @@ public class ISO8601Utils
 		{
 			sb.append(String.format(".%03d", calendar.get(Calendar.MILLISECOND)));
 		}
-		
+
 		int offset = tz.getOffset(calendar.getTimeInMillis());
 		if(offset != 0)
 		{
@@ -104,7 +108,7 @@ public class ISO8601Utils
     /* Parsing
     /**********************************************************
      */
-	
+
 	/**
 	 * Parse a date from ISO-8601 formatted string. It expects a format
 	 * [yyyy-MM-dd|yyyyMMdd][T(hh:mm[:ss[.sss]]|hhmm[ss[.sss]])]?[Z|[+-]hh:mm]]
@@ -121,21 +125,21 @@ public class ISO8601Utils
 		try
 		{
 			int offset = pos.getIndex();
-			
+
 			// extract year
 			int year = parseInt(date, offset, offset += 4);
 			if(checkOffset(date, offset, '-'))
 			{
 				offset += 1;
 			}
-			
+
 			// extract month
 			int month = parseInt(date, offset, offset += 2);
 			if(checkOffset(date, offset, '-'))
 			{
 				offset += 1;
 			}
-			
+
 			// extract day
 			int day = parseInt(date, offset, offset += 2);
 			// default time value
@@ -143,28 +147,28 @@ public class ISO8601Utils
 			int minutes = 0;
 			int seconds = 0;
 			int milliseconds = 0; // always use 0 otherwise returned date will include millis of current time
-			
+
 			// if the value has no time component (and no time zone), we are done
 			boolean hasT = checkOffset(date, offset, 'T');
-			
+
 			if(!hasT && (date.length() <= offset))
 			{
 				Calendar calendar = new GregorianCalendar(year, month - 1, day);
-				
+
 				pos.setIndex(offset);
 				return calendar.getTime();
 			}
-			
+
 			if(hasT)
 			{
-				
+
 				// extract hours, minutes, seconds and milliseconds
 				hour = parseInt(date, offset += 1, offset += 2);
 				if(checkOffset(date, offset, ':'))
 				{
 					offset += 1;
 				}
-				
+
 				minutes = parseInt(date, offset, offset += 2);
 				if(checkOffset(date, offset, ':'))
 				{
@@ -205,16 +209,16 @@ public class ISO8601Utils
 					}
 				}
 			}
-			
+
 			// extract timezone
 			if(date.length() <= offset)
 			{
 				throw new IllegalArgumentException("No time zone indicator");
 			}
-			
+
 			TimeZone timezone = null;
 			char timezoneIndicator = date.charAt(offset);
-			
+
 			if(timezoneIndicator == 'Z')
 			{
 				timezone = TIMEZONE_Z;
@@ -237,9 +241,9 @@ public class ISO8601Utils
 					//    custom timezones... odd.
 					String timezoneId = "GMT" + timezoneOffset;
 //                    String timezoneId = "UTC" + timezoneOffset;
-					
+
 					timezone = TimeZone.getTimeZone(timezoneId);
-					
+
 					String act = timezone.getID();
 					if(!act.equals(timezoneId))
 					{
@@ -260,7 +264,7 @@ public class ISO8601Utils
 			{
 				throw new IndexOutOfBoundsException("Invalid time zone indicator '" + timezoneIndicator + "'");
 			}
-			
+
 			Calendar calendar = new GregorianCalendar(timezone);
 			calendar.setLenient(false);
 			calendar.set(Calendar.YEAR, year);
@@ -270,7 +274,7 @@ public class ISO8601Utils
 			calendar.set(Calendar.MINUTE, minutes);
 			calendar.set(Calendar.SECOND, seconds);
 			calendar.set(Calendar.MILLISECOND, milliseconds);
-			
+
 			pos.setIndex(offset);
 			return calendar.getTime();
 			// If we get a ParseException it'll already have the right message/offset.
@@ -290,7 +294,7 @@ public class ISO8601Utils
 		ex.initCause(fail);
 		throw ex;
 	}
-	
+
 	/**
 	 * Check if the expected character exist at the given offset in the value.
 	 *
@@ -304,7 +308,7 @@ public class ISO8601Utils
 	{
 		return (offset < value.length()) && (value.charAt(offset) == expected);
 	}
-	
+
 	/**
 	 * Parse an integer located between 2 given offsets in a string
 	 *
@@ -346,7 +350,7 @@ public class ISO8601Utils
 		}
 		return -result;
 	}
-	
+
 	/**
 	 * Returns the index of the first character in the string that is not a digit, starting at offset.
 	 */

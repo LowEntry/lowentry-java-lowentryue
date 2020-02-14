@@ -14,7 +14,14 @@ import lowentry.ue4.libs.jackson.databind.util.RawValue;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.BigInteger;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 
 /**
@@ -26,13 +33,13 @@ public class ObjectNode extends ContainerNode<ObjectNode>
 {
 	// Note: LinkedHashMap for backwards compatibility
 	protected final Map<String,JsonNode> _children;
-	
+
 	public ObjectNode(JsonNodeFactory nc)
 	{
 		super(nc);
 		_children = new LinkedHashMap<>();
 	}
-	
+
 	/**
 	 * @since 2.4
 	 */
@@ -41,13 +48,13 @@ public class ObjectNode extends ContainerNode<ObjectNode>
 		super(nc);
 		_children = kids;
 	}
-	
+
 	@Override
 	protected JsonNode _at(JsonPointer ptr)
 	{
 		return get(ptr.getMatchingProperty());
 	}
-	
+
 	/* Question: should this delegate to `JsonNodeFactory`? It does not absolutely
 	 * have to, as long as sub-types override the method but...
 	 */
@@ -57,12 +64,12 @@ public class ObjectNode extends ContainerNode<ObjectNode>
 	public ObjectNode deepCopy()
 	{
 		ObjectNode ret = new ObjectNode(_nodeFactory);
-		
+
 		for(Map.Entry<String,JsonNode> entry : _children.entrySet())
 		{
 			ret._children.put(entry.getKey(), entry.getValue().deepCopy());
 		}
-		
+
 		return ret;
 	}
 
@@ -71,7 +78,7 @@ public class ObjectNode extends ContainerNode<ObjectNode>
     /* Overrides for JsonSerializable.Base
     /**********************************************************
      */
-	
+
 	@Override
 	public boolean isEmpty(SerializerProvider serializers)
 	{
@@ -83,61 +90,61 @@ public class ObjectNode extends ContainerNode<ObjectNode>
     /* Implementation of core JsonNode API
     /**********************************************************
      */
-	
+
 	@Override
 	public JsonNodeType getNodeType()
 	{
 		return JsonNodeType.OBJECT;
 	}
-	
+
 	@Override
 	public final boolean isObject()
 	{
 		return true;
 	}
-	
+
 	@Override
 	public JsonToken asToken()
 	{
 		return JsonToken.START_OBJECT;
 	}
-	
+
 	@Override
 	public int size()
 	{
 		return _children.size();
 	}
-	
+
 	@Override
 	public Iterator<JsonNode> elements()
 	{
 		return _children.values().iterator();
 	}
-	
+
 	@Override
 	public JsonNode get(int index)
 	{
 		return null;
 	}
-	
+
 	@Override
 	public JsonNode get(String fieldName)
 	{
 		return _children.get(fieldName);
 	}
-	
+
 	@Override
 	public Iterator<String> fieldNames()
 	{
 		return _children.keySet().iterator();
 	}
-	
+
 	@Override
 	public JsonNode path(int index)
 	{
 		return MissingNode.getInstance();
 	}
-	
+
 	@Override
 	public JsonNode path(String fieldName)
 	{
@@ -148,7 +155,7 @@ public class ObjectNode extends ContainerNode<ObjectNode>
 		}
 		return MissingNode.getInstance();
 	}
-	
+
 	/**
 	 * Method to use for accessing all fields (with both names
 	 * and values) of this JSON Object.
@@ -158,7 +165,7 @@ public class ObjectNode extends ContainerNode<ObjectNode>
 	{
 		return _children.entrySet().iterator();
 	}
-	
+
 	@Override
 	public ObjectNode with(String propertyName)
 	{
@@ -175,7 +182,7 @@ public class ObjectNode extends ContainerNode<ObjectNode>
 		_children.put(propertyName, result);
 		return result;
 	}
-	
+
 	@Override
 	public ArrayNode withArray(String propertyName)
 	{
@@ -192,7 +199,7 @@ public class ObjectNode extends ContainerNode<ObjectNode>
 		_children.put(propertyName, result);
 		return result;
 	}
-	
+
 	@Override
 	public boolean equals(Comparator<JsonNode> comparator, JsonNode o)
 	{
@@ -203,13 +210,13 @@ public class ObjectNode extends ContainerNode<ObjectNode>
 		ObjectNode other = (ObjectNode) o;
 		Map<String,JsonNode> m1 = _children;
 		Map<String,JsonNode> m2 = other._children;
-		
+
 		final int len = m1.size();
 		if(m2.size() != len)
 		{
 			return false;
 		}
-		
+
 		for(Map.Entry<String,JsonNode> entry : m1.entrySet())
 		{
 			JsonNode v2 = m2.get(entry.getKey());
@@ -226,7 +233,7 @@ public class ObjectNode extends ContainerNode<ObjectNode>
     /* Public API, finding value nodes
     /**********************************************************
      */
-	
+
 	@Override
 	public JsonNode findValue(String fieldName)
 	{
@@ -244,7 +251,7 @@ public class ObjectNode extends ContainerNode<ObjectNode>
 		}
 		return null;
 	}
-	
+
 	@Override
 	public List<JsonNode> findValues(String fieldName, List<JsonNode> foundSoFar)
 	{
@@ -265,7 +272,7 @@ public class ObjectNode extends ContainerNode<ObjectNode>
 		}
 		return foundSoFar;
 	}
-	
+
 	@Override
 	public List<String> findValuesAsText(String fieldName, List<String> foundSoFar)
 	{
@@ -286,7 +293,7 @@ public class ObjectNode extends ContainerNode<ObjectNode>
 		}
 		return foundSoFar;
 	}
-	
+
 	@Override
 	public ObjectNode findParent(String fieldName)
 	{
@@ -304,7 +311,7 @@ public class ObjectNode extends ContainerNode<ObjectNode>
 		}
 		return null;
 	}
-	
+
 	@Override
 	public List<JsonNode> findParents(String fieldName, List<JsonNode> foundSoFar)
 	{
@@ -325,13 +332,13 @@ public class ObjectNode extends ContainerNode<ObjectNode>
 		}
 		return foundSoFar;
 	}
-    
+
     /*
     /**********************************************************
     /* Public API, serialization
     /**********************************************************
      */
-	
+
 	/**
 	 * Method that can be called to serialize this node and
 	 * all of its descendants using specified JSON generator.
@@ -350,7 +357,7 @@ public class ObjectNode extends ContainerNode<ObjectNode>
 			 *   we must.
 			 */
 			BaseJsonNode value = (BaseJsonNode) en.getValue();
-			
+
 			// as per [databind#867], see if WRITE_EMPTY_JSON_ARRAYS feature is disabled,
 			// if the feature is disabled, then should not write an empty array
 			// to the output, so continue to the next element in the iteration
@@ -363,18 +370,18 @@ public class ObjectNode extends ContainerNode<ObjectNode>
 		}
 		g.writeEndObject();
 	}
-	
+
 	@Override
 	public void serializeWithType(JsonGenerator g, SerializerProvider provider, TypeSerializer typeSer) throws IOException
 	{
 		@SuppressWarnings("deprecation")
 		boolean trimEmptyArray = (provider != null) && !provider.isEnabled(SerializationFeature.WRITE_EMPTY_JSON_ARRAYS);
-		
+
 		WritableTypeId typeIdDef = typeSer.writeTypePrefix(g, typeSer.typeId(this, JsonToken.START_OBJECT));
 		for(Map.Entry<String,JsonNode> en : _children.entrySet())
 		{
 			BaseJsonNode value = (BaseJsonNode) en.getValue();
-			
+
 			// check if WRITE_EMPTY_JSON_ARRAYS feature is disabled,
 			// if the feature is disabled, then should not write an empty array
 			// to the output, so continue to the next element in the iteration
@@ -382,7 +389,7 @@ public class ObjectNode extends ContainerNode<ObjectNode>
 			{
 				continue;
 			}
-			
+
 			g.writeFieldName(en.getKey());
 			value.serialize(g, provider);
 		}
@@ -394,7 +401,7 @@ public class ObjectNode extends ContainerNode<ObjectNode>
     /* Extended ObjectNode API, mutators, since 2.1
     /**********************************************************
      */
-	
+
 	/**
 	 * Method that will set specified field, replacing old value, if any.
 	 * Note that this is identical to {@link #replace(String, JsonNode)},
@@ -419,7 +426,7 @@ public class ObjectNode extends ContainerNode<ObjectNode>
 		_children.put(fieldName, value);
 		return this;
 	}
-	
+
 	/**
 	 * Method for adding given properties to this object node, overriding
 	 * any existing values for those properties.
@@ -442,7 +449,7 @@ public class ObjectNode extends ContainerNode<ObjectNode>
 		}
 		return this;
 	}
-	
+
 	/**
 	 * Method for adding all properties of the given Object, overriding
 	 * any existing values for those properties.
@@ -457,7 +464,7 @@ public class ObjectNode extends ContainerNode<ObjectNode>
 		_children.putAll(other._children);
 		return this;
 	}
-	
+
 	/**
 	 * Method for replacing value of specific property with passed
 	 * value, and returning value (or null if none).
@@ -477,7 +484,7 @@ public class ObjectNode extends ContainerNode<ObjectNode>
 		}
 		return _children.put(fieldName, value);
 	}
-	
+
 	/**
 	 * Method for removing field entry from this ObjectNode, and
 	 * returning instance after removal.
@@ -490,7 +497,7 @@ public class ObjectNode extends ContainerNode<ObjectNode>
 		_children.remove(fieldName);
 		return this;
 	}
-	
+
 	/**
 	 * Method for removing specified field properties out of
 	 * this ObjectNode.
@@ -505,13 +512,13 @@ public class ObjectNode extends ContainerNode<ObjectNode>
 		_children.keySet().removeAll(fieldNames);
 		return this;
 	}
-    
+
     /*
     /**********************************************************
     /* Extended ObjectNode API, mutators, generic
     /**********************************************************
      */
-	
+
 	/**
 	 * Method that will set specified field, replacing old value, if any.
 	 *
@@ -532,7 +539,7 @@ public class ObjectNode extends ContainerNode<ObjectNode>
 		}
 		return _children.put(fieldName, value);
 	}
-	
+
 	/**
 	 * Method for removing field entry from this ObjectNode.
 	 * Will return value of the field, if such field existed;
@@ -544,7 +551,7 @@ public class ObjectNode extends ContainerNode<ObjectNode>
 	{
 		return _children.remove(fieldName);
 	}
-	
+
 	/**
 	 * Method for removing specified field properties out of
 	 * this ObjectNode.
@@ -558,7 +565,7 @@ public class ObjectNode extends ContainerNode<ObjectNode>
 		_children.keySet().removeAll(fieldNames);
 		return this;
 	}
-	
+
 	/**
 	 * Method for removing all field properties, such that this
 	 * ObjectNode will contain no properties after call.
@@ -571,7 +578,7 @@ public class ObjectNode extends ContainerNode<ObjectNode>
 		_children.clear();
 		return this;
 	}
-	
+
 	/**
 	 * Method for adding given properties to this object node, overriding
 	 * any existing values for those properties.
@@ -586,7 +593,7 @@ public class ObjectNode extends ContainerNode<ObjectNode>
 	{
 		return setAll(properties);
 	}
-	
+
 	/**
 	 * Method for adding all properties of the given Object, overriding
 	 * any existing values for those properties.
@@ -601,7 +608,7 @@ public class ObjectNode extends ContainerNode<ObjectNode>
 	{
 		return setAll(other);
 	}
-	
+
 	/**
 	 * Method for removing all field properties out of this ObjectNode
 	 * <b>except</b> for ones specified in argument.
@@ -615,7 +622,7 @@ public class ObjectNode extends ContainerNode<ObjectNode>
 		_children.keySet().retainAll(fieldNames);
 		return this;
 	}
-	
+
 	/**
 	 * Method for removing all field properties out of this ObjectNode
 	 * <b>except</b> for ones specified in argument.
@@ -628,13 +635,13 @@ public class ObjectNode extends ContainerNode<ObjectNode>
 	{
 		return retain(Arrays.asList(fieldNames));
 	}
-    
+
     /*
     /**********************************************************
     /* Extended ObjectNode API, mutators, typed
     /**********************************************************
      */
-	
+
 	/**
 	 * Method that will construct an ArrayNode and add it as a
 	 * field of this ObjectNode, replacing old value, if any.
@@ -652,7 +659,7 @@ public class ObjectNode extends ContainerNode<ObjectNode>
 		_put(fieldName, n);
 		return n;
 	}
-	
+
 	/**
 	 * Method that will construct an ObjectNode and add it as a
 	 * field of this ObjectNode, replacing old value, if any.
@@ -670,7 +677,7 @@ public class ObjectNode extends ContainerNode<ObjectNode>
 		_put(fieldName, n);
 		return n;
 	}
-	
+
 	/**
 	 * @return This node (to allow chaining)
 	 */
@@ -678,7 +685,7 @@ public class ObjectNode extends ContainerNode<ObjectNode>
 	{
 		return _put(fieldName, pojoNode(pojo));
 	}
-	
+
 	/**
 	 * @since 2.6
 	 */
@@ -686,7 +693,7 @@ public class ObjectNode extends ContainerNode<ObjectNode>
 	{
 		return _put(fieldName, rawValueNode(raw));
 	}
-	
+
 	/**
 	 * @return This node (to allow chaining)
 	 */
@@ -695,7 +702,7 @@ public class ObjectNode extends ContainerNode<ObjectNode>
 		_children.put(fieldName, nullNode());
 		return this;
 	}
-	
+
 	/**
 	 * Method for setting value of a field to specified numeric value.
 	 *
@@ -705,7 +712,7 @@ public class ObjectNode extends ContainerNode<ObjectNode>
 	{
 		return _put(fieldName, numberNode(v));
 	}
-	
+
 	/**
 	 * Alternative method that we need to avoid bumping into NPE issues
 	 * with auto-unboxing.
@@ -716,7 +723,7 @@ public class ObjectNode extends ContainerNode<ObjectNode>
 	{
 		return _put(fieldName, (v == null) ? nullNode() : numberNode(v.shortValue()));
 	}
-	
+
 	/**
 	 * Method for setting value of a field to specified numeric value.
 	 * The underlying {@link JsonNode} that will be added is constructed
@@ -730,7 +737,7 @@ public class ObjectNode extends ContainerNode<ObjectNode>
 	{
 		return _put(fieldName, numberNode(v));
 	}
-	
+
 	/**
 	 * Alternative method that we need to avoid bumping into NPE issues
 	 * with auto-unboxing.
@@ -741,7 +748,7 @@ public class ObjectNode extends ContainerNode<ObjectNode>
 	{
 		return _put(fieldName, (v == null) ? nullNode() : numberNode(v.intValue()));
 	}
-	
+
 	/**
 	 * Method for setting value of a field to specified numeric value.
 	 * The underlying {@link JsonNode} that will be added is constructed
@@ -755,7 +762,7 @@ public class ObjectNode extends ContainerNode<ObjectNode>
 	{
 		return _put(fieldName, numberNode(v));
 	}
-	
+
 	/**
 	 * Method for setting value of a field to specified numeric value.
 	 * The underlying {@link JsonNode} that will be added is constructed
@@ -772,7 +779,7 @@ public class ObjectNode extends ContainerNode<ObjectNode>
 	{
 		return _put(fieldName, (v == null) ? nullNode() : numberNode(v.longValue()));
 	}
-	
+
 	/**
 	 * Method for setting value of a field to specified numeric value.
 	 *
@@ -782,7 +789,7 @@ public class ObjectNode extends ContainerNode<ObjectNode>
 	{
 		return _put(fieldName, numberNode(v));
 	}
-	
+
 	/**
 	 * Alternative method that we need to avoid bumping into NPE issues
 	 * with auto-unboxing.
@@ -793,7 +800,7 @@ public class ObjectNode extends ContainerNode<ObjectNode>
 	{
 		return _put(fieldName, (v == null) ? nullNode() : numberNode(v.floatValue()));
 	}
-	
+
 	/**
 	 * Method for setting value of a field to specified numeric value.
 	 *
@@ -803,7 +810,7 @@ public class ObjectNode extends ContainerNode<ObjectNode>
 	{
 		return _put(fieldName, numberNode(v));
 	}
-	
+
 	/**
 	 * Alternative method that we need to avoid bumping into NPE issues
 	 * with auto-unboxing.
@@ -814,7 +821,7 @@ public class ObjectNode extends ContainerNode<ObjectNode>
 	{
 		return _put(fieldName, (v == null) ? nullNode() : numberNode(v.doubleValue()));
 	}
-	
+
 	/**
 	 * Method for setting value of a field to specified numeric value.
 	 *
@@ -824,7 +831,7 @@ public class ObjectNode extends ContainerNode<ObjectNode>
 	{
 		return _put(fieldName, (v == null) ? nullNode() : numberNode(v));
 	}
-	
+
 	/**
 	 * Method for setting value of a field to specified numeric value.
 	 *
@@ -835,7 +842,7 @@ public class ObjectNode extends ContainerNode<ObjectNode>
 	{
 		return _put(fieldName, (v == null) ? nullNode() : numberNode(v));
 	}
-	
+
 	/**
 	 * Method for setting value of a field to specified String value.
 	 *
@@ -845,7 +852,7 @@ public class ObjectNode extends ContainerNode<ObjectNode>
 	{
 		return _put(fieldName, (v == null) ? nullNode() : textNode(v));
 	}
-	
+
 	/**
 	 * Method for setting value of a field to specified String value.
 	 *
@@ -855,7 +862,7 @@ public class ObjectNode extends ContainerNode<ObjectNode>
 	{
 		return _put(fieldName, booleanNode(v));
 	}
-	
+
 	/**
 	 * Alternative method that we need to avoid bumping into NPE issues
 	 * with auto-unboxing.
@@ -866,7 +873,7 @@ public class ObjectNode extends ContainerNode<ObjectNode>
 	{
 		return _put(fieldName, (v == null) ? nullNode() : booleanNode(v.booleanValue()));
 	}
-	
+
 	/**
 	 * Method for setting value of a field to specified binary value
 	 *
@@ -876,13 +883,13 @@ public class ObjectNode extends ContainerNode<ObjectNode>
 	{
 		return _put(fieldName, (v == null) ? nullNode() : binaryNode(v));
 	}
-    
+
     /*
     /**********************************************************
     /* Standard methods
     /**********************************************************
      */
-	
+
 	@Override
 	public boolean equals(Object o)
 	{
@@ -900,7 +907,7 @@ public class ObjectNode extends ContainerNode<ObjectNode>
 		}
 		return false;
 	}
-	
+
 	/**
 	 * @since 2.3
 	 */
@@ -908,13 +915,13 @@ public class ObjectNode extends ContainerNode<ObjectNode>
 	{
 		return _children.equals(other._children);
 	}
-	
+
 	@Override
 	public int hashCode()
 	{
 		return _children.hashCode();
 	}
-	
+
 	@Override
 	public String toString()
 	{
@@ -941,7 +948,7 @@ public class ObjectNode extends ContainerNode<ObjectNode>
     /* Internal methods (overridable)
     /**********************************************************
      */
-	
+
 	protected ObjectNode _put(String fieldName, JsonNode value)
 	{
 		_children.put(fieldName, value);

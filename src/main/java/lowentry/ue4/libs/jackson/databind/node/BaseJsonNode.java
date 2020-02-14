@@ -1,7 +1,11 @@
 package lowentry.ue4.libs.jackson.databind.node;
 
 
-import lowentry.ue4.libs.jackson.core.*;
+import lowentry.ue4.libs.jackson.core.JsonGenerator;
+import lowentry.ue4.libs.jackson.core.JsonParser;
+import lowentry.ue4.libs.jackson.core.JsonProcessingException;
+import lowentry.ue4.libs.jackson.core.JsonToken;
+import lowentry.ue4.libs.jackson.core.ObjectCodec;
 import lowentry.ue4.libs.jackson.databind.JsonNode;
 import lowentry.ue4.libs.jackson.databind.JsonSerializable;
 import lowentry.ue4.libs.jackson.databind.SerializerProvider;
@@ -28,7 +32,7 @@ public abstract class BaseJsonNode extends JsonNode implements JsonSerializable
     /* Basic definitions for non-container types
     /**********************************************************
      */
-	
+
 	@Override
 	public final JsonNode findPath(String fieldName)
 	{
@@ -39,7 +43,7 @@ public abstract class BaseJsonNode extends JsonNode implements JsonSerializable
 		}
 		return value;
 	}
-	
+
 	// Also, force (re)definition (2.7)
 	@Override
 	public abstract int hashCode();
@@ -49,19 +53,19 @@ public abstract class BaseJsonNode extends JsonNode implements JsonSerializable
     /* Support for traversal-as-stream
     /**********************************************************
      */
-	
+
 	@Override
 	public JsonParser traverse()
 	{
 		return new TreeTraversingParser(this);
 	}
-	
+
 	@Override
 	public JsonParser traverse(ObjectCodec codec)
 	{
 		return new TreeTraversingParser(this, codec);
 	}
-	
+
 	/**
 	 * Method that can be used for efficient type detection
 	 * when using stream abstraction for traversing nodes.
@@ -71,7 +75,7 @@ public abstract class BaseJsonNode extends JsonNode implements JsonSerializable
 	 */
 	@Override
 	public abstract JsonToken asToken();
-	
+
 	/**
 	 * Returns code that identifies type of underlying numeric
 	 * value, if (and only if) node is a number node.
@@ -88,13 +92,13 @@ public abstract class BaseJsonNode extends JsonNode implements JsonSerializable
     /* JsonSerializable
     /**********************************************************
      */
-	
+
 	/**
 	 * Method called to serialize node instances using given generator.
 	 */
 	@Override
 	public abstract void serialize(JsonGenerator jgen, SerializerProvider provider) throws IOException, JsonProcessingException;
-	
+
 	/**
 	 * Type information is needed, even if JsonNode instances are "plain" JSON,
 	 * since they may be mixed with other types.

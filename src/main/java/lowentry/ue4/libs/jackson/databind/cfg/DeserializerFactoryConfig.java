@@ -2,7 +2,12 @@ package lowentry.ue4.libs.jackson.databind.cfg;
 
 
 import lowentry.ue4.libs.jackson.databind.AbstractTypeResolver;
-import lowentry.ue4.libs.jackson.databind.deser.*;
+import lowentry.ue4.libs.jackson.databind.deser.BeanDeserializer;
+import lowentry.ue4.libs.jackson.databind.deser.BeanDeserializerModifier;
+import lowentry.ue4.libs.jackson.databind.deser.DeserializerFactory;
+import lowentry.ue4.libs.jackson.databind.deser.Deserializers;
+import lowentry.ue4.libs.jackson.databind.deser.KeyDeserializers;
+import lowentry.ue4.libs.jackson.databind.deser.ValueInstantiators;
 import lowentry.ue4.libs.jackson.databind.deser.std.StdKeyDeserializers;
 import lowentry.ue4.libs.jackson.databind.util.ArrayBuilders;
 import lowentry.ue4.libs.jackson.databind.util.ArrayIterator;
@@ -14,12 +19,12 @@ import lowentry.ue4.libs.jackson.databind.util.ArrayIterator;
 public class DeserializerFactoryConfig implements java.io.Serializable // since 2.1
 {
 	private static final long serialVersionUID = 1L; // since 2.5
-
+	
 	protected final static Deserializers[]            NO_DESERIALIZERS           = new Deserializers[0];
 	protected final static BeanDeserializerModifier[] NO_MODIFIERS               = new BeanDeserializerModifier[0];
 	protected final static AbstractTypeResolver[]     NO_ABSTRACT_TYPE_RESOLVERS = new AbstractTypeResolver[0];
 	protected final static ValueInstantiators[]       NO_VALUE_INSTANTIATORS     = new ValueInstantiators[0];
-
+	
 	/**
 	 * By default we plug default key deserializers using as "just another" set of
 	 * of key deserializers.
@@ -27,32 +32,32 @@ public class DeserializerFactoryConfig implements java.io.Serializable // since 
 	 * @since 2.2
 	 */
 	protected final static KeyDeserializers[] DEFAULT_KEY_DESERIALIZERS = new KeyDeserializers[]{new StdKeyDeserializers()};
-
+	
 	/**
 	 * List of providers for additional deserializers, checked before considering default
 	 * basic or bean deserializers.
 	 */
 	protected final Deserializers[] _additionalDeserializers;
-
+	
 	/**
 	 * List of providers for additional key deserializers, checked before considering
 	 * standard key deserializers.
 	 */
 	protected final KeyDeserializers[] _additionalKeyDeserializers;
-
+	
 	/**
 	 * List of modifiers that can change the way {@link BeanDeserializer} instances
 	 * are configured and constructed.
 	 */
 	protected final BeanDeserializerModifier[] _modifiers;
-
+	
 	/**
 	 * List of objects that may be able to resolve abstract types to
 	 * concrete types. Used by functionality like "mr Bean" to materialize
 	 * types as needed.
 	 */
 	protected final AbstractTypeResolver[] _abstractTypeResolvers;
-
+	
 	/**
 	 * List of objects that know how to create instances of POJO types;
 	 * possibly using custom construction (non-annoted constructors; factory
@@ -61,7 +66,7 @@ public class DeserializerFactoryConfig implements java.io.Serializable // since 
 	 * or to support post-constructor functionality.
 	 */
 	protected final ValueInstantiators[] _valueInstantiators;
-
+	
 	/**
 	 * Constructor for creating basic configuration with no additional
 	 * handlers.
@@ -70,7 +75,7 @@ public class DeserializerFactoryConfig implements java.io.Serializable // since 
 	{
 		this(null, null, null, null, null);
 	}
-
+	
 	/**
 	 * Copy-constructor that will create an instance that contains defined
 	 * set of additional deserializer providers.
@@ -83,7 +88,7 @@ public class DeserializerFactoryConfig implements java.io.Serializable // since 
 		_abstractTypeResolvers = (atr == null) ? NO_ABSTRACT_TYPE_RESOLVERS : atr;
 		_valueInstantiators = (vi == null) ? NO_VALUE_INSTANTIATORS : vi;
 	}
-
+	
 	/**
 	 * Fluent/factory method used to construct a configuration object that
 	 * has same deserializer providers as this instance, plus one specified
@@ -99,7 +104,7 @@ public class DeserializerFactoryConfig implements java.io.Serializable // since 
 		Deserializers[] all = ArrayBuilders.insertInListNoDup(_additionalDeserializers, additional);
 		return new DeserializerFactoryConfig(all, _additionalKeyDeserializers, _modifiers, _abstractTypeResolvers, _valueInstantiators);
 	}
-
+	
 	/**
 	 * Fluent/factory method used to construct a configuration object that
 	 * has same key deserializer providers as this instance, plus one specified
@@ -115,7 +120,7 @@ public class DeserializerFactoryConfig implements java.io.Serializable // since 
 		KeyDeserializers[] all = ArrayBuilders.insertInListNoDup(_additionalKeyDeserializers, additional);
 		return new DeserializerFactoryConfig(_additionalDeserializers, all, _modifiers, _abstractTypeResolvers, _valueInstantiators);
 	}
-
+	
 	/**
 	 * Fluent/factory method used to construct a configuration object that
 	 * has same configuration as this instance plus one additional
@@ -131,7 +136,7 @@ public class DeserializerFactoryConfig implements java.io.Serializable // since 
 		BeanDeserializerModifier[] all = ArrayBuilders.insertInListNoDup(_modifiers, modifier);
 		return new DeserializerFactoryConfig(_additionalDeserializers, _additionalKeyDeserializers, all, _abstractTypeResolvers, _valueInstantiators);
 	}
-
+	
 	/**
 	 * Fluent/factory method used to construct a configuration object that
 	 * has same configuration as this instance plus one additional
@@ -148,7 +153,7 @@ public class DeserializerFactoryConfig implements java.io.Serializable // since 
 		AbstractTypeResolver[] all = ArrayBuilders.insertInListNoDup(_abstractTypeResolvers, resolver);
 		return new DeserializerFactoryConfig(_additionalDeserializers, _additionalKeyDeserializers, _modifiers, all, _valueInstantiators);
 	}
-
+	
 	/**
 	 * Fluent/factory method used to construct a configuration object that
 	 * has same configuration as this instance plus specified additional
@@ -168,52 +173,52 @@ public class DeserializerFactoryConfig implements java.io.Serializable // since 
 		ValueInstantiators[] all = ArrayBuilders.insertInListNoDup(_valueInstantiators, instantiators);
 		return new DeserializerFactoryConfig(_additionalDeserializers, _additionalKeyDeserializers, _modifiers, _abstractTypeResolvers, all);
 	}
-
+	
 	public boolean hasDeserializers()
 	{
 		return _additionalDeserializers.length > 0;
 	}
-
+	
 	public boolean hasKeyDeserializers()
 	{
 		return _additionalKeyDeserializers.length > 0;
 	}
-
+	
 	public boolean hasDeserializerModifiers()
 	{
 		return _modifiers.length > 0;
 	}
-
+	
 	public boolean hasAbstractTypeResolvers()
 	{
 		return _abstractTypeResolvers.length > 0;
 	}
-
+	
 	public boolean hasValueInstantiators()
 	{
 		return _valueInstantiators.length > 0;
 	}
-
+	
 	public Iterable<Deserializers> deserializers()
 	{
 		return new ArrayIterator<>(_additionalDeserializers);
 	}
-
+	
 	public Iterable<KeyDeserializers> keyDeserializers()
 	{
 		return new ArrayIterator<>(_additionalKeyDeserializers);
 	}
-
+	
 	public Iterable<BeanDeserializerModifier> deserializerModifiers()
 	{
 		return new ArrayIterator<>(_modifiers);
 	}
-
+	
 	public Iterable<AbstractTypeResolver> abstractTypeResolvers()
 	{
 		return new ArrayIterator<>(_abstractTypeResolvers);
 	}
-
+	
 	public Iterable<ValueInstantiators> valueInstantiators()
 	{
 		return new ArrayIterator<>(_valueInstantiators);

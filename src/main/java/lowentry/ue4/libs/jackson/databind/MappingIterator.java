@@ -1,11 +1,19 @@
 package lowentry.ue4.libs.jackson.databind;
 
 
-import lowentry.ue4.libs.jackson.core.*;
+import lowentry.ue4.libs.jackson.core.FormatSchema;
+import lowentry.ue4.libs.jackson.core.JsonLocation;
+import lowentry.ue4.libs.jackson.core.JsonParser;
+import lowentry.ue4.libs.jackson.core.JsonStreamContext;
+import lowentry.ue4.libs.jackson.core.JsonToken;
 
 import java.io.Closeable;
 import java.io.IOException;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Iterator;
+import java.util.List;
+import java.util.NoSuchElementException;
 
 
 /**
@@ -22,23 +30,23 @@ public class MappingIterator<T> implements Iterator<T>, Closeable
     /* State constants
     /**********************************************************
      */
-	
+
 	/**
 	 * State in which iterator is closed
 	 */
 	protected final static int STATE_CLOSED = 0;
-	
+
 	/**
 	 * State in which value read failed
 	 */
 	protected final static int STATE_NEED_RESYNC = 1;
-	
+
 	/**
 	 * State in which no recovery is needed, but "hasNextValue()" needs
 	 * to be called first
 	 */
 	protected final static int STATE_MAY_HAVE_VALUE = 2;
-	
+
 	/**
 	 * State in which "hasNextValue()" has been succesfully called
 	 * and deserializer can be called to fetch value
@@ -50,41 +58,41 @@ public class MappingIterator<T> implements Iterator<T>, Closeable
     /* Configuration
     /**********************************************************
      */
-	
+
 	/**
 	 * Type to bind individual elements to.
 	 */
 	protected final JavaType _type;
-	
+
 	/**
 	 * Context for deserialization, needed to pass through to deserializer
 	 */
 	protected final DeserializationContext _context;
-	
+
 	/**
 	 * Deserializer for individual element values.
 	 */
 	protected final JsonDeserializer<T> _deserializer;
-	
+
 	/**
 	 * Underlying parser used for reading content to bind. Initialized
 	 * as not <code>null</code> but set as <code>null</code> when
 	 * iterator is closed, to denote closing.
 	 */
 	protected final JsonParser _parser;
-	
+
 	/**
 	 * Context to resynchronize to, in case an exception is encountered
 	 * but caller wants to try to read more elements.
 	 */
 	protected final JsonStreamContext _seqContext;
-	
+
 	/**
 	 * If not null, "value to update" instead of creating a new instance
 	 * for each call.
 	 */
 	protected final T _updatedValue;
-	
+
 	/**
 	 * Flag that indicates whether input {@link JsonParser} should be closed
 	 * when we are done or not; generally only called when caller did not
@@ -97,7 +105,7 @@ public class MappingIterator<T> implements Iterator<T>, Closeable
     /* Parsing state
     /**********************************************************
      */
-	
+
 	/**
 	 * State of the iterator
 	 */
@@ -108,7 +116,7 @@ public class MappingIterator<T> implements Iterator<T>, Closeable
     /* Construction
     /**********************************************************
      */
-	
+
 	/**
 	 * @param managedParser Whether we "own" the {@link JsonParser} passed or not:
 	 *                      if true, it was created by {@link ObjectReader} and code here needs to
@@ -131,7 +139,7 @@ public class MappingIterator<T> implements Iterator<T>, Closeable
 		{
 			_updatedValue = (T) valueToUpdate;
 		}
-		
+
 		/* Ok: one more thing; we may have to skip START_ARRAY, assuming
 		 * "wrapped" sequence; but this is ONLY done for 'managed' parsers
 		 * and never if JsonParser was directly passed by caller (if it
@@ -170,19 +178,19 @@ public class MappingIterator<T> implements Iterator<T>, Closeable
 			_state = STATE_MAY_HAVE_VALUE;
 		}
 	}
-	
+
 	@SuppressWarnings("unchecked")
 	protected static <T> MappingIterator<T> emptyIterator()
 	{
 		return (MappingIterator<T>) EMPTY_ITERATOR;
 	}
-    
+
     /*
     /**********************************************************
     /* Basic iterator impl
     /**********************************************************
      */
-	
+
 	@Override
 	public boolean hasNext()
 	{
@@ -199,7 +207,7 @@ public class MappingIterator<T> implements Iterator<T>, Closeable
 			return (Boolean) _handleIOException(e);
 		}
 	}
-	
+
 	@Override
 	public T next()
 	{
@@ -216,13 +224,13 @@ public class MappingIterator<T> implements Iterator<T>, Closeable
 			throw new RuntimeException(e.getMessage(), e);
 		}
 	}
-	
+
 	@Override
 	public void remove()
 	{
 		throw new UnsupportedOperationException();
 	}
-	
+
 	@Override
 	public void close() throws IOException
 	{
@@ -241,11 +249,11 @@ public class MappingIterator<T> implements Iterator<T>, Closeable
     /* Extended API, iteration
     /**********************************************************
      */
-	
-	
+
+
 	/*
 	 */
-	
+
 	/**
 	 * Equivalent of {@link #next} but one that may throw checked
 	 * exceptions from Jackson due to invalid input.
@@ -282,7 +290,7 @@ public class MappingIterator<T> implements Iterator<T>, Closeable
 		}
 		return true;
 	}
-	
+
 	public T nextValue() throws IOException
 	{
 		switch(_state)
@@ -299,7 +307,7 @@ public class MappingIterator<T> implements Iterator<T>, Closeable
 			case STATE_HAS_VALUE:
 				break;
 		}
-		
+
 		int nextState = STATE_NEED_RESYNC;
 		try
 		{
@@ -326,7 +334,7 @@ public class MappingIterator<T> implements Iterator<T>, Closeable
 			_parser.clearCurrentToken();
 		}
 	}
-	
+
 	/**
 	 * Convenience method for reading all entries accessible via
 	 * this iterator; resulting container will be a {@link java.util.ArrayList}.
@@ -338,7 +346,7 @@ public class MappingIterator<T> implements Iterator<T>, Closeable
 	{
 		return readAll(new ArrayList<T>());
 	}
-	
+
 	/**
 	 * Convenience method for reading all entries accessible via
 	 * this iterator
@@ -354,7 +362,7 @@ public class MappingIterator<T> implements Iterator<T>, Closeable
 		}
 		return resultList;
 	}
-	
+
 	/**
 	 * Convenience method for reading all entries accessible via
 	 * this iterator
@@ -369,13 +377,13 @@ public class MappingIterator<T> implements Iterator<T>, Closeable
 		}
 		return results;
 	}
-    
+
     /*
     /**********************************************************
     /* Extended API, accessors
     /**********************************************************
      */
-	
+
 	/**
 	 * Accessor for getting underlying parser this iterator uses.
 	 *
@@ -385,7 +393,7 @@ public class MappingIterator<T> implements Iterator<T>, Closeable
 	{
 		return _parser;
 	}
-	
+
 	/**
 	 * Accessor for accessing {@link FormatSchema} that the underlying parser
 	 * (as per {@link #getParser}) is using, if any; only parser of schema-aware
@@ -397,7 +405,7 @@ public class MappingIterator<T> implements Iterator<T>, Closeable
 	{
 		return _parser.getSchema();
 	}
-	
+
 	/**
 	 * Convenience method, functionally equivalent to:
 	 * <code>
@@ -417,7 +425,7 @@ public class MappingIterator<T> implements Iterator<T>, Closeable
     /* Helper methods
     /**********************************************************
      */
-	
+
 	protected void _resync() throws IOException
 	{
 		final JsonParser p = _parser;
@@ -426,7 +434,7 @@ public class MappingIterator<T> implements Iterator<T>, Closeable
 		{
 			return;
 		}
-		
+
 		while(true)
 		{
 			JsonToken t = p.nextToken();
@@ -448,17 +456,17 @@ public class MappingIterator<T> implements Iterator<T>, Closeable
 			}
 		}
 	}
-	
+
 	protected <R> R _throwNoSuchElement()
 	{
 		throw new NoSuchElementException();
 	}
-	
+
 	protected <R> R _handleMappingException(JsonMappingException e)
 	{
 		throw new RuntimeJsonMappingException(e.getMessage(), e);
 	}
-	
+
 	protected <R> R _handleIOException(IOException e)
 	{
 		throw new RuntimeException(e.getMessage(), e);

@@ -6,7 +6,15 @@ import lowentry.ue4.libs.jackson.annotation.JsonFormat.Shape;
 import lowentry.ue4.libs.jackson.core.JsonGenerator;
 import lowentry.ue4.libs.jackson.core.JsonParser;
 import lowentry.ue4.libs.jackson.core.SerializableString;
-import lowentry.ue4.libs.jackson.databind.*;
+import lowentry.ue4.libs.jackson.databind.BeanDescription;
+import lowentry.ue4.libs.jackson.databind.BeanProperty;
+import lowentry.ue4.libs.jackson.databind.JavaType;
+import lowentry.ue4.libs.jackson.databind.JsonMappingException;
+import lowentry.ue4.libs.jackson.databind.JsonNode;
+import lowentry.ue4.libs.jackson.databind.JsonSerializer;
+import lowentry.ue4.libs.jackson.databind.SerializationConfig;
+import lowentry.ue4.libs.jackson.databind.SerializationFeature;
+import lowentry.ue4.libs.jackson.databind.SerializerProvider;
 import lowentry.ue4.libs.jackson.databind.annotation.JacksonStdImpl;
 import lowentry.ue4.libs.jackson.databind.jsonFormatVisitors.JsonFormatVisitorWrapper;
 import lowentry.ue4.libs.jackson.databind.jsonFormatVisitors.JsonStringFormatVisitor;
@@ -31,14 +39,14 @@ import java.util.Set;
 public class EnumSerializer extends StdScalarSerializer<Enum<?>> implements ContextualSerializer
 {
 	private static final long serialVersionUID = 1L;
-	
+
 	/**
 	 * This map contains pre-resolved values (since there are ways
 	 * to customize actual String constants to use) to use as
 	 * serializations.
 	 */
 	protected final EnumValues _values;
-	
+
 	/**
 	 * Flag that is set if we statically know serialization choice
 	 * between index and textual format (null if it needs to be dynamically
@@ -53,14 +61,14 @@ public class EnumSerializer extends StdScalarSerializer<Enum<?>> implements Cont
     /* Construction, initialization
     /**********************************************************
      */
-	
+
 	public EnumSerializer(EnumValues v, Boolean serializeAsIndex)
 	{
 		super(v.getEnumClass(), false);
 		_values = v;
 		_serializeAsIndex = serializeAsIndex;
 	}
-	
+
 	/**
 	 * Factory method used by {@link lowentry.ue4.libs.jackson.databind.ser.BasicSerializerFactory}
 	 * for constructing serializer instance of Enum types.
@@ -78,7 +86,7 @@ public class EnumSerializer extends StdScalarSerializer<Enum<?>> implements Cont
 		Boolean serializeAsIndex = _isShapeWrittenUsingIndex(enumClass, format, true, null);
 		return new EnumSerializer(v, serializeAsIndex);
 	}
-	
+
 	/**
 	 * To support some level of per-property configuration, we will need
 	 * to make things contextual. We are limited to "textual vs index"
@@ -105,7 +113,7 @@ public class EnumSerializer extends StdScalarSerializer<Enum<?>> implements Cont
     /* Extended API for Jackson databind core
     /**********************************************************
      */
-	
+
 	public EnumValues getEnumValues()
 	{
 		return _values;
@@ -116,7 +124,7 @@ public class EnumSerializer extends StdScalarSerializer<Enum<?>> implements Cont
     /* Actual serialization
     /**********************************************************
      */
-	
+
 	@Override
 	public final void serialize(Enum<?> en, JsonGenerator gen, SerializerProvider serializers) throws IOException
 	{
@@ -140,7 +148,7 @@ public class EnumSerializer extends StdScalarSerializer<Enum<?>> implements Cont
     /* Schema support
     /**********************************************************
      */
-	
+
 	@Override
 	public JsonNode getSchema(SerializerProvider provider, Type typeHint)
 	{
@@ -163,7 +171,7 @@ public class EnumSerializer extends StdScalarSerializer<Enum<?>> implements Cont
 		}
 		return objectNode;
 	}
-	
+
 	@Override
 	public void acceptJsonFormatVisitor(JsonFormatVisitorWrapper visitor, JavaType typeHint) throws JsonMappingException
 	{
@@ -177,7 +185,7 @@ public class EnumSerializer extends StdScalarSerializer<Enum<?>> implements Cont
 		if(stringVisitor != null)
 		{
 			Set<String> enums = new LinkedHashSet<>();
-			
+
 			// Use toString()?
 			if((serializers != null) && serializers.isEnabled(SerializationFeature.WRITE_ENUMS_USING_TO_STRING))
 			{
@@ -203,7 +211,7 @@ public class EnumSerializer extends StdScalarSerializer<Enum<?>> implements Cont
     /* Helper methods
     /**********************************************************
      */
-	
+
 	protected final boolean _serializeAsIndex(SerializerProvider serializers)
 	{
 		if(_serializeAsIndex != null)
@@ -212,7 +220,7 @@ public class EnumSerializer extends StdScalarSerializer<Enum<?>> implements Cont
 		}
 		return serializers.isEnabled(SerializationFeature.WRITE_ENUMS_USING_INDEX);
 	}
-	
+
 	/**
 	 * Helper method called to check whether serialization should be done using
 	 * index (number) or not.

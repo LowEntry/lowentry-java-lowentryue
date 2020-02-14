@@ -11,14 +11,32 @@ import lowentry.ue4.libs.jackson.core.type.WritableTypeId;
 import lowentry.ue4.libs.jackson.core.type.WritableTypeId.Inclusion;
 import lowentry.ue4.libs.jackson.core.util.VersionUtil;
 
-import java.io.*;
+import java.io.Closeable;
+import java.io.Flushable;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.io.Reader;
+import java.io.Writer;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
-import static lowentry.ue4.libs.jackson.core.JsonTokenId.*;
+import static lowentry.ue4.libs.jackson.core.JsonTokenId.ID_EMBEDDED_OBJECT;
+import static lowentry.ue4.libs.jackson.core.JsonTokenId.ID_END_ARRAY;
+import static lowentry.ue4.libs.jackson.core.JsonTokenId.ID_END_OBJECT;
+import static lowentry.ue4.libs.jackson.core.JsonTokenId.ID_FALSE;
+import static lowentry.ue4.libs.jackson.core.JsonTokenId.ID_FIELD_NAME;
+import static lowentry.ue4.libs.jackson.core.JsonTokenId.ID_NOT_AVAILABLE;
+import static lowentry.ue4.libs.jackson.core.JsonTokenId.ID_NULL;
+import static lowentry.ue4.libs.jackson.core.JsonTokenId.ID_NUMBER_FLOAT;
+import static lowentry.ue4.libs.jackson.core.JsonTokenId.ID_NUMBER_INT;
+import static lowentry.ue4.libs.jackson.core.JsonTokenId.ID_START_ARRAY;
+import static lowentry.ue4.libs.jackson.core.JsonTokenId.ID_START_OBJECT;
+import static lowentry.ue4.libs.jackson.core.JsonTokenId.ID_STRING;
+import static lowentry.ue4.libs.jackson.core.JsonTokenId.ID_TRUE;
 
 
 /**
@@ -36,7 +54,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 	public enum Feature
 	{
 		// // Low-level I/O / content features
-		
+
 		/**
 		 * Feature that determines whether generator will automatically
 		 * close underlying output target that is NOT owned by the
@@ -51,7 +69,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 		 * Feature is enabled by default.
 		 */
 		AUTO_CLOSE_TARGET(true),
-		
+
 		/**
 		 * Feature that determines what happens when the generator is
 		 * closed while there are still unmatched
@@ -63,7 +81,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 		 * Feature is enabled by default.
 		 */
 		AUTO_CLOSE_JSON_CONTENT(true),
-		
+
 		/**
 		 * Feature that specifies that calls to {@link #flush} will cause
 		 * matching <code>flush()</code> to underlying {@link OutputStream}
@@ -76,9 +94,9 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 		 * Feature is enabled by default.
 		 */
 		FLUSH_PASSED_TO_STREAM(true),
-		
+
 		// // Quoting-related features
-		
+
 		/**
 		 * Feature that determines whether JSON Object field names are
 		 * quoted using double-quotes, as specified by JSON specification
@@ -89,7 +107,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 		 * Feature is enabled by default (since it is required by JSON specification).
 		 */
 		QUOTE_FIELD_NAMES(true),
-		
+
 		/**
 		 * Feature that determines whether "exceptional" (not real number)
 		 * float/double values are output as quoted strings.
@@ -103,7 +121,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 		 * Feature is enabled by default.
 		 */
 		QUOTE_NON_NUMERIC_NUMBERS(true),
-		
+
 		/**
 		 * Feature that forces all Java numbers to be written as JSON strings.
 		 * Default state is 'false', meaning that Java numbers are to
@@ -120,7 +138,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 		 * Feature is disabled by default.
 		 */
 		WRITE_NUMBERS_AS_STRINGS(false),
-		
+
 		/**
 		 * Feature that determines whether {@link java.math.BigDecimal} entries are
 		 * serialized using {@link java.math.BigDecimal#toPlainString()} to prevent
@@ -132,7 +150,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 		 * @since 2.3
 		 */
 		WRITE_BIGDECIMAL_AS_PLAIN(false),
-		
+
 		/**
 		 * Feature that specifies that all characters beyond 7-bit ASCII
 		 * range (i.e. code points of 128 and above) need to be output
@@ -173,9 +191,9 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 		 * @since Xxx
 		 */
 //        ESCAPE_UTF8_SURROGATES(false),
-		
+
 		// // Schema/Validity support features
-		
+
 		/**
 		 * Feature that determines whether {@link JsonGenerator} will explicitly
 		 * check that no duplicate JSON Object field names are written.
@@ -192,7 +210,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 		 * @since 2.3
 		 */
 		STRICT_DUPLICATE_DETECTION(false),
-		
+
 		/**
 		 * Feature that determines what to do if the underlying data format requires knowledge
 		 * of all properties to output, and if no definition is found for a property that
@@ -215,10 +233,10 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 		 */
 		IGNORE_UNKNOWN(false),
 		;
-		
+
 		private final boolean _defaultState;
 		private final int     _mask;
-		
+
 		/**
 		 * Method that calculates bit set (flags) of all features that
 		 * are enabled by default.
@@ -235,18 +253,18 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 			}
 			return flags;
 		}
-		
+
 		private Feature(boolean defaultState)
 		{
 			_defaultState = defaultState;
 			_mask = (1 << ordinal());
 		}
-		
+
 		public boolean enabledByDefault()
 		{
 			return _defaultState;
 		}
-		
+
 		/**
 		 * @since 2.3
 		 */
@@ -254,7 +272,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 		{
 			return (flags & _mask) != 0;
 		}
-		
+
 		public int getMask()
 		{
 			return _mask;
@@ -266,7 +284,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
     /* Configuration
     /**********************************************************
      */
-	
+
 	/**
 	 * Object that handles pretty-printing (usually additional
 	 * white space to make results more human-readable) during
@@ -279,11 +297,11 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
     /* Construction, initialization
     /**********************************************************
      */
-	
+
 	protected JsonGenerator()
 	{
 	}
-	
+
 	/**
 	 * Method that can be called to set or reset the object to
 	 * use for writing Java objects as JsonContent
@@ -292,14 +310,14 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 	 * @return Generator itself (this), to allow chaining
 	 */
 	public abstract JsonGenerator setCodec(ObjectCodec oc);
-	
+
 	/**
 	 * Method for accessing the object used for writing Java
 	 * object as JSON content
 	 * (using method {@link #writeObject}).
 	 */
 	public abstract ObjectCodec getCodec();
-	
+
 	/**
 	 * Accessor for finding out version of the bundle that provided this generator instance.
 	 */
@@ -311,7 +329,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
     /* Public API, Feature configuration
     /**********************************************************
      */
-	
+
 	/**
 	 * Method for enabling specified parser features:
 	 * check {@link Feature} for list of available features.
@@ -319,7 +337,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 	 * @return Generator itself (this), to allow chaining
 	 */
 	public abstract JsonGenerator enable(Feature f);
-	
+
 	/**
 	 * Method for disabling specified  features
 	 * (check {@link Feature} for list of features)
@@ -327,7 +345,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 	 * @return Generator itself (this), to allow chaining
 	 */
 	public abstract JsonGenerator disable(Feature f);
-	
+
 	/**
 	 * Method for enabling or disabling specified feature:
 	 * check {@link Feature} for list of available features.
@@ -346,13 +364,13 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 		}
 		return this;
 	}
-	
+
 	/**
 	 * Method for checking whether given feature is enabled.
 	 * Check {@link Feature} for list of available features.
 	 */
 	public abstract boolean isEnabled(Feature f);
-	
+
 	/**
 	 * Bulk access method for getting state of all standard (non-dataformat-specific)
 	 * {@link JsonGenerator.Feature}s.
@@ -361,7 +379,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 	 * @since 2.3
 	 */
 	public abstract int getFeatureMask();
-	
+
 	/**
 	 * Bulk set method for (re)setting states of all standard {@link Feature}s
 	 *
@@ -374,7 +392,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 	 */
 	@Deprecated
 	public abstract JsonGenerator setFeatureMask(int values);
-	
+
 	/**
 	 * Bulk set method for (re)setting states of features specified by <code>mask</code>.
 	 * Functionally equivalent to
@@ -396,7 +414,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 		int newState = (oldState & ~mask) | (values & mask);
 		return setFeatureMask(newState);
 	}
-	
+
 	/**
 	 * Bulk access method for getting state of all {@link FormatFeature}s, format-specific
 	 * on/off configuration settings.
@@ -408,7 +426,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 	{
 		return 0;
 	}
-	
+
 	/**
 	 * Bulk set method for (re)setting states of {@link FormatFeature}s,
 	 * by specifying values (set / clear) along with a mask, to determine
@@ -431,13 +449,13 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
         return setFeatureMask(newState);
         */
 	}
-    
+
     /*
     /**********************************************************
     /* Public API, Schema configuration
     /**********************************************************
      */
-	
+
 	/**
 	 * Method to call to make this generator use specified schema.
 	 * Method must be called before generating any content, right after instance
@@ -457,7 +475,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 	{
 		throw new UnsupportedOperationException("Generator of type " + getClass().getName() + " does not support schema of type '" + schema.getSchemaType() + "'");
 	}
-	
+
 	/**
 	 * Method for accessing Schema that this parser uses, if any.
 	 * Default implementation returns null.
@@ -474,7 +492,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
     /* Public API, other configuration
     /**********************************************************
       */
-	
+
 	/**
 	 * Method for setting a custom pretty printer, which is usually
 	 * used to add indentation for improved human readability.
@@ -491,7 +509,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 		_cfgPrettyPrinter = pp;
 		return this;
 	}
-	
+
 	/**
 	 * Accessor for checking whether this generator has a configured
 	 * {@link PrettyPrinter}; returns it if so, null if none configured.
@@ -502,7 +520,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 	{
 		return _cfgPrettyPrinter;
 	}
-	
+
 	/**
 	 * Convenience method for enabling pretty-printing using
 	 * the default pretty printer
@@ -511,7 +529,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 	 * @return Generator itself (this), to allow chaining
 	 */
 	public abstract JsonGenerator useDefaultPrettyPrinter();
-	
+
 	/**
 	 * Method that can be called to request that generator escapes
 	 * all character codes above specified code point (if positive value);
@@ -537,7 +555,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 	{
 		return this;
 	}
-	
+
 	/**
 	 * Accessor method for testing what is the highest unescaped character
 	 * configured for this generator. This may be either positive value
@@ -554,7 +572,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 	{
 		return 0;
 	}
-	
+
 	/**
 	 * Method for accessing custom escapes factory uses for {@link JsonGenerator}s
 	 * it creates.
@@ -563,7 +581,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 	{
 		return null;
 	}
-	
+
 	/**
 	 * Method for defining custom escapes factory uses for {@link JsonGenerator}s
 	 * it creates.
@@ -574,7 +592,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 	{
 		return this;
 	}
-	
+
 	/**
 	 * Method that allows overriding String used for separating root-level
 	 * JSON values (default is single space character)
@@ -596,7 +614,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
     /* Public API, output state access
     /**********************************************************
      */
-	
+
 	/**
 	 * Method that can be used to get access to object that is used
 	 * as target for generated output; this is usually either
@@ -616,7 +634,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 	{
 		return null;
 	}
-	
+
 	/**
 	 * Method for verifying amount of content that is buffered by generator
 	 * but not yet flushed to the underlying target (stream, writer),
@@ -638,7 +656,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 	{
 		return -1;
 	}
-	
+
 	/**
 	 * Helper method, usually equivalent to:
 	 * <code>
@@ -657,7 +675,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 		JsonStreamContext ctxt = getOutputContext();
 		return (ctxt == null) ? null : ctxt.getCurrentValue();
 	}
-	
+
 	/**
 	 * Helper method, usually equivalent to:
 	 * <code>
@@ -674,13 +692,13 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 			ctxt.setCurrentValue(v);
 		}
 	}
-    
+
     /*
     /**********************************************************
     /* Public API, capability introspection methods
     /**********************************************************
      */
-	
+
 	/**
 	 * Method that can be used to verify that given schema can be used with
 	 * this generator (using {@link #setSchema}).
@@ -693,7 +711,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 	{
 		return false;
 	}
-	
+
 	/**
 	 * Introspection method that may be called to see if the underlying
 	 * data format supports some kind of Object Ids natively (many do not;
@@ -712,7 +730,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 	{
 		return false;
 	}
-	
+
 	/**
 	 * Introspection method that may be called to see if the underlying
 	 * data format supports some kind of Type Ids natively (many do not;
@@ -731,7 +749,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 	{
 		return false;
 	}
-	
+
 	/**
 	 * Introspection method that may be called to see if the underlying
 	 * data format supports "native" binary data; that is, an efficient
@@ -746,7 +764,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 	{
 		return false;
 	}
-	
+
 	/**
 	 * Introspection method to call to check whether it is ok to omit
 	 * writing of Object fields or not. Most formats do allow omission,
@@ -759,7 +777,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 	{
 		return true;
 	}
-	
+
 	/**
 	 * Introspection method to call to check whether it is possible
 	 * to write numbers using {@link #writeNumber(java.lang.String)}
@@ -782,7 +800,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
     /* Public API, write methods, structural
     /**********************************************************
      */
-	
+
 	/**
 	 * Method for writing starting marker of a Array value
 	 * (for JSON this is character '['; plus possible white space decoration
@@ -793,7 +811,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 	 * a field name is expected.
 	 */
 	public abstract void writeStartArray() throws IOException;
-	
+
 	/**
 	 * Method for writing start marker of an Array value, similar
 	 * to {@link #writeStartArray()}, but also specifying how many
@@ -813,7 +831,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 	{
 		writeStartArray();
 	}
-	
+
 	/**
 	 * Method for writing closing marker of a JSON Array value
 	 * (character ']'; plus possible white space decoration
@@ -823,7 +841,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 	 * is Array.
 	 */
 	public abstract void writeEndArray() throws IOException;
-	
+
 	/**
 	 * Method for writing starting marker of a JSON Object value
 	 * (character '{'; plus possible white space decoration
@@ -834,7 +852,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 	 * a field name is expected.
 	 */
 	public abstract void writeStartObject() throws IOException;
-	
+
 	/**
 	 * Method for writing starting marker of a JSON Object value
 	 * (character '{'; plus possible white space decoration
@@ -854,7 +872,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 		writeStartObject();
 		setCurrentValue(forValue);
 	}
-	
+
 	/**
 	 * Method for writing closing marker of a JSON Object value
 	 * (character '}'; plus possible white space decoration
@@ -866,7 +884,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 	 * for more details).
 	 */
 	public abstract void writeEndObject() throws IOException;
-	
+
 	/**
 	 * Method for writing a field name (JSON String surrounded by
 	 * double quotes: syntactically identical to a JSON String value),
@@ -877,7 +895,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 	 * (field names alternate with values).
 	 */
 	public abstract void writeFieldName(String name) throws IOException;
-	
+
 	/**
 	 * Method similar to {@link #writeFieldName(String)}, main difference
 	 * being that it may perform better as some of processing (such as
@@ -890,7 +908,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 	 * use of more efficient methods argument object has.
 	 */
 	public abstract void writeFieldName(SerializableString name) throws IOException;
-	
+
 	/**
 	 * Alternative to {@link #writeFieldName(String)} that may be used
 	 * in cases where property key is of numeric type; either where
@@ -911,7 +929,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
     /* Public API, write methods, scalar arrays (2.8)
     /**********************************************************
      */
-	
+
 	/**
 	 * Value write method that can be called to write a single
 	 * array (sequence of {@link JsonToken#START_ARRAY}, zero or
@@ -937,7 +955,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 		}
 		writeEndArray();
 	}
-	
+
 	/**
 	 * Value write method that can be called to write a single
 	 * array (sequence of {@link JsonToken#START_ARRAY}, zero or
@@ -963,7 +981,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 		}
 		writeEndArray();
 	}
-	
+
 	/**
 	 * Value write method that can be called to write a single
 	 * array (sequence of {@link JsonToken#START_ARRAY}, zero or
@@ -995,7 +1013,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
     /* Public API, write methods, text/String values
     /**********************************************************
      */
-	
+
 	/**
 	 * Method for outputting a String value. Depending on context
 	 * this means either array element, (object) field value or
@@ -1004,7 +1022,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 	 * escaped as required by JSON specification.
 	 */
 	public abstract void writeString(String text) throws IOException;
-	
+
 	/**
 	 * Method for outputting a String value. Depending on context
 	 * this means either array element, (object) field value or
@@ -1022,7 +1040,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 		// Let's implement this as "unsupported" to make it easier to add new parser impls
 		_reportUnsupportedOperation();
 	}
-	
+
 	/**
 	 * Method for outputting a String value. Depending on context
 	 * this means either array element, (object) field value or
@@ -1031,7 +1049,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 	 * escaped as required by JSON specification.
 	 */
 	public abstract void writeString(char[] text, int offset, int len) throws IOException;
-	
+
 	/**
 	 * Method similar to {@link #writeString(String)}, but that takes
 	 * {@link SerializableString} which can make this potentially
@@ -1043,7 +1061,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 	 * if possible.
 	 */
 	public abstract void writeString(SerializableString text) throws IOException;
-	
+
 	/**
 	 * Method similar to {@link #writeString(String)} but that takes as
 	 * its input a UTF-8 encoded String that is to be output as-is, without additional
@@ -1059,7 +1077,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 	 * of having to decode input.
 	 */
 	public abstract void writeRawUTF8String(byte[] text, int offset, int length) throws IOException;
-	
+
 	/**
 	 * Method similar to {@link #writeString(String)} but that takes as its input
 	 * a UTF-8 encoded String which has <b>not</b> been escaped using whatever
@@ -1085,7 +1103,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
     /* Public API, write methods, binary/raw content
     /**********************************************************
      */
-	
+
 	/**
 	 * Method that will force generator to copy
 	 * input text verbatim with <b>no</b> modifications (including
@@ -1099,7 +1117,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 	 * {@link UnsupportedOperationException}.
 	 */
 	public abstract void writeRaw(String text) throws IOException;
-	
+
 	/**
 	 * Method that will force generator to copy
 	 * input text verbatim with <b>no</b> modifications (including
@@ -1113,7 +1131,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 	 * {@link UnsupportedOperationException}.
 	 */
 	public abstract void writeRaw(String text, int offset, int len) throws IOException;
-	
+
 	/**
 	 * Method that will force generator to copy
 	 * input text verbatim with <b>no</b> modifications (including
@@ -1127,7 +1145,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 	 * {@link UnsupportedOperationException}.
 	 */
 	public abstract void writeRaw(char[] text, int offset, int len) throws IOException;
-	
+
 	/**
 	 * Method that will force generator to copy
 	 * input text verbatim with <b>no</b> modifications (including
@@ -1141,7 +1159,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 	 * {@link UnsupportedOperationException}.
 	 */
 	public abstract void writeRaw(char c) throws IOException;
-	
+
 	/**
 	 * Method that will force generator to copy
 	 * input text verbatim with <b>no</b> modifications (including
@@ -1165,7 +1183,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 	{
 		writeRaw(raw.getValue());
 	}
-	
+
 	/**
 	 * Method that will force generator to copy
 	 * input text verbatim without any modifications, but assuming
@@ -1175,11 +1193,11 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 	 * state updated to reflect this.
 	 */
 	public abstract void writeRawValue(String text) throws IOException;
-	
+
 	public abstract void writeRawValue(String text, int offset, int len) throws IOException;
-	
+
 	public abstract void writeRawValue(char[] text, int offset, int len) throws IOException;
-	
+
 	/**
 	 * Method similar to {@link #writeRawValue(String)}, but potentially more
 	 * efficient as it may be able to use pre-encoded content (similar to
@@ -1191,7 +1209,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 	{
 		writeRawValue(raw.getValue());
 	}
-	
+
 	/**
 	 * Method that will output given chunk of binary data as base64
 	 * encoded, as a complete String value (surrounded by double quotes).
@@ -1214,7 +1232,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 	 *           and also the underlying alphabet to use.
 	 */
 	public abstract void writeBinary(Base64Variant bv, byte[] data, int offset, int len) throws IOException;
-	
+
 	/**
 	 * Similar to {@link #writeBinary(Base64Variant, byte[], int, int)},
 	 * but default to using the Jackson default Base64 variant
@@ -1224,7 +1242,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 	{
 		writeBinary(Base64Variants.getDefaultVariant(), data, offset, len);
 	}
-	
+
 	/**
 	 * Similar to {@link #writeBinary(Base64Variant, byte[], int, int)},
 	 * but assumes default to using the Jackson default Base64 variant
@@ -1235,7 +1253,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 	{
 		writeBinary(Base64Variants.getDefaultVariant(), data, 0, data.length);
 	}
-	
+
 	/**
 	 * Similar to {@link #writeBinary(Base64Variant, InputStream, int)},
 	 * but assumes default to using the Jackson default Base64 variant
@@ -1253,7 +1271,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 	{
 		return writeBinary(Base64Variants.getDefaultVariant(), data, dataLength);
 	}
-	
+
 	/**
 	 * Method similar to {@link #writeBinary(Base64Variant, byte[], int, int)},
 	 * but where input is provided through a stream, allowing for incremental
@@ -1281,7 +1299,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
     /* Public API, write methods, numeric
     /**********************************************************
      */
-	
+
 	/**
 	 * Method for outputting given value as JSON number.
 	 * Can be called in any context where a value is expected
@@ -1297,7 +1315,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 	{
 		writeNumber((int) v);
 	}
-	
+
 	/**
 	 * Method for outputting given value as JSON number.
 	 * Can be called in any context where a value is expected
@@ -1308,7 +1326,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 	 * @param v Number value to write
 	 */
 	public abstract void writeNumber(int v) throws IOException;
-	
+
 	/**
 	 * Method for outputting given value as JSON number.
 	 * Can be called in any context where a value is expected
@@ -1319,7 +1337,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 	 * @param v Number value to write
 	 */
 	public abstract void writeNumber(long v) throws IOException;
-	
+
 	/**
 	 * Method for outputting given value as JSON number.
 	 * Can be called in any context where a value is expected
@@ -1330,7 +1348,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 	 * @param v Number value to write
 	 */
 	public abstract void writeNumber(BigInteger v) throws IOException;
-	
+
 	/**
 	 * Method for outputting indicate JSON numeric value.
 	 * Can be called in any context where a value is expected
@@ -1341,7 +1359,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 	 * @param v Number value to write
 	 */
 	public abstract void writeNumber(double v) throws IOException;
-	
+
 	/**
 	 * Method for outputting indicate JSON numeric value.
 	 * Can be called in any context where a value is expected
@@ -1352,7 +1370,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 	 * @param v Number value to write
 	 */
 	public abstract void writeNumber(float v) throws IOException;
-	
+
 	/**
 	 * Method for outputting indicate JSON numeric value.
 	 * Can be called in any context where a value is expected
@@ -1363,7 +1381,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 	 * @param v Number value to write
 	 */
 	public abstract void writeNumber(BigDecimal v) throws IOException;
-	
+
 	/**
 	 * Write method that can be used for custom numeric types that can
 	 * not be (easily?) converted to "standard" Java number types.
@@ -1392,7 +1410,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
     /* Public API, write methods, other value types
     /**********************************************************
      */
-	
+
 	/**
 	 * Method for outputting literal JSON boolean value (one of
 	 * Strings 'true' and 'false').
@@ -1402,7 +1420,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 	 * if pretty-printing is enabled.
 	 */
 	public abstract void writeBoolean(boolean state) throws IOException;
-	
+
 	/**
 	 * Method for outputting literal JSON null value.
 	 * Can be called in any context where a value is expected
@@ -1411,7 +1429,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 	 * if pretty-printing is enabled.
 	 */
 	public abstract void writeNull() throws IOException;
-	
+
 	/**
 	 * Method that can be called on backends that support passing opaque datatypes of
 	 * non-JSON formats
@@ -1433,13 +1451,13 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 		}
 		throw new JsonGenerationException("No native support for writing embedded objects of type " + object.getClass().getName(), this);
 	}
-    
+
     /*
     /**********************************************************
     /* Public API, write methods, Native Ids (type, object)
     /**********************************************************
      */
-	
+
 	/**
 	 * Method that can be called to output so-called native Object Id.
 	 * Note that it may only be called after ensuring this is legal
@@ -1455,7 +1473,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 	{
 		throw new JsonGenerationException("No native support for writing Object Ids", this);
 	}
-	
+
 	/**
 	 * Method that can be called to output references to native Object Ids.
 	 * Note that it may only be called after ensuring this is legal
@@ -1469,7 +1487,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 	{
 		throw new JsonGenerationException("No native support for writing Object Ids", this);
 	}
-	
+
 	/**
 	 * Method that can be called to output so-called native Type Id.
 	 * Note that it may only be called after ensuring this is legal
@@ -1485,7 +1503,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 	{
 		throw new JsonGenerationException("No native support for writing Type Ids", this);
 	}
-	
+
 	/*
 	 * Replacement method for {@link #writeTypeId(Object)} which is called
 	 * regardless of whether format has native type ids. If it does have native
@@ -1503,7 +1521,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 	public WritableTypeId writeTypePrefix(WritableTypeId typeIdDef) throws IOException
 	{
 		Object id = typeIdDef.id;
-		
+
 		final JsonToken valueShape = typeIdDef.valueShape;
 		if(canWriteTypeId())
 		{
@@ -1517,14 +1535,14 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 			// Normally we only support String type ids (non-String reserved for native type ids)
 			String idStr = (id instanceof String) ? (String) id : String.valueOf(id);
 			typeIdDef.wrapperWritten = true;
-			
+
 			Inclusion incl = typeIdDef.include;
 			// first: can not output "as property" if value not Object; if so, must do "as array"
 			if((valueShape != JsonToken.START_OBJECT) && incl.requiresObjectContext())
 			{
 				typeIdDef.include = incl = WritableTypeId.Inclusion.WRAPPER_ARRAY;
 			}
-			
+
 			switch(incl)
 			{
 				case PARENT_PROPERTY:
@@ -1541,7 +1559,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 					writeStartObject(typeIdDef.forValue);
 					writeStringField(typeIdDef.asProperty, idStr);
 					return typeIdDef;
-				
+
 				case WRAPPER_OBJECT:
 					// NOTE: this is wrapper, not directly related to value to output, so don't pass
 					writeStartObject();
@@ -1565,7 +1583,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 		}
 		return typeIdDef;
 	}
-	
+
 	/*
 	 * @since 2.9
 	 */
@@ -1581,7 +1599,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 		{
 			writeEndArray();
 		}
-		
+
 		if(typeIdDef.wrapperWritten)
 		{
 			switch(typeIdDef.include)
@@ -1615,7 +1633,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
     /* Public API, write methods, serializing Java objects
     /**********************************************************
      */
-	
+
 	/**
 	 * Method for writing given Java object (POJO) as Json.
 	 * Exactly how the object gets written depends on object
@@ -1628,7 +1646,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 	 * factory this is the case, for others not.
 	 */
 	public abstract void writeObject(Object pojo) throws IOException;
-	
+
 	/**
 	 * Method for writing given JSON tree (expressed as a tree
 	 * where given JsonNode is the root) using this generator.
@@ -1644,7 +1662,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
     /* Public API, convenience field write methods
     /**********************************************************
      */
-	
+
 	/**
 	 * Convenience method for outputting a field entry ("member")
 	 * that has a String value. Equivalent to:
@@ -1660,7 +1678,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 		writeFieldName(fieldName);
 		writeString(value);
 	}
-	
+
 	/**
 	 * Convenience method for outputting a field entry ("member")
 	 * that has a boolean value. Equivalent to:
@@ -1674,7 +1692,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 		writeFieldName(fieldName);
 		writeBoolean(value);
 	}
-	
+
 	/**
 	 * Convenience method for outputting a field entry ("member")
 	 * that has JSON literal value null. Equivalent to:
@@ -1688,7 +1706,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 		writeFieldName(fieldName);
 		writeNull();
 	}
-	
+
 	/**
 	 * Convenience method for outputting a field entry ("member")
 	 * that has the specified numeric value. Equivalent to:
@@ -1702,7 +1720,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 		writeFieldName(fieldName);
 		writeNumber(value);
 	}
-	
+
 	/**
 	 * Convenience method for outputting a field entry ("member")
 	 * that has the specified numeric value. Equivalent to:
@@ -1716,7 +1734,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 		writeFieldName(fieldName);
 		writeNumber(value);
 	}
-	
+
 	/**
 	 * Convenience method for outputting a field entry ("member")
 	 * that has the specified numeric value. Equivalent to:
@@ -1730,7 +1748,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 		writeFieldName(fieldName);
 		writeNumber(value);
 	}
-	
+
 	/**
 	 * Convenience method for outputting a field entry ("member")
 	 * that has the specified numeric value. Equivalent to:
@@ -1744,7 +1762,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 		writeFieldName(fieldName);
 		writeNumber(value);
 	}
-	
+
 	/**
 	 * Convenience method for outputting a field entry ("member")
 	 * that has the specified numeric value.
@@ -1759,7 +1777,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 		writeFieldName(fieldName);
 		writeNumber(value);
 	}
-	
+
 	/**
 	 * Convenience method for outputting a field entry ("member")
 	 * that contains specified data in base64-encoded form.
@@ -1774,7 +1792,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 		writeFieldName(fieldName);
 		writeBinary(data);
 	}
-	
+
 	/**
 	 * Convenience method for outputting a field entry ("member")
 	 * (that will contain a JSON Array value), and the START_ARRAY marker.
@@ -1793,7 +1811,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 		writeFieldName(fieldName);
 		writeStartArray();
 	}
-	
+
 	/**
 	 * Convenience method for outputting a field entry ("member")
 	 * (that will contain a JSON Object value), and the START_OBJECT marker.
@@ -1812,7 +1830,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 		writeFieldName(fieldName);
 		writeStartObject();
 	}
-	
+
 	/**
 	 * Convenience method for outputting a field entry ("member")
 	 * that has contents of specific Java object as its value.
@@ -1827,7 +1845,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 		writeFieldName(fieldName);
 		writeObject(pojo);
 	}
-	
+
 	/**
 	 * Method called to indicate that a property in this position was
 	 * skipped. It is usually only called for generators that return
@@ -1840,13 +1858,13 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 	public void writeOmittedField(String fieldName) throws IOException
 	{
 	}
-    
+
     /*
     /**********************************************************
     /* Public API, copy-through methods
     /**********************************************************
      */
-	
+
 	/**
 	 * Method for copying contents of the current event that
 	 * the given parser instance points to.
@@ -1945,7 +1963,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 				_throwInternal();
 		}
 	}
-	
+
 	/**
 	 * Method for copying contents of the current event
 	 * <b>and following events that it encloses</b>
@@ -2020,7 +2038,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
     /* Public API, context access
     /**********************************************************
      */
-	
+
 	/**
 	 * @return Context object that can give information about logical
 	 * position within generated json content.
@@ -2032,7 +2050,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
     /* Public API, buffer handling
     /**********************************************************
      */
-	
+
 	/**
 	 * Method called to flush any buffered content to the underlying
 	 * target (output stream, writer), and to flush the target itself
@@ -2040,7 +2058,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 	 */
 	@Override
 	public abstract void flush() throws IOException;
-	
+
 	/**
 	 * Method that can be called to determine whether this generator
 	 * is closed or not. If it is closed, no more output can be done.
@@ -2052,7 +2070,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
     /* Closeable implementation
     /**********************************************************
      */
-	
+
 	/**
 	 * Method called to close this generator, so that no more content
 	 * can be written.
@@ -2073,7 +2091,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
     /* Helper methods for sub-classes
     /**********************************************************
      */
-	
+
 	/**
 	 * Helper method used for constructing and throwing
 	 * {@link JsonGenerationException} with given base message.
@@ -2085,17 +2103,17 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 	{
 		throw new JsonGenerationException(msg, this);
 	}
-	
+
 	protected final void _throwInternal()
 	{
 		VersionUtil.throwInternal();
 	}
-	
+
 	protected void _reportUnsupportedOperation()
 	{
 		throw new UnsupportedOperationException("Operation not supported by generator of type " + getClass().getName());
 	}
-	
+
 	/**
 	 * @since 2.8
 	 */
@@ -2106,7 +2124,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 			throw new IllegalArgumentException(String.format("invalid argument(s) (offset=%d, length=%d) for input array of %d element", offset, length, arrayLength));
 		}
 	}
-	
+
 	/**
 	 * Helper method to try to call appropriate write method for given
 	 * untyped Object. At this point, no structural conversions should be done,
@@ -2172,7 +2190,7 @@ public abstract class JsonGenerator implements Closeable, Flushable, Versioned
 			{
 				writeNumber((BigDecimal) n);
 				return;
-				
+
 				// then Atomic types
 			}
 			else if(n instanceof AtomicInteger)

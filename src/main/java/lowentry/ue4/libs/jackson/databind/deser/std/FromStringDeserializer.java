@@ -4,13 +4,21 @@ package lowentry.ue4.libs.jackson.databind.deser.std;
 import lowentry.ue4.libs.jackson.core.JsonParser;
 import lowentry.ue4.libs.jackson.core.JsonToken;
 import lowentry.ue4.libs.jackson.core.util.VersionUtil;
-import lowentry.ue4.libs.jackson.databind.*;
+import lowentry.ue4.libs.jackson.databind.DeserializationContext;
+import lowentry.ue4.libs.jackson.databind.DeserializationFeature;
+import lowentry.ue4.libs.jackson.databind.JavaType;
+import lowentry.ue4.libs.jackson.databind.JsonDeserializer;
+import lowentry.ue4.libs.jackson.databind.JsonMappingException;
 import lowentry.ue4.libs.jackson.databind.exc.InvalidFormatException;
 import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
 
 import java.io.File;
 import java.io.IOException;
-import java.net.*;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.net.MalformedURLException;
+import java.net.URI;
+import java.net.URL;
 import java.nio.charset.Charset;
 import java.util.Currency;
 import java.util.Locale;
@@ -57,18 +65,18 @@ public abstract class FromStringDeserializer<T> extends StdScalarDeserializer<T>
 	{
 		return new Class<?>[]{File.class, URL.class, URI.class, Class.class, JavaType.class, Currency.class, Pattern.class, Locale.class, Charset.class, TimeZone.class, InetAddress.class, InetSocketAddress.class, StringBuilder.class,};
 	}
-    
+
     /*
     /**********************************************************
     /* Deserializer implementations
     /**********************************************************
      */
-	
+
 	protected FromStringDeserializer(Class<?> vc)
 	{
 		super(vc);
 	}
-	
+
 	/**
 	 * Factory method for trying to find a deserializer for one of supported
 	 * types that have simple from-String serialization.
@@ -134,13 +142,13 @@ public abstract class FromStringDeserializer<T> extends StdScalarDeserializer<T>
 		}
 		return new Std(rawType, kind);
 	}
-    
+
     /*
     /**********************************************************
     /* Deserializer implementations
     /**********************************************************
      */
-	
+
 	@SuppressWarnings("unchecked")
 	@Override
 	public T deserialize(JsonParser p, DeserializationContext ctxt) throws IOException
@@ -201,16 +209,16 @@ public abstract class FromStringDeserializer<T> extends StdScalarDeserializer<T>
 		}
 		return (T) ctxt.handleUnexpectedToken(_valueClass, p);
 	}
-	
+
 	protected abstract T _deserialize(String value, DeserializationContext ctxt) throws IOException;
-	
+
 	protected T _deserializeEmbedded(Object ob, DeserializationContext ctxt) throws IOException
 	{
 		// default impl: error out
 		ctxt.reportInputMismatch(this, "Don't know how to convert embedded Object of type %s into %s", ob.getClass().getName(), _valueClass.getName());
 		return null;
 	}
-	
+
 	protected T _deserializeFromEmptyString() throws IOException
 	{
 		return null;
@@ -221,8 +229,8 @@ public abstract class FromStringDeserializer<T> extends StdScalarDeserializer<T>
     /* A general-purpose implementation
     /**********************************************************
      */
-	
-	
+
+
 	/**
 	 * "Chameleon" deserializer that works on simple types that are deserialized
 	 * from a simple String.
@@ -232,7 +240,7 @@ public abstract class FromStringDeserializer<T> extends StdScalarDeserializer<T>
 	public static class Std extends FromStringDeserializer<Object>
 	{
 		private static final long serialVersionUID = 1;
-		
+
 		public final static int STD_FILE                = 1;
 		public final static int STD_URL                 = 2;
 		public final static int STD_URI                 = 3;
@@ -246,15 +254,15 @@ public abstract class FromStringDeserializer<T> extends StdScalarDeserializer<T>
 		public final static int STD_INET_ADDRESS        = 11;
 		public final static int STD_INET_SOCKET_ADDRESS = 12;
 		public final static int STD_STRING_BUILDER      = 13;
-		
+
 		protected final int _kind;
-		
+
 		protected Std(Class<?> valueType, int kind)
 		{
 			super(valueType);
 			_kind = kind;
 		}
-		
+
 		@Override
 		protected Object _deserialize(String value, DeserializationContext ctxt) throws IOException
 		{
@@ -310,13 +318,13 @@ public abstract class FromStringDeserializer<T> extends StdScalarDeserializer<T>
 					if(value.startsWith("["))
 					{
 						// bracketed IPv6 (with port number)
-						
+
 						int i = value.lastIndexOf(']');
 						if(i == -1)
 						{
 							throw new InvalidFormatException(ctxt.getParser(), "Bracketed IPv6 address must contain closing bracket", value, InetSocketAddress.class);
 						}
-						
+
 						int j = value.indexOf(':', i);
 						int port = j > -1 ? Integer.parseInt(value.substring(j + 1)) : 0;
 						return new InetSocketAddress(value.substring(0, i + 1), port);
@@ -336,7 +344,7 @@ public abstract class FromStringDeserializer<T> extends StdScalarDeserializer<T>
 			VersionUtil.throwInternal();
 			return null;
 		}
-		
+
 		@Override
 		protected Object _deserializeFromEmptyString() throws IOException
 		{
@@ -356,7 +364,7 @@ public abstract class FromStringDeserializer<T> extends StdScalarDeserializer<T>
 			}
 			return super._deserializeFromEmptyString();
 		}
-		
+
 		protected int _firstHyphenOrUnderscore(String str)
 		{
 			for(int i = 0, end = str.length(); i < end; ++i)

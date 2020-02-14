@@ -25,12 +25,12 @@ public class DoubleNode extends NumericNode
     /* Construction
     /**********************************************************
      */
-
+	
 	public DoubleNode(double v)
 	{
 		_value = v;
 	}
-
+	
 	public static DoubleNode valueOf(double v)
 	{
 		return new DoubleNode(v);
@@ -41,13 +41,13 @@ public class DoubleNode extends NumericNode
     /* BaseJsonNode extended API
     /**********************************************************
      */
-
+	
 	@Override
 	public JsonToken asToken()
 	{
 		return JsonToken.VALUE_NUMBER_FLOAT;
 	}
-
+	
 	@Override
 	public JsonParser.NumberType numberType()
 	{
@@ -59,19 +59,19 @@ public class DoubleNode extends NumericNode
     /* Overrridden JsonNode methods
     /**********************************************************
      */
-
+	
 	@Override
 	public boolean isFloatingPointNumber()
 	{
 		return true;
 	}
-
+	
 	@Override
 	public boolean isDouble()
 	{
 		return true;
 	}
-
+	
 	@Override
 	public boolean canConvertToInt()
 	{
@@ -82,74 +82,74 @@ public class DoubleNode extends NumericNode
 	{
 		return (_value >= Long.MIN_VALUE && _value <= Long.MAX_VALUE);
 	}
-
+	
 	@Override
 	public Number numberValue()
 	{
 		return Double.valueOf(_value);
 	}
-
+	
 	@Override
 	public short shortValue()
 	{
 		return (short) _value;
 	}
-
+	
 	@Override
 	public int intValue()
 	{
 		return (int) _value;
 	}
-
+	
 	@Override
 	public long longValue()
 	{
 		return (long) _value;
 	}
-
+	
 	@Override
 	public float floatValue()
 	{
 		return (float) _value;
 	}
-
+	
 	@Override
 	public double doubleValue()
 	{
 		return _value;
 	}
-
+	
 	@Override
 	public BigDecimal decimalValue()
 	{
 		return BigDecimal.valueOf(_value);
 	}
-
+	
 	@Override
 	public BigInteger bigIntegerValue()
 	{
 		return decimalValue().toBigInteger();
 	}
-
+	
 	@Override
 	public String asText()
 	{
 		return NumberOutput.toString(_value);
 	}
-
+	
 	// @since 2.9
 	@Override
 	public boolean isNaN()
 	{
 		return Double.isNaN(_value) || Double.isInfinite(_value);
 	}
-
+	
 	@Override
 	public final void serialize(JsonGenerator g, SerializerProvider provider) throws IOException
 	{
 		g.writeNumber(_value);
 	}
-
+	
 	@Override
 	public boolean equals(Object o)
 	{
@@ -170,13 +170,13 @@ public class DoubleNode extends NumericNode
 		}
 		return false;
 	}
-
+	
 	@Override
 	public int hashCode()
 	{
 		// same as hashCode Double.class uses
 		long l = Double.doubleToLongBits(_value);
 		return ((int) l) ^ (int) (l >> 32);
-
+		
 	}
 }

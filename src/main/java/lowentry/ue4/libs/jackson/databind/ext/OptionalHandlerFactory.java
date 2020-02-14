@@ -1,7 +1,13 @@
 package lowentry.ue4.libs.jackson.databind.ext;
 
 
-import lowentry.ue4.libs.jackson.databind.*;
+import lowentry.ue4.libs.jackson.databind.BeanDescription;
+import lowentry.ue4.libs.jackson.databind.DeserializationConfig;
+import lowentry.ue4.libs.jackson.databind.JavaType;
+import lowentry.ue4.libs.jackson.databind.JsonDeserializer;
+import lowentry.ue4.libs.jackson.databind.JsonMappingException;
+import lowentry.ue4.libs.jackson.databind.JsonSerializer;
+import lowentry.ue4.libs.jackson.databind.SerializationConfig;
 import lowentry.ue4.libs.jackson.databind.deser.Deserializers;
 import lowentry.ue4.libs.jackson.databind.ser.Serializers;
 import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
@@ -25,29 +31,29 @@ import java.util.logging.Logger;
 public class OptionalHandlerFactory implements java.io.Serializable
 {
 	private static final long serialVersionUID = 1;
-	
+
 	/* To make 2 main "optional" handler groups (javax.xml.stream)
 	 * more dynamic, we better only figure out handlers completely dynamically, if and
 	 * when they are needed. To do this we need to assume package prefixes.
 	 */
 	private final static String PACKAGE_PREFIX_JAVAX_XML = "javax.xml.";
-	
+
 	private final static String SERIALIZERS_FOR_JAVAX_XML   = "lowentry.ue4.libs.jackson.databind.ext.CoreXMLSerializers";
 	private final static String DESERIALIZERS_FOR_JAVAX_XML = "lowentry.ue4.libs.jackson.databind.ext.CoreXMLDeserializers";
-	
+
 	// Plus we also have a single serializer for DOM Node:
 //    private final static String CLASS_NAME_DOM_NODE = "org.w3c.dom.Node";
 //    private final static String CLASS_NAME_DOM_DOCUMENT = "org.w3c.dom.Document";
 	private final static String SERIALIZER_FOR_DOM_NODE       = "lowentry.ue4.libs.jackson.databind.ext.DOMSerializer";
 	private final static String DESERIALIZER_FOR_DOM_DOCUMENT = "lowentry.ue4.libs.jackson.databind.ext.DOMDeserializer$DocumentDeserializer";
 	private final static String DESERIALIZER_FOR_DOM_NODE     = "lowentry.ue4.libs.jackson.databind.ext.DOMDeserializer$NodeDeserializer";
-	
+
 	// // Since 2.7, we will assume DOM classes are always found, both due to JDK 1.6 minimum
 	// // and because Android (and presumably GAE) have these classes
-	
+
 	private final static Class<?> CLASS_DOM_NODE;
 	private final static Class<?> CLASS_DOM_DOCUMENT;
-	
+
 	static
 	{
 		Class<?> doc = null, node = null;
@@ -64,11 +70,11 @@ public class OptionalHandlerFactory implements java.io.Serializable
 		CLASS_DOM_NODE = node;
 		CLASS_DOM_DOCUMENT = doc;
 	}
-	
+
 	// // But Java7 type(s) may or may not be; dynamic lookup should be fine, still
 	// // (note: also assume it comes from JDK so that ClassLoader issues with OSGi
 	// // can, I hope, be avoided?)
-	
+
 	private static final Java7Support _jdk7Helper;
 	static
 	{
@@ -82,9 +88,9 @@ public class OptionalHandlerFactory implements java.io.Serializable
 		}
 		_jdk7Helper = x;
 	}
-	
+
 	public final static OptionalHandlerFactory instance = new OptionalHandlerFactory();
-	
+
 	protected OptionalHandlerFactory()
 	{
 	}
@@ -94,11 +100,11 @@ public class OptionalHandlerFactory implements java.io.Serializable
     /* Public API
     /**********************************************************
      */
-	
+
 	public JsonSerializer<?> findSerializer(SerializationConfig config, JavaType type, BeanDescription beanDesc)
 	{
 		final Class<?> rawType = type.getRawClass();
-		
+
 		if(_jdk7Helper != null)
 		{
 			JsonSerializer<?> ser = _jdk7Helper.getSerializerForJavaNioFilePath(rawType);
@@ -121,7 +127,7 @@ public class OptionalHandlerFactory implements java.io.Serializable
 		{
 			return null;
 		}
-		
+
 		Object ob = instantiate(factoryName);
 		if(ob == null)
 		{ // could warn, if we had logging system (j.u.l?)
@@ -129,11 +135,11 @@ public class OptionalHandlerFactory implements java.io.Serializable
 		}
 		return ((Serializers) ob).findSerializer(config, type, beanDesc);
 	}
-	
+
 	public JsonDeserializer<?> findDeserializer(JavaType type, DeserializationConfig config, BeanDescription beanDesc) throws JsonMappingException
 	{
 		final Class<?> rawType = type.getRawClass();
-		
+
 		if(_jdk7Helper != null)
 		{
 			JsonDeserializer<?> deser = _jdk7Helper.getDeserializerForJavaNioFilePath(rawType);
@@ -167,13 +173,13 @@ public class OptionalHandlerFactory implements java.io.Serializable
 		}
 		return ((Deserializers) ob).findBeanDeserializer(type, config, beanDesc);
 	}
-    
+
     /*
     /**********************************************************
     /* Internal helper methods
     /**********************************************************
      */
-	
+
 	private Object instantiate(String className)
 	{
 		try
@@ -189,7 +195,7 @@ public class OptionalHandlerFactory implements java.io.Serializable
 		}
 		return null;
 	}
-	
+
 	/**
 	 * Since 2.7 we only need to check for class extension, as all implemented
 	 * types are classes, not interfaces. This has performance implications for

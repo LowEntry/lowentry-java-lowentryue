@@ -3,7 +3,11 @@ package lowentry.ue4.libs.jackson.databind.ser.impl;
 
 import lowentry.ue4.libs.jackson.core.JsonGenerator;
 import lowentry.ue4.libs.jackson.core.io.SerializedString;
-import lowentry.ue4.libs.jackson.databind.*;
+import lowentry.ue4.libs.jackson.databind.JavaType;
+import lowentry.ue4.libs.jackson.databind.JsonMappingException;
+import lowentry.ue4.libs.jackson.databind.JsonNode;
+import lowentry.ue4.libs.jackson.databind.JsonSerializer;
+import lowentry.ue4.libs.jackson.databind.SerializerProvider;
 import lowentry.ue4.libs.jackson.databind.jsonFormatVisitors.JsonFormatVisitorWrapper;
 import lowentry.ue4.libs.jackson.databind.jsonFormatVisitors.JsonObjectFormatVisitor;
 import lowentry.ue4.libs.jackson.databind.node.ObjectNode;
@@ -22,7 +26,7 @@ import java.util.Map.Entry;
 public class UnwrappingBeanPropertyWriter extends BeanPropertyWriter implements java.io.Serializable
 {
 	private static final long serialVersionUID = 1L;
-	
+
 	/**
 	 * Transformer used to add prefix and/or suffix for properties
 	 * of unwrapped POJO.
@@ -34,31 +38,31 @@ public class UnwrappingBeanPropertyWriter extends BeanPropertyWriter implements 
     /* Life-cycle
     /**********************************************************
      */
-	
+
 	public UnwrappingBeanPropertyWriter(BeanPropertyWriter base, NameTransformer unwrapper)
 	{
 		super(base);
 		_nameTransformer = unwrapper;
 	}
-	
+
 	protected UnwrappingBeanPropertyWriter(UnwrappingBeanPropertyWriter base, NameTransformer transformer, SerializedString name)
 	{
 		super(base, name);
 		_nameTransformer = transformer;
 	}
-	
+
 	@Override
 	public UnwrappingBeanPropertyWriter rename(NameTransformer transformer)
 	{
 		String oldName = _name.getValue();
 		String newName = transformer.transform(oldName);
-		
+
 		// important: combine transformers:
 		transformer = NameTransformer.chainedTransformer(transformer, _nameTransformer);
-		
+
 		return _new(transformer, new SerializedString(newName));
 	}
-	
+
 	/**
 	 * Overridable factory method used by sub-classes
 	 *
@@ -74,13 +78,13 @@ public class UnwrappingBeanPropertyWriter extends BeanPropertyWriter implements 
     /* Overrides, public methods
     /**********************************************************
      */
-	
+
 	@Override
 	public boolean isUnwrapping()
 	{
 		return true;
 	}
-	
+
 	@Override
 	public void serializeAsField(Object bean, JsonGenerator gen, SerializerProvider prov) throws Exception
 	{
@@ -124,13 +128,13 @@ public class UnwrappingBeanPropertyWriter extends BeanPropertyWriter implements 
 				return;
 			}
 		}
-		
+
 		// note: must verify we are using unwrapping serializer; if not, will write field name
 		if(!ser.isUnwrappingSerializer())
 		{
 			gen.writeFieldName(_name);
 		}
-		
+
 		if(_typeSerializer == null)
 		{
 			ser.serialize(value, gen, prov);
@@ -140,7 +144,7 @@ public class UnwrappingBeanPropertyWriter extends BeanPropertyWriter implements 
 			ser.serializeWithType(value, gen, prov, _typeSerializer);
 		}
 	}
-	
+
 	// need to override as we must get unwrapping instance...
 	@Override
 	public void assignSerializer(JsonSerializer<Object> ser)
@@ -165,12 +169,12 @@ public class UnwrappingBeanPropertyWriter extends BeanPropertyWriter implements 
     /* Overrides: schema generation
     /**********************************************************
      */
-	
+
 	@Override
 	public void depositSchemaProperty(final JsonObjectFormatVisitor visitor, SerializerProvider provider) throws JsonMappingException
 	{
 		JsonSerializer<Object> ser = provider.findValueSerializer(this.getType(), this).unwrappingSerializer(_nameTransformer);
-		
+
 		if(ser.isUnwrappingSerializer())
 		{
 			ser.acceptJsonFormatVisitor(new JsonFormatVisitorWrapper.Base(provider)
@@ -189,7 +193,7 @@ public class UnwrappingBeanPropertyWriter extends BeanPropertyWriter implements 
 			super.depositSchemaProperty(visitor, provider);
 		}
 	}
-	
+
 	// Override needed to support legacy JSON Schema generator
 	@Override
 	protected void _depositSchemaProperty(ObjectNode propertiesNode, JsonNode schemaNode)
@@ -216,7 +220,7 @@ public class UnwrappingBeanPropertyWriter extends BeanPropertyWriter implements 
     /* Overrides: internal, other
     /**********************************************************
      */
-	
+
 	// need to override as we must get unwrapping instance...
 	@Override
 	protected JsonSerializer<Object> _findAndAddDynamic(PropertySerializerMap map, Class<?> type, SerializerProvider provider) throws JsonMappingException
@@ -240,7 +244,7 @@ public class UnwrappingBeanPropertyWriter extends BeanPropertyWriter implements 
 			t = NameTransformer.chainedTransformer(t, ((UnwrappingBeanSerializer) serializer)._nameTransformer);
 		}
 		serializer = serializer.unwrappingSerializer(t);
-		
+
 		_dynamicSerializers = _dynamicSerializers.newWith(type, serializer);
 		return serializer;
 	}

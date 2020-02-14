@@ -5,19 +5,46 @@ import lowentry.ue4.libs.jackson.annotation.JsonIgnoreProperties;
 import lowentry.ue4.libs.jackson.annotation.ObjectIdGenerator;
 import lowentry.ue4.libs.jackson.annotation.ObjectIdGenerators;
 import lowentry.ue4.libs.jackson.annotation.ObjectIdResolver;
-import lowentry.ue4.libs.jackson.databind.*;
+import lowentry.ue4.libs.jackson.databind.AbstractTypeResolver;
+import lowentry.ue4.libs.jackson.databind.AnnotationIntrospector;
+import lowentry.ue4.libs.jackson.databind.BeanDescription;
+import lowentry.ue4.libs.jackson.databind.BeanProperty;
+import lowentry.ue4.libs.jackson.databind.DeserializationConfig;
+import lowentry.ue4.libs.jackson.databind.DeserializationContext;
+import lowentry.ue4.libs.jackson.databind.JavaType;
+import lowentry.ue4.libs.jackson.databind.JsonDeserializer;
+import lowentry.ue4.libs.jackson.databind.JsonMappingException;
+import lowentry.ue4.libs.jackson.databind.KeyDeserializer;
+import lowentry.ue4.libs.jackson.databind.MapperFeature;
+import lowentry.ue4.libs.jackson.databind.PropertyMetadata;
+import lowentry.ue4.libs.jackson.databind.PropertyName;
 import lowentry.ue4.libs.jackson.databind.annotation.JsonPOJOBuilder;
 import lowentry.ue4.libs.jackson.databind.cfg.DeserializerFactoryConfig;
-import lowentry.ue4.libs.jackson.databind.deser.impl.*;
+import lowentry.ue4.libs.jackson.databind.deser.impl.ErrorThrowingDeserializer;
+import lowentry.ue4.libs.jackson.databind.deser.impl.FieldProperty;
+import lowentry.ue4.libs.jackson.databind.deser.impl.MethodProperty;
+import lowentry.ue4.libs.jackson.databind.deser.impl.ObjectIdReader;
+import lowentry.ue4.libs.jackson.databind.deser.impl.PropertyBasedObjectIdGenerator;
+import lowentry.ue4.libs.jackson.databind.deser.impl.SetterlessProperty;
 import lowentry.ue4.libs.jackson.databind.deser.std.ThrowableDeserializer;
 import lowentry.ue4.libs.jackson.databind.exc.InvalidDefinitionException;
-import lowentry.ue4.libs.jackson.databind.introspect.*;
+import lowentry.ue4.libs.jackson.databind.introspect.AnnotatedField;
+import lowentry.ue4.libs.jackson.databind.introspect.AnnotatedMember;
+import lowentry.ue4.libs.jackson.databind.introspect.AnnotatedMethod;
+import lowentry.ue4.libs.jackson.databind.introspect.BeanPropertyDefinition;
+import lowentry.ue4.libs.jackson.databind.introspect.ObjectIdInfo;
 import lowentry.ue4.libs.jackson.databind.jsontype.TypeDeserializer;
 import lowentry.ue4.libs.jackson.databind.jsontype.impl.SubTypeValidator;
 import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
 import lowentry.ue4.libs.jackson.databind.util.SimpleBeanPropertyDefinition;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 
 /**
@@ -34,7 +61,7 @@ import java.util.*;
 public class BeanDeserializerFactory extends BasicDeserializerFactory implements java.io.Serializable // since 2.1
 {
 	private static final long serialVersionUID = 1;
-	
+
 	/**
 	 * Signature of <b>Throwable.initCause</b> method.
 	 */
@@ -45,18 +72,18 @@ public class BeanDeserializerFactory extends BasicDeserializerFactory implements
     /* Life-cycle
     /**********************************************************
      */
-	
+
 	/**
 	 * Globally shareable thread-safe instance which has no additional custom deserializers
 	 * registered
 	 */
 	public final static BeanDeserializerFactory instance = new BeanDeserializerFactory(new DeserializerFactoryConfig());
-	
+
 	public BeanDeserializerFactory(DeserializerFactoryConfig config)
 	{
 		super(config);
 	}
-	
+
 	/**
 	 * Method used by module registration functionality, to construct a new bean
 	 * deserializer factory
@@ -78,13 +105,13 @@ public class BeanDeserializerFactory extends BasicDeserializerFactory implements
 		ClassUtil.verifyMustOverride(BeanDeserializerFactory.class, this, "withConfig");
 		return new BeanDeserializerFactory(config);
 	}
-    
+
     /*
     /**********************************************************
     /* DeserializerFactory API implementation
     /**********************************************************
      */
-	
+
 	/**
 	 * Method that {@link DeserializerCache}s call to create a new
 	 * deserializer for types other than Collections, Maps, arrays and
@@ -110,7 +137,7 @@ public class BeanDeserializerFactory extends BasicDeserializerFactory implements
 		}
 		// Or, for abstract types, may have alternate means for resolution
 		// (defaulting, materialization)
-		
+
 		// 29-Nov-2015, tatu: Also, filter out calls to primitive types, they are
 		//    not something we could materialize anything for
 		if(type.isAbstract() && !type.isPrimitive() && !type.isEnumType())
@@ -133,7 +160,7 @@ public class BeanDeserializerFactory extends BasicDeserializerFactory implements
 		{
 			return deser;
 		}
-		
+
 		// Otherwise: could the class be a Bean class? If not, bail out
 		if(!isPotentialBeanType(type.getRawClass()))
 		{
@@ -144,7 +171,7 @@ public class BeanDeserializerFactory extends BasicDeserializerFactory implements
 		// Use generic bean introspection to build deserializer
 		return buildBeanDeserializer(ctxt, type, beanDesc);
 	}
-	
+
 	@Override
 	public JsonDeserializer<Object> createBuilderBasedDeserializer(DeserializationContext ctxt, JavaType valueType, BeanDescription beanDesc, Class<?> builderClass) throws JsonMappingException
 	{
@@ -153,7 +180,7 @@ public class BeanDeserializerFactory extends BasicDeserializerFactory implements
 		BeanDescription builderDesc = ctxt.getConfig().introspectForBuilder(builderType);
 		return buildBuilderBasedDeserializer(ctxt, valueType, builderDesc);
 	}
-	
+
 	/**
 	 * Method called by {@link BeanDeserializerFactory} to see if there might be a standard
 	 * deserializer registered for given type.
@@ -176,7 +203,7 @@ public class BeanDeserializerFactory extends BasicDeserializerFactory implements
 		}
 		return deser;
 	}
-	
+
 	protected JavaType materializeAbstractType(DeserializationContext ctxt, JavaType type, BeanDescription beanDesc) throws JsonMappingException
 	{
 		// May have multiple resolvers, call in precedence order until one returns non-null
@@ -198,7 +225,7 @@ public class BeanDeserializerFactory extends BasicDeserializerFactory implements
     /* sub-classes
     /**********************************************************
      */
-	
+
 	/**
 	 * Method that is to actually build a bean deserializer instance.
 	 * All basic sanity checks have been done to know that what we have
@@ -235,11 +262,11 @@ public class BeanDeserializerFactory extends BasicDeserializerFactory implements
 		// And then setters for deserializing from JSON Object
 		addBeanProps(ctxt, beanDesc, builder);
 		addObjectIdReader(ctxt, beanDesc, builder);
-		
+
 		// managed/back reference fields/setters need special handling... first part
 		addBackReferenceProperties(ctxt, beanDesc, builder);
 		addInjectables(ctxt, beanDesc, builder);
-		
+
 		final DeserializationConfig config = ctxt.getConfig();
 		if(_factoryConfig.hasDeserializerModifiers())
 		{
@@ -249,7 +276,7 @@ public class BeanDeserializerFactory extends BasicDeserializerFactory implements
 			}
 		}
 		JsonDeserializer<?> deserializer;
-		
+
 		if(type.isAbstract() && !valueInstantiator.canInstantiate())
 		{
 			deserializer = builder.buildAbstract();
@@ -269,7 +296,7 @@ public class BeanDeserializerFactory extends BasicDeserializerFactory implements
 		}
 		return (JsonDeserializer<Object>) deserializer;
 	}
-	
+
 	/**
 	 * Method for constructing a bean deserializer that uses specified
 	 * intermediate Builder for binding data, and construction of the
@@ -303,14 +330,14 @@ public class BeanDeserializerFactory extends BasicDeserializerFactory implements
 		// And then "with methods" for deserializing from JSON Object
 		addBeanProps(ctxt, builderDesc, builder);
 		addObjectIdReader(ctxt, builderDesc, builder);
-		
+
 		// managed/back reference fields/setters need special handling... first part
 		addBackReferenceProperties(ctxt, builderDesc, builder);
 		addInjectables(ctxt, builderDesc, builder);
-		
+
 		JsonPOJOBuilder.Value builderConfig = builderDesc.findPOJOBuilderConfig();
 		final String buildMethodName = (builderConfig == null) ? JsonPOJOBuilder.DEFAULT_BUILD_METHOD : builderConfig.buildMethodName;
-		
+
 		// and lastly, find build method to use:
 		AnnotatedMethod buildMethod = builderDesc.findMethod(buildMethodName, null);
 		if(buildMethod != null)
@@ -330,7 +357,7 @@ public class BeanDeserializerFactory extends BasicDeserializerFactory implements
 			}
 		}
 		JsonDeserializer<?> deserializer = builder.buildBuilderBased(valueType, buildMethodName);
-		
+
 		// [JACKSON-440]: may have modifier(s) that wants to modify or replace serializer we just built:
 		if(_factoryConfig.hasDeserializerModifiers())
 		{
@@ -341,7 +368,7 @@ public class BeanDeserializerFactory extends BasicDeserializerFactory implements
 		}
 		return (JsonDeserializer<Object>) deserializer;
 	}
-	
+
 	protected void addObjectIdReader(DeserializationContext ctxt, BeanDescription beanDesc, BeanDeserializerBuilder builder) throws JsonMappingException
 	{
 		ObjectIdInfo objectIdInfo = beanDesc.getObjectIdInfo();
@@ -353,9 +380,9 @@ public class BeanDeserializerFactory extends BasicDeserializerFactory implements
 		JavaType idType;
 		SettableBeanProperty idProp;
 		ObjectIdGenerator<?> gen;
-		
+
 		ObjectIdResolver resolver = ctxt.objectIdResolverInstance(beanDesc.getClassInfo(), objectIdInfo);
-		
+
 		// Just one special case: Property-based generator is trickier
 		if(implClass == ObjectIdGenerators.PropertyGenerator.class)
 		{ // most special one, needs extra work
@@ -379,7 +406,7 @@ public class BeanDeserializerFactory extends BasicDeserializerFactory implements
 		JsonDeserializer<?> deser = ctxt.findRootValueDeserializer(idType);
 		builder.setObjectIdReader(ObjectIdReader.construct(idType, objectIdInfo.getPropertyName(), gen, deser, idProp, resolver));
 	}
-	
+
 	@SuppressWarnings("unchecked")
 	public JsonDeserializer<Object> buildThrowableDeserializer(DeserializationContext ctxt, JavaType type, BeanDescription beanDesc) throws JsonMappingException
 	{
@@ -387,10 +414,10 @@ public class BeanDeserializerFactory extends BasicDeserializerFactory implements
 		// first: construct like a regular bean deserializer...
 		BeanDeserializerBuilder builder = constructBeanDeserializerBuilder(ctxt, beanDesc);
 		builder.setValueInstantiator(findValueInstantiator(ctxt, beanDesc));
-		
+
 		addBeanProps(ctxt, beanDesc, builder);
 		// (and assume there won't be any back references)
-		
+
 		// But then let's decorate things a bit
 		// Need to add "initCause" as setter for exceptions (sub-classes of Throwable).
 		AnnotatedMethod am = beanDesc.findMethod("initCause", INIT_CAUSE_PARAMS);
@@ -405,7 +432,7 @@ public class BeanDeserializerFactory extends BasicDeserializerFactory implements
 				builder.addOrReplaceProperty(prop, true);
 			}
 		}
-		
+
 		// And also need to ignore "localizedMessage"
 		builder.addIgnorable("localizedMessage");
 		// Java 7 also added "getSuppressed", skip if we have such data:
@@ -414,7 +441,7 @@ public class BeanDeserializerFactory extends BasicDeserializerFactory implements
 		// as there's no 'setMessage()' method
 		// 23-Jan-2018, tatu: ... although there MAY be Creator Property... which is problematic
 //        builder.addIgnorable("message");
-		
+
 		// update builder now that all information is in?
 		if(_factoryConfig.hasDeserializerModifiers())
 		{
@@ -424,7 +451,7 @@ public class BeanDeserializerFactory extends BasicDeserializerFactory implements
 			}
 		}
 		JsonDeserializer<?> deserializer = builder.build();
-		
+
 		/* At this point it ought to be a BeanDeserializer; if not, must assume
 		 * it's some other thing that can handle deserialization ok...
 		 */
@@ -432,7 +459,7 @@ public class BeanDeserializerFactory extends BasicDeserializerFactory implements
 		{
 			deserializer = new ThrowableDeserializer((BeanDeserializer) deserializer);
 		}
-		
+
 		// may have modifier(s) that wants to modify or replace serializer we just built:
 		if(_factoryConfig.hasDeserializerModifiers())
 		{
@@ -450,7 +477,7 @@ public class BeanDeserializerFactory extends BasicDeserializerFactory implements
     /* overridable by sub-classes
     /**********************************************************
      */
-	
+
 	/**
 	 * Overridable method that constructs a {@link BeanDeserializerBuilder}
 	 * which is used to accumulate information needed to create deserializer
@@ -460,7 +487,7 @@ public class BeanDeserializerFactory extends BasicDeserializerFactory implements
 	{
 		return new BeanDeserializerBuilder(beanDesc, ctxt);
 	}
-	
+
 	/**
 	 * Method called to figure out settable properties for the
 	 * bean deserializer to use.
@@ -473,7 +500,7 @@ public class BeanDeserializerFactory extends BasicDeserializerFactory implements
 		final boolean isConcrete = !beanDesc.getType().isAbstract();
 		final SettableBeanProperty[] creatorProps = isConcrete ? builder.getValueInstantiator().getFromObjectArguments(ctxt.getConfig()) : null;
 		final boolean hasCreatorProps = (creatorProps != null);
-		
+
 		// 01-May-2016, tatu: Which base type to use here gets tricky, since
 		//   it may often make most sense to use general type for overrides,
 		//   but what we have here may be more specific impl type. But for now
@@ -495,7 +522,7 @@ public class BeanDeserializerFactory extends BasicDeserializerFactory implements
 		{
 			ignored = Collections.emptySet();
 		}
-		
+
 		// Also, do we have a fallback "any" setter?
 		AnnotatedMember anySetter = beanDesc.findAnySetterAccessor();
 		if(anySetter != null)
@@ -518,7 +545,7 @@ public class BeanDeserializerFactory extends BasicDeserializerFactory implements
 			}
 		}
 		final boolean useGettersAsSetters = ctxt.isEnabled(MapperFeature.USE_GETTERS_AS_SETTERS) && ctxt.isEnabled(MapperFeature.AUTO_DETECT_GETTERS);
-		
+
 		// Ok: let's then filter out property definitions
 		List<BeanPropertyDefinition> propDefs = filterBeanProps(ctxt, beanDesc, builder, beanDesc.findProperties(), ignored);
 		// After which we can let custom code change the set
@@ -529,12 +556,12 @@ public class BeanDeserializerFactory extends BasicDeserializerFactory implements
 				propDefs = mod.updateProperties(ctxt.getConfig(), beanDesc, propDefs);
 			}
 		}
-		
+
 		// At which point we still have all kinds of properties; not all with mutators:
 		for(BeanPropertyDefinition propDef : propDefs)
 		{
 			SettableBeanProperty prop = null;
-			
+
 			// 18-Oct-2013, tatu: Although constructor parameters have highest precedence,
 			//   we need to do linkage (as per [databind#318]), and so need to start with
 			//   other types, and only then create constructor parameter, if any.
@@ -583,7 +610,7 @@ public class BeanDeserializerFactory extends BasicDeserializerFactory implements
 					}
 				}
 			}
-			
+
 			// 25-Sep-2014, tatu: No point in finding constructor parameters for abstract types
 			//   (since they are never used anyway)
 			if(hasCreatorProps && propDef.hasConstructorParameter())
@@ -642,7 +669,7 @@ public class BeanDeserializerFactory extends BasicDeserializerFactory implements
 			}
 		}
 	}
-	
+
 	private boolean _isSetterlessType(Class<?> rawType)
 	{
 		// May also need to consider getters
@@ -650,7 +677,7 @@ public class BeanDeserializerFactory extends BasicDeserializerFactory implements
 		// should only consider Collections and Maps, for now?
 		return Collection.class.isAssignableFrom(rawType) || Map.class.isAssignableFrom(rawType);
 	}
-	
+
 	/**
 	 * Helper method called to filter out explicit ignored properties,
 	 * as well as properties that have "ignorable types".
@@ -684,7 +711,7 @@ public class BeanDeserializerFactory extends BasicDeserializerFactory implements
 		}
 		return result;
 	}
-	
+
 	/**
 	 * Method that will find if bean has any managed- or back-reference properties,
 	 * and if so add them to bean, to be linked during resolution phase.
@@ -720,13 +747,13 @@ name, ((AnnotatedParameter) m).getIndex());
 			}
 		}
 	}
-	
+
 	@Deprecated // since 2.9 (rename)
 	protected void addReferenceProperties(DeserializationContext ctxt, BeanDescription beanDesc, BeanDeserializerBuilder builder) throws JsonMappingException
 	{
 		addBackReferenceProperties(ctxt, beanDesc, builder);
 	}
-	
+
 	/**
 	 * Method called locate all members used for value injection (if any),
 	 * constructor {@link lowentry.ue4.libs.jackson.databind.deser.impl.ValueInjector} instances, and add them to builder.
@@ -743,7 +770,7 @@ name, ((AnnotatedParameter) m).getIndex());
 			}
 		}
 	}
-	
+
 	/**
 	 * Method called to construct fallback {@link SettableAnyProperty}
 	 * for handling unknown bean properties, given a method that
@@ -759,7 +786,7 @@ name, ((AnnotatedParameter) m).getIndex());
 		BeanProperty prop;
 		JavaType keyType;
 		JavaType valueType;
-		
+
 		if(mutator instanceof AnnotatedMethod)
 		{
 			// we know it's a 2-arg method, second arg is the value
@@ -768,7 +795,7 @@ name, ((AnnotatedParameter) m).getIndex());
 			valueType = am.getParameterType(1);
 			valueType = resolveMemberAndTypeAnnotations(ctxt, mutator, valueType);
 			prop = new BeanProperty.Std(PropertyName.construct(mutator.getName()), valueType, null, mutator, PropertyMetadata.STD_OPTIONAL);
-			
+
 		}
 		else if(mutator instanceof AnnotatedField)
 		{
@@ -815,7 +842,7 @@ name, ((AnnotatedParameter) m).getIndex());
 		TypeDeserializer typeDeser = valueType.getTypeHandler();
 		return new SettableAnyProperty(prop, mutator, valueType, keyDeser, deser, typeDeser);
 	}
-	
+
 	/**
 	 * Method that will construct a regular bean property setter using
 	 * the given setter method.
@@ -870,7 +897,7 @@ name, ((AnnotatedParameter) m).getIndex());
 		}
 		return prop;
 	}
-	
+
 	/**
 	 * Method that will construct a regular bean property setter using
 	 * the given setter method.
@@ -899,7 +926,7 @@ name, ((AnnotatedParameter) m).getIndex());
     /* Helper methods for Bean deserializer, other
     /**********************************************************
      */
-	
+
 	/**
 	 * Helper method used to skip processing for types that we know
 	 * cannot be (i.e. are never consider to be) beans:
@@ -929,7 +956,7 @@ name, ((AnnotatedParameter) m).getIndex());
 		}
 		return true;
 	}
-	
+
 	/**
 	 * Helper method that will check whether given raw type is marked as always ignorable
 	 * (for purpose of ignoring properties with type)
@@ -964,7 +991,7 @@ name, ((AnnotatedParameter) m).getIndex());
 		ignoredTypes.put(type, status);
 		return status.booleanValue();
 	}
-	
+
 	/**
 	 * @since 2.8.11
 	 */

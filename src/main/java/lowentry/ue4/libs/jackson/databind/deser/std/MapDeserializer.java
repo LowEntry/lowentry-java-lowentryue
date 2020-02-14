@@ -4,9 +4,22 @@ package lowentry.ue4.libs.jackson.databind.deser.std;
 import lowentry.ue4.libs.jackson.annotation.JsonIgnoreProperties;
 import lowentry.ue4.libs.jackson.core.JsonParser;
 import lowentry.ue4.libs.jackson.core.JsonToken;
-import lowentry.ue4.libs.jackson.databind.*;
+import lowentry.ue4.libs.jackson.databind.AnnotationIntrospector;
+import lowentry.ue4.libs.jackson.databind.BeanProperty;
+import lowentry.ue4.libs.jackson.databind.DeserializationContext;
+import lowentry.ue4.libs.jackson.databind.JavaType;
+import lowentry.ue4.libs.jackson.databind.JsonDeserializer;
+import lowentry.ue4.libs.jackson.databind.JsonMappingException;
+import lowentry.ue4.libs.jackson.databind.KeyDeserializer;
+import lowentry.ue4.libs.jackson.databind.MapperFeature;
 import lowentry.ue4.libs.jackson.databind.annotation.JacksonStdImpl;
-import lowentry.ue4.libs.jackson.databind.deser.*;
+import lowentry.ue4.libs.jackson.databind.deser.ContextualDeserializer;
+import lowentry.ue4.libs.jackson.databind.deser.ContextualKeyDeserializer;
+import lowentry.ue4.libs.jackson.databind.deser.NullValueProvider;
+import lowentry.ue4.libs.jackson.databind.deser.ResolvableDeserializer;
+import lowentry.ue4.libs.jackson.databind.deser.SettableBeanProperty;
+import lowentry.ue4.libs.jackson.databind.deser.UnresolvedForwardReference;
+import lowentry.ue4.libs.jackson.databind.deser.ValueInstantiator;
 import lowentry.ue4.libs.jackson.databind.deser.impl.PropertyBasedCreator;
 import lowentry.ue4.libs.jackson.databind.deser.impl.PropertyValueBuffer;
 import lowentry.ue4.libs.jackson.databind.deser.impl.ReadableObjectId.Referring;
@@ -15,7 +28,13 @@ import lowentry.ue4.libs.jackson.databind.jsontype.TypeDeserializer;
 import lowentry.ue4.libs.jackson.databind.util.ArrayBuilders;
 
 import java.io.IOException;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 
 /**
@@ -31,16 +50,16 @@ import java.util.*;
 public class MapDeserializer extends ContainerDeserializerBase<Map<Object,Object>> implements ContextualDeserializer, ResolvableDeserializer
 {
 	private static final long serialVersionUID = 1L;
-	
+
 	// // Configuration: typing, deserializers
-	
+
 	/**
 	 * Key deserializer to use; either passed via constructor
 	 * (when indicated by annotations), or resolved when
 	 * {@link #resolve} is called;
 	 */
 	protected final KeyDeserializer _keyDeserializer;
-	
+
 	/**
 	 * Flag set to indicate that the key type is
 	 * {@link java.lang.String} (or {@link java.lang.Object}, for
@@ -49,28 +68,28 @@ public class MapDeserializer extends ContainerDeserializerBase<Map<Object,Object
 	 * If both are true, can optimize handling.
 	 */
 	protected boolean _standardStringKey;
-	
+
 	/**
 	 * Value deserializer.
 	 */
 	protected final JsonDeserializer<Object> _valueDeserializer;
-	
+
 	/**
 	 * If value instances have polymorphic type information, this
 	 * is the type deserializer that can handle it
 	 */
 	protected final TypeDeserializer _valueTypeDeserializer;
-	
+
 	// // Instance construction settings:
-	
+
 	protected final ValueInstantiator _valueInstantiator;
-	
+
 	/**
 	 * Deserializer that is used iff delegate-based creator is
 	 * to be used for deserializing from JSON Object.
 	 */
 	protected JsonDeserializer<Object> _delegateDeserializer;
-	
+
 	/**
 	 * If the Map is to be instantiated using non-default constructor
 	 * or factory method
@@ -78,11 +97,11 @@ public class MapDeserializer extends ContainerDeserializerBase<Map<Object,Object
 	 * this creator is used for instantiation.
 	 */
 	protected PropertyBasedCreator _propertyBasedCreator;
-	
+
 	protected final boolean _hasDefaultCreator;
-	
+
 	// // Any properties to ignore if seen?
-	
+
 	protected Set<String> _ignorableProperties;
 
     /*
@@ -90,7 +109,7 @@ public class MapDeserializer extends ContainerDeserializerBase<Map<Object,Object
     /* Life-cycle
     /**********************************************************
      */
-	
+
 	public MapDeserializer(JavaType mapType, ValueInstantiator valueInstantiator, KeyDeserializer keyDeser, JsonDeserializer<Object> valueDeser, TypeDeserializer valueTypeDeser)
 	{
 		super(mapType, null, null);
@@ -103,7 +122,7 @@ public class MapDeserializer extends ContainerDeserializerBase<Map<Object,Object
 		_propertyBasedCreator = null;
 		_standardStringKey = _isStdKeyDeser(mapType, keyDeser);
 	}
-	
+
 	/**
 	 * Copy-constructor that can be used by sub-classes to allow
 	 * copy-on-write styling copying of settings of an existing instance.
@@ -120,10 +139,10 @@ public class MapDeserializer extends ContainerDeserializerBase<Map<Object,Object
 		_hasDefaultCreator = src._hasDefaultCreator;
 		// should we make a copy here?
 		_ignorableProperties = src._ignorableProperties;
-		
+
 		_standardStringKey = src._standardStringKey;
 	}
-	
+
 	protected MapDeserializer(MapDeserializer src, KeyDeserializer keyDeser, JsonDeserializer<Object> valueDeser, TypeDeserializer valueTypeDeser, NullValueProvider nuller, Set<String> ignorable)
 	{
 		super(src, nuller, src._unwrapSingle);
@@ -135,10 +154,10 @@ public class MapDeserializer extends ContainerDeserializerBase<Map<Object,Object
 		_delegateDeserializer = src._delegateDeserializer;
 		_hasDefaultCreator = src._hasDefaultCreator;
 		_ignorableProperties = ignorable;
-		
+
 		_standardStringKey = _isStdKeyDeser(_containerType, keyDeser);
 	}
-	
+
 	/**
 	 * Fluent factory method used to create a copy with slightly
 	 * different settings. When sub-classing, MUST be overridden.
@@ -146,14 +165,14 @@ public class MapDeserializer extends ContainerDeserializerBase<Map<Object,Object
 	@SuppressWarnings("unchecked")
 	protected MapDeserializer withResolved(KeyDeserializer keyDeser, TypeDeserializer valueTypeDeser, JsonDeserializer<?> valueDeser, NullValueProvider nuller, Set<String> ignorable)
 	{
-		
+
 		if((_keyDeserializer == keyDeser) && (_valueDeserializer == valueDeser) && (_valueTypeDeserializer == valueTypeDeser) && (_nullProvider == nuller) && (_ignorableProperties == ignorable))
 		{
 			return this;
 		}
 		return new MapDeserializer(this, keyDeser, (JsonDeserializer<Object>) valueDeser, valueTypeDeser, nuller, ignorable);
 	}
-	
+
 	/**
 	 * Helper method used to check whether we can just use the default key
 	 * deserialization, where JSON String becomes Java String.
@@ -172,12 +191,12 @@ public class MapDeserializer extends ContainerDeserializerBase<Map<Object,Object
 		Class<?> rawKeyType = keyType.getRawClass();
 		return ((rawKeyType == String.class || rawKeyType == Object.class) && isDefaultKeyDeserializer(keyDeser));
 	}
-	
+
 	public void setIgnorableProperties(String[] ignorable)
 	{
 		_ignorableProperties = (ignorable == null || ignorable.length == 0) ? null : ArrayBuilders.arrayToSet(ignorable);
 	}
-	
+
 	public void setIgnorableProperties(Set<String> ignorable)
 	{
 		_ignorableProperties = (ignorable == null || ignorable.size() == 0) ? null : ignorable;
@@ -188,7 +207,7 @@ public class MapDeserializer extends ContainerDeserializerBase<Map<Object,Object
     /* Validation, post-processing (ResolvableDeserializer)
     /**********************************************************
      */
-	
+
 	@Override
 	public void resolve(DeserializationContext ctxt) throws JsonMappingException
 	{
@@ -221,7 +240,7 @@ public class MapDeserializer extends ContainerDeserializerBase<Map<Object,Object
 		}
 		_standardStringKey = _isStdKeyDeser(_containerType, _keyDeserializer);
 	}
-	
+
 	/**
 	 * Method called to finalize setup of this deserializer,
 	 * when it is known for which property deserializer is needed for.
@@ -241,7 +260,7 @@ public class MapDeserializer extends ContainerDeserializerBase<Map<Object,Object
 				keyDeser = ((ContextualKeyDeserializer) keyDeser).createContextual(ctxt, property);
 			}
 		}
-		
+
 		JsonDeserializer<?> valueDeser = _valueDeserializer;
 		// [databind#125]: May have a content converter
 		if(property != null)
@@ -289,13 +308,13 @@ public class MapDeserializer extends ContainerDeserializerBase<Map<Object,Object
     /* ContainerDeserializerBase API
     /**********************************************************
      */
-	
+
 	@Override
 	public JsonDeserializer<Object> getContentDeserializer()
 	{
 		return _valueDeserializer;
 	}
-	
+
 	@Override
 	public ValueInstantiator getValueInstantiator()
 	{
@@ -307,7 +326,7 @@ public class MapDeserializer extends ContainerDeserializerBase<Map<Object,Object
     /* JsonDeserializer API
     /**********************************************************
      */
-	
+
 	/**
 	 * Turns out that these are expensive enough to create so that caching
 	 * does make sense.
@@ -328,7 +347,7 @@ public class MapDeserializer extends ContainerDeserializerBase<Map<Object,Object
 		// if annotated to use non-standard one) should also prevent caching.
 		return (_valueDeserializer == null) && (_keyDeserializer == null) && (_valueTypeDeserializer == null) && (_ignorableProperties == null);
 	}
-	
+
 	@Override
 	@SuppressWarnings("unchecked")
 	public Map<Object,Object> deserialize(JsonParser p, DeserializationContext ctxt) throws IOException
@@ -366,14 +385,14 @@ public class MapDeserializer extends ContainerDeserializerBase<Map<Object,Object
 		_readAndBind(p, ctxt, result);
 		return result;
 	}
-	
+
 	@SuppressWarnings("unchecked")
 	@Override
 	public Map<Object,Object> deserialize(JsonParser p, DeserializationContext ctxt, Map<Object,Object> result) throws IOException
 	{
 		// [databind#631]: Assign current value, to be accessible by custom deserializers
 		p.setCurrentValue(result);
-		
+
 		// Ok: must point to START_OBJECT or FIELD_NAME
 		JsonToken t = p.getCurrentToken();
 		if(t != JsonToken.START_OBJECT && t != JsonToken.FIELD_NAME)
@@ -389,7 +408,7 @@ public class MapDeserializer extends ContainerDeserializerBase<Map<Object,Object
 		_readAndUpdate(p, ctxt, result);
 		return result;
 	}
-	
+
 	@Override
 	public Object deserializeWithType(JsonParser p, DeserializationContext ctxt, TypeDeserializer typeDeserializer) throws IOException
 	{
@@ -402,13 +421,13 @@ public class MapDeserializer extends ContainerDeserializerBase<Map<Object,Object
     /* Other public accessors
     /**********************************************************
      */
-	
+
 	@SuppressWarnings("unchecked")
 	public final Class<?> getMapClass()
 	{
 		return (Class<Map<Object,Object>>) _containerType.getRawClass();
 	}
-	
+
 	@Override
 	public JavaType getValueType()
 	{
@@ -420,20 +439,20 @@ public class MapDeserializer extends ContainerDeserializerBase<Map<Object,Object
     /* Internal methods, non-merging deserialization
     /**********************************************************
      */
-	
+
 	protected final void _readAndBind(JsonParser p, DeserializationContext ctxt, Map<Object,Object> result) throws IOException
 	{
 		final KeyDeserializer keyDes = _keyDeserializer;
 		final JsonDeserializer<Object> valueDes = _valueDeserializer;
 		final TypeDeserializer typeDeser = _valueTypeDeserializer;
-		
+
 		MapReferringAccumulator referringAccumulator = null;
 		boolean useObjectId = valueDes.getObjectIdReader() != null;
 		if(useObjectId)
 		{
 			referringAccumulator = new MapReferringAccumulator(_containerType.getContentType().getRawClass(), result);
 		}
-		
+
 		String keyStr;
 		if(p.isExpectedStartObjectToken())
 		{
@@ -452,7 +471,7 @@ public class MapDeserializer extends ContainerDeserializerBase<Map<Object,Object
 			}
 			keyStr = p.getCurrentName();
 		}
-		
+
 		for(; keyStr != null; keyStr = p.nextFieldName())
 		{
 			Object key = keyDes.deserializeKey(keyStr, ctxt);
@@ -502,7 +521,7 @@ public class MapDeserializer extends ContainerDeserializerBase<Map<Object,Object
 			}
 		}
 	}
-	
+
 	/**
 	 * Optimized method used when keys can be deserialized as plain old
 	 * {@link java.lang.String}s, and there is no custom deserialized
@@ -518,7 +537,7 @@ public class MapDeserializer extends ContainerDeserializerBase<Map<Object,Object
 		{
 			referringAccumulator = new MapReferringAccumulator(_containerType.getContentType().getRawClass(), result);
 		}
-		
+
 		String key;
 		if(p.isExpectedStartObjectToken())
 		{
@@ -537,7 +556,7 @@ public class MapDeserializer extends ContainerDeserializerBase<Map<Object,Object
 			}
 			key = p.getCurrentName();
 		}
-		
+
 		for(; key != null; key = p.nextFieldName())
 		{
 			JsonToken t = p.nextToken();
@@ -586,17 +605,17 @@ public class MapDeserializer extends ContainerDeserializerBase<Map<Object,Object
 		}
 		// 23-Mar-2015, tatu: TODO: verify we got END_OBJECT?
 	}
-	
+
 	@SuppressWarnings("unchecked")
 	public Map<Object,Object> _deserializeUsingCreator(JsonParser p, DeserializationContext ctxt) throws IOException
 	{
 		final PropertyBasedCreator creator = _propertyBasedCreator;
 		// null -> no ObjectIdReader for Maps (yet?)
 		PropertyValueBuffer buffer = creator.startBuilding(p, ctxt, null);
-		
+
 		final JsonDeserializer<Object> valueDes = _valueDeserializer;
 		final TypeDeserializer typeDeser = _valueTypeDeserializer;
-		
+
 		String key;
 		if(p.isExpectedStartObjectToken())
 		{
@@ -610,7 +629,7 @@ public class MapDeserializer extends ContainerDeserializerBase<Map<Object,Object
 		{
 			key = null;
 		}
-		
+
 		for(; key != null; key = p.nextFieldName())
 		{
 			JsonToken t = p.nextToken(); // to get to value
@@ -644,7 +663,7 @@ public class MapDeserializer extends ContainerDeserializerBase<Map<Object,Object
 			// other property? needs buffering
 			Object actualKey = _keyDeserializer.deserializeKey(key, ctxt);
 			Object value;
-			
+
 			try
 			{
 				if(t == JsonToken.VALUE_NULL)
@@ -689,7 +708,7 @@ public class MapDeserializer extends ContainerDeserializerBase<Map<Object,Object
     /* Internal methods, non-merging deserialization
     /**********************************************************
      */
-	
+
 	/**
 	 * @since 2.9
 	 */
@@ -698,10 +717,10 @@ public class MapDeserializer extends ContainerDeserializerBase<Map<Object,Object
 		final KeyDeserializer keyDes = _keyDeserializer;
 		final JsonDeserializer<Object> valueDes = _valueDeserializer;
 		final TypeDeserializer typeDeser = _valueTypeDeserializer;
-		
+
 		// Note: assumption is that Object Id handling can't really work with merging
 		// and thereby we can (and should) just drop that part
-		
+
 		String keyStr;
 		if(p.isExpectedStartObjectToken())
 		{
@@ -720,7 +739,7 @@ public class MapDeserializer extends ContainerDeserializerBase<Map<Object,Object
 			}
 			keyStr = p.getCurrentName();
 		}
-		
+
 		for(; keyStr != null; keyStr = p.nextFieldName())
 		{
 			Object key = keyDes.deserializeKey(keyStr, ctxt);
@@ -768,7 +787,7 @@ public class MapDeserializer extends ContainerDeserializerBase<Map<Object,Object
 			}
 		}
 	}
-	
+
 	/**
 	 * Optimized method used when keys can be deserialized as plain old
 	 * {@link java.lang.String}s, and there is no custom deserialized
@@ -780,10 +799,10 @@ public class MapDeserializer extends ContainerDeserializerBase<Map<Object,Object
 	{
 		final JsonDeserializer<Object> valueDes = _valueDeserializer;
 		final TypeDeserializer typeDeser = _valueTypeDeserializer;
-		
+
 		// Note: assumption is that Object Id handling can't really work with merging
 		// and thereby we can (and should) just drop that part
-		
+
 		String key;
 		if(p.isExpectedStartObjectToken())
 		{
@@ -802,7 +821,7 @@ public class MapDeserializer extends ContainerDeserializerBase<Map<Object,Object
 			}
 			key = p.getCurrentName();
 		}
-		
+
 		for(; key != null; key = p.nextFieldName())
 		{
 			JsonToken t = p.nextToken();
@@ -854,7 +873,7 @@ public class MapDeserializer extends ContainerDeserializerBase<Map<Object,Object
     /* Internal methods, other
     /**********************************************************
      */
-	
+
 	private void handleUnresolvedReference(DeserializationContext ctxt, MapReferringAccumulator accumulator, Object key, UnresolvedForwardReference reference) throws JsonMappingException
 	{
 		if(accumulator == null)
@@ -864,7 +883,7 @@ public class MapDeserializer extends ContainerDeserializerBase<Map<Object,Object
 		Referring referring = accumulator.handleUnresolvedReference(reference, key);
 		reference.getRoid().appendReferring(referring);
 	}
-	
+
 	private final static class MapReferringAccumulator
 	{
 		private final Class<?>           _valueType;
@@ -873,13 +892,13 @@ public class MapDeserializer extends ContainerDeserializerBase<Map<Object,Object
 		 * A list of {@link MapReferring} to maintain ordering.
 		 */
 		private       List<MapReferring> _accumulator = new ArrayList<>();
-		
+
 		public MapReferringAccumulator(Class<?> valueType, Map<Object,Object> result)
 		{
 			_valueType = valueType;
 			_result = result;
 		}
-		
+
 		public void put(Object key, Object value)
 		{
 			if(_accumulator.isEmpty())
@@ -892,14 +911,14 @@ public class MapDeserializer extends ContainerDeserializerBase<Map<Object,Object
 				ref.next.put(key, value);
 			}
 		}
-		
+
 		public Referring handleUnresolvedReference(UnresolvedForwardReference reference, Object key)
 		{
 			MapReferring id = new MapReferring(this, reference, _valueType, key);
 			_accumulator.add(id);
 			return id;
 		}
-		
+
 		public void resolveForwardReference(Object id, Object value) throws IOException
 		{
 			Iterator<MapReferring> iterator = _accumulator.iterator();
@@ -919,12 +938,12 @@ public class MapDeserializer extends ContainerDeserializerBase<Map<Object,Object
 				}
 				previous = ref.next;
 			}
-			
+
 			throw new IllegalArgumentException("Trying to resolve a forward reference with id [" + id + "] that wasn't previously seen as unresolved.");
 		}
 	}
-	
-	
+
+
 	/**
 	 * Helper class to maintain processing order of value.
 	 * The resolved object associated with {@link #key} comes before the values in
@@ -933,17 +952,17 @@ public class MapDeserializer extends ContainerDeserializerBase<Map<Object,Object
 	static class MapReferring extends Referring
 	{
 		private final MapReferringAccumulator _parent;
-		
+
 		public final Map<Object,Object> next = new LinkedHashMap<>();
 		public final Object             key;
-		
+
 		MapReferring(MapReferringAccumulator parent, UnresolvedForwardReference ref, Class<?> valueType, Object key)
 		{
 			super(ref, valueType);
 			_parent = parent;
 			this.key = key;
 		}
-		
+
 		@Override
 		public void handleResolvedForwardReference(Object id, Object value) throws IOException
 		{

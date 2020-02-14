@@ -2,7 +2,11 @@ package lowentry.ue4.libs.jackson.databind.ser.std;
 
 
 import lowentry.ue4.libs.jackson.core.JsonGenerator;
-import lowentry.ue4.libs.jackson.databind.*;
+import lowentry.ue4.libs.jackson.databind.BeanProperty;
+import lowentry.ue4.libs.jackson.databind.JavaType;
+import lowentry.ue4.libs.jackson.databind.JsonSerializer;
+import lowentry.ue4.libs.jackson.databind.SerializationFeature;
+import lowentry.ue4.libs.jackson.databind.SerializerProvider;
 import lowentry.ue4.libs.jackson.databind.jsontype.TypeSerializer;
 import lowentry.ue4.libs.jackson.databind.ser.ContainerSerializer;
 import lowentry.ue4.libs.jackson.databind.ser.impl.PropertySerializerMap;
@@ -28,7 +32,7 @@ public class CollectionSerializer extends AsArraySerializerBase<Collection<?>>
     /* Life-cycle
     /**********************************************************
      */
-	
+
 	/**
 	 * @since 2.6
 	 */
@@ -36,7 +40,7 @@ public class CollectionSerializer extends AsArraySerializerBase<Collection<?>>
 	{
 		super(Collection.class, elemType, staticTyping, vts, valueSerializer);
 	}
-	
+
 	/**
 	 * @deprecated since 2.6
 	 */
@@ -46,18 +50,18 @@ public class CollectionSerializer extends AsArraySerializerBase<Collection<?>>
 		// note: assumption is 'property' is always passed as null
 		this(elemType, staticTyping, vts, valueSerializer);
 	}
-	
+
 	public CollectionSerializer(CollectionSerializer src, BeanProperty property, TypeSerializer vts, JsonSerializer<?> valueSerializer, Boolean unwrapSingle)
 	{
 		super(src, property, vts, valueSerializer, unwrapSingle);
 	}
-	
+
 	@Override
 	public ContainerSerializer<?> _withValueTypeSerializer(TypeSerializer vts)
 	{
 		return new CollectionSerializer(this, _property, vts, _elementSerializer, _unwrapSingle);
 	}
-	
+
 	@Override
 	public CollectionSerializer withResolved(BeanProperty property, TypeSerializer vts, JsonSerializer<?> elementSerializer, Boolean unwrapSingle)
 	{
@@ -69,13 +73,13 @@ public class CollectionSerializer extends AsArraySerializerBase<Collection<?>>
     /* Accessors
     /**********************************************************
      */
-	
+
 	@Override
 	public boolean isEmpty(SerializerProvider prov, Collection<?> value)
 	{
 		return value.isEmpty();
 	}
-	
+
 	@Override
 	public boolean hasSingleElement(Collection<?> value)
 	{
@@ -87,7 +91,7 @@ public class CollectionSerializer extends AsArraySerializerBase<Collection<?>>
     /* Actual serialization
     /**********************************************************
      */
-	
+
 	@Override
 	public final void serialize(Collection<?> value, JsonGenerator g, SerializerProvider provider) throws IOException
 	{
@@ -104,7 +108,7 @@ public class CollectionSerializer extends AsArraySerializerBase<Collection<?>>
 		serializeContents(value, g, provider);
 		g.writeEndArray();
 	}
-	
+
 	@Override
 	public void serializeContents(Collection<?> value, JsonGenerator g, SerializerProvider provider) throws IOException
 	{
@@ -121,7 +125,7 @@ public class CollectionSerializer extends AsArraySerializerBase<Collection<?>>
 		}
 		PropertySerializerMap serializers = _dynamicSerializers;
 		final TypeSerializer typeSer = _valueTypeSerializer;
-		
+
 		int i = 0;
 		try
 		{
@@ -166,7 +170,7 @@ public class CollectionSerializer extends AsArraySerializerBase<Collection<?>>
 			wrapAndThrow(provider, e, value, i);
 		}
 	}
-	
+
 	public void serializeContentsUsing(Collection<?> value, JsonGenerator g, SerializerProvider provider, JsonSerializer<Object> ser) throws IOException
 	{
 		Iterator<?> it = value.iterator();

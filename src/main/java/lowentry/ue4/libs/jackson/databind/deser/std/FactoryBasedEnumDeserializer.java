@@ -4,7 +4,14 @@ package lowentry.ue4.libs.jackson.databind.deser.std;
 import lowentry.ue4.libs.jackson.core.JsonParser;
 import lowentry.ue4.libs.jackson.core.JsonProcessingException;
 import lowentry.ue4.libs.jackson.core.JsonToken;
-import lowentry.ue4.libs.jackson.databind.*;
+import lowentry.ue4.libs.jackson.databind.BeanProperty;
+import lowentry.ue4.libs.jackson.databind.DeserializationConfig;
+import lowentry.ue4.libs.jackson.databind.DeserializationContext;
+import lowentry.ue4.libs.jackson.databind.DeserializationFeature;
+import lowentry.ue4.libs.jackson.databind.JavaType;
+import lowentry.ue4.libs.jackson.databind.JsonDeserializer;
+import lowentry.ue4.libs.jackson.databind.JsonMappingException;
+import lowentry.ue4.libs.jackson.databind.MapperFeature;
 import lowentry.ue4.libs.jackson.databind.deser.ContextualDeserializer;
 import lowentry.ue4.libs.jackson.databind.deser.SettableBeanProperty;
 import lowentry.ue4.libs.jackson.databind.deser.ValueInstantiator;
@@ -26,7 +33,7 @@ import java.io.IOException;
 class FactoryBasedEnumDeserializer extends StdDeserializer<Object> implements ContextualDeserializer
 {
 	private static final long serialVersionUID = 1;
-
+	
 	// Marker type; null if String expected; otherwise numeric wrapper
 	protected final JavaType               _inputType;
 	protected final boolean                _hasArgs;
@@ -34,14 +41,14 @@ class FactoryBasedEnumDeserializer extends StdDeserializer<Object> implements Co
 	protected final JsonDeserializer<?>    _deser;
 	protected final ValueInstantiator      _valueInstantiator;
 	protected final SettableBeanProperty[] _creatorProps;
-
+	
 	/**
 	 * Lazily instantiated property-based creator.
 	 *
 	 * @since 2.8
 	 */
 	private transient PropertyBasedCreator _propCreator;
-
+	
 	public FactoryBasedEnumDeserializer(Class<?> cls, AnnotatedMethod f, JavaType paramType, ValueInstantiator valueInstantiator, SettableBeanProperty[] creatorProps)
 	{
 		super(cls);
@@ -53,7 +60,7 @@ class FactoryBasedEnumDeserializer extends StdDeserializer<Object> implements Co
 		_valueInstantiator = valueInstantiator;
 		_creatorProps = creatorProps;
 	}
-
+	
 	/**
 	 * @since 2.8
 	 */
@@ -67,7 +74,7 @@ class FactoryBasedEnumDeserializer extends StdDeserializer<Object> implements Co
 		_valueInstantiator = null;
 		_creatorProps = null;
 	}
-
+	
 	protected FactoryBasedEnumDeserializer(FactoryBasedEnumDeserializer base, JsonDeserializer<?> deser)
 	{
 		super(base._valueClass);
@@ -76,10 +83,10 @@ class FactoryBasedEnumDeserializer extends StdDeserializer<Object> implements Co
 		_hasArgs = base._hasArgs;
 		_valueInstantiator = base._valueInstantiator;
 		_creatorProps = base._creatorProps;
-
+		
 		_deser = deser;
 	}
-
+	
 	@Override
 	public JsonDeserializer<?> createContextual(DeserializationContext ctxt, BeanProperty property) throws JsonMappingException
 	{
@@ -89,20 +96,20 @@ class FactoryBasedEnumDeserializer extends StdDeserializer<Object> implements Co
 		}
 		return this;
 	}
-
+	
 	@Override // since 2.9
 	public Boolean supportsUpdate(DeserializationConfig config)
 	{
 		return Boolean.FALSE;
 	}
-
+	
 	// since 2.9.7: should have been the case earlier but
 	@Override
 	public boolean isCachable()
 	{
 		return true;
 	}
-
+	
 	@Override
 	public Object deserialize(JsonParser p, DeserializationContext ctxt) throws IOException
 	{
@@ -162,7 +169,7 @@ class FactoryBasedEnumDeserializer extends StdDeserializer<Object> implements Co
 			return ctxt.handleInstantiationProblem(_valueClass, value, t);
 		}
 	}
-
+	
 	@Override
 	public Object deserializeWithType(JsonParser p, DeserializationContext ctxt, TypeDeserializer typeDeserializer) throws IOException
 	{
@@ -172,18 +179,18 @@ class FactoryBasedEnumDeserializer extends StdDeserializer<Object> implements Co
 		}
 		return typeDeserializer.deserializeTypedFromAny(p, ctxt);
 	}
-
+	
 	// Method to deserialize the Enum using property based methodology
 	protected Object deserializeEnumUsingPropertyBased(final JsonParser p, final DeserializationContext ctxt, final PropertyBasedCreator creator) throws IOException
 	{
 		PropertyValueBuffer buffer = creator.startBuilding(p, ctxt, null);
-
+		
 		JsonToken t = p.getCurrentToken();
 		for(; t == JsonToken.FIELD_NAME; t = p.nextToken())
 		{
 			String propName = p.getCurrentName();
 			p.nextToken(); // to point to value
-
+			
 			SettableBeanProperty creatorProp = creator.findCreatorProperty(propName);
 			if(creatorProp != null)
 			{
@@ -197,9 +204,9 @@ class FactoryBasedEnumDeserializer extends StdDeserializer<Object> implements Co
 		}
 		return creator.build(ctxt, buffer);
 	}
-
+	
 	// ************ Got the below methods from BeanDeserializer ********************//
-
+	
 	protected final Object _deserializeWithErrorWrapping(JsonParser p, DeserializationContext ctxt, SettableBeanProperty prop) throws IOException
 	{
 		try
@@ -211,12 +218,12 @@ class FactoryBasedEnumDeserializer extends StdDeserializer<Object> implements Co
 			return wrapAndThrow(e, handledType(), prop.getName(), ctxt);
 		}
 	}
-
+	
 	protected Object wrapAndThrow(Throwable t, Object bean, String fieldName, DeserializationContext ctxt) throws IOException
 	{
 		throw JsonMappingException.wrapWithPath(throwOrReturnThrowable(t, ctxt), bean, fieldName);
 	}
-
+	
 	private Throwable throwOrReturnThrowable(Throwable t, DeserializationContext ctxt) throws IOException
 	{
 		t = ClassUtil.getRootCause(t);

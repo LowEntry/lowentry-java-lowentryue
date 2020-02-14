@@ -17,18 +17,18 @@ import java.util.HashMap;
 public final class AnnotationMap implements Annotations
 {
 	protected HashMap<Class<?>,Annotation> _annotations;
-
+	
 	public AnnotationMap()
 	{
 	}
-
+	
 	public static AnnotationMap of(Class<?> type, Annotation value)
 	{
 		HashMap<Class<?>,Annotation> ann = new HashMap<>(4);
 		ann.put(type, value);
 		return new AnnotationMap(ann);
 	}
-
+	
 	AnnotationMap(HashMap<Class<?>,Annotation> a)
 	{
 		_annotations = a;
@@ -39,7 +39,7 @@ public final class AnnotationMap implements Annotations
     /* Annotations impl
     /**********************************************************
      */
-
+	
 	@SuppressWarnings("unchecked")
 	@Override
 	public <A extends Annotation> A get(Class<A> cls)
@@ -50,7 +50,7 @@ public final class AnnotationMap implements Annotations
 		}
 		return (A) _annotations.get(cls);
 	}
-
+	
 	@Override
 	public boolean has(Class<?> cls)
 	{
@@ -60,7 +60,7 @@ public final class AnnotationMap implements Annotations
 		}
 		return _annotations.containsKey(cls);
 	}
-
+	
 	/**
 	 * Helper method that can be used for a "bulk" check to see if at least
 	 * one of given annotation types is included within this map.
@@ -88,7 +88,7 @@ public final class AnnotationMap implements Annotations
     /* Other API
     /**********************************************************
      */
-
+	
 	/**
 	 * @since 2.3
 	 */
@@ -100,7 +100,7 @@ public final class AnnotationMap implements Annotations
 		}
 		return _annotations.values();
 	}
-
+	
 	public static AnnotationMap merge(AnnotationMap primary, AnnotationMap secondary)
 	{
 		if(primary == null || primary._annotations == null || primary._annotations.isEmpty())
@@ -124,13 +124,13 @@ public final class AnnotationMap implements Annotations
 		}
 		return new AnnotationMap(annotations);
 	}
-
+	
 	@Override
 	public int size()
 	{
 		return (_annotations == null) ? 0 : _annotations.size();
 	}
-
+	
 	/**
 	 * Method called to add specified annotation in the Map, but
 	 * only if it didn't yet exist.
@@ -144,7 +144,7 @@ public final class AnnotationMap implements Annotations
 		}
 		return false;
 	}
-
+	
 	/**
 	 * Method called to add specified annotation in the Map.
 	 *
@@ -155,7 +155,7 @@ public final class AnnotationMap implements Annotations
 	{
 		return _add(ann);
 	}
-
+	
 	@Override
 	public String toString()
 	{
@@ -171,7 +171,7 @@ public final class AnnotationMap implements Annotations
     /* Helper methods
     /**********************************************************
      */
-
+	
 	protected final boolean _add(Annotation ann)
 	{
 		if(_annotations == null)

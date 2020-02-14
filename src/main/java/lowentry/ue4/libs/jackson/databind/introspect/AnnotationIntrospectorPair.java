@@ -1,9 +1,21 @@
 package lowentry.ue4.libs.jackson.databind.introspect;
 
 
-import lowentry.ue4.libs.jackson.annotation.*;
+import lowentry.ue4.libs.jackson.annotation.JacksonInject;
+import lowentry.ue4.libs.jackson.annotation.JsonCreator;
+import lowentry.ue4.libs.jackson.annotation.JsonFormat;
+import lowentry.ue4.libs.jackson.annotation.JsonIgnoreProperties;
+import lowentry.ue4.libs.jackson.annotation.JsonInclude;
+import lowentry.ue4.libs.jackson.annotation.JsonProperty;
+import lowentry.ue4.libs.jackson.annotation.JsonSetter;
 import lowentry.ue4.libs.jackson.core.Version;
-import lowentry.ue4.libs.jackson.databind.*;
+import lowentry.ue4.libs.jackson.databind.AnnotationIntrospector;
+import lowentry.ue4.libs.jackson.databind.JavaType;
+import lowentry.ue4.libs.jackson.databind.JsonDeserializer;
+import lowentry.ue4.libs.jackson.databind.JsonMappingException;
+import lowentry.ue4.libs.jackson.databind.JsonSerializer;
+import lowentry.ue4.libs.jackson.databind.KeyDeserializer;
+import lowentry.ue4.libs.jackson.databind.PropertyName;
 import lowentry.ue4.libs.jackson.databind.annotation.JsonPOJOBuilder;
 import lowentry.ue4.libs.jackson.databind.annotation.JsonSerialize;
 import lowentry.ue4.libs.jackson.databind.cfg.MapperConfig;
@@ -38,21 +50,21 @@ import java.util.List;
 public class AnnotationIntrospectorPair extends AnnotationIntrospector implements java.io.Serializable
 {
 	private static final long serialVersionUID = 1L;
-	
+
 	protected final AnnotationIntrospector _primary, _secondary;
-	
+
 	public AnnotationIntrospectorPair(AnnotationIntrospector p, AnnotationIntrospector s)
 	{
 		_primary = p;
 		_secondary = s;
 	}
-	
+
 	@Override
 	public Version version()
 	{
 		return _primary.version();
 	}
-	
+
 	/**
 	 * Helper method for constructing a Pair from two given introspectors (if
 	 * neither is null); or returning non-null introspector if one is null
@@ -70,13 +82,13 @@ public class AnnotationIntrospectorPair extends AnnotationIntrospector implement
 		}
 		return new AnnotationIntrospectorPair(primary, secondary);
 	}
-	
+
 	@Override
 	public Collection<AnnotationIntrospector> allIntrospectors()
 	{
 		return allIntrospectors(new ArrayList<AnnotationIntrospector>());
 	}
-	
+
 	@Override
 	public Collection<AnnotationIntrospector> allIntrospectors(Collection<AnnotationIntrospector> result)
 	{
@@ -84,21 +96,21 @@ public class AnnotationIntrospectorPair extends AnnotationIntrospector implement
 		_secondary.allIntrospectors(result);
 		return result;
 	}
-	
+
 	// // // Generic annotation properties, lookup
-	
+
 	@Override
 	public boolean isAnnotationBundle(Annotation ann)
 	{
 		return _primary.isAnnotationBundle(ann) || _secondary.isAnnotationBundle(ann);
 	}
-    
+
     /*
     /******************************************************
     /* General class annotations
     /******************************************************
      */
-	
+
 	@Override
 	public PropertyName findRootName(AnnotatedClass ac)
 	{
@@ -115,7 +127,7 @@ public class AnnotationIntrospectorPair extends AnnotationIntrospector implement
 		PropertyName name2 = _secondary.findRootName(ac);
 		return (name2 == null) ? name1 : name2;
 	}
-	
+
 	@Override
 	public JsonIgnoreProperties.Value findPropertyIgnorals(Annotated a)
 	{
@@ -124,7 +136,7 @@ public class AnnotationIntrospectorPair extends AnnotationIntrospector implement
 		return (v2 == null) // shouldn't occur but
 				? v1 : v2.withOverrides(v1);
 	}
-	
+
 	@Override
 	public Boolean isIgnorableType(AnnotatedClass ac)
 	{
@@ -135,7 +147,7 @@ public class AnnotationIntrospectorPair extends AnnotationIntrospector implement
 		}
 		return result;
 	}
-	
+
 	@Override
 	public Object findFilterId(Annotated ann)
 	{
@@ -146,7 +158,7 @@ public class AnnotationIntrospectorPair extends AnnotationIntrospector implement
 		}
 		return id;
 	}
-	
+
 	@Override
 	public Object findNamingStrategy(AnnotatedClass ac)
 	{
@@ -157,7 +169,7 @@ public class AnnotationIntrospectorPair extends AnnotationIntrospector implement
 		}
 		return str;
 	}
-	
+
 	@Override
 	public String findClassDescription(AnnotatedClass ac)
 	{
@@ -168,7 +180,7 @@ public class AnnotationIntrospectorPair extends AnnotationIntrospector implement
 		}
 		return str;
 	}
-	
+
 	@Override
 	@Deprecated // since 2.6
 	public String[] findPropertiesToIgnore(Annotated ac)
@@ -180,7 +192,7 @@ public class AnnotationIntrospectorPair extends AnnotationIntrospector implement
 		}
 		return result;
 	}
-	
+
 	@Override
 	@Deprecated // since 2.8
 	public String[] findPropertiesToIgnore(Annotated ac, boolean forSerialization)
@@ -192,7 +204,7 @@ public class AnnotationIntrospectorPair extends AnnotationIntrospector implement
 		}
 		return result;
 	}
-	
+
 	@Override
 	@Deprecated // since 2.8
 	public Boolean findIgnoreUnknownProperties(AnnotatedClass ac)
@@ -210,7 +222,7 @@ public class AnnotationIntrospectorPair extends AnnotationIntrospector implement
     /* Property auto-detection
     /******************************************************
     */
-	
+
 	@Override
 	public VisibilityChecker<?> findAutoDetectVisibility(AnnotatedClass ac, VisibilityChecker<?> checker)
 	{
@@ -226,7 +238,7 @@ public class AnnotationIntrospectorPair extends AnnotationIntrospector implement
     /* Type handling
     /******************************************************
      */
-	
+
 	@Override
 	public TypeResolverBuilder<?> findTypeResolver(MapperConfig<?> config, AnnotatedClass ac, JavaType baseType)
 	{
@@ -237,7 +249,7 @@ public class AnnotationIntrospectorPair extends AnnotationIntrospector implement
 		}
 		return b;
 	}
-	
+
 	@Override
 	public TypeResolverBuilder<?> findPropertyTypeResolver(MapperConfig<?> config, AnnotatedMember am, JavaType baseType)
 	{
@@ -248,7 +260,7 @@ public class AnnotationIntrospectorPair extends AnnotationIntrospector implement
 		}
 		return b;
 	}
-	
+
 	@Override
 	public TypeResolverBuilder<?> findPropertyContentTypeResolver(MapperConfig<?> config, AnnotatedMember am, JavaType baseType)
 	{
@@ -259,7 +271,7 @@ public class AnnotationIntrospectorPair extends AnnotationIntrospector implement
 		}
 		return b;
 	}
-	
+
 	@Override
 	public List<NamedType> findSubtypes(Annotated a)
 	{
@@ -278,7 +290,7 @@ public class AnnotationIntrospectorPair extends AnnotationIntrospector implement
 		result.addAll(types2);
 		return result;
 	}
-	
+
 	@Override
 	public String findTypeName(AnnotatedClass ac)
 	{
@@ -294,41 +306,41 @@ public class AnnotationIntrospectorPair extends AnnotationIntrospector implement
     /* General member (field, method/constructor) annotations
     /******************************************************
      */
-	
+
 	@Override
 	public ReferenceProperty findReferenceType(AnnotatedMember member)
 	{
 		ReferenceProperty r = _primary.findReferenceType(member);
 		return (r == null) ? _secondary.findReferenceType(member) : r;
 	}
-	
+
 	@Override
 	public NameTransformer findUnwrappingNameTransformer(AnnotatedMember member)
 	{
 		NameTransformer r = _primary.findUnwrappingNameTransformer(member);
 		return (r == null) ? _secondary.findUnwrappingNameTransformer(member) : r;
 	}
-	
+
 	@Override
 	public JacksonInject.Value findInjectableValue(AnnotatedMember m)
 	{
 		JacksonInject.Value r = _primary.findInjectableValue(m);
 		return (r == null) ? _secondary.findInjectableValue(m) : r;
 	}
-	
+
 	@Override
 	public boolean hasIgnoreMarker(AnnotatedMember m)
 	{
 		return _primary.hasIgnoreMarker(m) || _secondary.hasIgnoreMarker(m);
 	}
-	
+
 	@Override
 	public Boolean hasRequiredMarker(AnnotatedMember m)
 	{
 		Boolean r = _primary.hasRequiredMarker(m);
 		return (r == null) ? _secondary.hasRequiredMarker(m) : r;
 	}
-	
+
 	@Override
 	@Deprecated // since 2.9
 	public Object findInjectableValueId(AnnotatedMember m)
@@ -336,9 +348,9 @@ public class AnnotationIntrospectorPair extends AnnotationIntrospector implement
 		Object r = _primary.findInjectableValueId(m);
 		return (r == null) ? _secondary.findInjectableValueId(m) : r;
 	}
-	
+
 	// // // Serialization: general annotations
-	
+
 	@Override
 	public Object findSerializer(Annotated am)
 	{
@@ -349,7 +361,7 @@ public class AnnotationIntrospectorPair extends AnnotationIntrospector implement
 		}
 		return _explicitClassOrOb(_secondary.findSerializer(am), JsonSerializer.None.class);
 	}
-	
+
 	@Override
 	public Object findKeySerializer(Annotated a)
 	{
@@ -360,7 +372,7 @@ public class AnnotationIntrospectorPair extends AnnotationIntrospector implement
 		}
 		return _explicitClassOrOb(_secondary.findKeySerializer(a), JsonSerializer.None.class);
 	}
-	
+
 	@Override
 	public Object findContentSerializer(Annotated a)
 	{
@@ -371,7 +383,7 @@ public class AnnotationIntrospectorPair extends AnnotationIntrospector implement
 		}
 		return _explicitClassOrOb(_secondary.findContentSerializer(a), JsonSerializer.None.class);
 	}
-	
+
 	@Override
 	public Object findNullSerializer(Annotated a)
 	{
@@ -382,7 +394,7 @@ public class AnnotationIntrospectorPair extends AnnotationIntrospector implement
 		}
 		return _explicitClassOrOb(_secondary.findNullSerializer(a), JsonSerializer.None.class);
 	}
-	
+
 	@Deprecated
 	@Override
 	public JsonInclude.Include findSerializationInclusion(Annotated a, JsonInclude.Include defValue)
@@ -392,7 +404,7 @@ public class AnnotationIntrospectorPair extends AnnotationIntrospector implement
 		defValue = _primary.findSerializationInclusion(a, defValue);
 		return defValue;
 	}
-	
+
 	@Deprecated
 	@Override
 	public JsonInclude.Include findSerializationInclusionForContent(Annotated a, JsonInclude.Include defValue)
@@ -402,41 +414,41 @@ public class AnnotationIntrospectorPair extends AnnotationIntrospector implement
 		defValue = _primary.findSerializationInclusionForContent(a, defValue);
 		return defValue;
 	}
-	
+
 	@Override
 	public JsonInclude.Value findPropertyInclusion(Annotated a)
 	{
 		JsonInclude.Value v2 = _secondary.findPropertyInclusion(a);
 		JsonInclude.Value v1 = _primary.findPropertyInclusion(a);
-		
+
 		if(v2 == null)
 		{ // shouldn't occur but
 			return v1;
 		}
 		return v2.withOverrides(v1);
 	}
-	
+
 	@Override
 	public JsonSerialize.Typing findSerializationTyping(Annotated a)
 	{
 		JsonSerialize.Typing r = _primary.findSerializationTyping(a);
 		return (r == null) ? _secondary.findSerializationTyping(a) : r;
 	}
-	
+
 	@Override
 	public Object findSerializationConverter(Annotated a)
 	{
 		Object r = _primary.findSerializationConverter(a);
 		return (r == null) ? _secondary.findSerializationConverter(a) : r;
 	}
-	
+
 	@Override
 	public Object findSerializationContentConverter(AnnotatedMember a)
 	{
 		Object r = _primary.findSerializationContentConverter(a);
 		return (r == null) ? _secondary.findSerializationContentConverter(a) : r;
 	}
-	
+
 	@Override
 	public Class<?>[] findViews(Annotated a)
 	{
@@ -451,21 +463,21 @@ public class AnnotationIntrospectorPair extends AnnotationIntrospector implement
 		}
 		return result;
 	}
-	
+
 	@Override
 	public Boolean isTypeId(AnnotatedMember member)
 	{
 		Boolean b = _primary.isTypeId(member);
 		return (b == null) ? _secondary.isTypeId(member) : b;
 	}
-	
+
 	@Override
 	public ObjectIdInfo findObjectIdInfo(Annotated ann)
 	{
 		ObjectIdInfo r = _primary.findObjectIdInfo(ann);
 		return (r == null) ? _secondary.findObjectIdInfo(ann) : r;
 	}
-	
+
 	@Override
 	public ObjectIdInfo findObjectReferenceInfo(Annotated ann, ObjectIdInfo objectIdInfo)
 	{
@@ -474,7 +486,7 @@ public class AnnotationIntrospectorPair extends AnnotationIntrospector implement
 		objectIdInfo = _primary.findObjectReferenceInfo(ann, objectIdInfo);
 		return objectIdInfo;
 	}
-	
+
 	@Override
 	public JsonFormat.Value findFormat(Annotated ann)
 	{
@@ -486,7 +498,7 @@ public class AnnotationIntrospectorPair extends AnnotationIntrospector implement
 		}
 		return v2.withOverrides(v1);
 	}
-	
+
 	@Override
 	public PropertyName findWrapperName(Annotated ann)
 	{
@@ -506,42 +518,42 @@ public class AnnotationIntrospectorPair extends AnnotationIntrospector implement
 		}
 		return name;
 	}
-	
+
 	@Override
 	public String findPropertyDefaultValue(Annotated ann)
 	{
 		String str = _primary.findPropertyDefaultValue(ann);
 		return (str == null || str.isEmpty()) ? _secondary.findPropertyDefaultValue(ann) : str;
 	}
-	
+
 	@Override
 	public String findPropertyDescription(Annotated ann)
 	{
 		String r = _primary.findPropertyDescription(ann);
 		return (r == null) ? _secondary.findPropertyDescription(ann) : r;
 	}
-	
+
 	@Override
 	public Integer findPropertyIndex(Annotated ann)
 	{
 		Integer r = _primary.findPropertyIndex(ann);
 		return (r == null) ? _secondary.findPropertyIndex(ann) : r;
 	}
-	
+
 	@Override
 	public String findImplicitPropertyName(AnnotatedMember ann)
 	{
 		String r = _primary.findImplicitPropertyName(ann);
 		return (r == null) ? _secondary.findImplicitPropertyName(ann) : r;
 	}
-	
+
 	@Override
 	public List<PropertyName> findPropertyAliases(Annotated ann)
 	{
 		List<PropertyName> r = _primary.findPropertyAliases(ann);
 		return (r == null) ? _secondary.findPropertyAliases(ann) : r;
 	}
-	
+
 	@Override
 	public JsonProperty.Access findPropertyAccess(Annotated ann)
 	{
@@ -557,7 +569,7 @@ public class AnnotationIntrospectorPair extends AnnotationIntrospector implement
 		}
 		return JsonProperty.Access.AUTO;
 	}
-	
+
 	@Override // since 2.7
 	public AnnotatedMethod resolveSetterConflict(MapperConfig<?> config, AnnotatedMethod setter1, AnnotatedMethod setter2)
 	{
@@ -568,16 +580,16 @@ public class AnnotationIntrospectorPair extends AnnotationIntrospector implement
 		}
 		return res;
 	}
-	
+
 	// // // Serialization: type refinements
-	
+
 	@Override // since 2.7
 	public JavaType refineSerializationType(MapperConfig<?> config, Annotated a, JavaType baseType) throws JsonMappingException
 	{
 		JavaType t = _secondary.refineSerializationType(config, a, baseType);
 		return _primary.refineSerializationType(config, a, t);
 	}
-	
+
 	@Override
 	@Deprecated
 	public Class<?> findSerializationType(Annotated a)
@@ -585,7 +597,7 @@ public class AnnotationIntrospectorPair extends AnnotationIntrospector implement
 		Class<?> r = _primary.findSerializationType(a);
 		return (r == null) ? _secondary.findSerializationType(a) : r;
 	}
-	
+
 	@Override
 	@Deprecated
 	public Class<?> findSerializationKeyType(Annotated am, JavaType baseType)
@@ -593,7 +605,7 @@ public class AnnotationIntrospectorPair extends AnnotationIntrospector implement
 		Class<?> r = _primary.findSerializationKeyType(am, baseType);
 		return (r == null) ? _secondary.findSerializationKeyType(am, baseType) : r;
 	}
-	
+
 	@Override
 	@Deprecated
 	public Class<?> findSerializationContentType(Annotated am, JavaType baseType)
@@ -601,23 +613,23 @@ public class AnnotationIntrospectorPair extends AnnotationIntrospector implement
 		Class<?> r = _primary.findSerializationContentType(am, baseType);
 		return (r == null) ? _secondary.findSerializationContentType(am, baseType) : r;
 	}
-	
+
 	// // // Serialization: class annotations
-	
+
 	@Override
 	public String[] findSerializationPropertyOrder(AnnotatedClass ac)
 	{
 		String[] r = _primary.findSerializationPropertyOrder(ac);
 		return (r == null) ? _secondary.findSerializationPropertyOrder(ac) : r;
 	}
-	
+
 	@Override
 	public Boolean findSerializationSortAlphabetically(Annotated ann)
 	{
 		Boolean r = _primary.findSerializationSortAlphabetically(ann);
 		return (r == null) ? _secondary.findSerializationSortAlphabetically(ann) : r;
 	}
-	
+
 	@Override
 	public void findAndAddVirtualProperties(MapperConfig<?> config, AnnotatedClass ac, List<BeanPropertyWriter> properties)
 	{
@@ -625,9 +637,9 @@ public class AnnotationIntrospectorPair extends AnnotationIntrospector implement
 		_primary.findAndAddVirtualProperties(config, ac, properties);
 		_secondary.findAndAddVirtualProperties(config, ac, properties);
 	}
-	
+
 	// // // Serialization: property annotations
-	
+
 	@Override
 	public PropertyName findNameForSerialization(Annotated a)
 	{
@@ -647,7 +659,7 @@ public class AnnotationIntrospectorPair extends AnnotationIntrospector implement
 		}
 		return n;
 	}
-	
+
 	@Override
 	public Boolean hasAsValue(Annotated a)
 	{
@@ -658,7 +670,7 @@ public class AnnotationIntrospectorPair extends AnnotationIntrospector implement
 		}
 		return b;
 	}
-	
+
 	@Override
 	public Boolean hasAnyGetter(Annotated a)
 	{
@@ -669,7 +681,7 @@ public class AnnotationIntrospectorPair extends AnnotationIntrospector implement
 		}
 		return b;
 	}
-	
+
 	@Override
 	public String[] findEnumValues(Class<?> enumType, Enum<?>[] enumValues, String[] names)
 	{
@@ -678,14 +690,14 @@ public class AnnotationIntrospectorPair extends AnnotationIntrospector implement
 		names = _primary.findEnumValues(enumType, enumValues, names);
 		return names;
 	}
-	
+
 	@Override
 	public Enum<?> findDefaultEnumValue(Class<Enum<?>> enumCls)
 	{
 		Enum<?> en = _primary.findDefaultEnumValue(enumCls);
 		return (en == null) ? _secondary.findDefaultEnumValue(enumCls) : en;
 	}
-	
+
 	@Override
 	@Deprecated // since 2.8
 	public String findEnumValue(Enum<?> value)
@@ -693,23 +705,23 @@ public class AnnotationIntrospectorPair extends AnnotationIntrospector implement
 		String r = _primary.findEnumValue(value);
 		return (r == null) ? _secondary.findEnumValue(value) : r;
 	}
-	
+
 	@Override
 	@Deprecated // since 2.9
 	public boolean hasAsValueAnnotation(AnnotatedMethod am)
 	{
 		return _primary.hasAsValueAnnotation(am) || _secondary.hasAsValueAnnotation(am);
 	}
-	
+
 	@Override
 	@Deprecated // since 2.9
 	public boolean hasAnyGetterAnnotation(AnnotatedMethod am)
 	{
 		return _primary.hasAnyGetterAnnotation(am) || _secondary.hasAnyGetterAnnotation(am);
 	}
-	
+
 	// // // Deserialization: general annotations
-	
+
 	@Override
 	public Object findDeserializer(Annotated a)
 	{
@@ -720,7 +732,7 @@ public class AnnotationIntrospectorPair extends AnnotationIntrospector implement
 		}
 		return _explicitClassOrOb(_secondary.findDeserializer(a), JsonDeserializer.None.class);
 	}
-	
+
 	@Override
 	public Object findKeyDeserializer(Annotated a)
 	{
@@ -731,7 +743,7 @@ public class AnnotationIntrospectorPair extends AnnotationIntrospector implement
 		}
 		return _explicitClassOrOb(_secondary.findKeyDeserializer(a), KeyDeserializer.None.class);
 	}
-	
+
 	@Override
 	public Object findContentDeserializer(Annotated am)
 	{
@@ -741,25 +753,25 @@ public class AnnotationIntrospectorPair extends AnnotationIntrospector implement
 			return r;
 		}
 		return _explicitClassOrOb(_secondary.findContentDeserializer(am), JsonDeserializer.None.class);
-		
+
 	}
-	
+
 	@Override
 	public Object findDeserializationConverter(Annotated a)
 	{
 		Object ob = _primary.findDeserializationConverter(a);
 		return (ob == null) ? _secondary.findDeserializationConverter(a) : ob;
 	}
-	
+
 	@Override
 	public Object findDeserializationContentConverter(AnnotatedMember a)
 	{
 		Object ob = _primary.findDeserializationContentConverter(a);
 		return (ob == null) ? _secondary.findDeserializationContentConverter(a) : ob;
 	}
-	
+
 	// // // Deserialization: type refinements
-	
+
 	// since 2.7
 	@Override
 	public JavaType refineDeserializationType(MapperConfig<?> config, Annotated a, JavaType baseType) throws JsonMappingException
@@ -767,7 +779,7 @@ public class AnnotationIntrospectorPair extends AnnotationIntrospector implement
 		JavaType t = _secondary.refineDeserializationType(config, a, baseType);
 		return _primary.refineDeserializationType(config, a, t);
 	}
-	
+
 	@Override
 	@Deprecated
 	public Class<?> findDeserializationType(Annotated am, JavaType baseType)
@@ -775,7 +787,7 @@ public class AnnotationIntrospectorPair extends AnnotationIntrospector implement
 		Class<?> r = _primary.findDeserializationType(am, baseType);
 		return (r != null) ? r : _secondary.findDeserializationType(am, baseType);
 	}
-	
+
 	@Override
 	@Deprecated
 	public Class<?> findDeserializationKeyType(Annotated am, JavaType baseKeyType)
@@ -783,7 +795,7 @@ public class AnnotationIntrospectorPair extends AnnotationIntrospector implement
 		Class<?> result = _primary.findDeserializationKeyType(am, baseKeyType);
 		return (result == null) ? _secondary.findDeserializationKeyType(am, baseKeyType) : result;
 	}
-	
+
 	@Override
 	@Deprecated
 	public Class<?> findDeserializationContentType(Annotated am, JavaType baseContentType)
@@ -791,32 +803,32 @@ public class AnnotationIntrospectorPair extends AnnotationIntrospector implement
 		Class<?> result = _primary.findDeserializationContentType(am, baseContentType);
 		return (result == null) ? _secondary.findDeserializationContentType(am, baseContentType) : result;
 	}
-	
+
 	// // // Deserialization: class annotations
-	
+
 	@Override
 	public Object findValueInstantiator(AnnotatedClass ac)
 	{
 		Object result = _primary.findValueInstantiator(ac);
 		return (result == null) ? _secondary.findValueInstantiator(ac) : result;
 	}
-	
+
 	@Override
 	public Class<?> findPOJOBuilder(AnnotatedClass ac)
 	{
 		Class<?> result = _primary.findPOJOBuilder(ac);
 		return (result == null) ? _secondary.findPOJOBuilder(ac) : result;
 	}
-	
+
 	@Override
 	public JsonPOJOBuilder.Value findPOJOBuilderConfig(AnnotatedClass ac)
 	{
 		JsonPOJOBuilder.Value result = _primary.findPOJOBuilderConfig(ac);
 		return (result == null) ? _secondary.findPOJOBuilderConfig(ac) : result;
 	}
-	
+
 	// // // Deserialization: method annotations
-	
+
 	@Override
 	public PropertyName findNameForDeserialization(Annotated a)
 	{
@@ -836,7 +848,7 @@ public class AnnotationIntrospectorPair extends AnnotationIntrospector implement
 		}
 		return n;
 	}
-	
+
 	@Override
 	public Boolean hasAnySetter(Annotated a)
 	{
@@ -847,7 +859,7 @@ public class AnnotationIntrospectorPair extends AnnotationIntrospector implement
 		}
 		return b;
 	}
-	
+
 	@Override
 	public JsonSetter.Value findSetterInfo(Annotated a)
 	{
@@ -856,7 +868,7 @@ public class AnnotationIntrospectorPair extends AnnotationIntrospector implement
 		return (v2 == null) // shouldn't occur but
 				? v1 : v2.withOverrides(v1);
 	}
-	
+
 	@Override // since 2.9
 	public Boolean findMergeInfo(Annotated a)
 	{
@@ -867,14 +879,14 @@ public class AnnotationIntrospectorPair extends AnnotationIntrospector implement
 		}
 		return b;
 	}
-	
+
 	@Override
 	@Deprecated // since 2.9
 	public boolean hasCreatorAnnotation(Annotated a)
 	{
 		return _primary.hasCreatorAnnotation(a) || _secondary.hasCreatorAnnotation(a);
 	}
-	
+
 	@Override
 	@Deprecated // since 2.9
 	public JsonCreator.Mode findCreatorBinding(Annotated a)
@@ -886,21 +898,21 @@ public class AnnotationIntrospectorPair extends AnnotationIntrospector implement
 		}
 		return _secondary.findCreatorBinding(a);
 	}
-	
+
 	@Override
 	public JsonCreator.Mode findCreatorAnnotation(MapperConfig<?> config, Annotated a)
 	{
 		JsonCreator.Mode mode = _primary.findCreatorAnnotation(config, a);
 		return (mode == null) ? _secondary.findCreatorAnnotation(config, a) : mode;
 	}
-	
+
 	@Override
 	@Deprecated // since 2.9
 	public boolean hasAnySetterAnnotation(AnnotatedMethod am)
 	{
 		return _primary.hasAnySetterAnnotation(am) || _secondary.hasAnySetterAnnotation(am);
 	}
-	
+
 	protected boolean _isExplicitClassOrOb(Object maybeCls, Class<?> implicit)
 	{
 		if((maybeCls == null) || (maybeCls == implicit))
@@ -913,7 +925,7 @@ public class AnnotationIntrospectorPair extends AnnotationIntrospector implement
 		}
 		return true;
 	}
-	
+
 	// @since 2.9
 	protected Object _explicitClassOrOb(Object maybeCls, Class<?> implicit)
 	{

@@ -3,7 +3,11 @@ package lowentry.ue4.libs.jackson.databind.jsontype.impl;
 
 import lowentry.ue4.libs.jackson.annotation.JsonTypeInfo;
 import lowentry.ue4.libs.jackson.core.JsonParser;
-import lowentry.ue4.libs.jackson.databind.*;
+import lowentry.ue4.libs.jackson.databind.BeanProperty;
+import lowentry.ue4.libs.jackson.databind.DeserializationContext;
+import lowentry.ue4.libs.jackson.databind.DeserializationFeature;
+import lowentry.ue4.libs.jackson.databind.JavaType;
+import lowentry.ue4.libs.jackson.databind.JsonDeserializer;
 import lowentry.ue4.libs.jackson.databind.deser.std.NullifyingDeserializer;
 import lowentry.ue4.libs.jackson.databind.jsontype.TypeDeserializer;
 import lowentry.ue4.libs.jackson.databind.jsontype.TypeIdResolver;
@@ -20,11 +24,11 @@ import java.util.concurrent.ConcurrentHashMap;
 public abstract class TypeDeserializerBase extends TypeDeserializer implements java.io.Serializable
 {
 	private static final long serialVersionUID = 1;
-	
+
 	protected final TypeIdResolver _idResolver;
-	
+
 	protected final JavaType _baseType;
-	
+
 	/**
 	 * Property that contains value for which type information
 	 * is included; null if value is a root value.
@@ -33,27 +37,27 @@ public abstract class TypeDeserializerBase extends TypeDeserializer implements j
 	 * a copy.
 	 */
 	protected final BeanProperty _property;
-	
+
 	/**
 	 * Type to use as the default implementation, if type id is
 	 * missing or cannot be resolved.
 	 */
 	protected final JavaType _defaultImpl;
-	
+
 	/**
 	 * Name of type property used; needed for non-property versions too,
 	 * in cases where type id is to be exposed as part of JSON.
 	 */
 	protected final String _typePropertyName;
-	
+
 	protected final boolean _typeIdVisible;
-	
+
 	/**
 	 * For efficient operation we will lazily build mappings from type ids
 	 * to actual deserializers, once needed.
 	 */
 	protected final Map<String,JsonDeserializer<Object>> _deserializers;
-	
+
 	protected JsonDeserializer<Object> _defaultImplDeserializer;
 
     /*
@@ -61,7 +65,7 @@ public abstract class TypeDeserializerBase extends TypeDeserializer implements j
     /* Life-cycle
     /**********************************************************
      */
-	
+
 	/**
 	 * @since 2.8
 	 */
@@ -76,7 +80,7 @@ public abstract class TypeDeserializerBase extends TypeDeserializer implements j
 		_defaultImpl = defaultImpl;
 		_property = null;
 	}
-	
+
 	protected TypeDeserializerBase(TypeDeserializerBase src, BeanProperty property)
 	{
 		_baseType = src._baseType;
@@ -88,7 +92,7 @@ public abstract class TypeDeserializerBase extends TypeDeserializer implements j
 		_defaultImplDeserializer = src._defaultImplDeserializer;
 		_property = property;
 	}
-	
+
 	@Override
 	public abstract TypeDeserializer forProperty(BeanProperty prop);
 
@@ -97,33 +101,33 @@ public abstract class TypeDeserializerBase extends TypeDeserializer implements j
     /* Accessors
     /**********************************************************
      */
-	
+
 	@Override
 	public abstract JsonTypeInfo.As getTypeInclusion();
-	
+
 	public String baseTypeName()
 	{
 		return _baseType.getRawClass().getName();
 	}
-	
+
 	@Override
 	public final String getPropertyName()
 	{
 		return _typePropertyName;
 	}
-	
+
 	@Override
 	public TypeIdResolver getTypeIdResolver()
 	{
 		return _idResolver;
 	}
-	
+
 	@Override
 	public Class<?> getDefaultImpl()
 	{
 		return ClassUtil.rawClass(_defaultImpl);
 	}
-	
+
 	/**
 	 * @since 2.9
 	 */
@@ -131,7 +135,7 @@ public abstract class TypeDeserializerBase extends TypeDeserializer implements j
 	{
 		return _baseType;
 	}
-	
+
 	@Override
 	public String toString()
 	{
@@ -142,13 +146,13 @@ public abstract class TypeDeserializerBase extends TypeDeserializer implements j
 		sb.append(']');
 		return sb.toString();
 	}
-    
+
     /*
     /**********************************************************
     /* Helper methods for sub-classes
     /**********************************************************
      */
-	
+
 	protected final JsonDeserializer<Object> _findDeserializer(DeserializationContext ctxt, String typeId) throws IOException
 	{
 		JsonDeserializer<Object> deser = _deserializers.get(typeId);
@@ -209,7 +213,7 @@ public abstract class TypeDeserializerBase extends TypeDeserializer implements j
 		}
 		return deser;
 	}
-	
+
 	protected final JsonDeserializer<Object> _findDefaultImplDeserializer(DeserializationContext ctxt) throws IOException
 	{
 		/* 06-Feb-2013, tatu: As per [databind#148], consider default implementation value of
@@ -229,7 +233,7 @@ public abstract class TypeDeserializerBase extends TypeDeserializer implements j
 		{
 			return NullifyingDeserializer.instance;
 		}
-		
+
 		synchronized(_defaultImpl)
 		{
 			if(_defaultImplDeserializer == null)
@@ -239,7 +243,7 @@ public abstract class TypeDeserializerBase extends TypeDeserializer implements j
 			return _defaultImplDeserializer;
 		}
 	}
-	
+
 	/**
 	 * Helper method called when {@link JsonParser} indicates that it can use
 	 * so-called native type ids. Assumption from there is that only native
@@ -252,7 +256,7 @@ public abstract class TypeDeserializerBase extends TypeDeserializer implements j
 	{
 		return _deserializeWithNativeTypeId(jp, ctxt, jp.getTypeId());
 	}
-	
+
 	/**
 	 * Helper method called when {@link JsonParser} indicates that it can use
 	 * so-called native type ids, and such type id has been found.
@@ -280,7 +284,7 @@ public abstract class TypeDeserializerBase extends TypeDeserializer implements j
 		}
 		return deser.deserialize(jp, ctxt);
 	}
-	
+
 	/**
 	 * Helper method called when given type id cannot be resolved into
 	 * concrete deserializer either directly (using given {@link  TypeIdResolver}),
@@ -310,7 +314,7 @@ public abstract class TypeDeserializerBase extends TypeDeserializer implements j
 		}
 		return ctxt.handleUnknownTypeId(_baseType, typeId, _idResolver, extraDesc);
 	}
-	
+
 	/**
 	 * @since 2.9
 	 */

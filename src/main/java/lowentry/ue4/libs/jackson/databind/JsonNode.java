@@ -12,7 +12,11 @@ import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.BigInteger;
-import java.util.*;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
 
 
 /**
@@ -49,11 +53,11 @@ public abstract class JsonNode extends JsonSerializable.Base // i.e. implements 
     /* Construction, related
     /**********************************************************
      */
-	
+
 	protected JsonNode()
 	{
 	}
-	
+
 	/**
 	 * Method that can be called to get a node that is guaranteed
 	 * not to allow changing of this node through mutators on
@@ -82,13 +86,13 @@ public abstract class JsonNode extends JsonSerializable.Base // i.e. implements 
 //  public abstract JsonToken traverse();
 //  public abstract JsonToken traverse(ObjectCodec codec);
 //  public abstract JsonParser.NumberType numberType();
-	
+
 	@Override
 	public int size()
 	{
 		return 0;
 	}
-	
+
 	@Override
 	public final boolean isValueNode()
 	{
@@ -102,32 +106,32 @@ public abstract class JsonNode extends JsonSerializable.Base // i.e. implements 
 				return true;
 		}
 	}
-	
+
 	@Override
 	public final boolean isContainerNode()
 	{
 		final JsonNodeType type = getNodeType();
 		return (type == JsonNodeType.OBJECT) || (type == JsonNodeType.ARRAY);
 	}
-	
+
 	@Override
 	public boolean isMissingNode()
 	{
 		return false;
 	}
-	
+
 	@Override
 	public boolean isArray()
 	{
 		return false;
 	}
-	
+
 	@Override
 	public boolean isObject()
 	{
 		return false;
 	}
-	
+
 	/**
 	 * Method for accessing value of the specified element of
 	 * an array node. For other nodes, null is always returned.
@@ -151,7 +155,7 @@ public abstract class JsonNode extends JsonSerializable.Base // i.e. implements 
 	 */
 	@Override
 	public abstract JsonNode get(int index);
-	
+
 	/**
 	 * Method for accessing value of the specified field of
 	 * an object node. If this node is not an object (or it
@@ -181,10 +185,10 @@ public abstract class JsonNode extends JsonSerializable.Base // i.e. implements 
 	 * {@link #isMissingNode}) will be returned. This allows for
 	 * convenient and safe chained access via path calls.
 	 */
-	
+
 	@Override
 	public abstract JsonNode path(String fieldName);
-	
+
 	/**
 	 * This method is similar to {@link #get(int)}, except
 	 * that instead of returning null if no such element exists (due
@@ -195,13 +199,13 @@ public abstract class JsonNode extends JsonSerializable.Base // i.e. implements 
 	 */
 	@Override
 	public abstract JsonNode path(int index);
-	
+
 	@Override
 	public Iterator<String> fieldNames()
 	{
 		return ClassUtil.emptyIterator();
 	}
-	
+
 	/**
 	 * Method for locating node specified by given JSON pointer instances.
 	 * Method will never return null; if no matching node exists,
@@ -226,7 +230,7 @@ public abstract class JsonNode extends JsonSerializable.Base // i.e. implements 
 		}
 		return n.at(ptr.tail());
 	}
-	
+
 	/**
 	 * Convenience method that is functionally equivalent to:
 	 * <pre>
@@ -249,7 +253,7 @@ public abstract class JsonNode extends JsonSerializable.Base // i.e. implements 
 	{
 		return at(JsonPointer.compile(jsonPtrExpr));
 	}
-	
+
 	protected abstract JsonNode _at(JsonPointer ptr);
 
     /*
@@ -257,9 +261,9 @@ public abstract class JsonNode extends JsonSerializable.Base // i.e. implements 
     /* Public API, type introspection
     /**********************************************************
      */
-	
+
 	// // First high-level division between values, containers and "missing"
-	
+
 	/**
 	 * Return the type of this node
 	 *
@@ -267,7 +271,7 @@ public abstract class JsonNode extends JsonSerializable.Base // i.e. implements 
 	 * @since 2.2
 	 */
 	public abstract JsonNodeType getNodeType();
-	
+
 	/**
 	 * Method that can be used to check if the node is a wrapper
 	 * for a POJO ("Plain Old Java Object" aka "bean".
@@ -280,7 +284,7 @@ public abstract class JsonNode extends JsonSerializable.Base // i.e. implements 
 	{
 		return getNodeType() == JsonNodeType.POJO;
 	}
-	
+
 	/**
 	 * @return True if this node represents a numeric JSON value
 	 */
@@ -288,7 +292,7 @@ public abstract class JsonNode extends JsonSerializable.Base // i.e. implements 
 	{
 		return getNodeType() == JsonNodeType.NUMBER;
 	}
-	
+
 	/**
 	 * @return True if this node represents an integral (integer)
 	 * numeric JSON value
@@ -297,7 +301,7 @@ public abstract class JsonNode extends JsonSerializable.Base // i.e. implements 
 	{
 		return false;
 	}
-	
+
 	/**
 	 * @return True if this node represents a non-integral
 	 * numeric JSON value
@@ -306,7 +310,7 @@ public abstract class JsonNode extends JsonSerializable.Base // i.e. implements 
 	{
 		return false;
 	}
-	
+
 	/**
 	 * Method that can be used to check whether contained value
 	 * is a number represented as Java <code>short</code>.
@@ -321,7 +325,7 @@ public abstract class JsonNode extends JsonSerializable.Base // i.e. implements 
 	{
 		return false;
 	}
-	
+
 	/**
 	 * Method that can be used to check whether contained value
 	 * is a number represented as Java <code>int</code>.
@@ -336,7 +340,7 @@ public abstract class JsonNode extends JsonSerializable.Base // i.e. implements 
 	{
 		return false;
 	}
-	
+
 	/**
 	 * Method that can be used to check whether contained value
 	 * is a number represented as Java <code>long</code>.
@@ -351,7 +355,7 @@ public abstract class JsonNode extends JsonSerializable.Base // i.e. implements 
 	{
 		return false;
 	}
-	
+
 	/**
 	 * @since 2.2
 	 */
@@ -359,7 +363,7 @@ public abstract class JsonNode extends JsonSerializable.Base // i.e. implements 
 	{
 		return false;
 	}
-	
+
 	public boolean isDouble()
 	{
 		return false;
@@ -372,7 +376,7 @@ public abstract class JsonNode extends JsonSerializable.Base // i.e. implements 
 	{
 		return false;
 	}
-	
+
 	/**
 	 * Method that checks whether this node represents basic JSON String
 	 * value.
@@ -381,7 +385,7 @@ public abstract class JsonNode extends JsonSerializable.Base // i.e. implements 
 	{
 		return getNodeType() == JsonNodeType.STRING;
 	}
-	
+
 	/**
 	 * Method that can be used to check if this node was created from
 	 * JSON boolean value (literals "true" and "false").
@@ -390,7 +394,7 @@ public abstract class JsonNode extends JsonSerializable.Base // i.e. implements 
 	{
 		return getNodeType() == JsonNodeType.BOOLEAN;
 	}
-	
+
 	/**
 	 * Method that can be used to check if this node was created from
 	 * JSON literal null value.
@@ -399,7 +403,7 @@ public abstract class JsonNode extends JsonSerializable.Base // i.e. implements 
 	{
 		return getNodeType() == JsonNodeType.NULL;
 	}
-	
+
 	/**
 	 * Method that can be used to check if this node represents
 	 * binary data (Base64 encoded). Although this will be externally
@@ -412,7 +416,7 @@ public abstract class JsonNode extends JsonSerializable.Base // i.e. implements 
 	{
 		return getNodeType() == JsonNodeType.BINARY;
 	}
-	
+
 	/**
 	 * Method that can be used to check whether this node is a numeric
 	 * node ({@link #isNumber} would return true) AND its value fits
@@ -431,7 +435,7 @@ public abstract class JsonNode extends JsonSerializable.Base // i.e. implements 
 	{
 		return false;
 	}
-	
+
 	/**
 	 * Method that can be used to check whether this node is a numeric
 	 * node ({@link #isNumber} would return true) AND its value fits
@@ -450,13 +454,13 @@ public abstract class JsonNode extends JsonSerializable.Base // i.e. implements 
 	{
 		return false;
 	}
-    
+
     /*
     /**********************************************************
     /* Public API, straight value access
     /**********************************************************
      */
-	
+
 	/**
 	 * Method to use for accessing String values.
 	 * Does <b>NOT</b> do any conversions for non-String value nodes;
@@ -471,7 +475,7 @@ public abstract class JsonNode extends JsonSerializable.Base // i.e. implements 
 	{
 		return null;
 	}
-	
+
 	/**
 	 * Method to use for accessing binary content of binary nodes (nodes
 	 * for which {@link #isBinary} returns true); or for Text Nodes
@@ -486,7 +490,7 @@ public abstract class JsonNode extends JsonSerializable.Base // i.e. implements 
 	{
 		return null;
 	}
-	
+
 	/**
 	 * Method to use for accessing JSON boolean values (value
 	 * literals 'true' and 'false').
@@ -499,7 +503,7 @@ public abstract class JsonNode extends JsonSerializable.Base // i.e. implements 
 	{
 		return false;
 	}
-	
+
 	/**
 	 * Returns numeric value for this node, <b>if and only if</b>
 	 * this node is numeric ({@link #isNumber} returns true); otherwise
@@ -512,7 +516,7 @@ public abstract class JsonNode extends JsonSerializable.Base // i.e. implements 
 	{
 		return null;
 	}
-	
+
 	/**
 	 * Returns 16-bit short value for this node, <b>if and only if</b>
 	 * this node is numeric ({@link #isNumber} returns true). For other
@@ -527,7 +531,7 @@ public abstract class JsonNode extends JsonSerializable.Base // i.e. implements 
 	{
 		return 0;
 	}
-	
+
 	/**
 	 * Returns integer value for this node, <b>if and only if</b>
 	 * this node is numeric ({@link #isNumber} returns true). For other
@@ -542,7 +546,7 @@ public abstract class JsonNode extends JsonSerializable.Base // i.e. implements 
 	{
 		return 0;
 	}
-	
+
 	/**
 	 * Returns 64-bit long value for this node, <b>if and only if</b>
 	 * this node is numeric ({@link #isNumber} returns true). For other
@@ -557,7 +561,7 @@ public abstract class JsonNode extends JsonSerializable.Base // i.e. implements 
 	{
 		return 0L;
 	}
-	
+
 	/**
 	 * Returns 32-bit floating value for this node, <b>if and only if</b>
 	 * this node is numeric ({@link #isNumber} returns true). For other
@@ -572,7 +576,7 @@ public abstract class JsonNode extends JsonSerializable.Base // i.e. implements 
 	{
 		return 0.0f;
 	}
-	
+
 	/**
 	 * Returns 64-bit floating point (double) value for this node, <b>if and only if</b>
 	 * this node is numeric ({@link #isNumber} returns true). For other
@@ -587,7 +591,7 @@ public abstract class JsonNode extends JsonSerializable.Base // i.e. implements 
 	{
 		return 0.0;
 	}
-	
+
 	/**
 	 * Returns floating point value for this node (as {@link BigDecimal}), <b>if and only if</b>
 	 * this node is numeric ({@link #isNumber} returns true). For other
@@ -599,7 +603,7 @@ public abstract class JsonNode extends JsonSerializable.Base // i.e. implements 
 	{
 		return BigDecimal.ZERO;
 	}
-	
+
 	/**
 	 * Returns integer value for this node (as {@link BigDecimal}), <b>if and only if</b>
 	 * this node is numeric ({@link #isNumber} returns true). For other
@@ -617,7 +621,7 @@ public abstract class JsonNode extends JsonSerializable.Base // i.e. implements 
     /* Public API, value access with conversion(s)/coercion(s)
     /**********************************************************
      */
-	
+
 	/**
 	 * Method that will return a valid String representation of
 	 * the container value, if the node is a value node
@@ -625,7 +629,7 @@ public abstract class JsonNode extends JsonSerializable.Base // i.e. implements 
 	 * otherwise empty String.
 	 */
 	public abstract String asText();
-	
+
 	/**
 	 * Method similar to {@link #asText()}, except that it will return
 	 * <code>defaultValue</code> in cases where null value would be returned;
@@ -639,7 +643,7 @@ public abstract class JsonNode extends JsonSerializable.Base // i.e. implements 
 		String str = asText();
 		return (str == null) ? defaultValue : str;
 	}
-	
+
 	/**
 	 * Method that will try to convert value of this node to a Java <b>int</b>.
 	 * Numbers are coerced using default Java rules; booleans convert to 0 (false)
@@ -654,7 +658,7 @@ public abstract class JsonNode extends JsonSerializable.Base // i.e. implements 
 	{
 		return asInt(0);
 	}
-	
+
 	/**
 	 * Method that will try to convert value of this node to a Java <b>int</b>.
 	 * Numbers are coerced using default Java rules; booleans convert to 0 (false)
@@ -669,7 +673,7 @@ public abstract class JsonNode extends JsonSerializable.Base // i.e. implements 
 	{
 		return defaultValue;
 	}
-	
+
 	/**
 	 * Method that will try to convert value of this node to a Java <b>long</b>.
 	 * Numbers are coerced using default Java rules; booleans convert to 0 (false)
@@ -684,7 +688,7 @@ public abstract class JsonNode extends JsonSerializable.Base // i.e. implements 
 	{
 		return asLong(0L);
 	}
-	
+
 	/**
 	 * Method that will try to convert value of this node to a Java <b>long</b>.
 	 * Numbers are coerced using default Java rules; booleans convert to 0 (false)
@@ -699,7 +703,7 @@ public abstract class JsonNode extends JsonSerializable.Base // i.e. implements 
 	{
 		return defaultValue;
 	}
-	
+
 	/**
 	 * Method that will try to convert value of this node to a Java <b>double</b>.
 	 * Numbers are coerced using default Java rules; booleans convert to 0.0 (false)
@@ -714,7 +718,7 @@ public abstract class JsonNode extends JsonSerializable.Base // i.e. implements 
 	{
 		return asDouble(0.0);
 	}
-	
+
 	/**
 	 * Method that will try to convert value of this node to a Java <b>double</b>.
 	 * Numbers are coerced using default Java rules; booleans convert to 0.0 (false)
@@ -729,7 +733,7 @@ public abstract class JsonNode extends JsonSerializable.Base // i.e. implements 
 	{
 		return defaultValue;
 	}
-	
+
 	/**
 	 * Method that will try to convert value of this node to a Java <b>boolean</b>.
 	 * JSON booleans map naturally; integer numbers other than 0 map to true, and
@@ -744,7 +748,7 @@ public abstract class JsonNode extends JsonSerializable.Base // i.e. implements 
 	{
 		return asBoolean(false);
 	}
-	
+
 	/**
 	 * Method that will try to convert value of this node to a Java <b>boolean</b>.
 	 * JSON booleans map naturally; integer numbers other than 0 map to true, and
@@ -765,7 +769,7 @@ public abstract class JsonNode extends JsonSerializable.Base // i.e. implements 
     /* Public API, value find / existence check methods
     /**********************************************************
      */
-	
+
 	/**
 	 * Method that allows checking whether this node is JSON Object node
 	 * and contains value for specified property. If this is the case
@@ -790,7 +794,7 @@ public abstract class JsonNode extends JsonSerializable.Base // i.e. implements 
 	{
 		return get(fieldName) != null;
 	}
-	
+
 	/**
 	 * Method that allows checking whether this node is JSON Array node
 	 * and contains a value for specified index
@@ -817,7 +821,7 @@ public abstract class JsonNode extends JsonSerializable.Base // i.e. implements 
 	{
 		return get(index) != null;
 	}
-	
+
 	/**
 	 * Method that is similar to {@link #has(String)}, but that will
 	 * return <code>false</code> for explicitly added nulls.
@@ -834,7 +838,7 @@ public abstract class JsonNode extends JsonSerializable.Base // i.e. implements 
 		JsonNode n = get(fieldName);
 		return (n != null) && !n.isNull();
 	}
-	
+
 	/**
 	 * Method that is similar to {@link #has(int)}, but that will
 	 * return <code>false</code> for explicitly added nulls.
@@ -857,7 +861,7 @@ public abstract class JsonNode extends JsonSerializable.Base // i.e. implements 
     /* Public API, container access
     /**********************************************************
      */
-	
+
 	/**
 	 * Same as calling {@link #elements}; implemented so that
 	 * convenience "for-each" loop can be used for looping over elements
@@ -868,7 +872,7 @@ public abstract class JsonNode extends JsonSerializable.Base // i.e. implements 
 	{
 		return elements();
 	}
-	
+
 	/**
 	 * Method for accessing all value nodes of this Node, iff
 	 * this node is a JSON Array or Object node. In case of Object node,
@@ -879,7 +883,7 @@ public abstract class JsonNode extends JsonSerializable.Base // i.e. implements 
 	{
 		return ClassUtil.emptyIterator();
 	}
-	
+
 	/**
 	 * @return Iterator that can be used to traverse all key/value pairs for
 	 * object nodes; empty iterator (no contents) for other types
@@ -894,7 +898,7 @@ public abstract class JsonNode extends JsonSerializable.Base // i.e. implements 
     /* Public API, find methods
     /**********************************************************
      */
-	
+
 	/**
 	 * Method for finding a JSON Object field with specified name in this
 	 * node or its child nodes, and returning value it has.
@@ -905,7 +909,7 @@ public abstract class JsonNode extends JsonSerializable.Base // i.e. implements 
 	 * @return Value of first matching node found, if any; null if none
 	 */
 	public abstract JsonNode findValue(String fieldName);
-	
+
 	/**
 	 * Method for finding JSON Object fields with specified name, and returning
 	 * found ones as a List. Note that sub-tree search ends if a field is found,
@@ -924,7 +928,7 @@ public abstract class JsonNode extends JsonSerializable.Base // i.e. implements 
 		}
 		return result;
 	}
-	
+
 	/**
 	 * Similar to {@link #findValues}, but will additionally convert
 	 * values into Strings, calling {@link #asText}.
@@ -938,7 +942,7 @@ public abstract class JsonNode extends JsonSerializable.Base // i.e. implements 
 		}
 		return result;
 	}
-	
+
 	/**
 	 * Method similar to {@link #findValue}, but that will return a
 	 * "missing node" instead of null if no field is found. Missing node
@@ -952,7 +956,7 @@ public abstract class JsonNode extends JsonSerializable.Base // i.e. implements 
 	 * "missing node" (non-null instance that has no value)
 	 */
 	public abstract JsonNode findPath(String fieldName);
-	
+
 	/**
 	 * Method for finding a JSON Object that contains specified field,
 	 * within this node or its descendants.
@@ -963,7 +967,7 @@ public abstract class JsonNode extends JsonSerializable.Base // i.e. implements 
 	 * @return Value of first matching node found, if any; null if none
 	 */
 	public abstract JsonNode findParent(String fieldName);
-	
+
 	/**
 	 * Method for finding a JSON Object that contains specified field,
 	 * within this node or its descendants.
@@ -982,7 +986,7 @@ public abstract class JsonNode extends JsonSerializable.Base // i.e. implements 
 		}
 		return result;
 	}
-	
+
 	public abstract List<JsonNode> findValues(String fieldName, List<JsonNode> foundSoFar);
 	public abstract List<String> findValuesAsText(String fieldName, List<String> foundSoFar);
 	public abstract List<JsonNode> findParents(String fieldName, List<JsonNode> foundSoFar);
@@ -992,7 +996,7 @@ public abstract class JsonNode extends JsonSerializable.Base // i.e. implements 
     /* Public API, path handling
     /**********************************************************
      */
-	
+
 	/**
 	 * Method that can be called on Object nodes, to access a property
 	 * that has Object value; or if no such property exists, to create,
@@ -1005,7 +1009,7 @@ public abstract class JsonNode extends JsonSerializable.Base // i.e. implements 
 	{
 		throw new UnsupportedOperationException("JsonNode not of type ObjectNode (but " + getClass().getName() + "), cannot call with() on it");
 	}
-	
+
 	/**
 	 * Method that can be called on Object nodes, to access a property
 	 * that has <code>Array</code> value; or if no such property exists, to create,
@@ -1024,7 +1028,7 @@ public abstract class JsonNode extends JsonSerializable.Base // i.e. implements 
     /* Public API, comparison
     /**********************************************************
      */
-	
+
 	/**
 	 * Entry method for invoking customizable comparison, using passed-in
 	 * {@link Comparator} object. Nodes will handle traversal of structured
@@ -1047,13 +1051,13 @@ public abstract class JsonNode extends JsonSerializable.Base // i.e. implements 
 	{
 		return comparator.compare(this, other) == 0;
 	}
-    
+
     /*
     /**********************************************************
     /* Overridden standard methods
     /**********************************************************
      */
-	
+
 	/**
 	 * Method that will produce developer-readable representation of the
 	 * node; which may <b>or may not</b> be as valid JSON.
@@ -1071,7 +1075,7 @@ public abstract class JsonNode extends JsonSerializable.Base // i.e. implements 
 	 */
 	@Override
 	public abstract String toString();
-	
+
 	/**
 	 * Equality for node objects is defined as full (deep) value
 	 * equality. This means that it is possible to compare complete
@@ -1083,7 +1087,7 @@ public abstract class JsonNode extends JsonSerializable.Base // i.e. implements 
 	 */
 	@Override
 	public abstract boolean equals(Object o);
-	
+
 	@Override
 	public int hashCode()
 	{

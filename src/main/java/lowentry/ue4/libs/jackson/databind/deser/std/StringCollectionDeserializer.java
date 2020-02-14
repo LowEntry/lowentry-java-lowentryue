@@ -4,7 +4,12 @@ package lowentry.ue4.libs.jackson.databind.deser.std;
 import lowentry.ue4.libs.jackson.annotation.JsonFormat;
 import lowentry.ue4.libs.jackson.core.JsonParser;
 import lowentry.ue4.libs.jackson.core.JsonToken;
-import lowentry.ue4.libs.jackson.databind.*;
+import lowentry.ue4.libs.jackson.databind.BeanProperty;
+import lowentry.ue4.libs.jackson.databind.DeserializationContext;
+import lowentry.ue4.libs.jackson.databind.DeserializationFeature;
+import lowentry.ue4.libs.jackson.databind.JavaType;
+import lowentry.ue4.libs.jackson.databind.JsonDeserializer;
+import lowentry.ue4.libs.jackson.databind.JsonMappingException;
 import lowentry.ue4.libs.jackson.databind.annotation.JacksonStdImpl;
 import lowentry.ue4.libs.jackson.databind.deser.ContextualDeserializer;
 import lowentry.ue4.libs.jackson.databind.deser.NullValueProvider;
@@ -25,28 +30,28 @@ import java.util.Collection;
 public final class StringCollectionDeserializer extends ContainerDeserializerBase<Collection<String>> implements ContextualDeserializer
 {
 	private static final long serialVersionUID = 1L;
-	
+
 	// // Configuration
-	
+
 	/**
 	 * Value deserializer to use, if NOT the standard one
 	 * (if it is, will be null).
 	 */
 	protected final JsonDeserializer<String> _valueDeserializer;
-	
+
 	// // Instance construction settings:
-	
+
 	/**
 	 * Instantiator used in case custom handling is needed for creation.
 	 */
 	protected final ValueInstantiator _valueInstantiator;
-	
+
 	/**
 	 * Deserializer that is used iff delegate-based creator is
 	 * to be used for deserializing from JSON Object.
 	 */
 	protected final JsonDeserializer<Object> _delegateDeserializer;
-	
+
 	// NOTE: no PropertyBasedCreator, as JSON Arrays have no properties
 
     /*
@@ -54,12 +59,12 @@ public final class StringCollectionDeserializer extends ContainerDeserializerBas
     /* Life-cycle
     /**********************************************************
      */
-	
+
 	public StringCollectionDeserializer(JavaType collectionType, JsonDeserializer<?> valueDeser, ValueInstantiator valueInstantiator)
 	{
 		this(collectionType, valueInstantiator, null, valueDeser, valueDeser, null);
 	}
-	
+
 	@SuppressWarnings("unchecked")
 	protected StringCollectionDeserializer(JavaType collectionType, ValueInstantiator valueInstantiator, JsonDeserializer<?> delegateDeser, JsonDeserializer<?> valueDeser, NullValueProvider nuller, Boolean unwrapSingle)
 	{
@@ -68,7 +73,7 @@ public final class StringCollectionDeserializer extends ContainerDeserializerBas
 		_valueInstantiator = valueInstantiator;
 		_delegateDeserializer = (JsonDeserializer<Object>) delegateDeser;
 	}
-	
+
 	protected StringCollectionDeserializer withResolved(JsonDeserializer<?> delegateDeser, JsonDeserializer<?> valueDeser, NullValueProvider nuller, Boolean unwrapSingle)
 	{
 		if((_unwrapSingle == unwrapSingle) && (_nullProvider == nuller) && (_valueDeserializer == valueDeser) && (_delegateDeserializer == delegateDeser))
@@ -77,7 +82,7 @@ public final class StringCollectionDeserializer extends ContainerDeserializerBas
 		}
 		return new StringCollectionDeserializer(_containerType, _valueInstantiator, delegateDeser, valueDeser, nuller, unwrapSingle);
 	}
-	
+
 	@Override // since 2.5
 	public boolean isCachable()
 	{
@@ -85,7 +90,7 @@ public final class StringCollectionDeserializer extends ContainerDeserializerBas
 		//    are involved
 		return (_valueDeserializer == null) && (_delegateDeserializer == null);
 	}
-	
+
 	/*
 	/**********************************************************
 	/* Validation, post-processing
@@ -131,13 +136,13 @@ public final class StringCollectionDeserializer extends ContainerDeserializerBas
 		}
 		return withResolved(delegate, valueDeser, nuller, unwrapSingle);
 	}
-    
+
     /*
     /**********************************************************
     /* ContainerDeserializerBase API
     /**********************************************************
      */
-	
+
 	@SuppressWarnings("unchecked")
 	@Override
 	public JsonDeserializer<Object> getContentDeserializer()
@@ -145,7 +150,7 @@ public final class StringCollectionDeserializer extends ContainerDeserializerBas
 		JsonDeserializer<?> deser = _valueDeserializer;
 		return (JsonDeserializer<Object>) deser;
 	}
-	
+
 	@Override
 	public ValueInstantiator getValueInstantiator()
 	{
@@ -157,7 +162,7 @@ public final class StringCollectionDeserializer extends ContainerDeserializerBas
     /* JsonDeserializer API
     /**********************************************************
      */
-	
+
 	@SuppressWarnings("unchecked")
 	@Override
 	public Collection<String> deserialize(JsonParser p, DeserializationContext ctxt) throws IOException
@@ -169,7 +174,7 @@ public final class StringCollectionDeserializer extends ContainerDeserializerBas
 		final Collection<String> result = (Collection<String>) _valueInstantiator.createUsingDefault(ctxt);
 		return deserialize(p, ctxt, result);
 	}
-	
+
 	@Override
 	public Collection<String> deserialize(JsonParser p, DeserializationContext ctxt, Collection<String> result) throws IOException
 	{
@@ -178,7 +183,7 @@ public final class StringCollectionDeserializer extends ContainerDeserializerBas
 		{
 			return handleNonArray(p, ctxt, result);
 		}
-		
+
 		if(_valueDeserializer != null)
 		{
 			return deserializeUsingCustom(p, ctxt, result, _valueDeserializer);
@@ -220,7 +225,7 @@ public final class StringCollectionDeserializer extends ContainerDeserializerBas
 		}
 		return result;
 	}
-	
+
 	private Collection<String> deserializeUsingCustom(JsonParser p, DeserializationContext ctxt, Collection<String> result, final JsonDeserializer<String> deser) throws IOException
 	{
 		while(true)
@@ -260,14 +265,14 @@ public final class StringCollectionDeserializer extends ContainerDeserializerBas
 		}
 		return result;
 	}
-	
+
 	@Override
 	public Object deserializeWithType(JsonParser p, DeserializationContext ctxt, TypeDeserializer typeDeserializer) throws IOException
 	{
 		// In future could check current token... for now this should be enough:
 		return typeDeserializer.deserializeTypedFromArray(p, ctxt);
 	}
-	
+
 	/**
 	 * Helper method called when current token is not START_ARRAY. Will either
 	 * throw an exception, or try to handle value as if member of implicit
@@ -285,9 +290,9 @@ public final class StringCollectionDeserializer extends ContainerDeserializerBas
 		// Strings are one of "native" (intrinsic) types, so there's never type deserializer involved
 		JsonDeserializer<String> valueDes = _valueDeserializer;
 		JsonToken t = p.getCurrentToken();
-		
+
 		String value;
-		
+
 		if(t == JsonToken.VALUE_NULL)
 		{
 			// 03-Feb-2017, tatu: Does this work?

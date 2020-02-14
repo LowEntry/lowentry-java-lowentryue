@@ -1,7 +1,11 @@
 package lowentry.ue4.libs.jackson.databind.util;
 
 
-import java.text.*;
+import java.text.DateFormat;
+import java.text.DecimalFormat;
+import java.text.FieldPosition;
+import java.text.ParseException;
+import java.text.ParsePosition;
 import java.util.Date;
 import java.util.GregorianCalendar;
 
@@ -20,7 +24,7 @@ import java.util.GregorianCalendar;
 public class ISO8601DateFormat extends DateFormat
 {
 	private static final long serialVersionUID = 1L;
-	
+
 	public ISO8601DateFormat()
 	{
 		this.numberFormat = new DecimalFormat();
@@ -28,14 +32,14 @@ public class ISO8601DateFormat extends DateFormat
 		this.calendar = new GregorianCalendar();
 		;
 	}
-	
+
 	@Override
 	public StringBuffer format(Date date, StringBuffer toAppendTo, FieldPosition fieldPosition)
 	{
 		toAppendTo.append(ISO8601Utils.format(date));
 		return toAppendTo;
 	}
-	
+
 	@Override
 	public Date parse(String source, ParsePosition pos)
 	{
@@ -48,7 +52,7 @@ public class ISO8601DateFormat extends DateFormat
 			return null;
 		}
 	}
-	
+
 	//supply our own parse(String) since pos isn't updated during parsing,
 	//but the exception should have the right error offset.
 	@Override
@@ -56,7 +60,7 @@ public class ISO8601DateFormat extends DateFormat
 	{
 		return ISO8601Utils.parse(source, new ParsePosition(0));
 	}
-	
+
 	@Override
 	public Object clone()
 	{

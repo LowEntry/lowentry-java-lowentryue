@@ -7,7 +7,14 @@ import lowentry.ue4.libs.jackson.annotation.JsonInclude;
 import lowentry.ue4.libs.jackson.core.JsonGenerator;
 import lowentry.ue4.libs.jackson.core.JsonToken;
 import lowentry.ue4.libs.jackson.core.type.WritableTypeId;
-import lowentry.ue4.libs.jackson.databind.*;
+import lowentry.ue4.libs.jackson.databind.AnnotationIntrospector;
+import lowentry.ue4.libs.jackson.databind.BeanProperty;
+import lowentry.ue4.libs.jackson.databind.JavaType;
+import lowentry.ue4.libs.jackson.databind.JsonMappingException;
+import lowentry.ue4.libs.jackson.databind.JsonNode;
+import lowentry.ue4.libs.jackson.databind.JsonSerializer;
+import lowentry.ue4.libs.jackson.databind.SerializationFeature;
+import lowentry.ue4.libs.jackson.databind.SerializerProvider;
 import lowentry.ue4.libs.jackson.databind.annotation.JacksonStdImpl;
 import lowentry.ue4.libs.jackson.databind.introspect.AnnotatedMember;
 import lowentry.ue4.libs.jackson.databind.jsonFormatVisitors.JsonFormatVisitorWrapper;
@@ -24,7 +31,12 @@ import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
 
 import java.io.IOException;
 import java.lang.reflect.Type;
-import java.util.*;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.SortedMap;
+import java.util.TreeMap;
 
 
 /**
@@ -37,9 +49,9 @@ import java.util.*;
 public class MapSerializer extends ContainerSerializer<Map<?,?>> implements ContextualSerializer
 {
 	private static final long serialVersionUID = 1L;
-	
+
 	protected final static JavaType UNSPECIFIED_TYPE = TypeFactory.unknownType();
-	
+
 	/**
 	 * @since 2.9
 	 */
@@ -50,23 +62,23 @@ public class MapSerializer extends ContainerSerializer<Map<?,?>> implements Cont
     /* Basic information about referring property, type
     /**********************************************************
      */
-	
+
 	/**
 	 * Map-valued property being serialized with this instance
 	 */
 	protected final BeanProperty _property;
-	
+
 	/**
 	 * Whether static types should be used for serialization of values
 	 * or not (if not, dynamic runtime type is used)
 	 */
 	protected final boolean _valueTypeIsStatic;
-	
+
 	/**
 	 * Declared type of keys
 	 */
 	protected final JavaType _keyType;
-	
+
 	/**
 	 * Declared type of contained values
 	 */
@@ -77,22 +89,22 @@ public class MapSerializer extends ContainerSerializer<Map<?,?>> implements Cont
     /* Serializers used
     /**********************************************************
      */
-	
+
 	/**
 	 * Key serializer to use, if it can be statically determined
 	 */
 	protected JsonSerializer<Object> _keySerializer;
-	
+
 	/**
 	 * Value serializer to use, if it can be statically determined
 	 */
 	protected JsonSerializer<Object> _valueSerializer;
-	
+
 	/**
 	 * Type identifier serializer used for values, if any.
 	 */
 	protected final TypeSerializer _valueTypeSerializer;
-	
+
 	/**
 	 * If value type cannot be statically determined, mapping from
 	 * runtime value types to serializers are stored in this object.
@@ -104,19 +116,19 @@ public class MapSerializer extends ContainerSerializer<Map<?,?>> implements Cont
     /* Config settings, filtering
     /**********************************************************
      */
-	
+
 	/**
 	 * Set of entries to omit during serialization, if any
 	 */
 	protected final Set<String> _ignoredEntries;
-	
+
 	/**
 	 * Id of the property filter to use, if any; null if none.
 	 *
 	 * @since 2.3
 	 */
 	protected final Object _filterId;
-	
+
 	/**
 	 * Value that indicates suppression mechanism to use for <b>values contained</b>;
 	 * either "filter" (of which <code>equals()</code> is called), or marker
@@ -128,7 +140,7 @@ public class MapSerializer extends ContainerSerializer<Map<?,?>> implements Cont
 	 * @since 2.5
 	 */
 	protected final Object _suppressableValue;
-	
+
 	/**
 	 * Flag that indicates what to do with `null` values, distinct from
 	 * handling of {@link #_suppressableValue}
@@ -142,7 +154,7 @@ public class MapSerializer extends ContainerSerializer<Map<?,?>> implements Cont
     /* Config settings, other
     /**********************************************************
      */
-	
+
 	/**
 	 * Flag set if output is forced to be sorted by keys (usually due
 	 * to annotation).
@@ -156,7 +168,7 @@ public class MapSerializer extends ContainerSerializer<Map<?,?>> implements Cont
     /* Life-cycle
     /**********************************************************
      */
-	
+
 	/**
 	 * @since 2.5
 	 */
@@ -178,7 +190,7 @@ public class MapSerializer extends ContainerSerializer<Map<?,?>> implements Cont
 		_suppressableValue = null;
 		_suppressNulls = false;
 	}
-	
+
 	@SuppressWarnings("unchecked")
 	protected MapSerializer(MapSerializer src, BeanProperty property, JsonSerializer<?> keySerializer, JsonSerializer<?> valueSerializer, Set<String> ignoredEntries)
 	{
@@ -198,7 +210,7 @@ public class MapSerializer extends ContainerSerializer<Map<?,?>> implements Cont
 		_suppressableValue = src._suppressableValue;
 		_suppressNulls = src._suppressNulls;
 	}
-	
+
 	/**
 	 * @since 2.9
 	 */
@@ -221,7 +233,7 @@ public class MapSerializer extends ContainerSerializer<Map<?,?>> implements Cont
 		_suppressableValue = suppressableValue;
 		_suppressNulls = suppressNulls;
 	}
-	
+
 	protected MapSerializer(MapSerializer src, Object filterId, boolean sortKeys)
 	{
 		super(Map.class, false);
@@ -240,7 +252,7 @@ public class MapSerializer extends ContainerSerializer<Map<?,?>> implements Cont
 		_suppressableValue = src._suppressableValue;
 		_suppressNulls = src._suppressNulls;
 	}
-	
+
 	@Override
 	public MapSerializer _withValueTypeSerializer(TypeSerializer vts)
 	{
@@ -251,7 +263,7 @@ public class MapSerializer extends ContainerSerializer<Map<?,?>> implements Cont
 		_ensureOverride("_withValueTypeSerializer");
 		return new MapSerializer(this, vts, _suppressableValue, _suppressNulls);
 	}
-	
+
 	/**
 	 * @since 2.4
 	 */
@@ -265,7 +277,7 @@ public class MapSerializer extends ContainerSerializer<Map<?,?>> implements Cont
 		}
 		return ser;
 	}
-	
+
 	@Override
 	public MapSerializer withFilterId(Object filterId)
 	{
@@ -276,7 +288,7 @@ public class MapSerializer extends ContainerSerializer<Map<?,?>> implements Cont
 		_ensureOverride("withFilterId");
 		return new MapSerializer(this, filterId, _sortKeys);
 	}
-	
+
 	/**
 	 * Mutant factory for constructing an instance with different inclusion strategy
 	 * for content (Map values).
@@ -292,14 +304,14 @@ public class MapSerializer extends ContainerSerializer<Map<?,?>> implements Cont
 		_ensureOverride("withContentInclusion");
 		return new MapSerializer(this, _valueTypeSerializer, suppressableValue, suppressNulls);
 	}
-	
+
 	/**
 	 * @since 2.8
 	 */
 	public static MapSerializer construct(Set<String> ignoredEntries, JavaType mapType, boolean staticValueType, TypeSerializer vts, JsonSerializer<Object> keySerializer, JsonSerializer<Object> valueSerializer, Object filterId)
 	{
 		JavaType keyType, valueType;
-		
+
 		if(mapType == null)
 		{
 			keyType = valueType = UNSPECIFIED_TYPE;
@@ -329,7 +341,7 @@ public class MapSerializer extends ContainerSerializer<Map<?,?>> implements Cont
 		}
 		return ser;
 	}
-	
+
 	/**
 	 * @since 2.9
 	 */
@@ -337,7 +349,7 @@ public class MapSerializer extends ContainerSerializer<Map<?,?>> implements Cont
 	{
 		ClassUtil.verifyMustOverride(MapSerializer.class, this, method);
 	}
-	
+
 	/**
 	 * @since 2.5
 	 */
@@ -352,7 +364,7 @@ public class MapSerializer extends ContainerSerializer<Map<?,?>> implements Cont
     /* Deprecated creators
     /**********************************************************
      */
-	
+
 	/**
 	 * @since 2.5
 	 * @deprecated // since 2.9
@@ -362,7 +374,7 @@ public class MapSerializer extends ContainerSerializer<Map<?,?>> implements Cont
 	{
 		this(src, vts, suppressableValue, false);
 	}
-	
+
 	/**
 	 * @deprecated since 2.9
 	 */
@@ -371,7 +383,7 @@ public class MapSerializer extends ContainerSerializer<Map<?,?>> implements Cont
 	{
 		return new MapSerializer(this, _valueTypeSerializer, suppressableValue, _suppressNulls);
 	}
-	
+
 	/**
 	 * @since 2.3
 	 * @deprecated Since 2.8 use the other overload
@@ -388,7 +400,7 @@ public class MapSerializer extends ContainerSerializer<Map<?,?>> implements Cont
     /* Post-processing (contextualization)
     /**********************************************************
      */
-	
+
 	@Override
 	public JsonSerializer<?> createContextual(SerializerProvider provider, BeanProperty property) throws JsonMappingException
 	{
@@ -396,7 +408,7 @@ public class MapSerializer extends ContainerSerializer<Map<?,?>> implements Cont
 		JsonSerializer<?> keySer = null;
 		final AnnotationIntrospector intr = provider.getAnnotationIntrospector();
 		final AnnotatedMember propertyAcc = (property == null) ? null : property.getMember();
-		
+
 		// First: if we have a property, may have property-annotation overrides
 		if(_neitherNull(propertyAcc, intr))
 		{
@@ -466,7 +478,7 @@ public class MapSerializer extends ContainerSerializer<Map<?,?>> implements Cont
 			}
 		}
 		MapSerializer mser = withResolved(property, keySer, ser, ignored, sortKeys);
-		
+
 		// [databind#307]: allow filtering
 		if(property != null)
 		{
@@ -483,7 +495,7 @@ public class MapSerializer extends ContainerSerializer<Map<?,?>> implements Cont
 			if(inclV != null)
 			{
 				JsonInclude.Include incl = inclV.getContentInclusion();
-				
+
 				if(incl != JsonInclude.Include.USE_DEFAULTS)
 				{
 					Object valueToSuppress;
@@ -544,19 +556,19 @@ public class MapSerializer extends ContainerSerializer<Map<?,?>> implements Cont
     /* Accessors
     /**********************************************************
      */
-	
+
 	@Override
 	public JavaType getContentType()
 	{
 		return _valueType;
 	}
-	
+
 	@Override
 	public JsonSerializer<?> getContentSerializer()
 	{
 		return _valueSerializer;
 	}
-	
+
 	@Override
 	public boolean isEmpty(SerializerProvider prov, Map<?,?> value)
 	{
@@ -564,7 +576,7 @@ public class MapSerializer extends ContainerSerializer<Map<?,?>> implements Cont
 		{
 			return true;
 		}
-		
+
 		// 05-Nove-2015, tatu: Simple cases are cheap, but for recursive
 		//   emptiness checking we actually need to see if values are empty as well.
 		Object supp = _suppressableValue;
@@ -634,7 +646,7 @@ public class MapSerializer extends ContainerSerializer<Map<?,?>> implements Cont
 		}
 		return true;
 	}
-	
+
 	@Override
 	public boolean hasSingleElement(Map<?,?> value)
 	{
@@ -646,7 +658,7 @@ public class MapSerializer extends ContainerSerializer<Map<?,?>> implements Cont
     /* Extended API
     /**********************************************************
      */
-	
+
 	/**
 	 * Accessor for currently assigned key serializer. Note that
 	 * this may return null during construction of <code>MapSerializer</code>:
@@ -661,13 +673,13 @@ public class MapSerializer extends ContainerSerializer<Map<?,?>> implements Cont
 	{
 		return _keySerializer;
 	}
-    
+
     /*
     /**********************************************************
     /* JsonSerializer implementation
     /**********************************************************
      */
-	
+
 	@Override
 	public void serialize(Map<?,?> value, JsonGenerator gen, SerializerProvider provider) throws IOException
 	{
@@ -698,7 +710,7 @@ public class MapSerializer extends ContainerSerializer<Map<?,?>> implements Cont
 		}
 		gen.writeEndObject();
 	}
-	
+
 	@Override
 	public void serializeWithType(Map<?,?> value, JsonGenerator gen, SerializerProvider provider, TypeSerializer typeSer) throws IOException
 	{
@@ -737,7 +749,7 @@ public class MapSerializer extends ContainerSerializer<Map<?,?>> implements Cont
     /* Secondary serialization methods
     /**********************************************************
      */
-	
+
 	/**
 	 * General-purpose serialization for contents, where we do not necessarily know
 	 * the value serialization, but
@@ -754,7 +766,7 @@ public class MapSerializer extends ContainerSerializer<Map<?,?>> implements Cont
 		final JsonSerializer<Object> keySerializer = _keySerializer;
 		final Set<String> ignored = _ignoredEntries;
 		Object keyElem = null;
-		
+
 		try
 		{
 			for(Map.Entry<?,?> entry : value.entrySet())
@@ -794,7 +806,7 @@ public class MapSerializer extends ContainerSerializer<Map<?,?>> implements Cont
 			wrapAndThrow(provider, e, value, String.valueOf(keyElem));
 		}
 	}
-	
+
 	/**
 	 * Serialization method called when exclusion filtering needs to be applied.
 	 */
@@ -808,7 +820,7 @@ public class MapSerializer extends ContainerSerializer<Map<?,?>> implements Cont
 		}
 		final Set<String> ignored = _ignoredEntries;
 		final boolean checkEmpty = (MARKER_FOR_EMPTY == suppressableValue);
-		
+
 		for(Map.Entry<?,?> entry : value.entrySet())
 		{
 			// First find key serializer
@@ -826,7 +838,7 @@ public class MapSerializer extends ContainerSerializer<Map<?,?>> implements Cont
 				}
 				keySerializer = _keySerializer;
 			}
-			
+
 			// Then value serializer
 			final Object valueElem = entry.getValue();
 			JsonSerializer<Object> valueSer;
@@ -873,7 +885,7 @@ public class MapSerializer extends ContainerSerializer<Map<?,?>> implements Cont
 			}
 		}
 	}
-	
+
 	/**
 	 * Method called to serialize fields, when the value type is statically known,
 	 * so that value serializer is passed and does not need to be fetched from
@@ -884,7 +896,7 @@ public class MapSerializer extends ContainerSerializer<Map<?,?>> implements Cont
 		final JsonSerializer<Object> keySerializer = _keySerializer;
 		final Set<String> ignored = _ignoredEntries;
 		final TypeSerializer typeSer = _valueTypeSerializer;
-		
+
 		for(Map.Entry<?,?> entry : value.entrySet())
 		{
 			Object keyElem = entry.getKey();
@@ -892,7 +904,7 @@ public class MapSerializer extends ContainerSerializer<Map<?,?>> implements Cont
 			{
 				continue;
 			}
-			
+
 			if(keyElem == null)
 			{
 				provider.findNullKeySerializer(_keyType, _property).serialize(null, gen, provider);
@@ -926,7 +938,7 @@ public class MapSerializer extends ContainerSerializer<Map<?,?>> implements Cont
 			}
 		}
 	}
-	
+
 	/**
 	 * Helper method used when we have a JSON Filter to use for potentially
 	 * filtering out Map entries.
@@ -939,7 +951,7 @@ public class MapSerializer extends ContainerSerializer<Map<?,?>> implements Cont
 		final Set<String> ignored = _ignoredEntries;
 		final MapProperty prop = new MapProperty(_valueTypeSerializer, _property);
 		final boolean checkEmpty = (MARKER_FOR_EMPTY == suppressableValue);
-		
+
 		for(Map.Entry<?,?> entry : value.entrySet())
 		{
 			// First, serialize key; unless ignorable by key
@@ -948,7 +960,7 @@ public class MapSerializer extends ContainerSerializer<Map<?,?>> implements Cont
 			{
 				continue;
 			}
-			
+
 			JsonSerializer<Object> keySerializer;
 			if(keyElem == null)
 			{
@@ -960,7 +972,7 @@ public class MapSerializer extends ContainerSerializer<Map<?,?>> implements Cont
 			}
 			// or by value; nulls often suppressed
 			final Object valueElem = entry.getValue();
-			
+
 			JsonSerializer<Object> valueSer;
 			// And then value
 			if(valueElem == null)
@@ -1006,7 +1018,7 @@ public class MapSerializer extends ContainerSerializer<Map<?,?>> implements Cont
 			}
 		}
 	}
-	
+
 	/**
 	 * @since 2.5
 	 */
@@ -1015,7 +1027,7 @@ public class MapSerializer extends ContainerSerializer<Map<?,?>> implements Cont
 	{
 		final Set<String> ignored = _ignoredEntries;
 		final boolean checkEmpty = (MARKER_FOR_EMPTY == suppressableValue);
-		
+
 		for(Map.Entry<?,?> entry : value.entrySet())
 		{
 			Object keyElem = entry.getKey();
@@ -1034,7 +1046,7 @@ public class MapSerializer extends ContainerSerializer<Map<?,?>> implements Cont
 				keySerializer = _keySerializer;
 			}
 			final Object valueElem = entry.getValue();
-			
+
 			// And then value
 			JsonSerializer<Object> valueSer;
 			if(valueElem == null)
@@ -1079,7 +1091,7 @@ public class MapSerializer extends ContainerSerializer<Map<?,?>> implements Cont
 			}
 		}
 	}
-	
+
 	/**
 	 * Helper method used when we have a JSON Filter to use AND contents are
 	 * "any properties" of a POJO.
@@ -1093,7 +1105,7 @@ public class MapSerializer extends ContainerSerializer<Map<?,?>> implements Cont
 		final Set<String> ignored = _ignoredEntries;
 		final MapProperty prop = new MapProperty(_valueTypeSerializer, _property);
 		final boolean checkEmpty = (MARKER_FOR_EMPTY == suppressableValue);
-		
+
 		for(Map.Entry<?,?> entry : value.entrySet())
 		{
 			// First, serialize key; unless ignorable by key
@@ -1102,7 +1114,7 @@ public class MapSerializer extends ContainerSerializer<Map<?,?>> implements Cont
 			{
 				continue;
 			}
-			
+
 			JsonSerializer<Object> keySerializer;
 			if(keyElem == null)
 			{
@@ -1114,7 +1126,7 @@ public class MapSerializer extends ContainerSerializer<Map<?,?>> implements Cont
 			}
 			// or by value; nulls often suppressed
 			final Object valueElem = entry.getValue();
-			
+
 			JsonSerializer<Object> valueSer;
 			// And then value
 			if(valueElem == null)
@@ -1166,7 +1178,7 @@ public class MapSerializer extends ContainerSerializer<Map<?,?>> implements Cont
     /* Schema related functionality
     /**********************************************************
      */
-	
+
 	@Override
 	public JsonNode getSchema(SerializerProvider provider, Type typeHint)
 	{
@@ -1174,7 +1186,7 @@ public class MapSerializer extends ContainerSerializer<Map<?,?>> implements Cont
 		// there's no way to statically determine the keys, so the "Entries" can't be determined.
 		return createSchemaNode("object", true);
 	}
-	
+
 	@Override
 	public void acceptJsonFormatVisitor(JsonFormatVisitorWrapper visitor, JavaType typeHint) throws JsonMappingException
 	{
@@ -1196,7 +1208,7 @@ public class MapSerializer extends ContainerSerializer<Map<?,?>> implements Cont
     /* Internal helper methods
     /**********************************************************
      */
-	
+
 	protected final JsonSerializer<Object> _findAndAddDynamic(PropertySerializerMap map, Class<?> type, SerializerProvider provider) throws JsonMappingException
 	{
 		PropertySerializerMap.SerializerAndMapResult result = map.findAndAddSecondarySerializer(type, provider, _property);
@@ -1207,7 +1219,7 @@ public class MapSerializer extends ContainerSerializer<Map<?,?>> implements Cont
 		}
 		return result.serializer;
 	}
-	
+
 	protected final JsonSerializer<Object> _findAndAddDynamic(PropertySerializerMap map, JavaType type, SerializerProvider provider) throws JsonMappingException
 	{
 		PropertySerializerMap.SerializerAndMapResult result = map.findAndAddSecondarySerializer(type, provider, _property);
@@ -1217,7 +1229,7 @@ public class MapSerializer extends ContainerSerializer<Map<?,?>> implements Cont
 		}
 		return result.serializer;
 	}
-	
+
 	protected Map<?,?> _orderEntries(Map<?,?> input, JsonGenerator gen, SerializerProvider provider) throws IOException
 	{
 		// minor optimization: may already be sorted?
@@ -1246,7 +1258,7 @@ public class MapSerializer extends ContainerSerializer<Map<?,?>> implements Cont
 		}
 		return new TreeMap<Object,Object>(input);
 	}
-	
+
 	/**
 	 * @since 2.8.7
 	 */
@@ -1260,10 +1272,10 @@ public class MapSerializer extends ContainerSerializer<Map<?,?>> implements Cont
 		//   known good cases).
 		//   While my first instinct was to do black-listing (remove Hashtable and ConcurrentHashMap),
 		//   all in all it is probably better to just white list `HashMap` (and its sub-classes).
-		
+
 		return (input instanceof HashMap) && input.containsKey(null);
 	}
-	
+
 	protected void _writeNullKeyedEntry(JsonGenerator gen, SerializerProvider provider, Object value) throws IOException
 	{
 		JsonSerializer<Object> keySerializer = provider.findNullKeySerializer(_keyType, _property);
@@ -1295,7 +1307,7 @@ public class MapSerializer extends ContainerSerializer<Map<?,?>> implements Cont
 				return;
 			}
 		}
-		
+
 		try
 		{
 			keySerializer.serialize(null, gen, provider);
@@ -1306,7 +1318,7 @@ public class MapSerializer extends ContainerSerializer<Map<?,?>> implements Cont
 			wrapAndThrow(provider, e, value, "");
 		}
 	}
-	
+
 	private final JsonSerializer<Object> _findSerializer(SerializerProvider provider, Object value) throws JsonMappingException
 	{
 		final Class<?> cc = value.getClass();

@@ -3,14 +3,26 @@ package lowentry.ue4.libs.jackson.databind.deser.impl;
 
 import lowentry.ue4.libs.jackson.core.JsonParser;
 import lowentry.ue4.libs.jackson.core.JsonProcessingException;
-import lowentry.ue4.libs.jackson.databind.*;
+import lowentry.ue4.libs.jackson.databind.DeserializationContext;
+import lowentry.ue4.libs.jackson.databind.DeserializationFeature;
+import lowentry.ue4.libs.jackson.databind.JsonDeserializer;
+import lowentry.ue4.libs.jackson.databind.JsonMappingException;
+import lowentry.ue4.libs.jackson.databind.PropertyName;
 import lowentry.ue4.libs.jackson.databind.deser.SettableBeanProperty;
 import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
 import lowentry.ue4.libs.jackson.databind.util.NameTransformer;
 
 import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
+import java.util.NoSuchElementException;
 
 
 /**
@@ -27,32 +39,32 @@ import java.util.*;
 public class BeanPropertyMap implements Iterable<SettableBeanProperty>, java.io.Serializable
 {
 	private static final long serialVersionUID = 2L;
-	
+
 	/**
 	 * @since 2.5
 	 */
 	protected final boolean _caseInsensitive;
-	
+
 	private int _hashMask;
-	
+
 	/**
 	 * Number of entries stored in the hash area.
 	 */
 	private int _size;
-	
+
 	private int _spillCount;
-	
+
 	/**
 	 * Hash area that contains key/property pairs in adjacent elements.
 	 */
 	private Object[] _hashArea;
-	
+
 	/**
 	 * Array of properties in the exact order they were handed in. This is
 	 * used by as-array serialization, deserialization.
 	 */
 	private final SettableBeanProperty[] _propsInOrder;
-	
+
 	/**
 	 * Configuration of alias mappings, indexed by unmodified property name
 	 * to unmodified aliases, if any; entries only included for properties
@@ -64,14 +76,14 @@ public class BeanPropertyMap implements Iterable<SettableBeanProperty>, java.io.
 	 * @since 2.9
 	 */
 	private final Map<String,List<PropertyName>> _aliasDefs;
-	
+
 	/**
 	 * Mapping from secondary names (aliases) to primary names.
 	 *
 	 * @since 2.9
 	 */
 	private final Map<String,String> _aliasMapping;
-	
+
 	/**
 	 * @since 2.9
 	 */
@@ -83,7 +95,7 @@ public class BeanPropertyMap implements Iterable<SettableBeanProperty>, java.io.
 		_aliasMapping = _buildAliasMapping(aliasDefs);
 		init(props);
 	}
-	
+
 	/* Copy constructors used when a property can replace existing one
 	 *
 	 * @since 2.9.6
@@ -97,14 +109,14 @@ public class BeanPropertyMap implements Iterable<SettableBeanProperty>, java.io.
 		_spillCount = src._spillCount;
 		_aliasDefs = src._aliasDefs;
 		_aliasMapping = src._aliasMapping;
-		
+
 		// but then make deep copy of arrays to modify
 		_hashArea = Arrays.copyOf(src._hashArea, src._hashArea.length);
 		_propsInOrder = Arrays.copyOf(src._propsInOrder, src._propsInOrder.length);
 		_hashArea[hashIndex] = newProp;
 		_propsInOrder[orderedIndex] = newProp;
 	}
-	
+
 	/* Copy constructors used when a property needs to be appended (can't replace)
 	 *
 	 * @since 2.9.6
@@ -118,17 +130,17 @@ public class BeanPropertyMap implements Iterable<SettableBeanProperty>, java.io.
 		_spillCount = src._spillCount;
 		_aliasDefs = src._aliasDefs;
 		_aliasMapping = src._aliasMapping;
-		
+
 		// but then make deep copy of arrays to modify
 		_hashArea = Arrays.copyOf(src._hashArea, src._hashArea.length);
 		int last = src._propsInOrder.length;
 		// and append property at the end of ordering
 		_propsInOrder = Arrays.copyOf(src._propsInOrder, last + 1);
 		_propsInOrder[last] = newProp;
-		
+
 		final int hashSize = _hashMask + 1;
 		int ix = (slot << 1);
-		
+
 		// primary slot not free?
 		if(_hashArea[ix] != null)
 		{
@@ -148,13 +160,13 @@ public class BeanPropertyMap implements Iterable<SettableBeanProperty>, java.io.
 		_hashArea[ix] = key;
 		_hashArea[ix + 1] = newProp;
 	}
-	
+
 	@Deprecated // since 2.8
 	public BeanPropertyMap(boolean caseInsensitive, Collection<SettableBeanProperty> props)
 	{
 		this(caseInsensitive, props, Collections.<String,List<PropertyName>>emptyMap());
 	}
-	
+
 	/**
 	 * @since 2.8
 	 */
@@ -163,12 +175,12 @@ public class BeanPropertyMap implements Iterable<SettableBeanProperty>, java.io.
 		_caseInsensitive = caseInsensitive;
 		_aliasDefs = base._aliasDefs;
 		_aliasMapping = base._aliasMapping;
-		
+
 		// 16-May-2016, tatu: Alas, not enough to just change flag, need to re-init as well.
 		_propsInOrder = Arrays.copyOf(base._propsInOrder, base._propsInOrder.length);
 		init(Arrays.asList(_propsInOrder));
 	}
-	
+
 	/**
 	 * Mutant factory method that constructs a new instance if desired case-insensitivity
 	 * state differs from the state of this instance; if states are the same, returns
@@ -184,20 +196,20 @@ public class BeanPropertyMap implements Iterable<SettableBeanProperty>, java.io.
 		}
 		return new BeanPropertyMap(this, state);
 	}
-	
+
 	protected void init(Collection<SettableBeanProperty> props)
 	{
 		_size = props.size();
-		
+
 		// First: calculate size of primary hash area
 		final int hashSize = findSize(_size);
 		_hashMask = hashSize - 1;
-		
+
 		// and allocate enough to contain primary/secondary, expand for spillovers as need be
 		int alloc = (hashSize + (hashSize >> 1)) * 2;
 		Object[] hashed = new Object[alloc];
 		int spillCount = 0;
-		
+
 		for(SettableBeanProperty prop : props)
 		{
 			// Due to removal, renaming, theoretically possible we'll have "holes" so:
@@ -205,11 +217,11 @@ public class BeanPropertyMap implements Iterable<SettableBeanProperty>, java.io.
 			{
 				continue;
 			}
-			
+
 			String key = getPropertyName(prop);
 			int slot = _hashCode(key);
 			int ix = (slot << 1);
-			
+
 			// primary slot not free?
 			if(hashed[ix] != null)
 			{
@@ -228,13 +240,13 @@ public class BeanPropertyMap implements Iterable<SettableBeanProperty>, java.io.
 			}
 			hashed[ix] = key;
 			hashed[ix + 1] = prop;
-			
+
 			// and aliases
 		}
 		_hashArea = hashed;
 		_spillCount = spillCount;
 	}
-	
+
 	private final static int findSize(int size)
 	{
 		if(size <= 5)
@@ -253,7 +265,7 @@ public class BeanPropertyMap implements Iterable<SettableBeanProperty>, java.io.
 		}
 		return result;
 	}
-	
+
 	/**
 	 * @since 2.6
 	 */
@@ -261,13 +273,13 @@ public class BeanPropertyMap implements Iterable<SettableBeanProperty>, java.io.
 	{
 		return new BeanPropertyMap(caseInsensitive, props, aliasMapping);
 	}
-	
+
 	@Deprecated // since 2.9
 	public static BeanPropertyMap construct(Collection<SettableBeanProperty> props, boolean caseInsensitive)
 	{
 		return construct(props, caseInsensitive, Collections.<String,List<PropertyName>>emptyMap());
 	}
-	
+
 	/**
 	 * Fluent copy method that creates a new instance that is a copy
 	 * of this instance except for one additional property that is
@@ -279,7 +291,7 @@ public class BeanPropertyMap implements Iterable<SettableBeanProperty>, java.io.
 	{
 		// First: may be able to just replace?
 		String key = getPropertyName(newProp);
-		
+
 		for(int i = 1, end = _hashArea.length; i < end; i += 2)
 		{
 			SettableBeanProperty prop = (SettableBeanProperty) _hashArea[i];
@@ -290,10 +302,10 @@ public class BeanPropertyMap implements Iterable<SettableBeanProperty>, java.io.
 		}
 		// If not, append
 		final int slot = _hashCode(key);
-		
+
 		return new BeanPropertyMap(this, newProp, key, slot);
 	}
-	
+
 	public BeanPropertyMap assignIndexes()
 	{
 		// order is arbitrary, but stable:
@@ -308,7 +320,7 @@ public class BeanPropertyMap implements Iterable<SettableBeanProperty>, java.io.
 		}
 		return this;
 	}
-	
+
 	/**
 	 * Mutant factory method for constructing a map where all entries use given
 	 * prefix
@@ -322,11 +334,11 @@ public class BeanPropertyMap implements Iterable<SettableBeanProperty>, java.io.
 		// Try to retain insertion ordering as well
 		final int len = _propsInOrder.length;
 		ArrayList<SettableBeanProperty> newProps = new ArrayList<>(len);
-		
+
 		for(int i = 0; i < len; ++i)
 		{
 			SettableBeanProperty prop = _propsInOrder[i];
-			
+
 			// What to do with holes? For now, retain
 			if(prop == null)
 			{
@@ -345,7 +357,7 @@ public class BeanPropertyMap implements Iterable<SettableBeanProperty>, java.io.
     /* Public API, mutators
     /**********************************************************
      */
-	
+
 	/**
 	 * Mutant factory method that will use this instance as the base, and
 	 * construct an instance that is otherwise same except for excluding
@@ -361,7 +373,7 @@ public class BeanPropertyMap implements Iterable<SettableBeanProperty>, java.io.
 		}
 		final int len = _propsInOrder.length;
 		ArrayList<SettableBeanProperty> newProps = new ArrayList<>(len);
-		
+
 		for(int i = 0; i < len; ++i)
 		{
 			SettableBeanProperty prop = _propsInOrder[i];
@@ -379,7 +391,7 @@ public class BeanPropertyMap implements Iterable<SettableBeanProperty>, java.io.
 		// should we try to re-index? Apparently no need
 		return new BeanPropertyMap(_caseInsensitive, newProps, _aliasDefs);
 	}
-	
+
 	@Deprecated // in 2.9.4 -- must call method that takes old and new property to avoid mismatch
 	public void replace(SettableBeanProperty newProp)
 	{
@@ -394,7 +406,7 @@ public class BeanPropertyMap implements Iterable<SettableBeanProperty>, java.io.
 		// also, replace in in-order
 		_propsInOrder[_findFromOrdered(prop)] = newProp;
 	}
-	
+
 	/**
 	 * Specialized method that can be used to replace an existing entry
 	 * (note: entry MUST exist; otherwise exception is thrown) with
@@ -406,7 +418,7 @@ public class BeanPropertyMap implements Iterable<SettableBeanProperty>, java.io.
 	{
 		int i = 1;
 		int end = _hashArea.length;
-		
+
 		for(; ; i += 2)
 		{
 			if(i > end)
@@ -421,7 +433,7 @@ public class BeanPropertyMap implements Iterable<SettableBeanProperty>, java.io.
 		}
 		_propsInOrder[_findFromOrdered(origProp)] = newProp;
 	}
-	
+
 	/**
 	 * Specialized method for removing specified existing entry.
 	 * NOTE: entry MUST exist, otherwise an exception is thrown.
@@ -431,7 +443,7 @@ public class BeanPropertyMap implements Iterable<SettableBeanProperty>, java.io.
 		ArrayList<SettableBeanProperty> props = new ArrayList<>(_size);
 		String key = getPropertyName(propToRm);
 		boolean found = false;
-		
+
 		for(int i = 1, end = _hashArea.length; i < end; i += 2)
 		{
 			SettableBeanProperty prop = (SettableBeanProperty) _hashArea[i];
@@ -465,12 +477,12 @@ public class BeanPropertyMap implements Iterable<SettableBeanProperty>, java.io.
     /* Public API, simple accessors
     /**********************************************************
      */
-	
+
 	public int size()
 	{
 		return _size;
 	}
-	
+
 	/**
 	 * @since 2.9
 	 */
@@ -478,7 +490,7 @@ public class BeanPropertyMap implements Iterable<SettableBeanProperty>, java.io.
 	{
 		return _caseInsensitive;
 	}
-	
+
 	/**
 	 * @since 2.9
 	 */
@@ -486,7 +498,7 @@ public class BeanPropertyMap implements Iterable<SettableBeanProperty>, java.io.
 	{
 		return !_aliasDefs.isEmpty();
 	}
-	
+
 	/**
 	 * Accessor for traversing over all contained properties.
 	 */
@@ -495,7 +507,7 @@ public class BeanPropertyMap implements Iterable<SettableBeanProperty>, java.io.
 	{
 		return _properties().iterator();
 	}
-	
+
 	private List<SettableBeanProperty> _properties()
 	{
 		ArrayList<SettableBeanProperty> p = new ArrayList<>(_size);
@@ -509,7 +521,7 @@ public class BeanPropertyMap implements Iterable<SettableBeanProperty>, java.io.
 		}
 		return p;
 	}
-	
+
 	/**
 	 * Method that will re-create initial insertion-ordering of
 	 * properties contained in this map. Note that if properties
@@ -522,7 +534,7 @@ public class BeanPropertyMap implements Iterable<SettableBeanProperty>, java.io.
 	{
 		return _propsInOrder;
 	}
-	
+
 	// Confining this case insensitivity to this function (and the find method) in case we want to
 	// apply a particular locale to the lower case function.  For now, using the default.
 	protected final String getPropertyName(SettableBeanProperty prop)
@@ -535,7 +547,7 @@ public class BeanPropertyMap implements Iterable<SettableBeanProperty>, java.io.
     /* Public API, property lookup
     /**********************************************************
      */
-	
+
 	/**
 	 * @since 2.3
 	 */
@@ -553,7 +565,7 @@ public class BeanPropertyMap implements Iterable<SettableBeanProperty>, java.io.
 		}
 		return null;
 	}
-	
+
 	public SettableBeanProperty find(String key)
 	{
 		if(key == null)
@@ -564,12 +576,12 @@ public class BeanPropertyMap implements Iterable<SettableBeanProperty>, java.io.
 		{
 			key = key.toLowerCase();
 		}
-		
+
 		// inlined `_hashCode(key)`
 		int slot = key.hashCode() & _hashMask;
 //        int h = key.hashCode();
 //        int slot = (h + (h >> 13)) & _hashMask;
-		
+
 		int ix = (slot << 1);
 		Object match = _hashArea[ix];
 		if((match == key) || key.equals(match))
@@ -578,7 +590,7 @@ public class BeanPropertyMap implements Iterable<SettableBeanProperty>, java.io.
 		}
 		return _find2(key, slot, match);
 	}
-	
+
 	private final SettableBeanProperty _find2(String key, int slot, Object match)
 	{
 		if(match == null)
@@ -609,7 +621,7 @@ public class BeanPropertyMap implements Iterable<SettableBeanProperty>, java.io.
 		// 26-Feb-2017, tatu: Need to consider aliases
 		return _findWithAlias(_aliasMapping.get(key));
 	}
-	
+
 	private SettableBeanProperty _findWithAlias(String keyFromAlias)
 	{
 		if(keyFromAlias == null)
@@ -631,7 +643,7 @@ public class BeanPropertyMap implements Iterable<SettableBeanProperty>, java.io.
 		}
 		return _find2ViaAlias(keyFromAlias, slot, match);
 	}
-	
+
 	private SettableBeanProperty _find2ViaAlias(String key, int slot, Object match)
 	{
 		// no? secondary?
@@ -662,7 +674,7 @@ public class BeanPropertyMap implements Iterable<SettableBeanProperty>, java.io.
     /* Public API, deserialization support
     /**********************************************************
      */
-	
+
 	/**
 	 * Convenience method that tries to find property with given name, and
 	 * if it is found, call {@link SettableBeanProperty#deserializeAndSet}
@@ -695,14 +707,14 @@ public class BeanPropertyMap implements Iterable<SettableBeanProperty>, java.io.
     /* Std method overrides
     /**********************************************************
      */
-	
+
 	@Override
 	public String toString()
 	{
 		StringBuilder sb = new StringBuilder();
 		sb.append("Properties=[");
 		int count = 0;
-		
+
 		Iterator<SettableBeanProperty> it = iterator();
 		while(it.hasNext())
 		{
@@ -725,13 +737,13 @@ public class BeanPropertyMap implements Iterable<SettableBeanProperty>, java.io.
 		}
 		return sb.toString();
 	}
-    
+
     /*
     /**********************************************************
     /* Helper methods
     /**********************************************************
      */
-	
+
 	protected SettableBeanProperty _rename(SettableBeanProperty prop, NameTransformer xf)
 	{
 		if(prop == null)
@@ -752,7 +764,7 @@ public class BeanPropertyMap implements Iterable<SettableBeanProperty>, java.io.
 		}
 		return prop;
 	}
-	
+
 	protected void wrapAndThrow(Throwable t, Object bean, String fieldName, DeserializationContext ctxt) throws IOException
 	{
 		// inlined 'throwOrReturnThrowable'
@@ -778,7 +790,7 @@ public class BeanPropertyMap implements Iterable<SettableBeanProperty>, java.io.
 		}
 		throw JsonMappingException.wrapWithPath(t, bean, fieldName);
 	}
-	
+
 	/**
 	 * Helper method used to find exact location of a property with name
 	 * given exactly, not subject to case changes, within hash area.
@@ -791,7 +803,7 @@ public class BeanPropertyMap implements Iterable<SettableBeanProperty>, java.io.
 	{
 		final int slot = _hashCode(key);
 		int ix = (slot << 1);
-		
+
 		// primary match?
 		if(key.equals(_hashArea[ix]))
 		{
@@ -815,7 +827,7 @@ public class BeanPropertyMap implements Iterable<SettableBeanProperty>, java.io.
 		}
 		return -1;
 	}
-	
+
 	private final int _findFromOrdered(SettableBeanProperty prop)
 	{
 		for(int i = 0, end = _propsInOrder.length; i < end; ++i)
@@ -827,13 +839,13 @@ public class BeanPropertyMap implements Iterable<SettableBeanProperty>, java.io.
 		}
 		throw new IllegalStateException("Illegal state: property '" + prop.getName() + "' missing from _propsInOrder");
 	}
-	
+
 	// Offlined version for convenience if we want to change hashing scheme
 	private final int _hashCode(String key)
 	{
 		// This method produces better hash, fewer collisions... yet for some
 		// reason produces slightly worse performance. Very strange.
-		
+
 		// 05-Aug-2015, tatu: ... still true?
 
         /*
@@ -842,7 +854,7 @@ public class BeanPropertyMap implements Iterable<SettableBeanProperty>, java.io.
         */
 		return key.hashCode() & _hashMask;
 	}
-	
+
 	// @since 2.9
 	private Map<String,String> _buildAliasMapping(Map<String,List<PropertyName>> defs)
 	{
