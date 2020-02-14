@@ -1,6 +1,8 @@
 package lowentry.ue4.classes.internal;
 
 
+import lowentry.ue4.library.LowEntry;
+
 import java.io.File;
 import java.net.MalformedURLException;
 import java.net.URI;
@@ -45,6 +47,20 @@ public class FilePath
 	
 	public static String get(Class<?> c, String file)
 	{
+		if(LowEntry.IS_WINDOWS)
+		{
+			if((file.length() >= 2) && (file.charAt(1) == ':'))
+			{
+				return file;
+			}
+		}
+		else
+		{
+			if(file.startsWith("/"))
+			{
+				return file;
+			}
+		}
 		return get(c) + file;
 	}
 	

@@ -12,6 +12,8 @@ import lowentry.ue4.classes.ParsedHashcash;
 import lowentry.ue4.classes.RsaKeys;
 import lowentry.ue4.classes.RsaPrivateKey;
 import lowentry.ue4.classes.RsaPublicKey;
+import lowentry.ue4.classes.SimpleByteDataReader;
+import lowentry.ue4.classes.SimpleByteDataWriter;
 import lowentry.ue4.classes.bitdata.reader.BitArrayDataReader;
 import lowentry.ue4.classes.bitdata.reader.BitBufferDataReader;
 import lowentry.ue4.classes.bitdata.reader.BitSubArrayDataReader;
@@ -22,8 +24,14 @@ import lowentry.ue4.classes.bytedata.reader.ByteArrayDataReader;
 import lowentry.ue4.classes.bytedata.reader.ByteBufferDataReader;
 import lowentry.ue4.classes.bytedata.reader.ByteSubArrayDataReader;
 import lowentry.ue4.classes.bytedata.reader.ByteSubBufferDataReader;
+import lowentry.ue4.classes.bytedata.reader.SimpleByteArrayDataReader;
+import lowentry.ue4.classes.bytedata.reader.SimpleByteBufferDataReader;
+import lowentry.ue4.classes.bytedata.reader.SimpleByteSubArrayDataReader;
+import lowentry.ue4.classes.bytedata.reader.SimpleByteSubBufferDataReader;
 import lowentry.ue4.classes.bytedata.writer.ByteBufferDataWriter;
 import lowentry.ue4.classes.bytedata.writer.ByteStreamDataWriter;
+import lowentry.ue4.classes.bytedata.writer.SimpleByteBufferDataWriter;
+import lowentry.ue4.classes.bytedata.writer.SimpleByteStreamDataWriter;
 import lowentry.ue4.classes.internal.CachedTime;
 import lowentry.ue4.classes.internal.CompressionLzf;
 import lowentry.ue4.classes.internal.EncryptionAes;
@@ -31,6 +39,7 @@ import lowentry.ue4.classes.internal.EncryptionRsa;
 import lowentry.ue4.classes.internal.HashingBCrypt;
 import lowentry.ue4.classes.internal.HashingHashcash;
 import lowentry.ue4.classes.internal.HashingPearson;
+import lowentry.ue4.classes.internal.SslPemLoader;
 import lowentry.ue4.libs.jackson.annotation.JsonInclude;
 import lowentry.ue4.libs.jackson.core.JsonFactory;
 import lowentry.ue4.libs.jackson.databind.JsonNode;
@@ -39,6 +48,7 @@ import lowentry.ue4.libs.jackson.databind.ObjectReader;
 import lowentry.ue4.libs.jackson.databind.ObjectWriter;
 import lowentry.ue4.libs.jackson.databind.SerializationFeature;
 
+import javax.net.ssl.SSLContext;
 import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
@@ -75,6 +85,8 @@ public class LowEntry
 	public static final char[] HEX_CHARS          = "0123456789ABCDEF".toCharArray();
 	public static final byte   BOOLEAN_TRUE_BYTE  = 0x01;
 	public static final byte   BOOLEAN_FALSE_BYTE = 0x00;
+	
+	public static final boolean IS_WINDOWS;
 	
 	
 	public static final ThreadLocal<DateFormat> dateformatIso8601;
@@ -225,6 +237,9 @@ public class LowEntry
 	
 	static
 	{
+		IS_WINDOWS = System.getProperty("os.name", "").toLowerCase().contains("win");
+		
+		
 		JsonFactory jsonFactory = new JsonFactory();
 		
 		ObjectMapper mapper = new ObjectMapper(jsonFactory);
@@ -2724,6 +2739,94 @@ public class LowEntry
 	
 	
 	/**
+	 * Creates a new SimpleByteDataReader.
+	 */
+	public static SimpleByteDataReader readSimpleByteData(byte[] bytes)
+	{
+		return new SimpleByteArrayDataReader(bytes);
+	}
+	
+	/**
+	 * Creates a new SimpleByteDataReader.
+	 */
+	public static SimpleByteDataReader readSimpleByteData(byte[] bytes, int index, int length)
+	{
+		if(bytes == null)
+		{
+			return new SimpleByteArrayDataReader(null);
+		}
+		if(index < 0)
+		{
+			length += index;
+			index = 0;
+		}
+		if(length > (bytes.length - index))
+		{
+			length = bytes.length - index;
+		}
+		if(index == 0)
+		{
+			return new SimpleByteArrayDataReader(bytes, length);
+		}
+		return new SimpleByteSubArrayDataReader(bytes, index, length);
+	}
+	
+	/**
+	 * Creates a new SimpleByteDataReader.
+	 */
+	public static SimpleByteDataReader readSimpleByteData(ByteBuffer bytes)
+	{
+		if((bytes == null) || (bytes.position() <= 0))
+		{
+			return new SimpleByteBufferDataReader(bytes);
+		}
+		return new SimpleByteSubBufferDataReader(bytes, bytes.position(), bytes.remaining());
+	}
+	
+	/**
+	 * Creates a new SimpleByteDataReader.
+	 */
+	public static SimpleByteDataReader readSimpleByteData(ByteBuffer bytes, int index, int length)
+	{
+		if(bytes == null)
+		{
+			return new SimpleByteBufferDataReader(null);
+		}
+		index += bytes.position();
+		if(index < 0)
+		{
+			length += index;
+			index = 0;
+		}
+		if(length > (bytes.remaining() - index))
+		{
+			length = bytes.remaining() - index;
+		}
+		if(index == 0)
+		{
+			return new SimpleByteBufferDataReader(bytes, length);
+		}
+		return new SimpleByteSubBufferDataReader(bytes, index, length);
+	}
+	
+	/**
+	 * Creates a new SimpleByteDataWriter.
+	 */
+	public static SimpleByteDataWriter writeSimpleByteData()
+	{
+		return new SimpleByteStreamDataWriter();
+	}
+	
+	/**
+	 * Creates a new SimpleByteDataWriter.
+	 */
+	public static SimpleByteDataWriter writeSimpleByteData(ByteBuffer buffer)
+	{
+		return new SimpleByteBufferDataWriter(buffer);
+	}
+	
+	
+	/**
 	 * Creates a new ByteDataReader.
 	 */
 	public static ByteDataReader readByteData(byte[] bytes)
@@ -3711,5 +3814,41 @@ public class LowEntry
 			index = string.indexOf(substring, index);
 		}
 		return count;
+	}
+	
+	
+	/**
+	 * Allows you to increase a numeric string by one.
+	 * This allows you to increase a number without it ever running into a limit (a limit like a maximum value, like integers and longs have).
+	 */
+	public static String increaseNumericStringByOne(String value)
+	{
+		char[] chars = value.toCharArray();
+		for(int i = chars.length - 1; i >= 0; i--)
+		{
+			int c = Character.getNumericValue(chars[i]);
+			if(c < 9)
+			{
+				chars[i]++;
+				break;
+			}
+			chars[i] = '0';
+		}
+		if(chars[0] == '0')
+		{
+			return "1" + new String(chars);
+		}
+		return new String(chars);
+	}
+	
+	
+	/**
+	 * Loads the certificate data (in pem format) and returns the generated SSL Context.
+	 *
+	 * Throws an exception on failure.
+	 */
+	public static SSLContext loadSslPemCertificates(String content) throws Exception
+	{
+		return SslPemLoader.load(content);
 	}
 }

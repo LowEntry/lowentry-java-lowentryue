@@ -19,7 +19,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 
-public class SslLoader
+public class SslPemLoader
 {
 	@SuppressWarnings("unused")
 	private static class CertificateData
@@ -37,7 +37,7 @@ public class SslLoader
 	}
 	
 	@SuppressWarnings("RedundantThrows")
-	private static CertificateData[] getCertificateParts(String fileContent, String type) throws Throwable
+	private static CertificateData[] getCertificateParts(String fileContent, String type) throws Exception
 	{
 		type = type.toUpperCase();
 		ArrayList<CertificateData> result = new ArrayList<>();
@@ -58,12 +58,12 @@ public class SslLoader
 	}
 	
 	
-	private static X509Certificate getCertificate(CertificateData certificateData) throws Throwable
+	private static X509Certificate getCertificate(CertificateData certificateData) throws Exception
 	{
 		return (X509Certificate) CertificateFactory.getInstance("X.509").generateCertificate(new ByteArrayInputStream(Base64.getMimeDecoder().decode(certificateData.inner)));
 	}
 	
-	private static PrivateKey getPrivateKey(CertificateData keyData) throws Throwable
+	private static PrivateKey getPrivateKey(CertificateData keyData) throws Exception
 	{
 		if(!keyData.type.equals("PRIVATE KEY"))
 		{
@@ -73,7 +73,7 @@ public class SslLoader
 	}
 	
 	
-	public static SSLContext load(final String certificatesContent) throws Throwable
+	public static SSLContext load(final String certificatesContent) throws Exception
 	{
 		final char[] passwordChars = null; //(password == null) ? null : password.toCharArray();
 		

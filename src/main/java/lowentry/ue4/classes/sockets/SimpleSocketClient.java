@@ -6,6 +6,7 @@ import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroClient;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroException;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroSelector;
 
+import javax.net.ssl.SSLEngine;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.ByteBuffer;
@@ -25,6 +26,8 @@ public class SimpleSocketClient
 	protected boolean            isHandshakeCompleted           = false;
 	protected boolean            isWebsocket                    = false;
 	protected Collection<byte[]> bufferedPacketsDuringHandshake = null;
+	
+	protected SSLEngine sslEngine = null;
 	
 	protected final int hashCode;
 	
@@ -107,6 +110,33 @@ public class SimpleSocketClient
 			return null;
 		}
 		return ip.getHostAddress();
+	}
+	
+	
+	/**
+	 * Returns the SSL Engine, can return NULL.<br>
+	 * <br>
+	 * <b>WARNING:</b> Only call this on the same thread this object was created in! Use {@link #execute(Runnable)} in case of doubt.<br>
+	 */
+	public SSLEngine getSslEngine()
+	{
+		client.selector().checkThread();
+		return sslEngine;
+	}
+	
+	/**
+	 * Sets the given SSL Engine.
+	 */
+	public void setSslEngine(SSLEngine sslEngine)
+	{
+		if(client.selector().isNetworkThread())
+		{
+			this.sslEngine = sslEngine;
+		}
+		else
+		{
+			client.selector().scheduleTask(() -> this.sslEngine = sslEngine);
+		}
 	}
 	
 	

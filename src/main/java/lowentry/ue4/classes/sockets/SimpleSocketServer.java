@@ -7,6 +7,8 @@ import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroSelector;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroServer;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.events.PyroServerListener;
 
+import javax.net.ssl.SSLContext;
+import javax.net.ssl.SSLEngine;
 import java.io.PrintStream;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -34,6 +36,9 @@ public class SimpleSocketServer implements Iterable<SimpleSocketClient>
 	
 	protected       long                                        lastHandshakingClientHandlerValidation = CachedTime.millisSinceStart();
 	protected final Collection<SimpleSocketServerClientHandler> handshakingClientHandlers              = new LinkedHashSet<>();
+	
+	protected SSLContext sslContext      = null;
+	protected String     sslServerDomain = null;
 	
 	
 	/**
@@ -355,6 +360,64 @@ public class SimpleSocketServer implements Iterable<SimpleSocketClient>
 		else
 		{
 			server.selector().scheduleTask(runnable);
+		}
+	}
+	
+	
+	/**
+	 * Creates a SSL Engine, throws an exception on failure.<br>
+	 * <br>
+	 * <b>WARNING:</b> Only call this on the same thread this object was created in! Use {@link #execute(Runnable)} in case of doubt.<br>
+	 */
+	public SSLEngine createSslEngine()
+	{
+		server.selector().checkThread();
+		if(sslContext == null)
+		{
+			throw new RuntimeException("can't create a secure connection, since no SSL certificates were given");
+		}
+		return sslContext.createSSLEngine(sslServerDomain, serverPort);
+	}
+	
+	/**
+	 * Returns the SSL Context, can return NULL.<br>
+	 * <br>
+	 * <b>WARNING:</b> Only call this on the same thread this object was created in! Use {@link #execute(Runnable)} in case of doubt.<br>
+	 */
+	public SSLContext getSslContext()
+	{
+		server.selector().checkThread();
+		return sslContext;
+	}
+	
+	/**
+	 * Returns the server domain needed for SSL, can return NULL.<br>
+	 * <br>
+	 * <b>WARNING:</b> Only call this on the same thread this object was created in! Use {@link #execute(Runnable)} in case of doubt.<br>
+	 */
+	public String getSslServerDomain()
+	{
+		server.selector().checkThread();
+		return sslServerDomain;
+	}
+	
+	/**
+	 * Sets the given SSL Context.
+	 */
+	public void setSslContext(String sslServerDomain, SSLContext sslContext)
+	{
+		if(server.selector().isNetworkThread())
+		{
+			this.sslContext = sslContext;
+			this.sslServerDomain = sslServerDomain;
+		}
+		else
+		{
+			server.selector().scheduleTask(() ->
+			{
+				this.sslContext = sslContext;
+				this.sslServerDomain = sslServerDomain;
+			});
 		}
 	}
 	

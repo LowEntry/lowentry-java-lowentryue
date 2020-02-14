@@ -9,6 +9,7 @@ import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroClient;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroException;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.events.PyroClientListener;
 
+import javax.net.ssl.SSLEngine;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -228,7 +229,10 @@ public class SimpleSocketServerClientHandler implements PyroClientListener
 			return;
 		}
 		
-		//TASK: if(sslEngine) {}
+		if(socketClient.sslEngine != null)
+		{
+			// TASK: decode data
+		}
 		
 		if(!handshakingPacketComplete)
 		{
@@ -243,7 +247,25 @@ public class SimpleSocketServerClientHandler implements PyroClientListener
 							handshakingPacketStage = 0;
 							if(b == 16) // TLS handshake record
 							{
-								//TASK: initialize ssl engine
+								try
+								{
+									SSLEngine sslEngine = socketServer.createSslEngine();
+									sslEngine.setUseClientMode(false);
+									sslEngine.beginHandshake();
+									sslEngine.unwrap(new byte[]{b});
+									socketClient.setSslEngine(sslEngine);
+								}
+								catch(Exception e)
+								{
+									// failed to create the SSL Engine
+									if(SimpleSocketServer.IS_DEBUGGING)
+									{
+										SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Can't create a SSL Engine:");
+										SimpleSocketServer.DEBUGGING_PRINTSTREAM.println(LowEntry.getStackTrace(e));
+									}
+									disconnect();
+									return;
+								}
 								receivedData(client, data);
 								return;
 							}
