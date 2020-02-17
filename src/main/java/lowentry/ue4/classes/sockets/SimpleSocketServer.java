@@ -9,12 +9,17 @@ import lowentry.ue4.libs.pyronet.jawnae.pyronet.events.PyroServerListener;
 
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLEngine;
+import javax.net.ssl.SSLEngineResult;
+import javax.net.ssl.SSLEngineResult.HandshakeStatus;
 import java.io.PrintStream;
+import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Iterator;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.function.Consumer;
 
 
@@ -36,6 +41,13 @@ public class SimpleSocketServer implements Iterable<SimpleSocketClient>
 	
 	protected       long                                        lastHandshakingClientHandlerValidation = CachedTime.millisSinceStart();
 	protected final Collection<SimpleSocketServerClientHandler> handshakingClientHandlers              = new LinkedHashSet<>();
+	protected final Collection<SimpleSocketServerClientHandler> handshakingSslClientHandlers           = new LinkedHashSet<>();
+	
+	protected final ByteBuffer      sslDataBuffer       = ByteBuffer.allocateDirect(PyroSelector.BUFFER_SIZE * 4);
+	protected final ByteBuffer[]    sslDataBufferArray  = new ByteBuffer[]{sslDataBuffer};
+	protected final ByteBuffer      sslEmptyBuffer      = ByteBuffer.wrap(new byte[0]);
+	protected final ByteBuffer[]    sslEmptyBufferArray = new ByteBuffer[]{sslEmptyBuffer};
+	protected final ExecutorService sslTaskThreadPool   = Executors.newCachedThreadPool();
 	
 	protected SSLContext sslContext      = null;
 	protected String     sslServerDomain = null;
@@ -109,6 +121,7 @@ public class SimpleSocketServer implements Iterable<SimpleSocketClient>
 		{
 			pyroListen(eventTimeout);
 			handleHandshakingTimeouts();
+			handleSslHandshaking();
 			return;
 		}
 		
@@ -128,6 +141,7 @@ public class SimpleSocketServer implements Iterable<SimpleSocketClient>
 		}
 		
 		handleHandshakingTimeouts();
+		handleSslHandshaking();
 	}
 	
 	private void pyroListen(final long eventTimeout)
@@ -181,6 +195,77 @@ public class SimpleSocketServer implements Iterable<SimpleSocketClient>
 		}
 	}
 	
+	/**
+	 * Takes care of the SSL handshaking with clients.
+	 */
+	protected void handleSslHandshaking()
+	{
+		for(Iterator<SimpleSocketServerClientHandler> iterator = handshakingSslClientHandlers.iterator(); iterator.hasNext(); )
+		{
+			SimpleSocketServerClientHandler clientHandler = iterator.next();
+			try
+			{
+				SSLEngine sslEngine = clientHandler.socketClient.sslEngine;
+				boolean repeat = true;
+				while(repeat)
+				{
+					repeat = false;
+					HandshakeStatus handshakeStatus = sslEngine.getHandshakeStatus();
+					if((handshakeStatus == HandshakeStatus.FINISHED) || (handshakeStatus == HandshakeStatus.NOT_HANDSHAKING))
+					{
+						iterator.remove();
+						continue;
+					}
+					if(handshakeStatus == HandshakeStatus.NEED_TASK)
+					{
+						Runnable task;
+						while((task = sslEngine.getDelegatedTask()) != null)
+						{
+							sslTaskThreadPool.execute(task);
+						}
+						continue;
+					}
+					if(handshakeStatus == HandshakeStatus.NEED_WRAP)
+					{
+						sslDataBuffer.clear();
+						SSLEngineResult result = sslEngine.wrap(sslEmptyBufferArray, 0, 1, sslDataBuffer);
+						sslDataBuffer.flip();
+						switch(result.getStatus())
+						{
+							case OK:
+							case CLOSED:
+								if(sslDataBuffer.remaining() > 0)
+								{
+									repeat = true;
+									byte[] bytes = new byte[sslDataBuffer.remaining()];
+									sslDataBuffer.get(bytes);
+									sslDataBuffer.clear();
+									clientHandler.socketClient.sendRawBytes(bytes);
+								}
+								break;
+							case BUFFER_OVERFLOW:
+								throw new RuntimeException("SSL Engine buffer overflow");
+							case BUFFER_UNDERFLOW:
+								throw new RuntimeException("SSL Engine buffer underflow");
+							default:
+								throw new IllegalStateException("Invalid SSL status: " + result.getStatus());
+						}
+					}
+				}
+			}
+			catch(Exception e)
+			{
+				if(SimpleSocketServer.IS_DEBUGGING)
+				{
+					SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] SSL handshaking with a client caused an exception:");
+					SimpleSocketServer.DEBUGGING_PRINTSTREAM.println(LowEntry.getStackTrace(e));
+				}
+				iterator.remove();
+				clientHandler.disconnect();
+			}
+		}
+	}
+	
 	
 	/**
 	 * Closes the server socket. This will only prevent new connections from being made, the existing connections will stay open.
@@ -196,6 +281,14 @@ public class SimpleSocketServer implements Iterable<SimpleSocketClient>
 			catch(Exception e)
 			{
 			}
+			
+			try
+			{
+				sslTaskThreadPool.shutdown();
+			}
+			catch(Exception e)
+			{
+			}
 		}
 		else
 		{
@@ -204,6 +297,14 @@ public class SimpleSocketServer implements Iterable<SimpleSocketClient>
 				try
 				{
 					server.close();
+				}
+				catch(Exception e)
+				{
+				}
+				
+				try
+				{
+					sslTaskThreadPool.shutdown();
 				}
 				catch(Exception e)
 				{
@@ -231,6 +332,14 @@ public class SimpleSocketServer implements Iterable<SimpleSocketClient>
 			{
 				client.disconnect();
 			}
+			
+			try
+			{
+				sslTaskThreadPool.shutdownNow();
+			}
+			catch(Exception e)
+			{
+			}
 		}
 		else
 		{
@@ -247,6 +356,14 @@ public class SimpleSocketServer implements Iterable<SimpleSocketClient>
 				for(SimpleSocketClient client : SimpleSocketServer.this)
 				{
 					client.disconnect();
+				}
+				
+				try
+				{
+					sslTaskThreadPool.shutdownNow();
+				}
+				catch(Exception e)
+				{
 				}
 			});
 		}
@@ -271,6 +388,14 @@ public class SimpleSocketServer implements Iterable<SimpleSocketClient>
 			{
 				client.disconnectImmediately();
 			}
+			
+			try
+			{
+				sslTaskThreadPool.shutdownNow();
+			}
+			catch(Exception e)
+			{
+			}
 		}
 		else
 		{
@@ -287,6 +412,14 @@ public class SimpleSocketServer implements Iterable<SimpleSocketClient>
 				for(SimpleSocketClient client : SimpleSocketServer.this)
 				{
 					client.disconnectImmediately();
+				}
+				
+				try
+				{
+					sslTaskThreadPool.shutdownNow();
+				}
+				catch(Exception e)
+				{
 				}
 			});
 		}

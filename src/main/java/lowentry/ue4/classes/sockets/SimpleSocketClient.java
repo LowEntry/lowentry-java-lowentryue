@@ -176,9 +176,61 @@ public class SimpleSocketClient
 	 * <br>
 	 * NOTE: only works after handshaking has completed.
 	 */
-	protected boolean isWebsocket()
+	public boolean isWebsocket()
 	{
 		return isWebsocket;
+	}
+	
+	
+	/**
+	 * Will enqueue the bytes and send them.
+	 */
+	protected void sendRawBytes(final byte[] bytes)
+	{
+		final byte[] b = ((bytes == null) ? new byte[0] : bytes);
+		if(client.selector().isNetworkThread())
+		{
+			if(!isConnected())
+			{
+				return;
+			}
+			
+			try
+			{
+				client.write(ByteBuffer.wrap(b));
+			}
+			catch(PyroException e)
+			{
+				if(SimpleSocketServer.IS_DEBUGGING)
+				{
+					SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Can't send bytes to a client:");
+					SimpleSocketServer.DEBUGGING_PRINTSTREAM.println(LowEntry.getStackTrace(e));
+				}
+			}
+		}
+		else
+		{
+			client.selector().scheduleTask(() ->
+			{
+				if(!isConnected())
+				{
+					return;
+				}
+				
+				try
+				{
+					client.write(ByteBuffer.wrap(b));
+				}
+				catch(PyroException e)
+				{
+					if(SimpleSocketServer.IS_DEBUGGING)
+					{
+						SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Can't send bytes to a client:");
+						SimpleSocketServer.DEBUGGING_PRINTSTREAM.println(LowEntry.getStackTrace(e));
+					}
+				}
+			});
+		}
 	}
 	
 	

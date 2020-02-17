@@ -1,7 +1,7 @@
 package lowentry.ue4.classes.sockets;
 
 
-import lowentry.ue4.classes.ThreadSleeper;
+import lowentry.ue4.classes.utility.ThreadSleeper;
 import lowentry.ue4.classes.sockets.SocketConnection.FunctionCallListener;
 import lowentry.ue4.classes.sockets.SocketConnection.LatentFunctionCallListener;
 import lowentry.ue4.classes.sockets.SocketTasks.ConnectedThreadedSocketConnection;

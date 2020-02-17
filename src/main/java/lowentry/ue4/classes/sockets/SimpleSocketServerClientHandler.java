@@ -4,12 +4,14 @@ package lowentry.ue4.classes.sockets;
 import lowentry.ue4.classes.internal.CachedTime;
 import lowentry.ue4.classes.sockets.SimpleSocketServerClientHandler.WebsocketReceivingData.WebsocketPacketType;
 import lowentry.ue4.classes.sockets.SimpleSocketServerClientHandler.WebsocketReceivingData.WebsocketReceivingStage;
+import lowentry.ue4.classes.utility.DynamicByteBuffer;
 import lowentry.ue4.library.LowEntry;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroClient;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroException;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.events.PyroClientListener;
 
 import javax.net.ssl.SSLEngine;
+import javax.net.ssl.SSLEngineResult;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -63,6 +65,7 @@ public class SimpleSocketServerClientHandler implements PyroClientListener
 	protected       byte                  handshakingPacketStage    = -1;
 	
 	protected WebsocketReceivingData websocket = null;
+	protected DynamicByteBuffer      sslBuffer = null;
 	
 	protected byte[] receivingPacket         = null;
 	protected int    receivingPacketPosition = 0;
@@ -134,10 +137,16 @@ public class SimpleSocketServerClientHandler implements PyroClientListener
 		{
 			socketServer.handshakingClientHandlers.remove(this);
 		}
+		if(socketClient.sslEngine != null)
+		{
+			socketServer.handshakingSslClientHandlers.remove(this);
+		}
 		
 		stopReceivingAnything = true;
 		receivingPacket = null;
 		receivedIntegerBuffer = null;
+		websocket = null;
+		sslBuffer = null;
 		
 		socketListener.clientDisconnected(socketServer, socketClient);
 	}
@@ -152,6 +161,8 @@ public class SimpleSocketServerClientHandler implements PyroClientListener
 		stopReceivingAnything = true;
 		receivingPacket = null;
 		receivedIntegerBuffer = null;
+		websocket = null;
+		sslBuffer = null;
 		socketClient.disconnect();
 	}
 	
@@ -221,8 +232,83 @@ public class SimpleSocketServerClientHandler implements PyroClientListener
 		return false;
 	}
 	
+	private boolean receiveSslPacket(ByteBuffer data)
+	{
+		if(!data.hasRemaining())
+		{
+			return false;
+		}
+		try
+		{
+			if(sslBuffer.hasRemaining())
+			{
+				sslBuffer.put(data);
+				data = sslBuffer.toByteBuffer();
+			}
+			socketServer.sslDataBuffer.clear();
+			
+			boolean repeat = true;
+			while(repeat)
+			{
+				repeat = false;
+				SSLEngineResult result = socketClient.sslEngine.unwrap(data, socketServer.sslDataBufferArray, 0, 1);
+				switch(result.getStatus())
+				{
+					case OK:
+						if(sslBuffer.hasRemaining())
+						{
+							sslBuffer.erase(result.bytesConsumed());
+						}
+						else
+						{
+							sslBuffer.reset();
+							sslBuffer.put(data);
+						}
+						repeat = (sslBuffer.hasRemaining() || (result.bytesConsumed() > 0) || (result.bytesProduced() > 0));
+						if(repeat)
+						{
+							data = sslBuffer.toByteBuffer();
+						}
+						break;
+					case BUFFER_OVERFLOW:
+						throw new RuntimeException("SSL Engine buffer overflow");
+					case BUFFER_UNDERFLOW:
+						if(sslBuffer.hasRemaining())
+						{
+							sslBuffer.erase(result.bytesConsumed());
+						}
+						else
+						{
+							sslBuffer.reset();
+							sslBuffer.put(data);
+						}
+						break;
+					case CLOSED:
+						socketServer.sslDataBuffer.clear();
+						disconnect();
+						return true;
+					default:
+						throw new IllegalStateException("Invalid SSL status: " + result.getStatus());
+				}
+			}
+			socketServer.sslDataBuffer.flip();
+		}
+		catch(Exception e)
+		{
+			socketServer.sslDataBuffer.clear();
+			if(SimpleSocketServer.IS_DEBUGGING)
+			{
+				SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Can't receive a SSL packet:");
+				SimpleSocketServer.DEBUGGING_PRINTSTREAM.println(LowEntry.getStackTrace(e));
+			}
+			disconnect();
+			return true;
+		}
+		return false;
+	}
+	
 	@Override
-	public void receivedData(final PyroClient client, final ByteBuffer data)
+	public void receivedData(final PyroClient client, ByteBuffer data)
 	{
 		if(stopReceivingAnything)
 		{
@@ -231,7 +317,11 @@ public class SimpleSocketServerClientHandler implements PyroClientListener
 		
 		if(socketClient.sslEngine != null)
 		{
-			// TASK: decode data
+			if(receiveSslPacket(data))
+			{
+				return;
+			}
+			data = socketServer.sslDataBuffer;
 		}
 		
 		if(!handshakingPacketComplete)
@@ -245,15 +335,14 @@ public class SimpleSocketServerClientHandler implements PyroClientListener
 						if(handshakingPacketStage == -1) // very first byte
 						{
 							handshakingPacketStage = 0;
-							if(b == 16) // TLS handshake record
+							if(b == 22) // TLS handshake record
 							{
+								SSLEngine sslEngine;
 								try
 								{
-									SSLEngine sslEngine = socketServer.createSslEngine();
+									sslEngine = socketServer.createSslEngine();
 									sslEngine.setUseClientMode(false);
 									sslEngine.beginHandshake();
-									sslEngine.unwrap(new byte[]{b});
-									socketClient.setSslEngine(sslEngine);
 								}
 								catch(Exception e)
 								{
@@ -266,6 +355,11 @@ public class SimpleSocketServerClientHandler implements PyroClientListener
 									disconnect();
 									return;
 								}
+								
+								sslBuffer = new DynamicByteBuffer(1024);
+								sslBuffer.put(b);
+								socketClient.sslEngine = sslEngine;
+								socketServer.handshakingSslClientHandlers.add(this);
 								receivedData(client, data);
 								return;
 							}
@@ -800,66 +894,63 @@ public class SimpleSocketServerClientHandler implements PyroClientListener
 		{
 			while(data.hasRemaining())
 			{
-				while(data.hasRemaining())
+				if(receivingPacket == null)
 				{
-					if(receivingPacket == null)
+					while(data.hasRemaining() && (receivedIntegerBuffer.position() < 4))
 					{
-						while(data.hasRemaining() && (receivedIntegerBuffer.position() < 4))
+						receivedIntegerBuffer.put(data.get());
+					}
+					if(receivedIntegerBuffer.position() < 4)
+					{
+						// not enough bytes to get the integer
+						return;
+					}
+					receivedIntegerBuffer.flip();
+					byte b1 = receivedIntegerBuffer.get();
+					byte b2 = receivedIntegerBuffer.get();
+					byte b3 = receivedIntegerBuffer.get();
+					byte b4 = receivedIntegerBuffer.get();
+					receivedIntegerBuffer.clear();
+					int receivingPacketSize = ((b1 & 0xFF) << 24) | ((b2 & 0xFF) << 16) | ((b3 & 0xFF) << 8) | (b4 & 0xFF);
+					
+					if((receivingPacketSize < 0) || !socketListener.canReceivePacket(socketServer, socketClient, receivingPacketSize))
+					{
+						// it got declined
+						if(SimpleSocketServer.IS_DEBUGGING)
 						{
-							receivedIntegerBuffer.put(data.get());
+							SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Declined a client packet, packet size: " + receivingPacketSize + " bytes");
 						}
-						if(receivedIntegerBuffer.position() < 4)
-						{
-							// not enough bytes to get the integer
-							return;
-						}
-						receivedIntegerBuffer.flip();
-						byte b1 = receivedIntegerBuffer.get();
-						byte b2 = receivedIntegerBuffer.get();
-						byte b3 = receivedIntegerBuffer.get();
-						byte b4 = receivedIntegerBuffer.get();
-						receivedIntegerBuffer.clear();
-						int receivingPacketSize = ((b1 & 0xFF) << 24) | ((b2 & 0xFF) << 16) | ((b3 & 0xFF) << 8) | (b4 & 0xFF);
-						
-						if((receivingPacketSize < 0) || !socketListener.canReceivePacket(socketServer, socketClient, receivingPacketSize))
-						{
-							// it got declined
-							if(SimpleSocketServer.IS_DEBUGGING)
-							{
-								SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Declined a client packet, packet size: " + receivingPacketSize + " bytes");
-							}
-							disconnect();
-							return;
-						}
-						if(receivingPacketSize == 0)
-						{
-							// skip receiving empty packets
-							continue;
-						}
-						receivingPacket = new byte[receivingPacketSize];
+						disconnect();
+						return;
+					}
+					if(receivingPacketSize == 0)
+					{
+						// skip receiving empty packets
+						continue;
+					}
+					receivingPacket = new byte[receivingPacketSize];
+				}
+				else
+				{
+					int packetBytesRemaining = receivingPacket.length - receivingPacketPosition;
+					int length = data.remaining();
+					if(length <= packetBytesRemaining)
+					{
+						data.get(receivingPacket, receivingPacketPosition, length);
+						receivingPacketPosition += length;
 					}
 					else
 					{
-						int packetBytesRemaining = receivingPacket.length - receivingPacketPosition;
-						int length = data.remaining();
-						if(length <= packetBytesRemaining)
-						{
-							data.get(receivingPacket, receivingPacketPosition, length);
-							receivingPacketPosition += length;
-						}
-						else
-						{
-							data.get(receivingPacket, receivingPacketPosition, packetBytesRemaining);
-							receivingPacketPosition += packetBytesRemaining;
-						}
-						
-						if(receivingPacketPosition >= receivingPacket.length) // packetBytesRemaining <= 0
-						{
-							socketClient.sendPacket(new byte[0]);
-							socketListener.receivedPacket(socketServer, socketClient, receivingPacket);
-							receivingPacket = null;
-							receivingPacketPosition = 0;
-						}
+						data.get(receivingPacket, receivingPacketPosition, packetBytesRemaining);
+						receivingPacketPosition += packetBytesRemaining;
+					}
+					
+					if(receivingPacketPosition >= receivingPacket.length) // packetBytesRemaining <= 0
+					{
+						socketClient.sendPacket(new byte[0]);
+						socketListener.receivedPacket(socketServer, socketClient, receivingPacket);
+						receivingPacket = null;
+						receivingPacketPosition = 0;
 					}
 				}
 			}
@@ -871,5 +962,10 @@ public class SimpleSocketServerClientHandler implements PyroClientListener
 	public int hashCode()
 	{
 		return hashCode;
+	}
+	@Override
+	public boolean equals(Object o)
+	{
+		return (o == this);
 	}
 }

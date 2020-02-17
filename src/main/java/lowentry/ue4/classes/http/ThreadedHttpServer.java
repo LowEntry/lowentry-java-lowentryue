@@ -1,7 +1,7 @@
 package lowentry.ue4.classes.http;
 
 
-import lowentry.ue4.classes.ThreadSleeper;
+import lowentry.ue4.classes.utility.ThreadSleeper;
 import lowentry.ue4.classes.http.HttpTasks.ClientConnectedThreadedHttpServer;
 import lowentry.ue4.classes.http.HttpTasks.ClientDisconnectedThreadedHttpServer;
 import lowentry.ue4.classes.http.HttpTasks.ReceivedRequestThreadedHttpServer;

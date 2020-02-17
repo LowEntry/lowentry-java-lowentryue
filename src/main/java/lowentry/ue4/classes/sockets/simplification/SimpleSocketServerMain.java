@@ -318,8 +318,8 @@ public abstract class SimpleSocketServerMain
 				}
 				catch(Exception e)
 				{
-					System.out.println("Errored outside of the server try-catch block:");
-					System.out.println(LowEntry.getStackTrace(e));
+					SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("Errored outside of the server try-catch block:");
+					SimpleSocketServer.DEBUGGING_PRINTSTREAM.println(LowEntry.getStackTrace(e));
 				}
 			}
 			
@@ -331,8 +331,8 @@ public abstract class SimpleSocketServerMain
 		}
 		catch(Throwable e)
 		{
-			System.out.println("FATAL ERROR:");
-			System.out.println(LowEntry.getStackTrace(e));
+			SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("FATAL ERROR:");
+			SimpleSocketServer.DEBUGGING_PRINTSTREAM.println(LowEntry.getStackTrace(e));
 			throw e;
 		}
 		finally

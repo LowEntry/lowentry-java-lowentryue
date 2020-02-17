@@ -189,7 +189,7 @@ public class SslPemLoader
 		KeyManagerFactory keyManagerFactory = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
 		keyManagerFactory.init(certificates, passwordChars);
 		
-		SSLContext context = SSLContext.getInstance("TLSv1.3");
+		SSLContext context = SSLContext.getInstance("TLSv1");
 		context.init(keyManagerFactory.getKeyManagers(), trustManagerFactory.getTrustManagers(), new SecureRandom());
 		
 		

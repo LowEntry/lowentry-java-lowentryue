@@ -1,7 +1,7 @@
 package lowentry.ue4.classes.sockets;
 
 
-import lowentry.ue4.classes.ThreadSleeper;
+import lowentry.ue4.classes.utility.ThreadSleeper;
 import lowentry.ue4.classes.sockets.SocketTasks.ConnectedThreadedSimpleSocketConnection;
 import lowentry.ue4.classes.sockets.SocketTasks.DisconnectedThreadedSimpleSocketConnection;
 import lowentry.ue4.classes.sockets.SocketTasks.ReceivedPacketThreadedSimpleSocketConnection;
