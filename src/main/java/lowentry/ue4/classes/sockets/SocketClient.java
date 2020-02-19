@@ -659,9 +659,7 @@ public class SocketClient
 	
 	
 	/**
-	 * Gracefully shuts down the connection. The connection
-	 * is closed after the last outbound bytes are sent.
-	 * Enqueuing new bytes after shutdown will not do anything.
+	 * Gracefully shuts down the connection. The connection is closed after the last outbound bytes are sent. Enqueuing new bytes after shutdown will not do anything.
 	 */
 	public void disconnect()
 	{
@@ -693,9 +691,7 @@ public class SocketClient
 	}
 	
 	/**
-	 * Immediately drop the connection, regardless of any
-	 * pending outbound bytes. Actual behavior depends on
-	 * the socket linger settings.
+	 * Immediately drop the connection, regardless of any pending outbound bytes. Actual behavior depends on the socket linger settings.
 	 */
 	public void disconnectImmediately()
 	{
@@ -707,7 +703,6 @@ public class SocketClient
 			}
 			isDisconnecting = true;
 			
-			sendCloseMessage();
 			client.dropConnection();
 		}
 		else
@@ -720,7 +715,6 @@ public class SocketClient
 				}
 				isDisconnecting = true;
 				
-				sendCloseMessage();
 				client.dropConnection();
 			});
 		}
@@ -835,5 +829,10 @@ public class SocketClient
 	public int hashCode()
 	{
 		return hashCode;
+	}
+	@Override
+	public boolean equals(Object o)
+	{
+		return (this == o);
 	}
 }

@@ -7,18 +7,12 @@ import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroSelector;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroServer;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.events.PyroServerListener;
 
-import javax.net.ssl.SSLContext;
-import javax.net.ssl.SSLEngine;
-import javax.net.ssl.SSLEngineResult.HandshakeStatus;
 import java.io.PrintStream;
-import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Iterator;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.function.Consumer;
 
 
@@ -40,17 +34,6 @@ public class SimpleSocketServer implements Iterable<SimpleSocketClient>
 	
 	protected       long                                        lastHandshakingClientHandlerValidation = CachedTime.millisSinceStart();
 	protected final Collection<SimpleSocketServerClientHandler> handshakingClientHandlers              = new LinkedHashSet<>();
-	protected final Collection<SimpleSocketServerClientHandler> handshakingSslClientHandlers           = new LinkedHashSet<>();
-	
-	protected final ByteBuffer      sslDataBuffer       = ByteBuffer.allocateDirect(PyroSelector.BUFFER_SIZE * 4);
-	protected final ByteBuffer[]    sslDataBufferArray  = new ByteBuffer[]{sslDataBuffer};
-	protected final ByteBuffer      sslEmptyBuffer      = ByteBuffer.wrap(new byte[0]);
-	protected final ByteBuffer[]    sslEmptyBufferArray = new ByteBuffer[]{sslEmptyBuffer};
-	protected final ExecutorService sslTaskThreadPool   = Executors.newCachedThreadPool();
-	
-	protected String[]   sslSupportedProtocols = null;
-	protected String     sslServerDomain       = null;
-	protected SSLContext sslContext            = null;
 	
 	
 	/**
@@ -121,7 +104,6 @@ public class SimpleSocketServer implements Iterable<SimpleSocketClient>
 		{
 			pyroListen(eventTimeout);
 			handleHandshakingTimeouts();
-			handleSslHandshaking();
 			return;
 		}
 		
@@ -141,7 +123,6 @@ public class SimpleSocketServer implements Iterable<SimpleSocketClient>
 		}
 		
 		handleHandshakingTimeouts();
-		handleSslHandshaking();
 	}
 	
 	private void pyroListen(final long eventTimeout)
@@ -195,59 +176,6 @@ public class SimpleSocketServer implements Iterable<SimpleSocketClient>
 		}
 	}
 	
-	/**
-	 * Takes care of the SSL handshaking with clients.
-	 */
-	protected void handleSslHandshaking()
-	{
-		for(Iterator<SimpleSocketServerClientHandler> iterator = handshakingSslClientHandlers.iterator(); iterator.hasNext(); )
-		{
-			SimpleSocketServerClientHandler clientHandler = iterator.next();
-			try
-			{
-				SSLEngine sslEngine = clientHandler.socketClient.sslEngine;
-				boolean repeat = true;
-				while(repeat)
-				{
-					repeat = false;
-					HandshakeStatus handshakeStatus = sslEngine.getHandshakeStatus();
-					if((handshakeStatus == HandshakeStatus.FINISHED) || (handshakeStatus == HandshakeStatus.NOT_HANDSHAKING))
-					{
-						iterator.remove();
-						continue;
-					}
-					if(handshakeStatus == HandshakeStatus.NEED_TASK)
-					{
-						Runnable task;
-						while((task = sslEngine.getDelegatedTask()) != null)
-						{
-							sslTaskThreadPool.execute(task);
-						}
-						continue;
-					}
-					if(handshakeStatus == HandshakeStatus.NEED_WRAP)
-					{
-						if(!clientHandler.socketClient.sendBytesCode(null))
-						{
-							throw new RuntimeException("the client failed to send SSL data");
-						}
-						repeat = true;
-					}
-				}
-			}
-			catch(Exception e)
-			{
-				if(SimpleSocketServer.IS_DEBUGGING)
-				{
-					SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] SSL handshaking with a client caused an exception:");
-					SimpleSocketServer.DEBUGGING_PRINTSTREAM.println(LowEntry.getStackTrace(e));
-				}
-				iterator.remove();
-				clientHandler.disconnect();
-			}
-		}
-	}
-	
 	
 	/**
 	 * Closes the server socket. This will only prevent new connections from being made, the existing connections will stay open.
@@ -263,14 +191,6 @@ public class SimpleSocketServer implements Iterable<SimpleSocketClient>
 			catch(Exception e)
 			{
 			}
-			
-			try
-			{
-				sslTaskThreadPool.shutdown();
-			}
-			catch(Exception e)
-			{
-			}
 		}
 		else
 		{
@@ -279,14 +199,6 @@ public class SimpleSocketServer implements Iterable<SimpleSocketClient>
 				try
 				{
 					server.close();
-				}
-				catch(Exception e)
-				{
-				}
-				
-				try
-				{
-					sslTaskThreadPool.shutdown();
 				}
 				catch(Exception e)
 				{
@@ -314,14 +226,6 @@ public class SimpleSocketServer implements Iterable<SimpleSocketClient>
 			{
 				client.disconnect();
 			}
-			
-			try
-			{
-				sslTaskThreadPool.shutdownNow();
-			}
-			catch(Exception e)
-			{
-			}
 		}
 		else
 		{
@@ -338,14 +242,6 @@ public class SimpleSocketServer implements Iterable<SimpleSocketClient>
 				for(SimpleSocketClient client : SimpleSocketServer.this)
 				{
 					client.disconnect();
-				}
-				
-				try
-				{
-					sslTaskThreadPool.shutdownNow();
-				}
-				catch(Exception e)
-				{
 				}
 			});
 		}
@@ -370,14 +266,6 @@ public class SimpleSocketServer implements Iterable<SimpleSocketClient>
 			{
 				client.disconnectImmediately();
 			}
-			
-			try
-			{
-				sslTaskThreadPool.shutdownNow();
-			}
-			catch(Exception e)
-			{
-			}
 		}
 		else
 		{
@@ -394,14 +282,6 @@ public class SimpleSocketServer implements Iterable<SimpleSocketClient>
 				for(SimpleSocketClient client : SimpleSocketServer.this)
 				{
 					client.disconnectImmediately();
-				}
-				
-				try
-				{
-					sslTaskThreadPool.shutdownNow();
-				}
-				catch(Exception e)
-				{
 				}
 			});
 		}
@@ -476,92 +356,6 @@ public class SimpleSocketServer implements Iterable<SimpleSocketClient>
 		{
 			server.selector().scheduleTask(runnable);
 		}
-	}
-	
-	
-	/**
-	 * Creates a SSL Engine, throws an exception on failure.<br>
-	 * <br>
-	 * <b>WARNING:</b> Only call this on the same thread this object was created in! Use {@link #execute(Runnable)} in case of doubt.<br>
-	 */
-	public SSLEngine createSslEngine()
-	{
-		server.selector().checkThread();
-		if(sslContext == null)
-		{
-			throw new RuntimeException("can't create a secure connection, since no SSL certificates were given");
-		}
-		SSLEngine sslEngine = sslContext.createSSLEngine(sslServerDomain, serverPort);
-		sslEngine.setEnabledProtocols(sslSupportedProtocols);
-		sslEngine.setUseClientMode(false);
-		return sslEngine;
-	}
-	
-	/**
-	 * Returns the supported protocols for SSL, can return NULL.<br>
-	 * <br>
-	 * <b>WARNING:</b> Only call this on the same thread this object was created in! Use {@link #execute(Runnable)} in case of doubt.<br>
-	 */
-	public String[] getSslSupportedProtocols()
-	{
-		server.selector().checkThread();
-		return sslSupportedProtocols;
-	}
-	
-	/**
-	 * Returns the server domain needed for SSL, can return NULL.<br>
-	 * <br>
-	 * <b>WARNING:</b> Only call this on the same thread this object was created in! Use {@link #execute(Runnable)} in case of doubt.<br>
-	 */
-	public String getSslServerDomain()
-	{
-		server.selector().checkThread();
-		return sslServerDomain;
-	}
-	
-	/**
-	 * Returns the SSL Context, can return NULL.<br>
-	 * <br>
-	 * <b>WARNING:</b> Only call this on the same thread this object was created in! Use {@link #execute(Runnable)} in case of doubt.<br>
-	 */
-	public SSLContext getSslContext()
-	{
-		server.selector().checkThread();
-		return sslContext;
-	}
-	
-	/**
-	 * Sets the given SSL Context.
-	 *
-	 * @param sslSupportedProtocols example: ["TLSv1.1", "TLSv1.2", "TLSv1.3"]
-	 * @param sslServerDomain       example: "backend.lowentry.com"
-	 * @param sslContext            example: SslPemLoader.load(-supported_protocols-, -certificates_pem_data-)
-	 */
-	public void setSslContext(String[] sslSupportedProtocols, String sslServerDomain, SSLContext sslContext)
-	{
-		if(server.selector().isNetworkThread())
-		{
-			this.sslSupportedProtocols = sslSupportedProtocols;
-			this.sslServerDomain = sslServerDomain;
-			this.sslContext = sslContext;
-		}
-		else
-		{
-			server.selector().scheduleTask(() ->
-			{
-				this.sslSupportedProtocols = sslSupportedProtocols;
-				this.sslServerDomain = sslServerDomain;
-				this.sslContext = sslContext;
-			});
-		}
-	}
-	
-	/**
-	 * Clears the set SSL Context.
-	 */
-	public void clearSslContext()
-	{
-		setSslContext(null, null, null);
 	}
 	
 	

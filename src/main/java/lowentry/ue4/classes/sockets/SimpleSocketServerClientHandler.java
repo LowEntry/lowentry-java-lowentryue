@@ -4,14 +4,11 @@ package lowentry.ue4.classes.sockets;
 import lowentry.ue4.classes.internal.CachedTime;
 import lowentry.ue4.classes.sockets.SimpleSocketServerClientHandler.WebsocketReceivingData.WebsocketPacketType;
 import lowentry.ue4.classes.sockets.SimpleSocketServerClientHandler.WebsocketReceivingData.WebsocketReceivingStage;
-import lowentry.ue4.classes.utility.DynamicByteBuffer;
 import lowentry.ue4.library.LowEntry;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroClient;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroException;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.events.PyroClientListener;
 
-import javax.net.ssl.SSLEngine;
-import javax.net.ssl.SSLEngineResult;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -62,10 +59,9 @@ public class SimpleSocketServerClientHandler implements PyroClientListener
 	protected final long                  handshakingStartTime      = CachedTime.millisSinceStart();
 	protected       boolean               handshakingPacketComplete = false;
 	protected       ByteArrayOutputStream handshakingPacket         = null;
-	protected       byte                  handshakingPacketStage    = -1;
+	protected       byte                  handshakingPacketStage    = 0;
 	
 	protected WebsocketReceivingData websocket = null;
-	protected DynamicByteBuffer      sslBuffer = null;
 	
 	protected byte[] receivingPacket         = null;
 	protected int    receivingPacketPosition = 0;
@@ -137,16 +133,11 @@ public class SimpleSocketServerClientHandler implements PyroClientListener
 		{
 			socketServer.handshakingClientHandlers.remove(this);
 		}
-		if(socketClient.sslEngine != null)
-		{
-			socketServer.handshakingSslClientHandlers.remove(this);
-		}
 		
 		stopReceivingAnything = true;
 		receivingPacket = null;
 		receivedIntegerBuffer = null;
 		websocket = null;
-		sslBuffer = null;
 		
 		socketListener.clientDisconnected(socketServer, socketClient);
 	}
@@ -162,7 +153,6 @@ public class SimpleSocketServerClientHandler implements PyroClientListener
 		receivingPacket = null;
 		receivedIntegerBuffer = null;
 		websocket = null;
-		sslBuffer = null;
 		socketClient.disconnect();
 	}
 	
@@ -232,96 +222,12 @@ public class SimpleSocketServerClientHandler implements PyroClientListener
 		return false;
 	}
 	
-	private boolean receiveSslPacket(ByteBuffer data)
-	{
-		if(!data.hasRemaining())
-		{
-			return false;
-		}
-		try
-		{
-			if(sslBuffer.hasRemaining())
-			{
-				sslBuffer.put(data);
-				data = sslBuffer.toByteBuffer();
-			}
-			socketServer.sslDataBuffer.clear();
-			
-			boolean repeat = true;
-			while(repeat)
-			{
-				repeat = false;
-				SSLEngineResult result = socketClient.sslEngine.unwrap(data, socketServer.sslDataBufferArray, 0, 1);
-				switch(result.getStatus())
-				{
-					case OK:
-						if(sslBuffer.hasRemaining())
-						{
-							sslBuffer.erase(result.bytesConsumed());
-						}
-						else
-						{
-							sslBuffer.reset();
-							sslBuffer.put(data);
-						}
-						repeat = (result.bytesConsumed() > 0) || (result.bytesProduced() > 0);
-						if(repeat)
-						{
-							data = sslBuffer.toByteBuffer();
-						}
-						break;
-					case BUFFER_OVERFLOW:
-						throw new RuntimeException("SSL Engine buffer overflow");
-					case BUFFER_UNDERFLOW:
-						if(sslBuffer.hasRemaining())
-						{
-							sslBuffer.erase(result.bytesConsumed());
-						}
-						else
-						{
-							sslBuffer.reset();
-							sslBuffer.put(data);
-						}
-						break;
-					case CLOSED:
-						socketServer.sslDataBuffer.clear();
-						disconnect();
-						return true;
-					default:
-						throw new IllegalStateException("Invalid SSL status: " + result.getStatus());
-				}
-			}
-			socketServer.sslDataBuffer.flip();
-		}
-		catch(Exception e)
-		{
-			socketServer.sslDataBuffer.clear();
-			if(SimpleSocketServer.IS_DEBUGGING)
-			{
-				SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Can't receive a SSL packet:");
-				SimpleSocketServer.DEBUGGING_PRINTSTREAM.println(LowEntry.getStackTrace(e));
-			}
-			disconnect();
-			return true;
-		}
-		return false;
-	}
-	
 	@Override
 	public void receivedData(final PyroClient client, ByteBuffer data)
 	{
 		if(stopReceivingAnything)
 		{
 			return;
-		}
-		
-		if(socketClient.sslEngine != null)
-		{
-			if(receiveSslPacket(data))
-			{
-				return;
-			}
-			data = socketServer.sslDataBuffer;
 		}
 		
 		if(!handshakingPacketComplete)
@@ -332,37 +238,6 @@ public class SimpleSocketServerClientHandler implements PyroClientListener
 					byte b = data.get();
 					if(handshakingPacket == null)
 					{
-						if(handshakingPacketStage == -1) // very first byte
-						{
-							handshakingPacketStage = 0;
-							if(b == 22) // TLS handshake record
-							{
-								SSLEngine sslEngine;
-								try
-								{
-									sslEngine = socketServer.createSslEngine();
-									sslEngine.beginHandshake();
-								}
-								catch(Exception e)
-								{
-									// failed to create the SSL Engine
-									if(SimpleSocketServer.IS_DEBUGGING)
-									{
-										SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Can't create a SSL Engine:");
-										SimpleSocketServer.DEBUGGING_PRINTSTREAM.println(LowEntry.getStackTrace(e));
-									}
-									disconnect();
-									return;
-								}
-								
-								sslBuffer = new DynamicByteBuffer(1024);
-								sslBuffer.put(b);
-								socketClient.sslEngine = sslEngine;
-								socketServer.handshakingSslClientHandlers.add(this);
-								receivedData(client, data);
-								return;
-							}
-						}
 						if(handshakingPacketStage == 0)
 						{
 							if(b == 13) // \r

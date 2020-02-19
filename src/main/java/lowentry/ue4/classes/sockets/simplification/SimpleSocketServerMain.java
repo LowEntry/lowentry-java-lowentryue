@@ -2,82 +2,26 @@ package lowentry.ue4.classes.sockets.simplification;
 
 
 import lowentry.ue4.classes.internal.FilePath;
-import lowentry.ue4.classes.internal.SslPemLoader;
 import lowentry.ue4.classes.sockets.SimpleSocketServer;
 import lowentry.ue4.library.LowEntry;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroException;
 
 import java.io.File;
 import java.nio.file.Files;
-import java.util.Arrays;
-import java.util.Map.Entry;
-import java.util.concurrent.ConcurrentHashMap;
 
 
 public final class SimpleSocketServerMain
 {
-	private final static long MAX_TICK_TIME                        = 100;
-	private final static long TIME_BETWEEN_FILE_CHECKS             = 1000;
-	private final static long TIME_BETWEEN_CERTIFICATE_FILE_CHECKS = 30000;
+	private final static long MAX_TICK_TIME            = 100;
+	private final static long TIME_BETWEEN_FILE_CHECKS = 1000;
 	
 	private volatile SimpleSocketServer serverVolatile = null;
 	private volatile boolean            shouldExit     = false; // forcefully stops the server, doesn't run shutdown events
 	private volatile boolean            shouldStop     = false; // gracefully stops the server
 	
-	private volatile CachedFile                         configSslCacheVolatile             = null;
-	private volatile ConcurrentHashMap<File,CachedFile> configSslCertificatesCacheVolatile = null;
-	
 	
 	private SimpleSocketServerMain()
 	{
-	}
-	
-	
-	private static class CachedFile
-	{
-		private long   timestamp;
-		private int    contentLength;
-		private byte[] contentHash;
-		
-		public CachedFile(long timestamp, String content)
-		{
-			this.timestamp = timestamp;
-			this.contentLength = content.length();
-			this.contentHash = LowEntry.md5(LowEntry.stringToBytesUtf8(content));
-		}
-		
-		public boolean hasUpdated(final File file)
-		{
-			synchronized(this)
-			{
-				try
-				{
-					if(!file.exists())
-					{
-						throw new RuntimeException("file doesn't exist: " + file.getAbsolutePath());
-					}
-					long timestamp = file.lastModified();
-					if(this.timestamp != timestamp)
-					{
-						String content = Files.readString(file.toPath());
-						if((this.contentLength == content.length()) && LowEntry.areBytesEqual(this.contentHash, LowEntry.md5(LowEntry.stringToBytesUtf8(content))))
-						{
-							this.timestamp = timestamp;
-						}
-						else
-						{
-							return true;
-						}
-					}
-				}
-				catch(Exception e)
-				{
-					// files doesn't exist?
-					return true;
-				}
-			}
-			return false;
-		}
 	}
 	
 	
@@ -130,8 +74,6 @@ public final class SimpleSocketServerMain
 		final File FILE_STATUS_IS_RUNNING = FilePath.getAsFile(listener.getClass(), "_STATUS__IS_RUNNING_");
 		final File FILE_ACTION_SHUTDOWN = FilePath.getAsFile(listener.getClass(), "_ACTION__SHUTDOWN_");
 		
-		final File FILE_CONFIG_SSL = FilePath.getAsFile(listener.getClass(), "config-ssl.yaml");
-		
 		try
 		{
 			FILE_STATUS_IS_RUNNING.deleteOnExit();
@@ -162,12 +104,6 @@ public final class SimpleSocketServerMain
 				}
 			});
 			
-			runThread("main-certificate-checker", () ->
-			{
-				LowEntry.sleep(TIME_BETWEEN_CERTIFICATE_FILE_CHECKS);
-				updateCertificateData(listener, FILE_CONFIG_SSL, false);
-			});
-			
 			while(!shouldStop)
 			{
 				try
@@ -196,7 +132,6 @@ public final class SimpleSocketServerMain
 						
 						final SimpleSocketServer server = new SimpleSocketServer(true, port, listener);
 						serverVolatile = server;
-						updateCertificateData(listener, FILE_CONFIG_SSL, true);
 						listener.setServer(server);
 						listener.executePendingTasks();
 						listener.hasStarted();
@@ -469,116 +404,5 @@ public final class SimpleSocketServerMain
 		}, name);
 		thread.setDaemon(true);
 		thread.start();
-	}
-	
-	private void updateCertificateData(final SimpleSocketServerMainListener listener, final File FILE_CONFIG_SSL, boolean force)
-	{
-		try
-		{
-			CachedFile configSslCache = configSslCacheVolatile;
-			ConcurrentHashMap<File,CachedFile> configSslCertificatesCache = configSslCertificatesCacheVolatile;
-			
-			if(force)
-			{
-				configSslCache = null;
-				configSslCertificatesCache = null;
-			}
-			
-			if((configSslCache != null) && (configSslCertificatesCache != null))
-			{
-				if(configSslCache.hasUpdated(FILE_CONFIG_SSL))
-				{
-					configSslCache = null;
-					configSslCertificatesCache = null;
-				}
-			}
-			
-			if((configSslCache != null) && (configSslCertificatesCache != null))
-			{
-				for(Entry<File,CachedFile> certificate : configSslCertificatesCache.entrySet())
-				{
-					if(certificate.getValue().hasUpdated(certificate.getKey()))
-					{
-						configSslCache = null;
-						configSslCertificatesCache = null;
-						break;
-					}
-				}
-			}
-			
-			if((configSslCache == null) || (configSslCertificatesCache == null))
-			{
-				SimpleSocketServerConfigSslYaml configSsl = null;
-				long configSslTimestamp = 0;
-				String configSslContent = "";
-				try
-				{
-					if(FILE_CONFIG_SSL.exists())
-					{
-						configSslTimestamp = FILE_CONFIG_SSL.lastModified();
-						configSslContent = Files.readString(FILE_CONFIG_SSL.toPath());
-						configSsl = LowEntry.parseYamlStringIntoObject(configSslContent, SimpleSocketServerConfigSslYaml.class);
-					}
-				}
-				catch(Exception e)
-				{
-					System.err.println("[ERROR] Failed to load config-ssl.yaml:");
-					System.err.println(LowEntry.getStackTrace(e));
-				}
-				if(configSsl == null)
-				{
-					configSsl = SimpleSocketServerConfigSslYaml.getDefault();
-					if(!FILE_CONFIG_SSL.exists())
-					{
-						Files.writeString(FILE_CONFIG_SSL.toPath(), LowEntry.toYamlString(configSsl));
-					}
-					configSslTimestamp = FILE_CONFIG_SSL.lastModified();
-					configSslContent = Files.readString(FILE_CONFIG_SSL.toPath());
-				}
-				configSslCache = new CachedFile(configSslTimestamp, configSslContent);
-				
-				configSslCertificatesCache = new ConcurrentHashMap<>();
-				String certificateData = "";
-				if(configSsl.enabled)
-				{
-					StringBuilder certificateDataBuilder = new StringBuilder();
-					for(String certificate : configSsl.certificates)
-					{
-						File file = FilePath.getAsFile(listener.getClass(), certificate);
-						long timestamp = file.lastModified();
-						String content = Files.readString(file.toPath());
-						configSslCertificatesCache.put(file, new CachedFile(timestamp, content));
-						certificateDataBuilder.append(content);
-					}
-					certificateData = certificateDataBuilder.toString();
-				}
-				
-				final SimpleSocketServer server = serverVolatile;
-				if(server != null)
-				{
-					if(!configSsl.enabled)
-					{
-						server.clearSslContext();
-					}
-					else
-					{
-						if(SimpleSocketServer.IS_DEBUGGING)
-						{
-							SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] (Re)loading the certificate configuration and the certificate files");
-						}
-						String[] supportedProtocols = (((configSsl.supportedProtocols != null) && !configSsl.supportedProtocols.trim().isEmpty()) ? Arrays.stream(configSsl.supportedProtocols.split(",")).map(String::trim).toArray(String[]::new) : SslPemLoader.STANDARD_SUPPORTED_PROTOCOLS);
-						server.setSslContext(supportedProtocols, configSsl.domain, SslPemLoader.load(supportedProtocols, certificateData));
-					}
-				}
-				
-				configSslCacheVolatile = configSslCache;
-				configSslCertificatesCacheVolatile = configSslCertificatesCache;
-			}
-		}
-		catch(Exception e)
-		{
-			System.err.println("[ERROR] Failed to load the certificate data:");
-			System.err.println(LowEntry.getStackTrace(e));
-		}
 	}
 }

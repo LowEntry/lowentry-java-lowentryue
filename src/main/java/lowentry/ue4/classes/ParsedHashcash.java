@@ -101,6 +101,7 @@ public final class ParsedHashcash
 		}
 	}
 	
+	@SuppressWarnings("NonFinalFieldReferencedInHashCode")
 	@Override
 	public int hashCode()
 	{

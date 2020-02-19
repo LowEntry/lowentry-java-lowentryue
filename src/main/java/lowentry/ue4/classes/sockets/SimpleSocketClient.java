@@ -6,8 +6,6 @@ import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroClient;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroException;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroSelector;
 
-import javax.net.ssl.SSLEngine;
-import javax.net.ssl.SSLEngineResult;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.ByteBuffer;
@@ -27,8 +25,6 @@ public class SimpleSocketClient
 	protected boolean            isHandshakeCompleted           = false;
 	protected boolean            isWebsocket                    = false;
 	protected Collection<byte[]> bufferedPacketsDuringHandshake = null;
-	
-	protected SSLEngine sslEngine = null;
 	
 	protected final int hashCode;
 	
@@ -115,33 +111,6 @@ public class SimpleSocketClient
 	
 	
 	/**
-	 * Returns the SSL Engine, can return NULL.<br>
-	 * <br>
-	 * <b>WARNING:</b> Only call this on the same thread this object was created in! Use {@link #execute(Runnable)} in case of doubt.<br>
-	 */
-	public SSLEngine getSslEngine()
-	{
-		client.selector().checkThread();
-		return sslEngine;
-	}
-	
-	/**
-	 * Sets the given SSL Engine.
-	 */
-	public void setSslEngine(SSLEngine sslEngine)
-	{
-		if(client.selector().isNetworkThread())
-		{
-			this.sslEngine = sslEngine;
-		}
-		else
-		{
-			client.selector().scheduleTask(() -> this.sslEngine = sslEngine);
-		}
-	}
-	
-	
-	/**
 	 * Will set flags and send pending data.
 	 */
 	protected void onHandshakeCompleted(final boolean isWebsocket)
@@ -177,7 +146,7 @@ public class SimpleSocketClient
 	 * <br>
 	 * NOTE: only works after handshaking has completed.
 	 */
-	public boolean isWebsocket()
+	protected boolean isWebsocket()
 	{
 		return isWebsocket;
 	}
@@ -222,133 +191,36 @@ public class SimpleSocketClient
 			return;
 		}
 		
-		byte[] buffer;
+		ByteBuffer buffer;
 		if(isWebsocket())
 		{
-			buffer = new byte[1 + SocketFunctions.websocketSizeByteCount(bytes.length)];
-			buffer[0] = (byte) (-128 | 2); // FIN + BINARY DATA
-			SocketFunctions.putWebsocketSizeBytes(buffer, 1, bytes.length);
+			buffer = ByteBuffer.allocate(1 + SocketFunctions.websocketSizeByteCount(bytes.length));
+			buffer.put((byte) (-128 | 2)); // FIN + BINARY DATA
+			SocketFunctions.putWebsocketSizeBytes(buffer, bytes.length);
 		}
 		else
 		{
-			buffer = LowEntry.integerToBytes(bytes.length);
+			buffer = ByteBuffer.allocate(4);
+			buffer.put((byte) (bytes.length >> 24));
+			buffer.put((byte) (bytes.length >> 16));
+			buffer.put((byte) (bytes.length >> 8));
+			buffer.put((byte) (bytes.length));
 		}
-		
-		sendBytes(LowEntry.mergeBytes(buffer, bytes));
-	}
-	
-	
-	/**
-	 * Will encrypt the bytes (if needed) and enqueue the bytes and send them.
-	 */
-	protected void sendBytes(final byte[] bytes)
-	{
-		final byte[] b = ((bytes == null) ? new byte[0] : bytes);
-		if(b.length > 0)
-		{
-			if(client.selector().isNetworkThread())
-			{
-				sendBytesCode(b);
-			}
-			else
-			{
-				client.selector().scheduleTask(() -> sendBytesCode(b));
-			}
-		}
-	}
-	protected boolean sendBytesCode(final byte[] bytes)
-	{
-		if(sslEngine != null)
-		{
-			try
-			{
-				server.sslDataBuffer.clear();
-				SSLEngineResult result;
-				if(bytes == null)
-				{
-					result = sslEngine.wrap(server.sslEmptyBufferArray, 0, 1, server.sslDataBuffer);
-				}
-				else
-				{
-					result = sslEngine.wrap(ByteBuffer.wrap(bytes), server.sslDataBuffer);
-				}
-				server.sslDataBuffer.flip();
-				switch(result.getStatus())
-				{
-					case OK:
-					case CLOSED:
-						if(server.sslDataBuffer.hasRemaining())
-						{
-							byte[] b = new byte[server.sslDataBuffer.remaining()];
-							server.sslDataBuffer.get(b);
-							server.sslDataBuffer.clear();
-							sendRawBytes(b);
-						}
-						break;
-					case BUFFER_OVERFLOW:
-						throw new RuntimeException("SSL Engine buffer overflow");
-					case BUFFER_UNDERFLOW:
-						throw new RuntimeException("SSL Engine buffer underflow");
-					default:
-						throw new IllegalStateException("Invalid SSL status: " + result.getStatus());
-				}
-			}
-			catch(Exception e)
-			{
-				if(SimpleSocketServer.IS_DEBUGGING)
-				{
-					SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] SSL data transmission with a client caused an exception:");
-					SimpleSocketServer.DEBUGGING_PRINTSTREAM.println(LowEntry.getStackTrace(e));
-				}
-				disconnectImmediately();
-				return false;
-			}
-		}
-		else
-		{
-			if(bytes != null)
-			{
-				sendRawBytes(bytes);
-			}
-		}
-		return true;
-	}
-	
-	
-	/**
-	 * Will enqueue the bytes and send them.
-	 */
-	protected void sendRawBytes(final byte[] bytes)
-	{
-		final byte[] b = ((bytes == null) ? new byte[0] : bytes);
-		if(b.length > 0)
-		{
-			if(client.selector().isNetworkThread())
-			{
-				sendRawBytesCode(b);
-			}
-			else
-			{
-				client.selector().scheduleTask(() -> sendRawBytesCode(b));
-			}
-		}
-	}
-	protected void sendRawBytesCode(final byte[] bytes)
-	{
-		if(!isConnected())
-		{
-			return;
-		}
+		buffer.flip();
 		
 		try
 		{
-			client.write(ByteBuffer.wrap(bytes));
+			client.write(buffer);
+			if(bytes.length > 0)
+			{
+				client.write(ByteBuffer.wrap(bytes));
+			}
 		}
 		catch(PyroException e)
 		{
 			if(SimpleSocketServer.IS_DEBUGGING)
 			{
-				SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Can't send bytes to a client:");
+				SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Can't send a packet to a client:");
 				SimpleSocketServer.DEBUGGING_PRINTSTREAM.println(LowEntry.getStackTrace(e));
 			}
 		}

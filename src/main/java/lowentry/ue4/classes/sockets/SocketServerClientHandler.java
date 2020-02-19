@@ -151,6 +151,7 @@ public class SocketServerClientHandler implements PyroClientListener
 		stopReceivingAnything = true;
 		receivingPacket = null;
 		receivedIntegerBuffer = null;
+		websocket = null;
 		
 		{// canceling all latent function calls >>
 			LatentResponse[] latentResponsesArray = null;
@@ -185,6 +186,7 @@ public class SocketServerClientHandler implements PyroClientListener
 		stopReceivingAnything = true;
 		receivingPacket = null;
 		receivedIntegerBuffer = null;
+		websocket = null;
 		socketClient.disconnect();
 	}
 	
@@ -1144,5 +1146,10 @@ public class SocketServerClientHandler implements PyroClientListener
 	public int hashCode()
 	{
 		return hashCode;
+	}
+	@Override
+	public boolean equals(Object o)
+	{
+		return (this == o);
 	}
 }

@@ -39,7 +39,6 @@ import lowentry.ue4.classes.internal.EncryptionRsa;
 import lowentry.ue4.classes.internal.HashingBCrypt;
 import lowentry.ue4.classes.internal.HashingHashcash;
 import lowentry.ue4.classes.internal.HashingPearson;
-import lowentry.ue4.classes.internal.SslPemLoader;
 import lowentry.ue4.libs.jackson.annotation.JsonInclude;
 import lowentry.ue4.libs.jackson.core.JsonFactory;
 import lowentry.ue4.libs.jackson.databind.JsonNode;
@@ -50,7 +49,6 @@ import lowentry.ue4.libs.jackson.databind.SerializationFeature;
 import lowentry.ue4.libs.jackson.dataformat.yaml.YAMLFactory;
 import lowentry.ue4.libs.jackson.dataformat.yaml.YAMLGenerator;
 
-import javax.net.ssl.SSLContext;
 import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
@@ -3873,16 +3871,5 @@ public class LowEntry
 			return "1" + new String(chars);
 		}
 		return new String(chars);
-	}
-	
-	
-	/**
-	 * Loads the certificate data (in pem format) and returns the generated SSL Context.
-	 *
-	 * Throws an exception on failure.
-	 */
-	public static SSLContext loadSslPemCertificates(String[] supportedProtocols, String content) throws Exception
-	{
-		return SslPemLoader.load(supportedProtocols, content);
 	}
 }
