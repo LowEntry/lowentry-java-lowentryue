@@ -1,11 +1,6 @@
 package lowentry.ue4.libs.jackson.databind.annotation;
 
-
-import java.lang.annotation.ElementType;
-import java.lang.annotation.Retention;
-import java.lang.annotation.RetentionPolicy;
-import java.lang.annotation.Target;
-
+import java.lang.annotation.*;
 
 /**
  * Annotation used to configure details of a Builder class:
@@ -15,15 +10,15 @@ import java.lang.annotation.Target;
  * Note that this annotation is NOT used to define what is
  * the Builder class for a POJO: rather, this is determined
  * by {@link JsonDeserialize#builder} property of {@link JsonDeserialize}.
- * <p>
+ *<p>
  * Annotation is typically used if the naming convention
  * of a Builder class is different from defaults:
- * <ul>
+ *<ul>
  * <li>By default, setters are expected to have names like `withName()` (for property "name");
  *     override by {@link #withPrefix()} property.
  *  </li>
  * </ul>
- * <p>
+ *<p>
  * In addition to configuration using this annotation, note that many other configuration
  * annotations are also applied to Builders, for example
  * {@link lowentry.ue4.libs.jackson.annotation.JsonIgnoreProperties} can be used to ignore
@@ -36,68 +31,66 @@ import java.lang.annotation.Target;
 @lowentry.ue4.libs.jackson.annotation.JacksonAnnotation
 public @interface JsonPOJOBuilder
 {
-	/**
-	 * @since 2.9
-	 */
-	public final static String DEFAULT_BUILD_METHOD = "build";
-	
-	/**
-	 * @since 2.9
-	 */
-	public final static String DEFAULT_WITH_PREFIX = "with";
-	
-	/**
-	 * Property to use for re-defining which zero-argument method
-	 * is considered the actual "build-method": method called after
-	 * all data has been bound, and the actual instance needs to
-	 * be instantiated.
-	 * <p>
-	 * Default value is "build".
-	 */
-	public String buildMethodName() default DEFAULT_BUILD_METHOD;
-	
-	/**
-	 * Property used for (re)defining name prefix to use for
-	 * auto-detecting "with-methods": methods that are similar to
-	 * "set-methods" (in that they take an argument), but that
-	 * may also return the new builder instance to use
-	 * (which may be 'this', or a new modified builder instance).
-	 * Note that in addition to this prefix, it is also possible
-	 * to use {@link lowentry.ue4.libs.jackson.annotation.JsonProperty}
-	 * annotation to indicate "with-methods" (as well as
-	 * {@link lowentry.ue4.libs.jackson.annotation.JsonSetter}).
-	 * <p>
-	 * Default value is "with", so that method named "withValue()"
-	 * would be used for binding JSON property "value" (using type
-	 * indicated by the argument; or one defined with annotations.
-	 */
-	public String withPrefix() default DEFAULT_WITH_PREFIX;
+    /**
+     * @since 2.9
+     */
+    public final static String DEFAULT_BUILD_METHOD = "build";
+
+    /**
+     * @since 2.9
+     */
+    public final static String DEFAULT_WITH_PREFIX = "with";
+
+    /**
+     * Property to use for re-defining which zero-argument method
+     * is considered the actual "build-method": method called after
+     * all data has been bound, and the actual instance needs to
+     * be instantiated.
+     *<p>
+     * Default value is "build".
+     */
+    public String buildMethodName() default DEFAULT_BUILD_METHOD;
+
+    /**
+     * Property used for (re)defining name prefix to use for
+     * auto-detecting "with-methods": methods that are similar to
+     * "set-methods" (in that they take an argument), but that
+     * may also return the new builder instance to use
+     * (which may be 'this', or a new modified builder instance).
+     * Note that in addition to this prefix, it is also possible
+     * to use {@link lowentry.ue4.libs.jackson.annotation.JsonProperty}
+     * annotation to indicate "with-methods" (as well as
+     * {@link lowentry.ue4.libs.jackson.annotation.JsonSetter}).
+     *<p>
+     * Default value is "with", so that method named "withValue()"
+     * would be used for binding JSON property "value" (using type
+     * indicated by the argument; or one defined with annotations.
+     */
+    public String withPrefix() default DEFAULT_WITH_PREFIX;
 
     /*
     /**********************************************************
     /* Helper classes
     /**********************************************************
      */
-	
-	
-	/**
-	 * Simple value container for containing values read from
-	 * {@link JsonPOJOBuilder} annotation instance.
-	 */
-	public class Value
-	{
-		public final String buildMethodName;
-		public final String withPrefix;
-		
-		public Value(JsonPOJOBuilder ann)
-		{
-			this(ann.buildMethodName(), ann.withPrefix());
-		}
-		
-		public Value(String buildMethodName, String withPrefix)
-		{
-			this.buildMethodName = buildMethodName;
-			this.withPrefix = withPrefix;
-		}
-	}
+
+    /**
+     * Simple value container for containing values read from
+     * {@link JsonPOJOBuilder} annotation instance.
+     */
+    public class Value
+    {
+        public final String buildMethodName;
+        public final String withPrefix;
+
+        public Value(JsonPOJOBuilder ann) {
+            this(ann.buildMethodName(), ann.withPrefix());
+        }
+
+        public Value(String buildMethodName, String withPrefix)
+        {
+            this.buildMethodName = buildMethodName;
+            this.withPrefix = withPrefix;
+        }
+    }
 }

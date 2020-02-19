@@ -1,11 +1,9 @@
 package lowentry.ue4.libs.jackson.annotation;
 
-
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
-
 
 /**
  * Marker annotation that can be used to define a logical "any setter" mutator --
@@ -17,10 +15,10 @@ import java.lang.annotation.Target;
  * It is similar to {@link javax.xml.bind.annotation.XmlAnyElement}
  * in behavior; and can only be used to denote a single property
  * per type.
- * <p>
+ *<p>
  * If used, all otherwise unmapped key-value pairs from JSON Object values
  * are added using mutator.
- * <p>
+ *<p>
  * NOTE: ability to annotated fields was added in version 2.8; earlier only
  * methods could be annotated.
  */
@@ -29,15 +27,18 @@ import java.lang.annotation.Target;
 @JacksonAnnotation
 public @interface JsonAnySetter
 {
-	/**
-	 * Optional argument that defines whether this annotation is active
-	 * or not. The only use for value 'false' if for overriding purposes.
-	 * Overriding may be necessary when used
-	 * with "mix-in annotations" (aka "annotation overrides").
-	 * For most cases, however, default value of "true" is just fine
-	 * and should be omitted.
-	 *
-	 * @since 2.9
-	 */
-	boolean enabled() default true;
+    /**
+     * Optional argument that defines whether this annotation is active
+     * or not. The only use for value 'false' if for overriding purposes.
+     * Overriding may be necessary when used
+     * with "mix-in annotations" (aka "annotation overrides").
+     * For most cases, however, default value of "true" is just fine
+     * and should be omitted.
+     * 
+     * @return True if annotation is enabled (normal case); false if it is to
+     *   be ignored (only useful for mix-in annotations to "mask" annotation)
+     *
+     * @since 2.9
+     */
+    boolean enabled() default true;
 }

@@ -1,13 +1,11 @@
 package lowentry.ue4.libs.jackson.databind.annotation;
 
-
-import lowentry.ue4.libs.jackson.annotation.JacksonAnnotation;
-
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
+import lowentry.ue4.libs.jackson.annotation.JacksonAnnotation;
 
 /**
  * Marker interface used to indicate implementation classes
@@ -20,7 +18,6 @@ import java.lang.annotation.Target;
 @Target({ElementType.TYPE})
 @Retention(RetentionPolicy.RUNTIME)
 @JacksonAnnotation
-public @interface JacksonStdImpl
-{
+public @interface JacksonStdImpl {
 
 }

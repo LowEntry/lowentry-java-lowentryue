@@ -1,12 +1,6 @@
 package lowentry.ue4.libs.jackson.databind.deser;
 
-
-import lowentry.ue4.libs.jackson.databind.BeanDescription;
-import lowentry.ue4.libs.jackson.databind.DeserializationConfig;
-import lowentry.ue4.libs.jackson.databind.JavaType;
-import lowentry.ue4.libs.jackson.databind.JsonMappingException;
-import lowentry.ue4.libs.jackson.databind.KeyDeserializer;
-
+import lowentry.ue4.libs.jackson.databind.*;
 
 /**
  * Interface that defines API for simple extensions that can provide additional deserializers
@@ -19,5 +13,5 @@ import lowentry.ue4.libs.jackson.databind.KeyDeserializer;
  */
 public interface KeyDeserializers
 {
-	public KeyDeserializer findKeyDeserializer(JavaType type, DeserializationConfig config, BeanDescription beanDesc) throws JsonMappingException;
+    public KeyDeserializer findKeyDeserializer(JavaType type, DeserializationConfig config, BeanDescription beanDesc) throws JsonMappingException;
 }

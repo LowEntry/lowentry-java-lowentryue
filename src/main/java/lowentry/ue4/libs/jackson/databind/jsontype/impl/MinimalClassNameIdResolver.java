@@ -1,81 +1,77 @@
 package lowentry.ue4.libs.jackson.databind.jsontype.impl;
 
+import java.io.IOException;
 
 import lowentry.ue4.libs.jackson.annotation.JsonTypeInfo;
 import lowentry.ue4.libs.jackson.databind.DatabindContext;
 import lowentry.ue4.libs.jackson.databind.JavaType;
+import lowentry.ue4.libs.jackson.databind.cfg.MapperConfig;
+import lowentry.ue4.libs.jackson.databind.jsontype.PolymorphicTypeValidator;
 import lowentry.ue4.libs.jackson.databind.type.TypeFactory;
 
-import java.io.IOException;
-
-
-public class MinimalClassNameIdResolver extends ClassNameIdResolver
+public class MinimalClassNameIdResolver
+    extends ClassNameIdResolver
 {
-	/**
-	 * Package name of the base class, to be used for determining common
-	 * prefix that can be omitted from included type id.
-	 * Does not include the trailing dot.
-	 */
-	protected final String _basePackageName;
+    /**
+     * Package name of the base class, to be used for determining common
+     * prefix that can be omitted from included type id.
+     * Does not include the trailing dot.
+     */
+    protected final String _basePackageName;
 
-	/**
-	 * Same as {@link #_basePackageName}, but includes trailing dot.
-	 */
-	protected final String _basePackagePrefix;
+    /**
+     * Same as {@link #_basePackageName}, but includes trailing dot.
+     */
+    protected final String _basePackagePrefix;
 
-	protected MinimalClassNameIdResolver(JavaType baseType, TypeFactory typeFactory)
-	{
-		super(baseType, typeFactory);
-		String base = baseType.getRawClass().getName();
-		int ix = base.lastIndexOf('.');
-		if(ix < 0)
-		{ // can this ever occur?
-			_basePackageName = "";
-			_basePackagePrefix = ".";
-		}
-		else
-		{
-			_basePackagePrefix = base.substring(0, ix + 1);
-			_basePackageName = base.substring(0, ix);
-		}
-	}
+    protected MinimalClassNameIdResolver(JavaType baseType, TypeFactory typeFactory,
+            PolymorphicTypeValidator ptv)
+    {
+        super(baseType, typeFactory, ptv);
+        String base = baseType.getRawClass().getName();
+        int ix = base.lastIndexOf('.');
+        if (ix < 0) { // can this ever occur?
+            _basePackageName = "";
+            _basePackagePrefix = ".";
+        } else {
+            _basePackagePrefix = base.substring(0, ix+1);
+            _basePackageName = base.substring(0, ix);
+        }
+    }
 
-	@Override
-	public JsonTypeInfo.Id getMechanism()
-	{
-		return JsonTypeInfo.Id.MINIMAL_CLASS;
-	}
+    public static MinimalClassNameIdResolver construct(JavaType baseType, MapperConfig<?> config,
+            PolymorphicTypeValidator ptv) {
+        return new MinimalClassNameIdResolver(baseType, config.getTypeFactory(), ptv);
+    }
 
-	@Override
-	public String idFromValue(Object value)
-	{
-		String n = value.getClass().getName();
-		if(n.startsWith(_basePackagePrefix))
-		{
-			// note: we will leave the leading dot in there
-			return n.substring(_basePackagePrefix.length() - 1);
-		}
-		return n;
-	}
+    @Override
+    public JsonTypeInfo.Id getMechanism() { return JsonTypeInfo.Id.MINIMAL_CLASS; }
+    
+    @Override
+    public String idFromValue(Object value)
+    {
+        String n = value.getClass().getName();
+        if (n.startsWith(_basePackagePrefix)) {
+            // note: we will leave the leading dot in there
+            return n.substring(_basePackagePrefix.length()-1);
+        }
+        return n;
+    }
 
-	@Override
-	protected JavaType _typeFromId(String id, DatabindContext ctxt) throws IOException
-	{
-		if(id.startsWith("."))
-		{
-			StringBuilder sb = new StringBuilder(id.length() + _basePackageName.length());
-			if(_basePackageName.length() == 0)
-			{
-				// no package; must remove leading '.' from id
-				sb.append(id.substring(1));
-			}
-			else
-			{
-				// otherwise just concatenate package, with leading-dot-partial name
-				sb.append(_basePackageName).append(id);
-			}
-			id = sb.toString();
-		}
-		return super._typeFromId(id, ctxt);
-	}
+    @Override
+    protected JavaType _typeFromId(String id, DatabindContext ctxt) throws IOException
+    {
+        if (id.startsWith(".")) {
+            StringBuilder sb = new StringBuilder(id.length() + _basePackageName.length());
+            if  (_basePackageName.length() == 0) {
+                // no package; must remove leading '.' from id
+                sb.append(id.substring(1));
+            } else {
+                // otherwise just concatenate package, with leading-dot-partial name
+                sb.append(_basePackageName).append(id);
+            }
+            id = sb.toString();
+        }
+        return super._typeFromId(id, ctxt);
+    }
 }

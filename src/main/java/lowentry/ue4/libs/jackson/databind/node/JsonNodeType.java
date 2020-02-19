@@ -1,6 +1,5 @@
 package lowentry.ue4.libs.jackson.databind.node;
 
-
 /**
  * Enumeration of JSON types.
  * Covers all JSON types defined by <a
@@ -12,9 +11,18 @@ package lowentry.ue4.libs.jackson.databind.node;
  * @see BinaryNode
  * @see MissingNode
  * @see POJONode
+ * 
  * @since 2.2
  */
 public enum JsonNodeType
 {
-	ARRAY, BINARY, BOOLEAN, MISSING, NULL, NUMBER, OBJECT, POJO, STRING
+    ARRAY,
+    BINARY,
+    BOOLEAN,
+    MISSING,
+    NULL,
+    NUMBER,
+    OBJECT,
+    POJO,
+    STRING
 }

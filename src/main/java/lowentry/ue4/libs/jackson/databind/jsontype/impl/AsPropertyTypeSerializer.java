@@ -1,10 +1,9 @@
 package lowentry.ue4.libs.jackson.databind.jsontype.impl;
 
-
 import lowentry.ue4.libs.jackson.annotation.JsonTypeInfo.As;
+
 import lowentry.ue4.libs.jackson.databind.BeanProperty;
 import lowentry.ue4.libs.jackson.databind.jsontype.TypeIdResolver;
-
 
 /**
  * Type serializer that preferably embeds type information as an additional
@@ -13,31 +12,26 @@ import lowentry.ue4.libs.jackson.databind.jsontype.TypeIdResolver;
  * uses a JSON Array wrapper (similar to how
  * {@link As#WRAPPER_ARRAY} always works) as a fallback.
  */
-public class AsPropertyTypeSerializer extends AsArrayTypeSerializer
+public class AsPropertyTypeSerializer
+    extends AsArrayTypeSerializer
 {
-	protected final String _typePropertyName;
-	
-	public AsPropertyTypeSerializer(TypeIdResolver idRes, BeanProperty property, String propName)
-	{
-		super(idRes, property);
-		_typePropertyName = propName;
-	}
-	
-	@Override
-	public AsPropertyTypeSerializer forProperty(BeanProperty prop)
-	{
-		return (_property == prop) ? this : new AsPropertyTypeSerializer(this._idResolver, prop, this._typePropertyName);
-	}
-	
-	@Override
-	public String getPropertyName()
-	{
-		return _typePropertyName;
-	}
-	
-	@Override
-	public As getTypeInclusion()
-	{
-		return As.PROPERTY;
-	}
+    protected final String _typePropertyName;
+
+    public AsPropertyTypeSerializer(TypeIdResolver idRes, BeanProperty property, String propName)
+    {
+        super(idRes, property);
+        _typePropertyName = propName;
+    }
+
+    @Override
+    public AsPropertyTypeSerializer forProperty(BeanProperty prop) {
+        return (_property == prop) ? this :
+            new AsPropertyTypeSerializer(this._idResolver, prop, this._typePropertyName);
+    }
+    
+    @Override
+    public String getPropertyName() { return _typePropertyName; }
+
+    @Override
+    public As getTypeInclusion() { return As.PROPERTY; }
 }

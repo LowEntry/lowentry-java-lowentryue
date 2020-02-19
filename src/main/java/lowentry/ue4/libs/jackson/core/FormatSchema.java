@@ -5,7 +5,6 @@
 
 package lowentry.ue4.libs.jackson.core;
 
-
 /**
  * Simple tag interface used to mark schema objects that are used by some
  * {@link JsonParser} and {@link JsonGenerator} implementations to further
@@ -13,7 +12,7 @@ package lowentry.ue4.libs.jackson.core;
  * Basic JSON-based parsers and generators do not use schemas, but some data
  * formats (like many binary data formats like Thrift, protobuf) mandate
  * use of schemas.
- * <p>
+ *<p>
  * Since there is little commonality between schemas for different data formats,
  * this interface does not define much meaningful functionality for accessing
  * schema details; rather, specific parser and generator implementations need
@@ -23,11 +22,11 @@ package lowentry.ue4.libs.jackson.core;
  */
 public interface FormatSchema
 {
-	/**
-	 * Method that can be used to get an identifier that can be used for diagnostics
-	 * purposes, to indicate what kind of data format this schema is used for: typically
-	 * it is a short name of format itself, but it can also contain additional information
-	 * in cases where data format supports multiple types of schemas.
-	 */
-	String getSchemaType();
+    /**
+     * Method that can be used to get an identifier that can be used for diagnostics
+     * purposes, to indicate what kind of data format this schema is used for: typically
+     * it is a short name of format itself, but it can also contain additional information
+     * in cases where data format supports multiple types of schemas.
+     */
+    String getSchemaType();
 }

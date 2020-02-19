@@ -9,7 +9,6 @@ import lowentry.ue4.libs.pyronet.jawnae.pyronet.events.PyroServerListener;
 
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLEngine;
-import javax.net.ssl.SSLEngineResult;
 import javax.net.ssl.SSLEngineResult.HandshakeStatus;
 import java.io.PrintStream;
 import java.nio.ByteBuffer;
@@ -49,8 +48,9 @@ public class SimpleSocketServer implements Iterable<SimpleSocketClient>
 	protected final ByteBuffer[]    sslEmptyBufferArray = new ByteBuffer[]{sslEmptyBuffer};
 	protected final ExecutorService sslTaskThreadPool   = Executors.newCachedThreadPool();
 	
-	protected SSLContext sslContext      = null;
-	protected String     sslServerDomain = null;
+	protected String[]   sslSupportedProtocols = null;
+	protected String     sslServerDomain       = null;
+	protected SSLContext sslContext            = null;
 	
 	
 	/**
@@ -227,29 +227,11 @@ public class SimpleSocketServer implements Iterable<SimpleSocketClient>
 					}
 					if(handshakeStatus == HandshakeStatus.NEED_WRAP)
 					{
-						sslDataBuffer.clear();
-						SSLEngineResult result = sslEngine.wrap(sslEmptyBufferArray, 0, 1, sslDataBuffer);
-						sslDataBuffer.flip();
-						switch(result.getStatus())
+						if(!clientHandler.socketClient.sendBytesCode(null))
 						{
-							case OK:
-							case CLOSED:
-								if(sslDataBuffer.remaining() > 0)
-								{
-									repeat = true;
-									byte[] bytes = new byte[sslDataBuffer.remaining()];
-									sslDataBuffer.get(bytes);
-									sslDataBuffer.clear();
-									clientHandler.socketClient.sendRawBytes(bytes);
-								}
-								break;
-							case BUFFER_OVERFLOW:
-								throw new RuntimeException("SSL Engine buffer overflow");
-							case BUFFER_UNDERFLOW:
-								throw new RuntimeException("SSL Engine buffer underflow");
-							default:
-								throw new IllegalStateException("Invalid SSL status: " + result.getStatus());
+							throw new RuntimeException("the client failed to send SSL data");
 						}
+						repeat = true;
 					}
 				}
 			}
@@ -509,18 +491,21 @@ public class SimpleSocketServer implements Iterable<SimpleSocketClient>
 		{
 			throw new RuntimeException("can't create a secure connection, since no SSL certificates were given");
 		}
-		return sslContext.createSSLEngine(sslServerDomain, serverPort);
+		SSLEngine sslEngine = sslContext.createSSLEngine(sslServerDomain, serverPort);
+		sslEngine.setEnabledProtocols(sslSupportedProtocols);
+		sslEngine.setUseClientMode(false);
+		return sslEngine;
 	}
 	
 	/**
-	 * Returns the SSL Context, can return NULL.<br>
+	 * Returns the supported protocols for SSL, can return NULL.<br>
 	 * <br>
 	 * <b>WARNING:</b> Only call this on the same thread this object was created in! Use {@link #execute(Runnable)} in case of doubt.<br>
 	 */
-	public SSLContext getSslContext()
+	public String[] getSslSupportedProtocols()
 	{
 		server.selector().checkThread();
-		return sslContext;
+		return sslSupportedProtocols;
 	}
 	
 	/**
@@ -535,23 +520,48 @@ public class SimpleSocketServer implements Iterable<SimpleSocketClient>
 	}
 	
 	/**
-	 * Sets the given SSL Context.
+	 * Returns the SSL Context, can return NULL.<br>
+	 * <br>
+	 * <b>WARNING:</b> Only call this on the same thread this object was created in! Use {@link #execute(Runnable)} in case of doubt.<br>
 	 */
-	public void setSslContext(String sslServerDomain, SSLContext sslContext)
+	public SSLContext getSslContext()
+	{
+		server.selector().checkThread();
+		return sslContext;
+	}
+	
+	/**
+	 * Sets the given SSL Context.
+	 *
+	 * @param sslSupportedProtocols example: ["TLSv1.1", "TLSv1.2", "TLSv1.3"]
+	 * @param sslServerDomain       example: "backend.lowentry.com"
+	 * @param sslContext            example: SslPemLoader.load(-supported_protocols-, -certificates_pem_data-)
+	 */
+	public void setSslContext(String[] sslSupportedProtocols, String sslServerDomain, SSLContext sslContext)
 	{
 		if(server.selector().isNetworkThread())
 		{
-			this.sslContext = sslContext;
+			this.sslSupportedProtocols = sslSupportedProtocols;
 			this.sslServerDomain = sslServerDomain;
+			this.sslContext = sslContext;
 		}
 		else
 		{
 			server.selector().scheduleTask(() ->
 			{
-				this.sslContext = sslContext;
+				this.sslSupportedProtocols = sslSupportedProtocols;
 				this.sslServerDomain = sslServerDomain;
+				this.sslContext = sslContext;
 			});
 		}
+	}
+	
+	/**
+	 * Clears the set SSL Context.
+	 */
+	public void clearSslContext()
+	{
+		setSslContext(null, null, null);
 	}
 	
 	

@@ -21,6 +21,9 @@ import java.util.regex.Pattern;
 
 public class SslPemLoader
 {
+	public static final String[] STANDARD_SUPPORTED_PROTOCOLS = new String[]{"TLSv1.2"}; // java doesn't support 1.3 yet, see:  https://stackoverflow.com/questions/52830481/java-11-chrome-firefox-tls-decrypt-error
+	
+	
 	@SuppressWarnings("unused")
 	private static class CertificateData
 	{
@@ -73,9 +76,14 @@ public class SslPemLoader
 	}
 	
 	
-	public static SSLContext load(final String certificatesContent) throws Exception
+	public static SSLContext load(final String[] supportedProtocols, final String certificatesContent) throws Exception
 	{
 		final char[] passwordChars = null; //(password == null) ? null : password.toCharArray();
+		
+		if((supportedProtocols == null) || (supportedProtocols.length <= 0))
+		{
+			throw new RuntimeException("no supported protocols were given to SslPemLoader.load()");
+		}
 		
 		
 		KeyStore certificates = KeyStore.getInstance(KeyStore.getDefaultType());
@@ -101,72 +109,80 @@ public class SslPemLoader
 		ArrayList<X509Certificate> orderedCertificateArrayList = new ArrayList<>();
 		
 		{// order the cert chain >>
-			X509Certificate root = null;
-			
-			{// find root >>
-				for(X509Certificate a : certificateArrayList)
-				{
-					boolean hasParent = false;
-					for(X509Certificate b : certificateArrayList)
-					{
-						X500Principal issuerDN = b.getIssuerX500Principal();
-						X500Principal subjectDN = a.getSubjectX500Principal();
-						if(issuerDN.equals(subjectDN))
-						{
-							// b is parent of a
-							hasParent = true;
-							break;
-						}
-					}
-					if(!hasParent)
-					{
-						if(root != null)
-						{
-							throw new RuntimeException("the certificate chain has 2 roots");
-						}
-						root = a;
-					}
-				}
+			if(certificateArrayList.size() > 1)
+			{
+				X509Certificate root = null;
 				
-				if(root == null)
-				{
-					throw new RuntimeException("the certificate chain has no root");
-				}
-			}// find root <<
-			
-			orderedCertificateArrayList.add(root);
-			certificateArrayList.remove(root);
-			
-			{// keep going through the children till the entire order is known >>
-				while(certificateArrayList.size() > 0)
-				{
-					X509Certificate nextRoot = null;
-					
-					for(X509Certificate b : certificateArrayList)
+				{// find root >>
+					for(X509Certificate a : certificateArrayList)
 					{
-						X500Principal issuerDN = root.getIssuerX500Principal();
-						X500Principal subjectDN = b.getSubjectX500Principal();
-						if(issuerDN.equals(subjectDN))
+						boolean hasParent = false;
+						for(X509Certificate b : certificateArrayList)
 						{
-							// root is parent of b
-							if(nextRoot != null)
+							X500Principal issuerDN = b.getIssuerX500Principal();
+							X500Principal subjectDN = a.getSubjectX500Principal();
+							if(issuerDN.equals(subjectDN))
 							{
-								throw new RuntimeException("the certificate chain has a certificate with more than 1 child certificate");
+								// b is parent of a
+								hasParent = true;
+								break;
 							}
-							nextRoot = b;
+						}
+						if(!hasParent)
+						{
+							if(root != null)
+							{
+								throw new RuntimeException("the certificate chain has 2 roots");
+							}
+							root = a;
 						}
 					}
 					
-					if(nextRoot == null)
+					if(root == null)
 					{
-						throw new RuntimeException("the certificate chain has a certificate that has no children while it isn't the last certificate in the chain");
+						throw new RuntimeException("the certificate chain has no root");
 					}
-					
-					root = nextRoot;
-					orderedCertificateArrayList.add(root);
-					certificateArrayList.remove(root);
-				}
-			}// keep going through the children till the entire order is known <<
+				}// find root <<
+				
+				orderedCertificateArrayList.add(root);
+				certificateArrayList.remove(root);
+				
+				{// keep going through the children till the entire order is known >>
+					while(certificateArrayList.size() > 0)
+					{
+						X509Certificate nextRoot = null;
+						
+						for(X509Certificate b : certificateArrayList)
+						{
+							X500Principal issuerDN = root.getIssuerX500Principal();
+							X500Principal subjectDN = b.getSubjectX500Principal();
+							if(issuerDN.equals(subjectDN))
+							{
+								// root is parent of b
+								if(nextRoot != null)
+								{
+									throw new RuntimeException("the certificate chain has a certificate with more than 1 child certificate");
+								}
+								nextRoot = b;
+							}
+						}
+						
+						if(nextRoot == null)
+						{
+							throw new RuntimeException("the certificate chain has a certificate that has no children while it isn't the last certificate in the chain");
+						}
+						
+						root = nextRoot;
+						orderedCertificateArrayList.add(root);
+						certificateArrayList.remove(root);
+					}
+				}// keep going through the children till the entire order is known <<
+			}
+			else
+			{
+				orderedCertificateArrayList.addAll(certificateArrayList);
+				certificateArrayList.clear();
+			}
 		}// order the cert chain >>
 		
 		
@@ -189,7 +205,18 @@ public class SslPemLoader
 		KeyManagerFactory keyManagerFactory = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
 		keyManagerFactory.init(certificates, passwordChars);
 		
-		SSLContext context = SSLContext.getInstance("TLSv1");
+		String maxProtocol = null;
+		boolean maxProtocolIsTls = false;
+		for(String p : supportedProtocols)
+		{
+			boolean pIsTls = p.toUpperCase().startsWith("TLS");
+			if((maxProtocol == null) || (pIsTls && !maxProtocolIsTls) || (p.compareToIgnoreCase(maxProtocol) > 0))
+			{
+				maxProtocol = p;
+				maxProtocolIsTls = pIsTls;
+			}
+		}
+		SSLContext context = SSLContext.getInstance(maxProtocol);
 		context.init(keyManagerFactory.getKeyManagers(), trustManagerFactory.getTrustManagers(), new SecureRandom());
 		
 		

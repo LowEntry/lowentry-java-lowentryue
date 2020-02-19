@@ -264,7 +264,7 @@ public class SimpleSocketServerClientHandler implements PyroClientListener
 							sslBuffer.reset();
 							sslBuffer.put(data);
 						}
-						repeat = (sslBuffer.hasRemaining() || (result.bytesConsumed() > 0) || (result.bytesProduced() > 0));
+						repeat = (result.bytesConsumed() > 0) || (result.bytesProduced() > 0);
 						if(repeat)
 						{
 							data = sslBuffer.toByteBuffer();
@@ -341,7 +341,6 @@ public class SimpleSocketServerClientHandler implements PyroClientListener
 								try
 								{
 									sslEngine = socketServer.createSslEngine();
-									sslEngine.setUseClientMode(false);
 									sslEngine.beginHandshake();
 								}
 								catch(Exception e)
@@ -966,6 +965,6 @@ public class SimpleSocketServerClientHandler implements PyroClientListener
 	@Override
 	public boolean equals(Object o)
 	{
-		return (o == this);
+		return (this == o);
 	}
 }

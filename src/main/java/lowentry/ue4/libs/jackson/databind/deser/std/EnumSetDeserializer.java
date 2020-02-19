@@ -1,23 +1,17 @@
 package lowentry.ue4.libs.jackson.databind.deser.std;
 
+import java.io.IOException;
+import java.util.*;
 
 import lowentry.ue4.libs.jackson.annotation.JsonFormat;
-import lowentry.ue4.libs.jackson.core.JsonParser;
-import lowentry.ue4.libs.jackson.core.JsonProcessingException;
-import lowentry.ue4.libs.jackson.core.JsonToken;
-import lowentry.ue4.libs.jackson.databind.BeanProperty;
-import lowentry.ue4.libs.jackson.databind.DeserializationConfig;
-import lowentry.ue4.libs.jackson.databind.DeserializationContext;
-import lowentry.ue4.libs.jackson.databind.DeserializationFeature;
-import lowentry.ue4.libs.jackson.databind.JavaType;
-import lowentry.ue4.libs.jackson.databind.JsonDeserializer;
-import lowentry.ue4.libs.jackson.databind.JsonMappingException;
+import lowentry.ue4.libs.jackson.core.*;
+import lowentry.ue4.libs.jackson.databind.*;
 import lowentry.ue4.libs.jackson.databind.deser.ContextualDeserializer;
+import lowentry.ue4.libs.jackson.databind.deser.NullValueProvider;
+import lowentry.ue4.libs.jackson.databind.deser.impl.NullsConstantProvider;
 import lowentry.ue4.libs.jackson.databind.jsontype.TypeDeserializer;
-
-import java.io.IOException;
-import java.util.EnumSet;
-
+import lowentry.ue4.libs.jackson.databind.util.AccessPattern;
+import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
 
 /**
  * Standard deserializer for {@link EnumSet}s.
@@ -26,24 +20,41 @@ import java.util.EnumSet;
  * to properly deal with recursive definition of "EnumSet&lt;K extends Enum&lt;K&gt;, V&gt;
  */
 @SuppressWarnings("rawtypes")
-public class EnumSetDeserializer extends StdDeserializer<EnumSet<?>> implements ContextualDeserializer
+public class EnumSetDeserializer
+    extends StdDeserializer<EnumSet<?>>
+    implements ContextualDeserializer
 {
-	private static final long serialVersionUID = 1L; // since 2.5
+    private static final long serialVersionUID = 1L; // since 2.5
 
-	protected final JavaType _enumType;
+    protected final JavaType _enumType;
 
-	protected final Class<Enum> _enumClass;
+    protected final Class<Enum> _enumClass;
 
-	protected JsonDeserializer<Enum<?>> _enumDeserializer;
+    protected JsonDeserializer<Enum<?>> _enumDeserializer;
 
-	/**
-	 * Specific override for this instance (from proper, or global per-type overrides)
-	 * to indicate whether single value may be taken to mean an unwrapped one-element array
-	 * or not. If null, left to global defaults.
-	 *
-	 * @since 2.7
-	 */
-	protected final Boolean _unwrapSingle;
+    /**
+     * Handler we need for dealing with nulls.
+     *
+     * @since 2.10.1
+     */
+    protected final NullValueProvider _nullProvider;
+
+    /**
+     * Marker flag set if the <code>_nullProvider</code> indicates that all null
+     * content values should be skipped (instead of being possibly converted).
+     *
+     * @since 2.10.1
+     */
+    protected final boolean _skipNullValues;
+
+    /**
+     * Specific override for this instance (from proper, or global per-type overrides)
+     * to indicate whether single value may be taken to mean an unwrapped one-element array
+     * or not. If null, left to global defaults.
+     *
+     * @since 2.7
+     */
+    protected final Boolean _unwrapSingle;
 
     /*
     /**********************************************************
@@ -51,88 +62,124 @@ public class EnumSetDeserializer extends StdDeserializer<EnumSet<?>> implements 
     /**********************************************************
      */
 
-	@SuppressWarnings("unchecked")
-	public EnumSetDeserializer(JavaType enumType, JsonDeserializer<?> deser)
-	{
-		super(EnumSet.class);
-		_enumType = enumType;
-		_enumClass = (Class<Enum>) enumType.getRawClass();
-		// sanity check
-		if(!_enumClass.isEnum())
-		{
-			throw new IllegalArgumentException("Type " + enumType + " not Java Enum type");
-		}
-		_enumDeserializer = (JsonDeserializer<Enum<?>>) deser;
-		_unwrapSingle = null;
-	}
+    @SuppressWarnings("unchecked" )
+    public EnumSetDeserializer(JavaType enumType, JsonDeserializer<?> deser)
+    {
+        super(EnumSet.class);
+        _enumType = enumType;
+        _enumClass = (Class<Enum>) enumType.getRawClass();
+        // sanity check
+        if (!ClassUtil.isEnumType(_enumClass)) {
+            throw new IllegalArgumentException("Type "+enumType+" not Java Enum type");
+        }
+        _enumDeserializer = (JsonDeserializer<Enum<?>>) deser;
+        _unwrapSingle = null;
+        _nullProvider = null;
+        _skipNullValues = false;
+    }
 
-	/**
-	 * @since 2.7
-	 */
-	@SuppressWarnings("unchecked")
-	protected EnumSetDeserializer(EnumSetDeserializer base, JsonDeserializer<?> deser, Boolean unwrapSingle)
-	{
-		super(base);
-		_enumType = base._enumType;
-		_enumClass = base._enumClass;
-		_enumDeserializer = (JsonDeserializer<Enum<?>>) deser;
-		_unwrapSingle = unwrapSingle;
-	}
+    /**
+     * @since 2.7
+     * @deprecated Since 2.10.1
+     */
+    @Deprecated
+    protected EnumSetDeserializer(EnumSetDeserializer base,
+            JsonDeserializer<?> deser, Boolean unwrapSingle) {
+        this(base, deser, base._nullProvider, unwrapSingle);
+    }
 
-	public EnumSetDeserializer withDeserializer(JsonDeserializer<?> deser)
-	{
-		if(_enumDeserializer == deser)
-		{
-			return this;
-		}
-		return new EnumSetDeserializer(this, deser, _unwrapSingle);
-	}
+    /**
+     * @since 2.10.1
+     */
+    @SuppressWarnings("unchecked" )
+    protected EnumSetDeserializer(EnumSetDeserializer base,
+            JsonDeserializer<?> deser, NullValueProvider nuller, Boolean unwrapSingle) {
+        super(base);
+        _enumType = base._enumType;
+        _enumClass = base._enumClass;
+        _enumDeserializer = (JsonDeserializer<Enum<?>>) deser;
+        _nullProvider = nuller;
+        _skipNullValues = NullsConstantProvider.isSkipper(nuller);
+        _unwrapSingle = unwrapSingle;
+    }
 
-	public EnumSetDeserializer withResolved(JsonDeserializer<?> deser, Boolean unwrapSingle)
-	{
-		if((_unwrapSingle == unwrapSingle) && (_enumDeserializer == deser))
-		{
-			return this;
-		}
-		return new EnumSetDeserializer(this, deser, unwrapSingle);
-	}
+    public EnumSetDeserializer withDeserializer(JsonDeserializer<?> deser) {
+        if (_enumDeserializer == deser) {
+            return this;
+        }
+        return new EnumSetDeserializer(this, deser, _nullProvider, _unwrapSingle);
+    }
 
-	/**
-	 * Because of costs associated with constructing Enum resolvers,
-	 * let's cache instances by default.
-	 */
-	@Override
-	public boolean isCachable()
-	{
-		// One caveat: content deserializer should prevent caching
-		if(_enumType.getValueHandler() != null)
-		{
-			return false;
-		}
-		return true;
-	}
+    @Deprecated // since 2.10.1
+    public EnumSetDeserializer withResolved(JsonDeserializer<?> deser, Boolean unwrapSingle) {
+        return withResolved(deser, _nullProvider, unwrapSingle);
+    }
 
-	@Override // since 2.9
-	public Boolean supportsUpdate(DeserializationConfig config)
-	{
-		return Boolean.TRUE;
-	}
+    /**
+     * @since 2.10.1
+     */
+    public EnumSetDeserializer withResolved(JsonDeserializer<?> deser, NullValueProvider nuller,
+            Boolean unwrapSingle) {
+        if ((_unwrapSingle == unwrapSingle) && (_enumDeserializer == deser) && (_nullProvider == deser)) {
+            return this;
+        }
+        return new EnumSetDeserializer(this, deser, nuller, unwrapSingle);
+    }
 
-	@Override
-	public JsonDeserializer<?> createContextual(DeserializationContext ctxt, BeanProperty property) throws JsonMappingException
-	{
-		Boolean unwrapSingle = findFormatFeature(ctxt, property, EnumSet.class, JsonFormat.Feature.ACCEPT_SINGLE_VALUE_AS_ARRAY);
-		JsonDeserializer<?> deser = _enumDeserializer;
-		if(deser == null)
-		{
-			deser = ctxt.findContextualValueDeserializer(_enumType, property);
-		}
-		else
-		{ // if directly assigned, probably not yet contextual, so:
-			deser = ctxt.handleSecondaryContextualization(deser, property, _enumType);
-		}
-		return withResolved(deser, unwrapSingle);
-	}
+    /*
+    /**********************************************************
+    /* Basic metadata
+    /**********************************************************
+     */
+    
+    /**
+     * Because of costs associated with constructing Enum resolvers,
+     * let's cache instances by default.
+     */
+    @Override
+    public boolean isCachable() {
+        // One caveat: content deserializer should prevent caching
+        if (_enumType.getValueHandler() != null) {
+            return false;
+        }
+        return true;
+    }
+
+    @Override // since 2.9
+    public Boolean supportsUpdate(DeserializationConfig config) {
+        return Boolean.TRUE;
+    }
+
+    @Override // since 2.10.1
+    public Object getEmptyValue(DeserializationContext ctxt) throws JsonMappingException {
+        return constructSet();
+    }
+
+    @Override // since 2.10.1
+    public AccessPattern getEmptyAccessPattern() {
+        return AccessPattern.DYNAMIC;
+    }
+
+    /*
+    /**********************************************************
+    /* Contextualization
+    /**********************************************************
+     */
+
+    @Override
+    public JsonDeserializer<?> createContextual(DeserializationContext ctxt,
+            BeanProperty property) throws JsonMappingException
+    {
+        final Boolean unwrapSingle = findFormatFeature(ctxt, property, EnumSet.class,
+                JsonFormat.Feature.ACCEPT_SINGLE_VALUE_AS_ARRAY);
+        JsonDeserializer<?> deser = _enumDeserializer;
+        if (deser == null) {
+            deser = ctxt.findContextualValueDeserializer(_enumType, property);
+        } else { // if directly assigned, probably not yet contextual, so:
+            deser = ctxt.handleSecondaryContextualization(deser, property, _enumType);
+        }
+        return withResolved(deser, findContentNullProvider(ctxt, property, deser), unwrapSingle);
+    }
 
     /*
     /**********************************************************
@@ -140,102 +187,96 @@ public class EnumSetDeserializer extends StdDeserializer<EnumSet<?>> implements 
     /**********************************************************
      */
 
-	@Override
-	public EnumSet<?> deserialize(JsonParser p, DeserializationContext ctxt) throws IOException
-	{
-		EnumSet result = constructSet();
-		// Ok: must point to START_ARRAY (or equivalent)
-		if(!p.isExpectedStartArrayToken())
-		{
-			return handleNonArray(p, ctxt, result);
-		}
-		return _deserialize(p, ctxt, result);
-	}
+    @Override
+    public EnumSet<?> deserialize(JsonParser p, DeserializationContext ctxt) throws IOException
+    {
+        EnumSet result = constructSet();
+        // Ok: must point to START_ARRAY (or equivalent)
+        if (!p.isExpectedStartArrayToken()) {
+            return handleNonArray(p, ctxt, result);
+        }
+        return _deserialize(p, ctxt, result);
+    }
 
-	@Override
-	public EnumSet<?> deserialize(JsonParser p, DeserializationContext ctxt, EnumSet<?> result) throws IOException
-	{
-		// Ok: must point to START_ARRAY (or equivalent)
-		if(!p.isExpectedStartArrayToken())
-		{
-			return handleNonArray(p, ctxt, result);
-		}
-		return _deserialize(p, ctxt, result);
-	}
+    @Override
+    public EnumSet<?> deserialize(JsonParser p, DeserializationContext ctxt,
+            EnumSet<?> result) throws IOException
+    {
+        // Ok: must point to START_ARRAY (or equivalent)
+        if (!p.isExpectedStartArrayToken()) {
+            return handleNonArray(p, ctxt, result);
+        }
+        return _deserialize(p, ctxt, result);
+    }
+    
+    @SuppressWarnings("unchecked") 
+    protected final EnumSet<?> _deserialize(JsonParser p, DeserializationContext ctxt,
+            EnumSet result) throws IOException
+    {
+        JsonToken t;
 
-	@SuppressWarnings("unchecked")
-	protected final EnumSet<?> _deserialize(JsonParser p, DeserializationContext ctxt, EnumSet result) throws IOException
-	{
-		JsonToken t;
+        try {
+            while ((t = p.nextToken()) != JsonToken.END_ARRAY) {
+                // What to do with nulls? Fail or ignore? Fail, for now (note: would fail if we
+                // passed it to EnumDeserializer, too, but in general nulls should never be passed
+                // to non-container deserializers)
+                Enum<?> value;
+                if (t == JsonToken.VALUE_NULL) {
+                    if (_skipNullValues) {
+                        continue;
+                    }
+                    value = (Enum<?>) _nullProvider.getNullValue(ctxt);
+                } else {
+                    value = _enumDeserializer.deserialize(p, ctxt);
+                }
+                if (value != null) { 
+                    result.add(value);
+                }
+            }
+        } catch (Exception e) {
+            throw JsonMappingException.wrapWithPath(e, result, result.size());
+        }
+        return result;
+    }
 
-		try
-		{
-			while((t = p.nextToken()) != JsonToken.END_ARRAY)
-			{
-				/* What to do with nulls? Fail or ignore? Fail, for now
-				 * (note: would fail if we passed it to EnumDeserializer, too,
-				 * but in general nulls should never be passed to non-container
-				 * deserializers)
-				 */
-				if(t == JsonToken.VALUE_NULL)
-				{
-					return (EnumSet<?>) ctxt.handleUnexpectedToken(_enumClass, p);
-				}
-				Enum<?> value = _enumDeserializer.deserialize(p, ctxt);
-				/* 24-Mar-2012, tatu: As per [JACKSON-810], may actually get nulls;
-				 *    but EnumSets don't allow nulls so need to skip.
-				 */
-				if(value != null)
-				{
-					result.add(value);
-				}
-			}
-		}
-		catch(Exception e)
-		{
-			throw JsonMappingException.wrapWithPath(e, result, result.size());
-		}
-		return result;
-	}
+    @Override
+    public Object deserializeWithType(JsonParser p, DeserializationContext ctxt,
+            TypeDeserializer typeDeserializer)
+        throws IOException, JsonProcessingException
+    {
+        return typeDeserializer.deserializeTypedFromArray(p, ctxt);
+    }
+    
+    @SuppressWarnings("unchecked") 
+    private EnumSet constructSet()
+    {
+        return EnumSet.noneOf(_enumClass);
+    }
 
-	@Override
-	public Object deserializeWithType(JsonParser p, DeserializationContext ctxt, TypeDeserializer typeDeserializer) throws IOException, JsonProcessingException
-	{
-		return typeDeserializer.deserializeTypedFromArray(p, ctxt);
-	}
+    @SuppressWarnings("unchecked") 
+    protected EnumSet<?> handleNonArray(JsonParser p, DeserializationContext ctxt,
+            EnumSet result)
+        throws IOException
+    {
+        boolean canWrap = (_unwrapSingle == Boolean.TRUE) ||
+                ((_unwrapSingle == null) &&
+                        ctxt.isEnabled(DeserializationFeature.ACCEPT_SINGLE_VALUE_AS_ARRAY));
 
-	@SuppressWarnings("unchecked")
-	private EnumSet constructSet()
-	{
-		return EnumSet.noneOf(_enumClass);
-	}
-
-	@SuppressWarnings("unchecked")
-	protected EnumSet<?> handleNonArray(JsonParser p, DeserializationContext ctxt, EnumSet result) throws IOException
-	{
-		boolean canWrap = (_unwrapSingle == Boolean.TRUE) || ((_unwrapSingle == null) && ctxt.isEnabled(DeserializationFeature.ACCEPT_SINGLE_VALUE_AS_ARRAY));
-
-		if(!canWrap)
-		{
-			return (EnumSet<?>) ctxt.handleUnexpectedToken(EnumSet.class, p);
-		}
-		// First: since `null`s not allowed, slightly simpler...
-		if(p.hasToken(JsonToken.VALUE_NULL))
-		{
-			return (EnumSet<?>) ctxt.handleUnexpectedToken(_enumClass, p);
-		}
-		try
-		{
-			Enum<?> value = _enumDeserializer.deserialize(p, ctxt);
-			if(value != null)
-			{
-				result.add(value);
-			}
-		}
-		catch(Exception e)
-		{
-			throw JsonMappingException.wrapWithPath(e, result, result.size());
-		}
-		return result;
-	}
+        if (!canWrap) {
+            return (EnumSet<?>) ctxt.handleUnexpectedToken(EnumSet.class, p);
+        }
+        // First: since `null`s not allowed, slightly simpler...
+        if (p.hasToken(JsonToken.VALUE_NULL)) {
+            return (EnumSet<?>) ctxt.handleUnexpectedToken(_enumClass, p);
+        }
+        try {
+            Enum<?> value = _enumDeserializer.deserialize(p, ctxt);
+            if (value != null) { 
+                result.add(value);
+            }
+        } catch (Exception e) {
+            throw JsonMappingException.wrapWithPath(e, result, result.size());
+        }
+        return result;
+    }
 }

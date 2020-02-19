@@ -1,24 +1,16 @@
 package lowentry.ue4.libs.jackson.databind.ser.impl;
 
+import java.io.IOException;
+import java.util.*;
 
-import lowentry.ue4.libs.jackson.core.JsonGenerator;
-import lowentry.ue4.libs.jackson.core.JsonToken;
+import lowentry.ue4.libs.jackson.core.*;
 import lowentry.ue4.libs.jackson.core.type.WritableTypeId;
-import lowentry.ue4.libs.jackson.databind.BeanProperty;
-import lowentry.ue4.libs.jackson.databind.JsonMappingException;
-import lowentry.ue4.libs.jackson.databind.JsonNode;
-import lowentry.ue4.libs.jackson.databind.JsonSerializer;
-import lowentry.ue4.libs.jackson.databind.SerializationFeature;
-import lowentry.ue4.libs.jackson.databind.SerializerProvider;
+import lowentry.ue4.libs.jackson.databind.*;
 import lowentry.ue4.libs.jackson.databind.annotation.JacksonStdImpl;
 import lowentry.ue4.libs.jackson.databind.jsonFormatVisitors.JsonArrayFormatVisitor;
 import lowentry.ue4.libs.jackson.databind.jsonFormatVisitors.JsonFormatTypes;
 import lowentry.ue4.libs.jackson.databind.jsontype.TypeSerializer;
 import lowentry.ue4.libs.jackson.databind.ser.std.StaticListSerializerBase;
-
-import java.io.IOException;
-import java.util.List;
-
 
 /**
  * Efficient implement for serializing {@link List}s that contains Strings and are random-accessible.
@@ -28,45 +20,39 @@ import java.util.List;
  * String serializer.
  */
 @JacksonStdImpl
-public final class IndexedStringListSerializer extends StaticListSerializerBase<List<String>>
+public final class IndexedStringListSerializer
+    extends StaticListSerializerBase<List<String>>
 {
-	private static final long serialVersionUID = 1L;
+    private static final long serialVersionUID = 1L;
 
-	public final static IndexedStringListSerializer instance = new IndexedStringListSerializer();
+    public final static IndexedStringListSerializer instance = new IndexedStringListSerializer();
 
     /*
     /**********************************************************
     /* Life-cycle
     /**********************************************************
      */
+    
+    protected IndexedStringListSerializer() {
+        super(List.class);
+    }
 
-	protected IndexedStringListSerializer()
-	{
-		super(List.class);
-	}
+    public IndexedStringListSerializer(IndexedStringListSerializer src,
+            Boolean unwrapSingle) {
+        super(src, unwrapSingle);
+    }
 
-	public IndexedStringListSerializer(IndexedStringListSerializer src, Boolean unwrapSingle)
-	{
-		super(src, unwrapSingle);
-	}
+    @Override
+    public JsonSerializer<?> _withResolved(BeanProperty prop, Boolean unwrapSingle) {
+        return new IndexedStringListSerializer(this, unwrapSingle);
+    }
+    
+    @Override protected JsonNode contentSchema() { return createSchemaNode("string", true); }
 
-	@Override
-	public JsonSerializer<?> _withResolved(BeanProperty prop, Boolean unwrapSingle)
-	{
-		return new IndexedStringListSerializer(this, unwrapSingle);
-	}
-
-	@Override
-	protected JsonNode contentSchema()
-	{
-		return createSchemaNode("string", true);
-	}
-
-	@Override
-	protected void acceptContentVisitor(JsonArrayFormatVisitor visitor) throws JsonMappingException
-	{
-		visitor.itemsFormat(JsonFormatTypes.STRING);
-	}
+    @Override
+    protected void acceptContentVisitor(JsonArrayFormatVisitor visitor) throws JsonMappingException {
+        visitor.itemsFormat(JsonFormatTypes.STRING);
+    }
 
     /*
     /**********************************************************
@@ -74,53 +60,51 @@ public final class IndexedStringListSerializer extends StaticListSerializerBase<
     /**********************************************************
      */
 
-	@Override
-	public void serialize(List<String> value, JsonGenerator g, SerializerProvider provider) throws IOException
-	{
-		final int len = value.size();
-		if(len == 1)
-		{
-			if(((_unwrapSingle == null) && provider.isEnabled(SerializationFeature.WRITE_SINGLE_ELEM_ARRAYS_UNWRAPPED)) || (_unwrapSingle == Boolean.TRUE))
-			{
-				serializeContents(value, g, provider, 1);
-				return;
-			}
-		}
-		g.writeStartArray(len);
-		serializeContents(value, g, provider, len);
-		g.writeEndArray();
-	}
+    @Override
+    public void serialize(List<String> value, JsonGenerator g,
+            SerializerProvider provider) throws IOException
+    {
+        final int len = value.size();
+        if (len == 1) {
+            if (((_unwrapSingle == null) &&
+                    provider.isEnabled(SerializationFeature.WRITE_SINGLE_ELEM_ARRAYS_UNWRAPPED))
+                    || (_unwrapSingle == Boolean.TRUE)) {
+                serializeContents(value, g, provider, 1);
+                return;
+            }
+        }
+        g.writeStartArray(value, len);
+        serializeContents(value, g, provider, len);
+        g.writeEndArray();
+    }
 
-	@Override
-	public void serializeWithType(List<String> value, JsonGenerator g, SerializerProvider provider, TypeSerializer typeSer) throws IOException
-	{
-		WritableTypeId typeIdDef = typeSer.writeTypePrefix(g, typeSer.typeId(value, JsonToken.START_ARRAY));
-		serializeContents(value, g, provider, value.size());
-		typeSer.writeTypeSuffix(g, typeIdDef);
-	}
+    @Override
+    public void serializeWithType(List<String> value, JsonGenerator g, SerializerProvider provider,
+            TypeSerializer typeSer)
+        throws IOException
+    {
+        WritableTypeId typeIdDef = typeSer.writeTypePrefix(g,
+                typeSer.typeId(value, JsonToken.START_ARRAY));
+        g.setCurrentValue(value);
+        serializeContents(value, g, provider, value.size());
+        typeSer.writeTypeSuffix(g, typeIdDef);
+    }
 
-	private final void serializeContents(List<String> value, JsonGenerator g, SerializerProvider provider, int len) throws IOException
-	{
-		g.setCurrentValue(value);
-		int i = 0;
-		try
-		{
-			for(; i < len; ++i)
-			{
-				String str = value.get(i);
-				if(str == null)
-				{
-					provider.defaultSerializeNull(g);
-				}
-				else
-				{
-					g.writeString(str);
-				}
-			}
-		}
-		catch(Exception e)
-		{
-			wrapAndThrow(provider, e, value, i);
-		}
-	}
+    private final void serializeContents(List<String> value, JsonGenerator g,
+            SerializerProvider provider, int len) throws IOException
+    {
+        int i = 0;
+        try {
+            for (; i < len; ++i) {
+                String str = value.get(i);
+                if (str == null) {
+                    provider.defaultSerializeNull(g);
+                } else {
+                    g.writeString(str);
+                }
+            }
+        } catch (Exception e) {
+            wrapAndThrow(provider, e, value, i);
+        }
+    }
 }

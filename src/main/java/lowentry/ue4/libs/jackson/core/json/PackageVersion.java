@@ -13,7 +13,7 @@ import lowentry.ue4.libs.jackson.core.util.VersionUtil;
  */
 public final class PackageVersion implements Versioned
 {
-	public final static Version VERSION = VersionUtil.parseVersion("2.9.8", "lowentry.ue4.libs.jackson.core", "jackson-core");
+	public final static Version VERSION = VersionUtil.parseVersion("2.10.2", "lowentry.ue4.libs.jackson.core", "jackson-dataformat-yaml");
 	
 	@Override
 	public Version version()

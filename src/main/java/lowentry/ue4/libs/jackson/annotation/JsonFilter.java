@@ -1,11 +1,9 @@
 package lowentry.ue4.libs.jackson.annotation;
 
-
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
-
 
 /**
  * Annotation used to indicate which logical filter is to be used
@@ -13,22 +11,23 @@ import java.lang.annotation.Target;
  * association made by this annotation declaring ids of filters,
  * and  <code>lowentry.ue4.libs.jackson.databind.ObjectMapper</code> (or objects
  * it delegates to) providing matching filters by id.
- * <p>
+ *<p>
  * Filters to use are usually of type
- * <code>lowentry.ue4.libs.jackson.databind.ser.BeanPropertyFilter</code> and
+ * <code>lowentry.ue4.libs.jackson.databind.ser.PropertyFilter</code> and
  * are registered through <code>lowentry.ue4.libs.jackson.databind.ObjectMapper</code>
- * <p>
+ *<p>
  * Since 2.3, this annotation can also be used on properties (fields, methods,
  * constructor parameters).
  */
-@Target({ElementType.ANNOTATION_TYPE, ElementType.TYPE, ElementType.METHOD, ElementType.FIELD, ElementType.PARAMETER // new in 2.3
+@Target({ElementType.ANNOTATION_TYPE, ElementType.TYPE,
+    ElementType.METHOD, ElementType.FIELD, ElementType.PARAMETER // new in 2.3
 })
 @Retention(RetentionPolicy.RUNTIME)
 @lowentry.ue4.libs.jackson.annotation.JacksonAnnotation
 public @interface JsonFilter
 {
-	/**
-	 * Id of filter to use; if empty String (""), no filter is to be used.
-	 */
-	public String value();
+    /**
+     * Id of filter to use; if empty String (""), no filter is to be used.
+     */
+    public String value();
 }

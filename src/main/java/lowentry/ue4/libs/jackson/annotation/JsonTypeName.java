@@ -1,6 +1,5 @@
 package lowentry.ue4.libs.jackson.annotation;
 
-
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
@@ -12,17 +11,16 @@ import java.lang.annotation.Target;
  * has. Used with {@link JsonTypeInfo} (and specifically its
  * {@link JsonTypeInfo#use} property) to establish relationship
  * between type names and types.
- *
+ * 
  * @author tatu
  */
 @Target({ElementType.ANNOTATION_TYPE, ElementType.TYPE})
 @Retention(RetentionPolicy.RUNTIME)
 @JacksonAnnotation
-public @interface JsonTypeName
-{
-	/**
-	 * Logical type name for annotated type. If missing (or defined as Empty String),
-	 * defaults to using non-qualified class name as the type.
-	 */
-	public String value() default "";
+public @interface JsonTypeName {
+    /**
+     * Logical type name for annotated type. If missing (or defined as Empty String),
+     * defaults to using non-qualified class name as the type.
+     */
+    public String value() default "";
 }

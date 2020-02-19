@@ -47,6 +47,8 @@ import lowentry.ue4.libs.jackson.databind.ObjectMapper;
 import lowentry.ue4.libs.jackson.databind.ObjectReader;
 import lowentry.ue4.libs.jackson.databind.ObjectWriter;
 import lowentry.ue4.libs.jackson.databind.SerializationFeature;
+import lowentry.ue4.libs.jackson.dataformat.yaml.YAMLFactory;
+import lowentry.ue4.libs.jackson.dataformat.yaml.YAMLGenerator;
 
 import javax.net.ssl.SSLContext;
 import java.io.BufferedReader;
@@ -81,6 +83,8 @@ public class LowEntry
 	public static final ObjectReader JSON_READER;
 	public static final ObjectWriter JSON_WRITER_PERFORMANCE;
 	public static final ObjectWriter JSON_WRITER_READABILITY;
+	
+	public static final ObjectMapper YAML;
 	
 	public static final char[] HEX_CHARS          = "0123456789ABCDEF".toCharArray();
 	public static final byte   BOOLEAN_TRUE_BYTE  = 0x01;
@@ -240,19 +244,24 @@ public class LowEntry
 		IS_WINDOWS = System.getProperty("os.name", "").toLowerCase().contains("win");
 		
 		
-		JsonFactory jsonFactory = new JsonFactory();
+		final ObjectMapper jsonMapper = new ObjectMapper(new JsonFactory());
+		JSON_READER = jsonMapper.reader();
 		
-		ObjectMapper mapper = new ObjectMapper(jsonFactory);
-		JSON_READER = mapper.reader();
+		jsonMapper.enable(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS);
+		jsonMapper.setSerializationInclusion(JsonInclude.Include.ALWAYS);
 		
-		mapper.configure(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS, true);
-		mapper.setSerializationInclusion(JsonInclude.Include.ALWAYS);
+		jsonMapper.disable(SerializationFeature.INDENT_OUTPUT);
+		JSON_WRITER_PERFORMANCE = jsonMapper.writer();
 		
-		mapper.configure(SerializationFeature.INDENT_OUTPUT, false);
-		JSON_WRITER_PERFORMANCE = mapper.writer();
+		jsonMapper.enable(SerializationFeature.INDENT_OUTPUT);
+		JSON_WRITER_READABILITY = jsonMapper.writer();
 		
-		mapper.configure(SerializationFeature.INDENT_OUTPUT, true);
-		JSON_WRITER_READABILITY = mapper.writer();
+		
+		final ObjectMapper yamlMapper = new ObjectMapper(new YAMLFactory().disable(YAMLGenerator.Feature.WRITE_DOC_START_MARKER));
+		yamlMapper.findAndRegisterModules();
+		yamlMapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+		yamlMapper.enable(SerializationFeature.INDENT_OUTPUT);
+		YAML = yamlMapper;
 		
 		
 		dateformatIso8601 = ThreadLocal.withInitial(() ->
@@ -3084,7 +3093,6 @@ public class LowEntry
 				Entry<String,JsonNode> entry = iterator.next();
 				list.add(new JsonObjectItem(entry.getKey(), entry.getValue()));
 			}
-			return list;
 		}
 		else
 		{
@@ -3094,8 +3102,8 @@ public class LowEntry
 				list.add(new JsonObjectItem("" + i, subnode));
 				i++;
 			}
-			return list;
 		}
+		return list;
 	}
 	
 	/**
@@ -3123,6 +3131,32 @@ public class LowEntry
 	public static void printNodeTree(JsonNode node)
 	{
 		System.out.println(toJsonString(node, true));
+	}
+	
+	
+	/**
+	 * Parses YAML into an object.
+	 */
+	public static <T> T parseYamlStringIntoObject(String yaml, Class<T> objectType) throws Exception
+	{
+		return YAML.readValue(yaml, objectType);
+	}
+	
+	/**
+	 * Serializes the given object into a YAML string.<br>
+	 * <br>
+	 * Returns an empty string on failure.
+	 */
+	public static String toYamlString(Object object)
+	{
+		try
+		{
+			return YAML.writeValueAsString(object);
+		}
+		catch(Exception e)
+		{
+			return "";
+		}
 	}
 	
 	
@@ -3847,8 +3881,8 @@ public class LowEntry
 	 *
 	 * Throws an exception on failure.
 	 */
-	public static SSLContext loadSslPemCertificates(String content) throws Exception
+	public static SSLContext loadSslPemCertificates(String[] supportedProtocols, String content) throws Exception
 	{
-		return SslPemLoader.load(content);
+		return SslPemLoader.load(supportedProtocols, content);
 	}
 }

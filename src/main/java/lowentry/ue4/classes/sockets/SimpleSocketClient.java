@@ -7,6 +7,7 @@ import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroException;
 import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroSelector;
 
 import javax.net.ssl.SSLEngine;
+import javax.net.ssl.SSLEngineResult;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.ByteBuffer;
@@ -183,58 +184,6 @@ public class SimpleSocketClient
 	
 	
 	/**
-	 * Will enqueue the bytes and send them.
-	 */
-	protected void sendRawBytes(final byte[] bytes)
-	{
-		final byte[] b = ((bytes == null) ? new byte[0] : bytes);
-		if(client.selector().isNetworkThread())
-		{
-			if(!isConnected())
-			{
-				return;
-			}
-			
-			try
-			{
-				client.write(ByteBuffer.wrap(b));
-			}
-			catch(PyroException e)
-			{
-				if(SimpleSocketServer.IS_DEBUGGING)
-				{
-					SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Can't send bytes to a client:");
-					SimpleSocketServer.DEBUGGING_PRINTSTREAM.println(LowEntry.getStackTrace(e));
-				}
-			}
-		}
-		else
-		{
-			client.selector().scheduleTask(() ->
-			{
-				if(!isConnected())
-				{
-					return;
-				}
-				
-				try
-				{
-					client.write(ByteBuffer.wrap(b));
-				}
-				catch(PyroException e)
-				{
-					if(SimpleSocketServer.IS_DEBUGGING)
-					{
-						SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Can't send bytes to a client:");
-						SimpleSocketServer.DEBUGGING_PRINTSTREAM.println(LowEntry.getStackTrace(e));
-					}
-				}
-			});
-		}
-	}
-	
-	
-	/**
 	 * Will enqueue the bytes to send them.
 	 */
 	public void sendPacket(final byte[]... bytes)
@@ -273,36 +222,133 @@ public class SimpleSocketClient
 			return;
 		}
 		
-		ByteBuffer buffer;
+		byte[] buffer;
 		if(isWebsocket())
 		{
-			buffer = ByteBuffer.allocate(1 + SocketFunctions.websocketSizeByteCount(bytes.length));
-			buffer.put((byte) (-128 | 2)); // FIN + BINARY DATA
-			SocketFunctions.putWebsocketSizeBytes(buffer, bytes.length);
+			buffer = new byte[1 + SocketFunctions.websocketSizeByteCount(bytes.length)];
+			buffer[0] = (byte) (-128 | 2); // FIN + BINARY DATA
+			SocketFunctions.putWebsocketSizeBytes(buffer, 1, bytes.length);
 		}
 		else
 		{
-			buffer = ByteBuffer.allocate(4);
-			buffer.put((byte) (bytes.length >> 24));
-			buffer.put((byte) (bytes.length >> 16));
-			buffer.put((byte) (bytes.length >> 8));
-			buffer.put((byte) (bytes.length));
+			buffer = LowEntry.integerToBytes(bytes.length);
 		}
-		buffer.flip();
+		
+		sendBytes(LowEntry.mergeBytes(buffer, bytes));
+	}
+	
+	
+	/**
+	 * Will encrypt the bytes (if needed) and enqueue the bytes and send them.
+	 */
+	protected void sendBytes(final byte[] bytes)
+	{
+		final byte[] b = ((bytes == null) ? new byte[0] : bytes);
+		if(b.length > 0)
+		{
+			if(client.selector().isNetworkThread())
+			{
+				sendBytesCode(b);
+			}
+			else
+			{
+				client.selector().scheduleTask(() -> sendBytesCode(b));
+			}
+		}
+	}
+	protected boolean sendBytesCode(final byte[] bytes)
+	{
+		if(sslEngine != null)
+		{
+			try
+			{
+				server.sslDataBuffer.clear();
+				SSLEngineResult result;
+				if(bytes == null)
+				{
+					result = sslEngine.wrap(server.sslEmptyBufferArray, 0, 1, server.sslDataBuffer);
+				}
+				else
+				{
+					result = sslEngine.wrap(ByteBuffer.wrap(bytes), server.sslDataBuffer);
+				}
+				server.sslDataBuffer.flip();
+				switch(result.getStatus())
+				{
+					case OK:
+					case CLOSED:
+						if(server.sslDataBuffer.hasRemaining())
+						{
+							byte[] b = new byte[server.sslDataBuffer.remaining()];
+							server.sslDataBuffer.get(b);
+							server.sslDataBuffer.clear();
+							sendRawBytes(b);
+						}
+						break;
+					case BUFFER_OVERFLOW:
+						throw new RuntimeException("SSL Engine buffer overflow");
+					case BUFFER_UNDERFLOW:
+						throw new RuntimeException("SSL Engine buffer underflow");
+					default:
+						throw new IllegalStateException("Invalid SSL status: " + result.getStatus());
+				}
+			}
+			catch(Exception e)
+			{
+				if(SimpleSocketServer.IS_DEBUGGING)
+				{
+					SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] SSL data transmission with a client caused an exception:");
+					SimpleSocketServer.DEBUGGING_PRINTSTREAM.println(LowEntry.getStackTrace(e));
+				}
+				disconnectImmediately();
+				return false;
+			}
+		}
+		else
+		{
+			if(bytes != null)
+			{
+				sendRawBytes(bytes);
+			}
+		}
+		return true;
+	}
+	
+	
+	/**
+	 * Will enqueue the bytes and send them.
+	 */
+	protected void sendRawBytes(final byte[] bytes)
+	{
+		final byte[] b = ((bytes == null) ? new byte[0] : bytes);
+		if(b.length > 0)
+		{
+			if(client.selector().isNetworkThread())
+			{
+				sendRawBytesCode(b);
+			}
+			else
+			{
+				client.selector().scheduleTask(() -> sendRawBytesCode(b));
+			}
+		}
+	}
+	protected void sendRawBytesCode(final byte[] bytes)
+	{
+		if(!isConnected())
+		{
+			return;
+		}
 		
 		try
 		{
-			client.write(buffer);
-			if(bytes.length > 0)
-			{
-				client.write(ByteBuffer.wrap(bytes));
-			}
+			client.write(ByteBuffer.wrap(bytes));
 		}
 		catch(PyroException e)
 		{
 			if(SimpleSocketServer.IS_DEBUGGING)
 			{
-				SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Can't send a packet to a client:");
+				SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Can't send bytes to a client:");
 				SimpleSocketServer.DEBUGGING_PRINTSTREAM.println(LowEntry.getStackTrace(e));
 			}
 		}
@@ -310,9 +356,7 @@ public class SimpleSocketClient
 	
 	
 	/**
-	 * Gracefully shuts down the connection. The connection
-	 * is closed after the last outbound bytes are sent.
-	 * Enqueuing new bytes after shutdown will not do anything.
+	 * Gracefully shuts down the connection. The connection is closed after the last outbound bytes are sent. Enqueuing new bytes after shutdown will not do anything.
 	 */
 	public void disconnect()
 	{
@@ -344,9 +388,7 @@ public class SimpleSocketClient
 	}
 	
 	/**
-	 * Immediately drop the connection, regardless of any
-	 * pending outbound bytes. Actual behavior depends on
-	 * the socket linger settings.
+	 * Immediately drop the connection, regardless of any pending outbound bytes. Actual behavior depends on the socket linger settings.
 	 */
 	public void disconnectImmediately()
 	{
@@ -358,7 +400,6 @@ public class SimpleSocketClient
 			}
 			isDisconnecting = true;
 			
-			sendCloseMessage();
 			client.dropConnection();
 		}
 		else
@@ -371,7 +412,6 @@ public class SimpleSocketClient
 				}
 				isDisconnecting = true;
 				
-				sendCloseMessage();
 				client.dropConnection();
 			});
 		}
@@ -478,5 +518,10 @@ public class SimpleSocketClient
 	public int hashCode()
 	{
 		return hashCode;
+	}
+	@Override
+	public boolean equals(Object o)
+	{
+		return (this == o);
 	}
 }

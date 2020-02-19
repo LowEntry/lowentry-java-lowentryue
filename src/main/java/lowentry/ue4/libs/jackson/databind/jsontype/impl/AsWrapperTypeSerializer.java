@@ -1,14 +1,13 @@
 package lowentry.ue4.libs.jackson.databind.jsontype.impl;
 
+import java.io.IOException;
 
 import lowentry.ue4.libs.jackson.annotation.JsonTypeInfo.As;
-import lowentry.ue4.libs.jackson.core.JsonGenerator;
+import lowentry.ue4.libs.jackson.core.*;
+
 import lowentry.ue4.libs.jackson.databind.BeanProperty;
 import lowentry.ue4.libs.jackson.databind.jsontype.TypeIdResolver;
 import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
-
-import java.io.IOException;
-
 
 /**
  * Type wrapper that tries to use an extra JSON Object, with a single
@@ -20,46 +19,39 @@ import java.io.IOException;
  */
 public class AsWrapperTypeSerializer extends TypeSerializerBase
 {
-	public AsWrapperTypeSerializer(TypeIdResolver idRes, BeanProperty property)
-	{
-		super(idRes, property);
-	}
+    public AsWrapperTypeSerializer(TypeIdResolver idRes, BeanProperty property) {
+        super(idRes, property);
+    }
 
-	@Override
-	public AsWrapperTypeSerializer forProperty(BeanProperty prop)
-	{
-		return (_property == prop) ? this : new AsWrapperTypeSerializer(_idResolver, prop);
-	}
-
-	@Override
-	public As getTypeInclusion()
-	{
-		return As.WRAPPER_OBJECT;
-	}
+    @Override
+    public AsWrapperTypeSerializer forProperty(BeanProperty prop) {
+        return (_property == prop) ? this : new AsWrapperTypeSerializer(_idResolver, prop);
+    }
+    
+    @Override
+    public As getTypeInclusion() { return As.WRAPPER_OBJECT; }
 
     /*
     /**********************************************************
     /* Internal helper methods
     /**********************************************************
      */
+    
+    /**
+     * Helper method used to ensure that intended type id is output as something that is valid:
+     * currently only used to ensure that `null` output is converted to an empty String.
+     *
+     * @since 2.6
+     */
+    protected String _validTypeId(String typeId) {
+        return ClassUtil.nonNullString(typeId);
+    }
 
-	/**
-	 * Helper method used to ensure that intended type id is output as something that is valid:
-	 * currently only used to ensure that `null` output is converted to an empty String.
-	 *
-	 * @since 2.6
-	 */
-	protected String _validTypeId(String typeId)
-	{
-		return ClassUtil.nonNullString(typeId);
-	}
-
-	// @since 2.9
-	protected final void _writeTypeId(JsonGenerator g, String typeId) throws IOException
-	{
-		if(typeId != null)
-		{
-			g.writeTypeId(typeId);
-		}
-	}
+    // @since 2.9
+    protected final void _writeTypeId(JsonGenerator g, String typeId) throws IOException
+    {
+        if (typeId != null) {
+            g.writeTypeId(typeId);
+        }
+    }
 }
