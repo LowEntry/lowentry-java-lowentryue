@@ -11,7 +11,7 @@ import lowentry.ue4.libs.jackson.core.format.InputAccessor;
 import lowentry.ue4.libs.jackson.core.format.MatchStrength;
 import lowentry.ue4.libs.jackson.core.io.IOContext;
 
-@SuppressWarnings("resource")
+@SuppressWarnings("all")
 public class YAMLFactory extends JsonFactory
 {
 	private static final long serialVersionUID = 1L;

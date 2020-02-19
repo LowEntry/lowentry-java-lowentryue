@@ -9,6 +9,7 @@ import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
  * Object that represents non-static (and usually non-transient/volatile)
  * fields of a class.
  */
+@SuppressWarnings("all")
 public final class AnnotatedField
     extends AnnotatedMember
     implements java.io.Serializable
@@ -180,6 +181,7 @@ public final class AnnotatedField
      * Field references. It basically just stores declaring class
      * and field name.
      */
+@SuppressWarnings("all")
     private final static class Serialization
         implements java.io.Serializable
     {

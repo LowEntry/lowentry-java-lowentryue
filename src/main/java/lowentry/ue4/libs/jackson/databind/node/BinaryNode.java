@@ -11,6 +11,7 @@ import lowentry.ue4.libs.jackson.databind.SerializerProvider;
  * Value node that contains Base64 encoded binary value, which will be
  * output and stored as Json String value.
  */
+@SuppressWarnings("all")
 public class BinaryNode
     extends ValueNode
 {

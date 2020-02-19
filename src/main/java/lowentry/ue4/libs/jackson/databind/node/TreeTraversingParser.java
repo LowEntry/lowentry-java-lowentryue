@@ -16,6 +16,7 @@ import lowentry.ue4.libs.jackson.databind.JsonNode;
  * Useful when a streaming source is expected by code, such as data binding
  * functionality.
  */
+@SuppressWarnings("all")
 public class TreeTraversingParser extends ParserMinimalBase
 {
     /*

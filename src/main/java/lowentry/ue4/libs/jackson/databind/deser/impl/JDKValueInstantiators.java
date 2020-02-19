@@ -21,6 +21,7 @@ import lowentry.ue4.libs.jackson.databind.deser.std.JsonLocationInstantiator;
  *
  * @since 2.10
  */
+@SuppressWarnings("all")
 public abstract class JDKValueInstantiators
 {
     public static ValueInstantiator findStdValueInstantiator(DeserializationConfig config,
@@ -55,6 +56,7 @@ public abstract class JDKValueInstantiators
         return null;
     }
 
+@SuppressWarnings("all")
     private static class ArrayListInstantiator
         extends ValueInstantiator.Base
         implements java.io.Serializable
@@ -78,6 +80,7 @@ public abstract class JDKValueInstantiators
         }
     }
 
+@SuppressWarnings("all")
     private static class HashMapInstantiator
         extends ValueInstantiator.Base
         implements java.io.Serializable
@@ -102,6 +105,7 @@ public abstract class JDKValueInstantiators
         }
     }
 
+@SuppressWarnings("all")
     private static class LinkedHashMapInstantiator
         extends ValueInstantiator.Base
         implements java.io.Serializable
@@ -126,6 +130,7 @@ public abstract class JDKValueInstantiators
         }
     }
 
+@SuppressWarnings("all")
     private static class ConstantValueInstantiator
         extends ValueInstantiator.Base
         implements java.io.Serializable

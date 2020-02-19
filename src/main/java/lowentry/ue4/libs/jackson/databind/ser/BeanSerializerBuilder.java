@@ -14,6 +14,7 @@ import lowentry.ue4.libs.jackson.databind.ser.impl.ObjectIdWriter;
  * Main reason for using separate builder class is that this makes it easier
  * to make actual serializer class fully immutable.
  */
+@SuppressWarnings("all")
 public class BeanSerializerBuilder
 {
     private final static BeanPropertyWriter[] NO_PROPERTIES = new BeanPropertyWriter[0];

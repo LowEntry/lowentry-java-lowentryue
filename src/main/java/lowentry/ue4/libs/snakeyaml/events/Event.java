@@ -21,6 +21,7 @@ import lowentry.ue4.libs.snakeyaml.error.Mark;
  * Basic unit of output from a {@link lowentry.ue4.libs.snakeyaml.parser.Parser} or input
  * of a {@link lowentry.ue4.libs.snakeyaml.emitter.Emitter}.
  */
+@SuppressWarnings("all")
 public abstract class Event {
     public enum ID {
         Alias, DocumentEnd, DocumentStart, MappingEnd, MappingStart, Scalar, SequenceEnd, SequenceStart, StreamEnd, StreamStart

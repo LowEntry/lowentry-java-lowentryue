@@ -21,6 +21,7 @@ import lowentry.ue4.libs.jackson.dataformat.csv.impl.TextBuffer;
  * Implementation is based on a state-machine that pulls information
  * using {@link CsvDecoder}.
  */
+@SuppressWarnings("all")
 public class CsvParser
     extends ParserMinimalBase
 {

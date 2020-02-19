@@ -25,6 +25,7 @@ import lowentry.ue4.libs.jackson.databind.util.Converter;
  * 
  * @since 2.2
  */
+@SuppressWarnings("all")
 public abstract class DatabindContext
 {
     /**

@@ -9,6 +9,7 @@ import lowentry.ue4.libs.jackson.databind.JsonNode;
  * Helper class used by {@link TreeTraversingParser} to keep track
  * of current location within traversed JSON tree.
  */
+@SuppressWarnings("all")
 abstract class NodeCursor
     extends JsonStreamContext
 {
@@ -108,6 +109,7 @@ abstract class NodeCursor
      * than JSON Object and Array).
      * Note that context is NOT created for leaf values.
      */
+@SuppressWarnings("all")
     protected final static class RootCursor
         extends NodeCursor
     {
@@ -149,6 +151,7 @@ abstract class NodeCursor
     /**
      * Cursor used for traversing non-empty JSON Array nodes
      */
+@SuppressWarnings("all")
     protected final static class ArrayCursor
         extends NodeCursor
     {
@@ -190,6 +193,7 @@ abstract class NodeCursor
     /**
      * Cursor used for traversing non-empty JSON Object nodes
      */
+@SuppressWarnings("all")
     protected final static class ObjectCursor
         extends NodeCursor
     {

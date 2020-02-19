@@ -8,6 +8,7 @@ import lowentry.ue4.libs.jackson.core.JsonToken;
 import lowentry.ue4.libs.jackson.databind.DeserializationContext;
 import lowentry.ue4.libs.jackson.databind.DeserializationFeature;
 
+@SuppressWarnings("all")
 public class StackTraceElementDeserializer
     extends StdScalarDeserializer<StackTraceElement>
 {

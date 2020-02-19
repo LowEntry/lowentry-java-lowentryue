@@ -26,6 +26,7 @@ import java.util.*;
  * theoretically this builder can aggregate more content it will not be usable
  * as things are. Behavior may be improved if we solve the access problem.
  */
+@SuppressWarnings("all")
 public final class ByteArrayBuilder extends OutputStream
 {
     public final static byte[] NO_BYTES = new byte[0];

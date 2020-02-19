@@ -20,6 +20,7 @@ import lowentry.ue4.libs.jackson.core.type.TypeReference;
  * <code>lowentry.ue4.libs.jackson.databind.ObjectMapper</code>,
  * defined in the "jackson-databind".
  */
+@SuppressWarnings("all")
 public abstract class ObjectCodec
     extends TreeCodec // since 2.3
     implements Versioned // since 2.3

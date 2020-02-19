@@ -19,7 +19,7 @@ import lowentry.ue4.libs.jackson.databind.ser.ContextualSerializer;
  * Container class for serializers used for handling standard JDK-provided
  * primitve number types and their wrapper counterparts (like {@link java.lang.Integer}).
  */
-@SuppressWarnings("serial")
+@SuppressWarnings("all")
 public class NumberSerializers {
     protected NumberSerializers() { }
 
@@ -57,6 +57,7 @@ public class NumberSerializers {
      *<p>
      * NOTE: {@code public} since 2.10: previously had {@code protected} access.
      */
+@SuppressWarnings("all")
     public abstract static class Base<T> extends StdScalarSerializer<T>
             implements ContextualSerializer
     {
@@ -116,6 +117,7 @@ public class NumberSerializers {
      */
 
     @JacksonStdImpl
+@SuppressWarnings("all")
     public static class ShortSerializer extends Base<Object> {
         final static ShortSerializer instance = new ShortSerializer();
 
@@ -141,6 +143,7 @@ public class NumberSerializers {
      * of bridge methods.
      */
     @JacksonStdImpl
+@SuppressWarnings("all")
     public static class IntegerSerializer extends Base<Object> {
         public IntegerSerializer(Class<?> type) {
             super(type, JsonParser.NumberType.INT, "integer");
@@ -168,6 +171,7 @@ public class NumberSerializers {
      * calling {@link java.lang.Number#intValue}.
      */
     @JacksonStdImpl
+@SuppressWarnings("all")
     public static class IntLikeSerializer extends Base<Object> {
         final static IntLikeSerializer instance = new IntLikeSerializer();
 
@@ -183,6 +187,7 @@ public class NumberSerializers {
     }
 
     @JacksonStdImpl
+@SuppressWarnings("all")
     public static class LongSerializer extends Base<Object> {
         public LongSerializer(Class<?> cls) {
             super(cls, JsonParser.NumberType.LONG, "number");
@@ -196,6 +201,7 @@ public class NumberSerializers {
     }
 
     @JacksonStdImpl
+@SuppressWarnings("all")
     public static class FloatSerializer extends Base<Object> {
         final static FloatSerializer instance = new FloatSerializer();
 
@@ -218,6 +224,7 @@ public class NumberSerializers {
      * on serialization (unlike for most scalar types other than {@code long}).
      */
     @JacksonStdImpl
+@SuppressWarnings("all")
     public static class DoubleSerializer extends Base<Object> {
         public DoubleSerializer(Class<?> cls) {
             super(cls, JsonParser.NumberType.DOUBLE, "number");

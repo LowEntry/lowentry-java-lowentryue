@@ -10,7 +10,7 @@ import lowentry.ue4.libs.jackson.databind.annotation.JacksonStdImpl;
  * Since 2.10 extends {@link ToStringSerializerBase}
  */
 @JacksonStdImpl
-@SuppressWarnings("serial")
+@SuppressWarnings("all")
 public class ToStringSerializer
     extends ToStringSerializerBase
 {

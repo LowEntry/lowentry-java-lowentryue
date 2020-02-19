@@ -17,6 +17,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * 
  * @since 2.9.6
  */
+@SuppressWarnings("all")
 class ThreadLocalBufferManager
 {
     /**
@@ -110,6 +111,7 @@ class ThreadLocalBufferManager
      * ThreadLocalBufferManagerHolder uses the thread-safe initialize-on-demand, holder class idiom that implicitly
      * incorporates lazy initialization by declaring a static variable within a static Holder inner class
      */
+@SuppressWarnings("all")
     private static final class ThreadLocalBufferManagerHolder {
         static final ThreadLocalBufferManager manager = new ThreadLocalBufferManager();
     }

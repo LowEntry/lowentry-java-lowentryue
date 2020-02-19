@@ -10,6 +10,7 @@ import lowentry.ue4.libs.jackson.databind.util.NameTransformer;
 import java.io.IOException;
 import java.util.Set;
 
+@SuppressWarnings("all")
 public class UnwrappingBeanSerializer
     extends BeanSerializerBase
     implements java.io.Serializable

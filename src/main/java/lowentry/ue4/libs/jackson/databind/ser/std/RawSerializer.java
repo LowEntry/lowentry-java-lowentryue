@@ -13,7 +13,7 @@ import lowentry.ue4.libs.jackson.databind.jsontype.TypeSerializer;
  * This is a simple dummy serializer that will just output raw values by calling
  * toString() on value to serialize.
  */
-@SuppressWarnings("serial")
+@SuppressWarnings("all")
 public class RawSerializer<T>
     extends StdSerializer<T>
 {

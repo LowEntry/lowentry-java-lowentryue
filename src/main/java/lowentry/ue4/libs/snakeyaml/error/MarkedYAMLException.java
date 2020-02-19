@@ -15,6 +15,7 @@
  */
 package lowentry.ue4.libs.snakeyaml.error;
 
+@SuppressWarnings("all")
 public class MarkedYAMLException extends YAMLException {
 
     private static final long serialVersionUID = -9119388488683035101L;

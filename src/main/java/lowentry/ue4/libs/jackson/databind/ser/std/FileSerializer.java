@@ -15,7 +15,7 @@ import lowentry.ue4.libs.jackson.databind.jsonFormatVisitors.JsonFormatVisitorWr
  * For now, File objects get serialized by just outputting
  * absolute (but not canonical) name as String value
  */
-@SuppressWarnings("serial")
+@SuppressWarnings("all")
 public class FileSerializer
     extends StdScalarSerializer<File>
 {

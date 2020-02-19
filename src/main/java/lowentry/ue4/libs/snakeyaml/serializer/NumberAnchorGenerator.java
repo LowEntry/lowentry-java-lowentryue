@@ -19,6 +19,7 @@ import lowentry.ue4.libs.snakeyaml.nodes.Node;
 
 import java.text.NumberFormat;
 
+@SuppressWarnings("all")
 public class NumberAnchorGenerator implements AnchorGenerator {
 
     private int lastAnchorId = 0;

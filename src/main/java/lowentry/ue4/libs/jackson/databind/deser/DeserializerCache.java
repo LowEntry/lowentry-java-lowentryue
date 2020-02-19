@@ -18,6 +18,7 @@ import lowentry.ue4.libs.jackson.databind.util.LRUMap;
  * and classes that construct deserializers
  * ({@link lowentry.ue4.libs.jackson.databind.deser.DeserializerFactory}).
  */
+@SuppressWarnings("all")
 public final class DeserializerCache
     implements java.io.Serializable // since 2.1
 {

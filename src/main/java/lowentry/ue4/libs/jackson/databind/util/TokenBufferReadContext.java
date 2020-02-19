@@ -11,6 +11,7 @@ import lowentry.ue4.libs.jackson.core.json.JsonReadContext;
  *
  * @since 2.9
  */
+@SuppressWarnings("all")
 public class TokenBufferReadContext extends JsonStreamContext
 {
     protected final JsonStreamContext _parent;

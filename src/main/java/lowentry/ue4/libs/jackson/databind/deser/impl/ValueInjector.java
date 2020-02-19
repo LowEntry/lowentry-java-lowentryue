@@ -11,6 +11,7 @@ import lowentry.ue4.libs.jackson.databind.introspect.AnnotatedMember;
  * injectable value (logical id) as well as method used for assigning
  * value (setter or field)
  */
+@SuppressWarnings("all")
 public class ValueInjector
     extends BeanProperty.Std
 {

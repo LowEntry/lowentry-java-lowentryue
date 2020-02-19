@@ -18,6 +18,7 @@ import lowentry.ue4.libs.jackson.databind.ser.PropertyWriter;
  * are not handled as a collection of properties by Jackson (unlike POJOs),
  * bit more wrapping is required.
  */
+@SuppressWarnings("all")
 public class MapProperty extends PropertyWriter
 {
     private static final long serialVersionUID = 1L;

@@ -27,6 +27,7 @@ import lowentry.ue4.libs.jackson.databind.util.RootNameLookup;
  * should need to be created for sharing; all copying is done with
  * "fluent factory" methods.
  */
+@SuppressWarnings("all")
 public final class SerializationConfig
     extends MapperConfigBase<SerializationFeature, SerializationConfig>
     implements java.io.Serializable // since 2.1

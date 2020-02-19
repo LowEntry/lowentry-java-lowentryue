@@ -31,6 +31,7 @@ import java.util.logging.Logger;
 import lowentry.ue4.libs.snakeyaml.error.YAMLException;
 
 // TODO: decide priorities for get/set Read/Field/Delegate Write/Field/Delegate - is FIELD on the correct place ?
+@SuppressWarnings("all")
 public class PropertySubstitute extends Property {
 
     final private static Logger log = Logger.getLogger(PropertySubstitute.class.getPackage()

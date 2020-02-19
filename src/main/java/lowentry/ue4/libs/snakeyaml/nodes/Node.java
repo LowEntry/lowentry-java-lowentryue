@@ -30,6 +30,7 @@ import lowentry.ue4.libs.snakeyaml.error.Mark;
  * {@link lowentry.ue4.libs.snakeyaml.constructor} package.
  * </p>
  */
+@SuppressWarnings("all")
 public abstract class Node {
     private Tag tag;
     private Mark startMark;

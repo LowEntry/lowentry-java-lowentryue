@@ -11,6 +11,7 @@ import lowentry.ue4.libs.jackson.databind.util.RawValue;
  * This intermediate base class is used for all container nodes,
  * specifically, array and object nodes.
  */
+@SuppressWarnings("all")
 public abstract class ContainerNode<T extends ContainerNode<T>>
     extends BaseJsonNode
     implements JsonNodeCreator

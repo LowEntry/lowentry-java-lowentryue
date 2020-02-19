@@ -7,6 +7,7 @@ import java.io.*;
  * Since JDK does not come with UTF-32/UCS-4, let's implement a simple
  * decoder to use.
  */
+@SuppressWarnings("all")
 public class UTF32Reader extends Reader
 {
     /**

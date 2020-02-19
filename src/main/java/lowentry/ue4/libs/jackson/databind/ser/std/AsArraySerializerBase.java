@@ -22,7 +22,7 @@ import lowentry.ue4.libs.jackson.databind.ser.impl.PropertySerializerMap;
  * arrays; typically serializers used for {@link java.util.Collection}
  * and array types.
  */
-@SuppressWarnings("serial")
+@SuppressWarnings("all")
 public abstract class AsArraySerializerBase<T>
     extends ContainerSerializer<T>
     implements ContextualSerializer

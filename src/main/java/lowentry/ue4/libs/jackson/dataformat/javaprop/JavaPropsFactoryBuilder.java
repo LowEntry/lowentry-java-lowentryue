@@ -9,6 +9,7 @@ import lowentry.ue4.libs.jackson.core.TSFBuilder;
  *
  * @since 3.0
  */
+@SuppressWarnings("all")
 public class JavaPropsFactoryBuilder extends TSFBuilder<JavaPropsFactory, JavaPropsFactoryBuilder>
 {
     public JavaPropsFactoryBuilder() {

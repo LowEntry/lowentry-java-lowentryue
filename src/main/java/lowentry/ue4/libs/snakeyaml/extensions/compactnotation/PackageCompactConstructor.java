@@ -15,6 +15,7 @@
  */
 package lowentry.ue4.libs.snakeyaml.extensions.compactnotation;
 
+@SuppressWarnings("all")
 public class PackageCompactConstructor extends CompactConstructor {
     private String packageName;
 

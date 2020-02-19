@@ -13,6 +13,7 @@ import lowentry.ue4.libs.jackson.databind.deser.SettableBeanProperty;
  * Basically just needs to delegate first to actual forward property, and
  * then to back property.
  */
+@SuppressWarnings("all")
 public final class ManagedReferenceProperty
     // Changed to extends delegating base class in 2.9
     extends SettableBeanProperty.Delegating

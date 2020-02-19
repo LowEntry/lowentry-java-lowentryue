@@ -78,6 +78,7 @@ public @interface JsonPOJOBuilder
      * Simple value container for containing values read from
      * {@link JsonPOJOBuilder} annotation instance.
      */
+@SuppressWarnings("all")
     public class Value
     {
         public final String buildMethodName;

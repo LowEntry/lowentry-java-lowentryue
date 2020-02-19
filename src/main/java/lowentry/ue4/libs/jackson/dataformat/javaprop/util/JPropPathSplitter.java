@@ -10,6 +10,7 @@ import lowentry.ue4.libs.jackson.dataformat.javaprop.JavaPropsSchema;
  * nested/structured path that can be used to traverse and/or define
  * hierarchic structure.
  */
+@SuppressWarnings("all")
 public abstract class JPropPathSplitter
 {
     protected final boolean _useSimpleIndex;
@@ -118,6 +119,7 @@ public abstract class JPropPathSplitter
      * "No-op" implementation that does no splitting and simply adds entries
      * as is.
      */
+@SuppressWarnings("all")
     public static class NonSplitting extends JPropPathSplitter
     {
         public final static NonSplitting instance = new NonSplitting();
@@ -136,6 +138,7 @@ public abstract class JPropPathSplitter
      * Simple variant where we only have path separator, and optional "segment
      * is index iff value is integer number"
      */
+@SuppressWarnings("all")
     public static class CharPathOnlySplitter extends JPropPathSplitter
     {
         protected final char _pathSeparatorChar;
@@ -173,6 +176,7 @@ public abstract class JPropPathSplitter
      * Simple variant where we only have path separator, and optional "segment
      * is index iff value is integer number"
      */
+@SuppressWarnings("all")
     public static class StringPathOnlySplitter extends JPropPathSplitter
     {
         protected final String _pathSeparator;
@@ -212,6 +216,7 @@ public abstract class JPropPathSplitter
      * Special variant that does not use path separator, but does allow
      * index indicator, at the end of path.
      */
+@SuppressWarnings("all")
     public static class IndexOnlySplitter extends JPropPathSplitter
     {
         protected final Pattern _indexMatch;
@@ -256,6 +261,7 @@ public abstract class JPropPathSplitter
      * Instance that supports both path separator and index markers
      * (and possibly also "simple" indexes)
      */
+@SuppressWarnings("all")
     public static class FullSplitter extends JPropPathSplitter
     {
         protected final Pattern _indexMatch;

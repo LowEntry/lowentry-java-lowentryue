@@ -17,6 +17,7 @@ package lowentry.ue4.libs.snakeyaml.serializer;
 
 import lowentry.ue4.libs.snakeyaml.nodes.Node;
 
+@SuppressWarnings("all")
 public interface AnchorGenerator {
 
     String nextAnchor(Node node);

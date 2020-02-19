@@ -9,6 +9,7 @@ import lowentry.ue4.libs.jackson.databind.*;
  * which need specified post-processing after construction but before
  * binding data.
  */
+@SuppressWarnings("all")
 public interface ValueInstantiators
 {
     /**
@@ -36,6 +37,7 @@ public interface ValueInstantiators
      * Safer to extend (instead of implementing {@link ValueInstantiators}) in case later
      * Jackson versions add new methods in base interface.
      */
+@SuppressWarnings("all")
     public static class Base implements ValueInstantiators
     {
         @Override

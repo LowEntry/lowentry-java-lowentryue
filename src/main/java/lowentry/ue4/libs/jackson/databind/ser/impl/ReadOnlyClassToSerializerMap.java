@@ -15,6 +15,7 @@ import lowentry.ue4.libs.jackson.databind.util.TypeKey;
  * operations to separate <code>JsonSerializerMap</code>, but in 2.6
  * functions were combined.
  */
+@SuppressWarnings("all")
 public final class ReadOnlyClassToSerializerMap
 {
     private final Bucket[] _buckets;
@@ -137,6 +138,7 @@ public final class ReadOnlyClassToSerializerMap
     /**********************************************************
      */
 
+@SuppressWarnings("all")
     private final static class Bucket
     {
         public final JsonSerializer<Object> value;

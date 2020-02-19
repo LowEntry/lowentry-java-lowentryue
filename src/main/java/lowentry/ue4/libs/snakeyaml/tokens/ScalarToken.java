@@ -18,6 +18,7 @@ package lowentry.ue4.libs.snakeyaml.tokens;
 import lowentry.ue4.libs.snakeyaml.DumperOptions;
 import lowentry.ue4.libs.snakeyaml.error.Mark;
 
+@SuppressWarnings("all")
 public final class ScalarToken extends Token {
     private final String value;
     private final boolean plain;

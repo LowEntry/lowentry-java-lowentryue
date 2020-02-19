@@ -27,6 +27,7 @@ import lowentry.ue4.libs.jackson.databind.util.TokenBuffer;
  * per-class overhead; much more than bytecode).
  */
 @JacksonStdImpl
+@SuppressWarnings("all")
 public class StdKeyDeserializer extends KeyDeserializer
     implements java.io.Serializable
 {
@@ -275,6 +276,7 @@ public class StdKeyDeserializer extends KeyDeserializer
      */
 
     @JacksonStdImpl
+@SuppressWarnings("all")
     final static class StringKD extends StdKeyDeserializer
     {
         private static final long serialVersionUID = 1L;
@@ -311,6 +313,7 @@ public class StdKeyDeserializer extends KeyDeserializer
      * that must recognize FIELD_NAMEs as text!) to reuse existing
      * handlers as key handlers.
      */
+@SuppressWarnings("all")
     final static class DelegatingKD
         extends KeyDeserializer // note: NOT the std one
         implements java.io.Serializable
@@ -354,6 +357,7 @@ public class StdKeyDeserializer extends KeyDeserializer
     }
 
     @JacksonStdImpl
+@SuppressWarnings("all")
     final static class EnumKD extends StdKeyDeserializer
     {
         private static final long serialVersionUID = 1L;
@@ -423,6 +427,7 @@ public class StdKeyDeserializer extends KeyDeserializer
      * Key deserializer that calls a single-string-arg constructor
      * to instantiate desired key type.
      */
+@SuppressWarnings("all")
     final static class StringCtorKeyDeserializer extends StdKeyDeserializer
     {
         private static final long serialVersionUID = 1L;
@@ -445,6 +450,7 @@ public class StdKeyDeserializer extends KeyDeserializer
      * Key deserializer that calls a static no-args factory method
      * to instantiate desired key type.
      */
+@SuppressWarnings("all")
     final static class StringFactoryKeyDeserializer extends StdKeyDeserializer
     {
         private static final long serialVersionUID = 1L;

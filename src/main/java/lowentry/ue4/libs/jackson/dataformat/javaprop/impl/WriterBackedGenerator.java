@@ -7,6 +7,7 @@ import lowentry.ue4.libs.jackson.core.io.IOContext;
 import lowentry.ue4.libs.jackson.dataformat.javaprop.JavaPropsGenerator;
 import lowentry.ue4.libs.jackson.dataformat.javaprop.io.JPropEscapes;
 
+@SuppressWarnings("all")
 public class WriterBackedGenerator extends JavaPropsGenerator
 {
     /*

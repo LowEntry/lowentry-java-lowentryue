@@ -26,6 +26,7 @@ import lowentry.ue4.libs.jackson.databind.util.NameTransformer;
  * matter since this is directly on the critical path during deserialization,
  * as it is done for each and every POJO property deserialized.
  */
+@SuppressWarnings("all")
 public class BeanPropertyMap
     implements Iterable<SettableBeanProperty>,
         java.io.Serializable

@@ -8,7 +8,7 @@ import java.io.*;
  * writer) around original output destination, and apply additional
  * processing during write operations.
  */
-@SuppressWarnings("serial")
+@SuppressWarnings("all")
 public abstract class OutputDecorator implements java.io.Serializable // since 2.1
 {
     /**

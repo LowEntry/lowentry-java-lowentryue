@@ -13,6 +13,7 @@ import lowentry.ue4.libs.jackson.databind.JavaType;
 import lowentry.ue4.libs.jackson.databind.JsonMappingException;
 import lowentry.ue4.libs.jackson.databind.annotation.JacksonStdImpl;
 
+@SuppressWarnings("all")
 public final class ClassUtil
 {
     private final static Class<?> CLS_OBJECT = Object.class;
@@ -1224,6 +1225,7 @@ public final class ClassUtil
      * Inner class used to contain gory details of how we can determine
      * details of instances of common JDK types like {@link EnumMap}s.
      */
+@SuppressWarnings("all")
     private static class EnumTypeLocator
     {
         final static EnumTypeLocator instance = new EnumTypeLocator();
@@ -1307,6 +1309,7 @@ public final class ClassUtil
      *
      * @since 2.7
      */
+@SuppressWarnings("all")
     public final static class Ctor
     {
         public final Constructor<?> _ctor;

@@ -202,6 +202,7 @@ public class HttpServer implements Iterable<HttpClient>
 			{// accept new clients >>
 				try
 				{
+					@SuppressWarnings("resource")
 					Socket s = server.accept();
 					try
 					{

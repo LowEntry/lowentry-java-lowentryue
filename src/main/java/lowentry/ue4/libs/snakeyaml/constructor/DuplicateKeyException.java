@@ -17,6 +17,7 @@ package lowentry.ue4.libs.snakeyaml.constructor;
 
 import lowentry.ue4.libs.snakeyaml.error.Mark;
 
+@SuppressWarnings("all")
 public class DuplicateKeyException extends ConstructorException {
 
     protected DuplicateKeyException(Mark contextMark, Object key,

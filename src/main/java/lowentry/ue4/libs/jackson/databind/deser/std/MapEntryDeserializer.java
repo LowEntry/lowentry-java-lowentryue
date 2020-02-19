@@ -19,6 +19,7 @@ import lowentry.ue4.libs.jackson.databind.jsontype.TypeDeserializer;
  * POJO types, only other containers and primitives/wrappers.
  */
 @JacksonStdImpl
+@SuppressWarnings("all")
 public class MapEntryDeserializer
     extends ContainerDeserializerBase<Map.Entry<Object,Object>>
     implements ContextualDeserializer

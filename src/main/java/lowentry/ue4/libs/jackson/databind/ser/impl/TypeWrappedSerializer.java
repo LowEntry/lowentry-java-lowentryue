@@ -12,6 +12,7 @@ import lowentry.ue4.libs.jackson.databind.ser.ContextualSerializer;
  * in configured data serializer, and exposing it all as a simple
  * serializer.
  */
+@SuppressWarnings("all")
 public final class TypeWrappedSerializer
     extends JsonSerializer<Object>
     implements ContextualSerializer // since 2.9

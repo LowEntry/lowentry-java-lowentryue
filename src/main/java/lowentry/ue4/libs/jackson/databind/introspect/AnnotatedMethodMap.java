@@ -8,6 +8,7 @@ import java.util.*;
  * {@link AnnotatedMethod}s, accessible by lookup. Lookup
  * is usually needed for augmenting and overriding annotations.
  */
+@SuppressWarnings("all")
 public final class AnnotatedMethodMap
     implements Iterable<AnnotatedMethod>
 {

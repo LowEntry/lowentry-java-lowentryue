@@ -19,6 +19,7 @@ import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
 /**
  * Base class for all standard Jackson {@link TypeDeserializer}s.
  */
+@SuppressWarnings("all")
 public abstract class TypeDeserializerBase
     extends TypeDeserializer
     implements java.io.Serializable

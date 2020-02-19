@@ -22,7 +22,7 @@ import lowentry.ue4.libs.jackson.databind.util.ArrayBuilders;
  * Container for deserializers used for instantiating "primitive arrays",
  * arrays that contain non-object java primitive types.
  */
-@SuppressWarnings("serial")
+@SuppressWarnings("all")
 public abstract class PrimitiveArrayDeserializers<T> extends StdDeserializer<T>
     implements ContextualDeserializer // since 2.7
 {
@@ -232,6 +232,7 @@ public abstract class PrimitiveArrayDeserializers<T> extends StdDeserializer<T>
      */
 
     @JacksonStdImpl
+@SuppressWarnings("all")
     final static class CharDeser
         extends PrimitiveArrayDeserializers<char[]>
     {
@@ -341,6 +342,7 @@ public abstract class PrimitiveArrayDeserializers<T> extends StdDeserializer<T>
      */
 
     @JacksonStdImpl
+@SuppressWarnings("all")
     final static class BooleanDeser
         extends PrimitiveArrayDeserializers<boolean[]>
     {
@@ -424,6 +426,7 @@ public abstract class PrimitiveArrayDeserializers<T> extends StdDeserializer<T>
      * to int/long/shorts): base64 encoded data.
      */
     @JacksonStdImpl
+@SuppressWarnings("all")
     final static class ByteDeser
         extends PrimitiveArrayDeserializers<byte[]>
     {
@@ -549,6 +552,7 @@ public abstract class PrimitiveArrayDeserializers<T> extends StdDeserializer<T>
     }
 
     @JacksonStdImpl
+@SuppressWarnings("all")
     final static class ShortDeser
         extends PrimitiveArrayDeserializers<short[]>
     {
@@ -623,6 +627,7 @@ public abstract class PrimitiveArrayDeserializers<T> extends StdDeserializer<T>
     }
 
     @JacksonStdImpl
+@SuppressWarnings("all")
     final static class IntDeser
         extends PrimitiveArrayDeserializers<int[]>
     {
@@ -701,6 +706,7 @@ public abstract class PrimitiveArrayDeserializers<T> extends StdDeserializer<T>
     }
 
     @JacksonStdImpl
+@SuppressWarnings("all")
     final static class LongDeser
         extends PrimitiveArrayDeserializers<long[]>
     {
@@ -779,6 +785,7 @@ public abstract class PrimitiveArrayDeserializers<T> extends StdDeserializer<T>
     }
 
     @JacksonStdImpl
+@SuppressWarnings("all")
     final static class FloatDeser
         extends PrimitiveArrayDeserializers<float[]>
     {
@@ -850,6 +857,7 @@ public abstract class PrimitiveArrayDeserializers<T> extends StdDeserializer<T>
     }
 
     @JacksonStdImpl
+@SuppressWarnings("all")
     final static class DoubleDeser
         extends PrimitiveArrayDeserializers<double[]>
     {

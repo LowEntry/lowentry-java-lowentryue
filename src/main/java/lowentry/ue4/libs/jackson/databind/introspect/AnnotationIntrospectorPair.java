@@ -39,6 +39,7 @@ import lowentry.ue4.libs.jackson.databind.util.NameTransformer;
  * 
  * @since 2.1
  */
+@SuppressWarnings("all")
 public class AnnotationIntrospectorPair
     extends AnnotationIntrospector
     implements java.io.Serializable

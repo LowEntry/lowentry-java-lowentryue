@@ -12,6 +12,7 @@ import lowentry.ue4.libs.jackson.core.util.TextBuffer;
  *<p>
  * NOTE: non-final since 2.4, to allow sub-classing.
  */
+@SuppressWarnings("all")
 public class IOContext
 {
     /*

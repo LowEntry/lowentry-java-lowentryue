@@ -20,6 +20,7 @@ import java.io.IOException;
 /**
  * Python's methods are first class object. Java needs a class.
  */
+@SuppressWarnings("all")
 interface EmitterState {
     void expect() throws IOException;
 }

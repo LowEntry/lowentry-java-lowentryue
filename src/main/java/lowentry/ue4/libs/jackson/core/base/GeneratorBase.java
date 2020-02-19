@@ -15,6 +15,7 @@ import java.math.BigDecimal;
  * to applications, adds shared internal methods that sub-classes
  * can use and adds some abstract methods sub-classes must implement.
  */
+@SuppressWarnings("all")
 public abstract class GeneratorBase extends JsonGenerator
 {
     public final static int SURR1_FIRST = 0xD800;

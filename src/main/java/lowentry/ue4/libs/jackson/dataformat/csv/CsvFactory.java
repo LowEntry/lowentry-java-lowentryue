@@ -12,6 +12,7 @@ import lowentry.ue4.libs.jackson.dataformat.csv.impl.CsvParserBootstrapper;
 import lowentry.ue4.libs.jackson.dataformat.csv.impl.UTF8Reader;
 import lowentry.ue4.libs.jackson.dataformat.csv.impl.UTF8Writer;
 
+@SuppressWarnings("all")
 public class CsvFactory extends JsonFactory
 {
     private static final long serialVersionUID = 1L;

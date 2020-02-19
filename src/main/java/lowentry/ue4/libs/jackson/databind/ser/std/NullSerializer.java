@@ -17,7 +17,7 @@ import lowentry.ue4.libs.jackson.databind.jsontype.TypeSerializer;
  * more exotic types (java.lang.Void).
  */
 @JacksonStdImpl
-@SuppressWarnings("serial")
+@SuppressWarnings("all")
 public class NullSerializer
     extends StdSerializer<Object>
 {

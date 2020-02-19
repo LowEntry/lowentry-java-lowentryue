@@ -17,6 +17,7 @@ import lowentry.ue4.libs.jackson.databind.node.ObjectNode;
  * 
  * @since 2.3
  */
+@SuppressWarnings("all")
 public abstract class PropertyWriter
     extends ConcreteBeanPropertyBase // since 2.7
     implements java.io.Serializable

@@ -18,7 +18,7 @@ import lowentry.ue4.libs.jackson.databind.ser.std.StdSerializer;
  * as well as for catching unintended usage (like trying to use null
  * as Map/Object key).
  */
-@SuppressWarnings("serial")
+@SuppressWarnings("all")
 public class FailingSerializer
     extends StdSerializer<Object>
 {

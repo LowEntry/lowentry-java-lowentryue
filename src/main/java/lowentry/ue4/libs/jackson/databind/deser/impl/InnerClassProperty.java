@@ -16,6 +16,7 @@ import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
  * alternative for default constructor; but otherwise can delegate
  * to regular implementation.
  */
+@SuppressWarnings("all")
 public final class InnerClassProperty
     extends SettableBeanProperty.Delegating
 {

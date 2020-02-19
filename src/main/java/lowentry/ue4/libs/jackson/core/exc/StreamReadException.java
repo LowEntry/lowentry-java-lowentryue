@@ -9,6 +9,7 @@ import lowentry.ue4.libs.jackson.core.util.RequestPayload;
  *
  * @since 2.10
  */
+@SuppressWarnings("all")
 public abstract class StreamReadException
     extends JsonProcessingException
 {

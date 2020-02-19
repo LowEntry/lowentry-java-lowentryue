@@ -2,6 +2,7 @@ package lowentry.ue4.libs.jackson.core.io;
 
 import java.util.Arrays;
 
+@SuppressWarnings("all")
 public final class CharTypes
 {
     private final static char[] HC = "0123456789ABCDEF".toCharArray();
@@ -272,6 +273,7 @@ public final class CharTypes
     }
 
     // @since 2.10
+@SuppressWarnings("all")
     private static class AltEscapes {
         public final static AltEscapes instance = new AltEscapes();
 

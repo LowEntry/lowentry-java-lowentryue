@@ -33,7 +33,7 @@ import lowentry.ue4.libs.jackson.databind.util.NameTransformer;
  * Can be used for custom bean serializers as well, although that
  * is not the primary design goal.
  */
-@SuppressWarnings("serial")
+@SuppressWarnings("all")
 public abstract class BeanSerializerBase
     extends StdSerializer<Object>
     implements ContextualSerializer, ResolvableSerializer,

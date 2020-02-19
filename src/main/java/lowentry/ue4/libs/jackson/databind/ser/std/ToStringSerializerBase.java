@@ -21,7 +21,7 @@ import lowentry.ue4.libs.jackson.databind.jsontype.TypeSerializer;
  *
  * @since 2.10
  */
-@SuppressWarnings("serial")
+@SuppressWarnings("all")
 public abstract class ToStringSerializerBase
     extends StdSerializer<Object>
 {

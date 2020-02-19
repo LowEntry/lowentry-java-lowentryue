@@ -19,6 +19,7 @@ package lowentry.ue4.libs.snakeyaml.error;
  * Indicate missing mandatory environment variable in the template
  * Used by EnvScalarConstructor
  */
+@SuppressWarnings("all")
 public class MissingEnvironmentVariableException extends YAMLException {
 
     public MissingEnvironmentVariableException(String message) {

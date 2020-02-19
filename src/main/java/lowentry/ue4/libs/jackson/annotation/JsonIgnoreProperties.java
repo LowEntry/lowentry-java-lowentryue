@@ -104,6 +104,7 @@ public @interface JsonIgnoreProperties
      *
      * @since 2.8
      */
+@SuppressWarnings("all")
     public static class Value
         implements JacksonAnnotationValue<JsonIgnoreProperties>,
             java.io.Serializable

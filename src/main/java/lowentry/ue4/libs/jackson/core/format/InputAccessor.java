@@ -8,6 +8,7 @@ import lowentry.ue4.libs.jackson.core.JsonFactory;
  * Interface used to expose beginning of a data file to data format
  * detection code.
  */
+@SuppressWarnings("all")
 public interface InputAccessor
 {
     /**
@@ -39,6 +40,7 @@ public interface InputAccessor
      * Basic implementation that reads data from given
      * {@link InputStream} and buffers it as necessary.
      */
+@SuppressWarnings("all")
     class Std implements InputAccessor
     {
         protected final InputStream _in;

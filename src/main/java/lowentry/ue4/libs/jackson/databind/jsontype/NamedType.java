@@ -4,6 +4,7 @@ package lowentry.ue4.libs.jackson.databind.jsontype;
  * Simple container class for types with optional logical name, used
  * as external identifier
  */
+@SuppressWarnings("all")
 public final class NamedType implements java.io.Serializable
 {
     private static final long serialVersionUID = 1L;

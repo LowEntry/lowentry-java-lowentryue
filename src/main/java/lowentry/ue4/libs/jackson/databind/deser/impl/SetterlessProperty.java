@@ -20,6 +20,7 @@ import lowentry.ue4.libs.jackson.databind.util.Annotations;
  * This concrete sub-class implements Collection or Map property that is
  * indirectly by getting the property value and directly modifying it.
  */
+@SuppressWarnings("all")
 public final class SetterlessProperty
     extends SettableBeanProperty
 {

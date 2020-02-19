@@ -11,7 +11,7 @@ import lowentry.ue4.libs.jackson.databind.ser.impl.PropertySerializerMap;
 import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
 import lowentry.ue4.libs.jackson.databind.util.EnumValues;
 
-@SuppressWarnings("serial")
+@SuppressWarnings("all")
 public abstract class StdKeySerializers
 {
     @SuppressWarnings("deprecation")
@@ -131,6 +131,7 @@ public abstract class StdKeySerializers
      * {@link java.util.Date} and {@link java.util.Calendar} key serializers,
      * as well as alternative configuration of Enum key serializers.
      */
+@SuppressWarnings("all")
     public static class Default extends StdSerializer<Object> {
         final static int TYPE_DATE = 1;
         final static int TYPE_CALENDAR = 2;
@@ -199,6 +200,7 @@ public abstract class StdKeySerializers
      * Key serializer used when key type is not known statically, and actual key
      * serializer needs to be dynamically located.
      */
+@SuppressWarnings("all")
     public static class Dynamic extends StdSerializer<Object>
     {
         // Important: MUST be transient, to allow serialization of key serializer itself
@@ -257,6 +259,7 @@ public abstract class StdKeySerializers
     /**
      * Simple and fast key serializer when keys are Strings.
      */
+@SuppressWarnings("all")
     public static class StringKeySerializer extends StdSerializer<Object>
     {
         public StringKeySerializer() { super(String.class, false); }
@@ -272,6 +275,7 @@ public abstract class StdKeySerializers
      *
      * @since 2.8
      */
+@SuppressWarnings("all")
     public static class EnumKeySerializer extends StdSerializer<Object>
     {
         protected final EnumValues _values;

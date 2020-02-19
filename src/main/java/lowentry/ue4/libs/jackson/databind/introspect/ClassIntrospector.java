@@ -13,6 +13,7 @@ import lowentry.ue4.libs.jackson.databind.cfg.MapperConfig;
  * methods and annotations that define configuration of using
  * those methods.
  */
+@SuppressWarnings("all")
 public abstract class ClassIntrospector
 {
     /*
@@ -26,6 +27,7 @@ public abstract class ClassIntrospector
      * definitions are accessed (via this interface), and how
      * they are stored (defined by classes that implement the interface)
      */
+@SuppressWarnings("all")
     public interface MixInResolver
     {
         /**

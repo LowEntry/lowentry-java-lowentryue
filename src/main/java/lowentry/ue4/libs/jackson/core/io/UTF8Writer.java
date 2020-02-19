@@ -2,6 +2,7 @@ package lowentry.ue4.libs.jackson.core.io;
 
 import java.io.*;
 
+@SuppressWarnings("all")
 public final class UTF8Writer extends Writer
 {
     final static int SURR1_FIRST = 0xD800;

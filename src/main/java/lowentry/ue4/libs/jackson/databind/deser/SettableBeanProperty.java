@@ -22,7 +22,7 @@ import lowentry.ue4.libs.jackson.databind.util.ViewMatcher;
  * setter-backed properties, as well as a few more esoteric variations,
  * can be handled.
  */
-@SuppressWarnings("serial")
+@SuppressWarnings("all")
 public abstract class SettableBeanProperty
     extends ConcreteBeanPropertyBase
     implements java.io.Serializable
@@ -640,6 +640,7 @@ public abstract class SettableBeanProperty
      *
      * @since 2.9
      */
+@SuppressWarnings("all")
     public static abstract class Delegating
         extends SettableBeanProperty
     {

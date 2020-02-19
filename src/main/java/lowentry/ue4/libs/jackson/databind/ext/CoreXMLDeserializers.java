@@ -17,6 +17,7 @@ import lowentry.ue4.libs.jackson.databind.deser.std.FromStringDeserializer;
  * JDK 1.5. Types are directly needed by JAXB, but may be unavailable on some
  * limited platforms; hence separate out from basic deserializer factory.
  */
+@SuppressWarnings("all")
 public class CoreXMLDeserializers extends Deserializers.Base
 {
     /**
@@ -68,6 +69,7 @@ public class CoreXMLDeserializers extends Deserializers.Base
      *
      * @since 2.4
      */
+@SuppressWarnings("all")
     public static class Std extends FromStringDeserializer<Object>
     {
         private static final long serialVersionUID = 1L;

@@ -6,6 +6,7 @@ import java.io.IOException;
  * Helper class used for holding values for a while until output
  * can proceed in expected order.
  */
+@SuppressWarnings("all")
 public abstract class BufferedValue
 {
     protected BufferedValue() { }
@@ -25,6 +26,7 @@ public abstract class BufferedValue
         return NullValue.std;
     }
 
+@SuppressWarnings("all")
     protected final static class TextValue extends BufferedValue
     {
         private final String _value;
@@ -40,6 +42,7 @@ public abstract class BufferedValue
     /**
      * @since 2.5
      */
+@SuppressWarnings("all")
     protected final static class RawValue extends BufferedValue
     {
         private final String _value;
@@ -52,6 +55,7 @@ public abstract class BufferedValue
         }
     }
     
+@SuppressWarnings("all")
     protected final static class IntValue extends BufferedValue
     {
         private final int _value;
@@ -64,6 +68,7 @@ public abstract class BufferedValue
         }
     }
 
+@SuppressWarnings("all")
     protected final static class LongValue extends BufferedValue
     {
         private final long _value;
@@ -76,6 +81,7 @@ public abstract class BufferedValue
         }
     }
 
+@SuppressWarnings("all")
     protected final static class DoubleValue extends BufferedValue
     {
         private final double _value;
@@ -88,6 +94,7 @@ public abstract class BufferedValue
         }
     }
 
+@SuppressWarnings("all")
     protected final static class BooleanValue extends BufferedValue
     {
         public final static BooleanValue FALSE = new BooleanValue(false);
@@ -103,6 +110,7 @@ public abstract class BufferedValue
         }
     }
 
+@SuppressWarnings("all")
     protected final static class NullValue extends BufferedValue {
         public final static NullValue std = new NullValue();
         

@@ -18,6 +18,7 @@ import lowentry.ue4.libs.jackson.databind.SerializerProvider;
  * Instances are immutable; new instances are created with factory methods: this
  * is important to ensure correct multi-threaded access.
  */
+@SuppressWarnings("all")
 public abstract class PropertySerializerMap
 {
     /**
@@ -196,6 +197,7 @@ public abstract class PropertySerializerMap
      * Value class used for returning tuple that has both serializer
      * that was retrieved and new map instance
      */
+@SuppressWarnings("all")
     public final static class SerializerAndMapResult
     {
         public final JsonSerializer<Object> serializer;
@@ -212,6 +214,7 @@ public abstract class PropertySerializerMap
     /**
      * Trivial container for bundling type + serializer entries.
      */
+@SuppressWarnings("all")
     private final static class TypeAndSerializer
     {
         public final Class<?> type;
@@ -233,6 +236,7 @@ public abstract class PropertySerializerMap
      * Bogus instance that contains no serializers; used as the default
      * map with new serializers.
      */
+@SuppressWarnings("all")
     private final static class Empty extends PropertySerializerMap
     {
         // No root serializers; do not reset when full
@@ -262,6 +266,7 @@ public abstract class PropertySerializerMap
      * theoretically dynamic or polymorphic types just have single
      * actual type.
      */
+@SuppressWarnings("all")
     private final static class Single extends PropertySerializerMap
     {
         private final Class<?> _type;
@@ -288,6 +293,7 @@ public abstract class PropertySerializerMap
         }
     }
 
+@SuppressWarnings("all")
     private final static class Double extends PropertySerializerMap
     {
         private final Class<?> _type1, _type2;
@@ -327,6 +333,7 @@ public abstract class PropertySerializerMap
         }
     }
     
+@SuppressWarnings("all")
     private final static class Multi extends PropertySerializerMap
     {
         /**

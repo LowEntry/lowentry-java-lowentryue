@@ -17,6 +17,7 @@ import lowentry.ue4.libs.jackson.databind.node.ObjectNode;
  * @deprecated Since 2.3: use {@link PropertyFilter} instead.
  */
 @Deprecated
+@SuppressWarnings("all")
 public interface BeanPropertyFilter
 {
     /**

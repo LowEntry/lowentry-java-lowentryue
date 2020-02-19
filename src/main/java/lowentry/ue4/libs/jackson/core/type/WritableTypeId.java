@@ -17,6 +17,7 @@ import lowentry.ue4.libs.jackson.core.JsonToken;
  *
  * @since 2.9
  */
+@SuppressWarnings("all")
 public class WritableTypeId
 {
     /**

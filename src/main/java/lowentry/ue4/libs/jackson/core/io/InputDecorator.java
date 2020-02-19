@@ -8,6 +8,7 @@ import java.io.*;
  * reader) around original input source, and apply additional
  * processing during read operations.
  */
+@SuppressWarnings("all")
 public abstract class InputDecorator
     implements java.io.Serializable // since 2.1
 {

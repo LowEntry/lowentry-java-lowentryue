@@ -18,7 +18,7 @@ import lowentry.ue4.libs.jackson.databind.jsontype.TypeSerializer;
  * interface, cannot be checked for direct class equivalence.
  */
 @JacksonStdImpl
-@SuppressWarnings("serial")
+@SuppressWarnings("all")
 public class SerializableSerializer
     extends StdSerializer<JsonSerializable>
 {

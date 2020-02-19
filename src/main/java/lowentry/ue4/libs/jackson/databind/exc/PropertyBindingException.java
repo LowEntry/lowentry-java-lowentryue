@@ -14,7 +14,7 @@ import lowentry.ue4.libs.jackson.databind.JsonMappingException;
  * 
  * @since 2.3
  */
-@SuppressWarnings("serial")
+@SuppressWarnings("all")
 public abstract class PropertyBindingException
     extends MismatchedInputException // since 2.9
 {

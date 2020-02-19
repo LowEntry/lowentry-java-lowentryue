@@ -17,6 +17,7 @@ import lowentry.ue4.libs.jackson.databind.cfg.MapperConfig;
  *
  * @since 2.7
  */
+@SuppressWarnings("all")
 public abstract class ConcreteBeanPropertyBase
     implements BeanProperty, java.io.Serializable
 {

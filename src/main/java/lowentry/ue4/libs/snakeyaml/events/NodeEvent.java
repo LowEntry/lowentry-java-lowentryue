@@ -20,6 +20,7 @@ import lowentry.ue4.libs.snakeyaml.error.Mark;
 /**
  * Base class for all events that mark the beginning of a node.
  */
+@SuppressWarnings("all")
 public abstract class NodeEvent extends Event {
 
     private final String anchor;

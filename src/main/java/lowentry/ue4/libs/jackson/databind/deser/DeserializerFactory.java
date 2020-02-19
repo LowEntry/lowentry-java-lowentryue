@@ -38,6 +38,7 @@ import lowentry.ue4.libs.jackson.databind.type.*;
  * </ul>
  *<p>
  */
+@SuppressWarnings("all")
 public abstract class DeserializerFactory
 {
     protected final static Deserializers[] NO_DESERIALIZERS = new Deserializers[0];

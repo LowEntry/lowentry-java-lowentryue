@@ -11,6 +11,7 @@ import lowentry.ue4.libs.jackson.core.json.JsonWriteFeature;
  *
  * @since 2.10
  */
+@SuppressWarnings("all")
 public abstract class TSFBuilder<F extends JsonFactory,
     B extends TSFBuilder<F,B>>
 {
@@ -44,7 +45,7 @@ public abstract class TSFBuilder<F extends JsonFactory,
      */
     
     /**
-     * Set of {@link TokenStreamFactory.Feature}s enabled, as bitmask.
+     * Set of {@link TokenStreamFactory}.Feature's enabled, as bitmask.
      */
     protected int _factoryFeatures;
 

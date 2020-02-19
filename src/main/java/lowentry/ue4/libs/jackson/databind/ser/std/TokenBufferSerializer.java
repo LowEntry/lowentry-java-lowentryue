@@ -21,7 +21,7 @@ import lowentry.ue4.libs.jackson.databind.util.TokenBuffer;
  * (which is only included in the mapper package)
  */
 @JacksonStdImpl
-@SuppressWarnings("serial")
+@SuppressWarnings("all")
 public class TokenBufferSerializer
     extends StdSerializer<TokenBuffer>
 {

@@ -14,6 +14,7 @@ import lowentry.ue4.libs.jackson.dataformat.csv.impl.LRUMap;
  * Specialized {@link ObjectMapper}, with extended functionality to
  * produce {@link CsvSchema} instances out of POJOs.
  */
+@SuppressWarnings("all")
 public class CsvMapper extends ObjectMapper
 {
     private static final long serialVersionUID = 1;
@@ -24,6 +25,7 @@ public class CsvMapper extends ObjectMapper
      *
      * @since 2.10
      */
+@SuppressWarnings("all")
     public static class Builder extends MapperBuilder<CsvMapper, Builder>
     {
         public Builder(CsvMapper m) {

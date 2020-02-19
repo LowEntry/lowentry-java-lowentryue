@@ -24,6 +24,7 @@ import lowentry.ue4.libs.jackson.core.io.NumberInput;
  *    </li>
  * </ul>
  */
+@SuppressWarnings("all")
 public final class TextBuffer
 {
     final static char[] NO_CHARS = new char[0];

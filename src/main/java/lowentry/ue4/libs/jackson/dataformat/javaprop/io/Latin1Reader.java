@@ -9,6 +9,7 @@ import lowentry.ue4.libs.jackson.core.io.IOContext;
  * The reason for custom implementation is that this allows recycling of
  * underlying read buffer, which is important for small content.
  */
+@SuppressWarnings("all")
 public final class Latin1Reader extends Reader
 {
     /**

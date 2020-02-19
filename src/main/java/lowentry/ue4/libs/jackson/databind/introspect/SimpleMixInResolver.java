@@ -15,6 +15,7 @@ import lowentry.ue4.libs.jackson.databind.type.ClassKey;
  * 
  * @since 2.6
  */
+@SuppressWarnings("all")
 public class SimpleMixInResolver
     implements ClassIntrospector.MixInResolver,
         java.io.Serializable

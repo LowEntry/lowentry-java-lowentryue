@@ -20,6 +20,7 @@ package lowentry.ue4.libs.jackson.core;
  * used for tagging "some kind of schema" -- instead of passing opaque
  * {@link java.lang.Object} -- for documentation purposes.
  */
+@SuppressWarnings("all")
 public interface FormatSchema
 {
     /**

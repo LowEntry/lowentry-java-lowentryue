@@ -20,6 +20,7 @@ import lowentry.ue4.libs.jackson.databind.jsontype.TypeSerializer;
  * included on serialization (unlike for most scalar types as of 1.5)
  */
 @JacksonStdImpl
+@SuppressWarnings("all")
 public final class StringSerializer
 // NOTE: generic parameter changed from String to Object in 2.6, to avoid
 //   use of bridge methods

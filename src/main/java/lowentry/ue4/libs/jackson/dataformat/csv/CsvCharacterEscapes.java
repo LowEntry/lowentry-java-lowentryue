@@ -15,6 +15,7 @@ import lowentry.ue4.libs.jackson.dataformat.csv.CsvGenerator.Feature;
  * <li> control and quote escape - do not double up quote, escape control characters and quote.</li>
  * </ul>
  */
+@SuppressWarnings("all")
 public final class CsvCharacterEscapes extends CharacterEscapes
 {
 

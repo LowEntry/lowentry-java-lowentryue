@@ -23,6 +23,7 @@ import lowentry.ue4.libs.snakeyaml.error.Mark;
  * This event follows the document's content.
  * </p>
  */
+@SuppressWarnings("all")
 public final class DocumentEndEvent extends Event {
     private final boolean explicit;
 

@@ -16,6 +16,7 @@ import static lowentry.ue4.libs.jackson.core.JsonTokenId.*;
  * based on a {@link java.io.Reader} to handle low-level character
  * conversion tasks.
  */
+@SuppressWarnings("all")
 public class ReaderBasedJsonParser // final in 2.3, earlier
     extends ParserBase
 {

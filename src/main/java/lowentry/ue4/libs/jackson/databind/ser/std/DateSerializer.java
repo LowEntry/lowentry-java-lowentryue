@@ -13,7 +13,7 @@ import lowentry.ue4.libs.jackson.databind.annotation.JacksonStdImpl;
  * potentially more readable Strings.
  */
 @JacksonStdImpl
-@SuppressWarnings("serial")
+@SuppressWarnings("all")
 public class DateSerializer
     extends DateTimeSerializerBase<Date>
 {

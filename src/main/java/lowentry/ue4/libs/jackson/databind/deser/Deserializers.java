@@ -15,6 +15,7 @@ import lowentry.ue4.libs.jackson.databind.type.*;
  * It is <b>strongly recommended</b> that implementations always extend {@link Deserializers.Base}
  * and NOT just implement {@link Deserializers}.
  */
+@SuppressWarnings("all")
 public interface Deserializers
 {
     // // // Scalar types first:
@@ -248,6 +249,7 @@ public interface Deserializers
      * of methods are not needed (especially enumeration and array deserializers are
      * very rarely overridden).
      */
+@SuppressWarnings("all")
     public static class Base implements Deserializers
     {
         @Override

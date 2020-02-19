@@ -11,6 +11,7 @@ import lowentry.ue4.libs.jackson.databind.*;
  * for other providers; in former case returned key deserializer is used for handling of
  * key instances of specified type.
  */
+@SuppressWarnings("all")
 public interface KeyDeserializers
 {
     public KeyDeserializer findKeyDeserializer(JavaType type, DeserializationConfig config, BeanDescription beanDesc) throws JsonMappingException;

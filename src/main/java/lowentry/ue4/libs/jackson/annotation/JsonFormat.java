@@ -319,6 +319,7 @@ public @interface JsonFormat
      *
      * @since 2.6
      */
+@SuppressWarnings("all")
     public static class Features
     {
         private final int _enabled, _disabled;
@@ -430,6 +431,7 @@ public @interface JsonFormat
      * Helper class used to contain information from a single {@link JsonFormat}
      * annotation.
      */
+@SuppressWarnings("all")
     public static class Value
         implements JacksonAnnotationValue<JsonFormat>, // since 2.6
             java.io.Serializable

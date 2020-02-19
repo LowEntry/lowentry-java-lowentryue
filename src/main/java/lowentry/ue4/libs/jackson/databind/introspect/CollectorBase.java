@@ -8,6 +8,7 @@ import lowentry.ue4.libs.jackson.databind.AnnotationIntrospector;
 import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
 
 // @since 2.9
+@SuppressWarnings("all")
 class CollectorBase
 {
     protected final static AnnotationMap[] NO_ANNOTATION_MAPS = new AnnotationMap[0];

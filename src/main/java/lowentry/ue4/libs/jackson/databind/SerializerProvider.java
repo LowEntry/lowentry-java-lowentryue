@@ -44,6 +44,7 @@ import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
  * Only this instance can be used for actual serialization calls; blueprint
  * object is only to be used for creating instances.
  */
+@SuppressWarnings("all")
 public abstract class SerializerProvider
     extends DatabindContext
 {

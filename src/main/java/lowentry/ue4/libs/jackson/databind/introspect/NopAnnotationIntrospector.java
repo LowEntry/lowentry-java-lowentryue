@@ -9,6 +9,7 @@ import lowentry.ue4.libs.jackson.databind.*;
  * Can be used as is to suppress handling of annotations; or as a basis
  * for simple configuration overrides (whether based on annotations or not).
  */
+@SuppressWarnings("all")
 public abstract class NopAnnotationIntrospector
     extends AnnotationIntrospector
     implements java.io.Serializable

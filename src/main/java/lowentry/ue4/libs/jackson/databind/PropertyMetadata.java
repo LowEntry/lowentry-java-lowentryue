@@ -11,6 +11,7 @@ import lowentry.ue4.libs.jackson.databind.introspect.AnnotatedMember;
  * 
  * @since 2.3
  */
+@SuppressWarnings("all")
 public class PropertyMetadata
     implements java.io.Serializable
 {
@@ -31,6 +32,7 @@ public class PropertyMetadata
      *
      * @since 2.9
      */
+@SuppressWarnings("all")
     public final static class MergeInfo
     // NOTE: need not be Serializable, not persisted
     {

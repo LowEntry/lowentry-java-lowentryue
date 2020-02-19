@@ -15,6 +15,7 @@ import lowentry.ue4.libs.jackson.core.util.JsonGeneratorDelegate;
  * 
  * @since 2.6
  */
+@SuppressWarnings("all")
 public class FilteringGeneratorDelegate extends JsonGeneratorDelegate
 {
     /*

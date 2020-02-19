@@ -9,6 +9,7 @@ import lowentry.ue4.libs.jackson.dataformat.javaprop.util.JPropNode;
  * Helper class used to keep track of traversal over contents of
  * content tree expressed as {@link JPropNode}s.
  */
+@SuppressWarnings("all")
 public abstract class JPropReadContext
     extends JsonStreamContext
 {
@@ -128,6 +129,7 @@ public abstract class JPropReadContext
     /**
      * Cursor used for traversing non-empty JSON Array nodes
      */
+@SuppressWarnings("all")
     protected final static class ArrayContext
         extends JPropReadContext
     {
@@ -179,6 +181,7 @@ public abstract class JPropReadContext
     /**
      * Cursor used for traversing non-empty JSON Object nodes
      */
+@SuppressWarnings("all")
     protected final static class ObjectContext
         extends JPropReadContext
     {

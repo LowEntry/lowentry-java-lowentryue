@@ -11,6 +11,7 @@ import lowentry.ue4.libs.jackson.databind.ser.*;
  * Note that version 2.3 was a partial rewrite, now that
  * {@link PropertyFilter} is set to replace <code>BeanPropertyFilter</code>.
  */
+@SuppressWarnings("all")
 public class SimpleFilterProvider
     extends FilterProvider
     implements java.io.Serializable // since 2.1

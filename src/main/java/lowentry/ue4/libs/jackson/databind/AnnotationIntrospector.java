@@ -37,7 +37,7 @@ import lowentry.ue4.libs.jackson.databind.util.NameTransformer;
  * This way added methods will not break backwards compatibility of custom annotation
  * introspectors.
  */
-@SuppressWarnings("serial")
+@SuppressWarnings("all")
 public abstract class AnnotationIntrospector
     implements Versioned, java.io.Serializable
 {
@@ -51,6 +51,7 @@ public abstract class AnnotationIntrospector
      * Value type used with managed and back references; contains type and
      * logic name, used to link related references
      */
+@SuppressWarnings("all")
     public static class ReferenceProperty
     {
         public enum Type {

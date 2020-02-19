@@ -6,6 +6,7 @@ import lowentry.ue4.libs.jackson.databind.*;
 import lowentry.ue4.libs.jackson.databind.deser.ValueInstantiator;
 import lowentry.ue4.libs.jackson.databind.jsontype.TypeDeserializer;
 
+@SuppressWarnings("all")
 public class AtomicReferenceDeserializer
     extends ReferenceTypeDeserializer<AtomicReference<Object>>
 {

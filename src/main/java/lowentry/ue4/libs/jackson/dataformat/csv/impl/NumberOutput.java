@@ -5,6 +5,7 @@ package lowentry.ue4.libs.jackson.dataformat.csv.impl;
  *<p>
  * NOTE: modified from Jackson Core's similar functionality
  */
+@SuppressWarnings("all")
 public final class NumberOutput
 {
     private final static char NULL_CHAR = (char) 0;

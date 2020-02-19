@@ -13,8 +13,8 @@ import lowentry.ue4.libs.jackson.databind.jsontype.TypeSerializer;
  * types: {@link java.lang.String}, {@link java.lang.Integer},
  * {@link java.lang.Double} and {@link java.lang.Boolean}.
  */
-@SuppressWarnings("serial")
 @Deprecated // since 2.9
+@SuppressWarnings("all")
 public abstract class NonTypedScalarSerializerBase<T>
     extends StdScalarSerializer<T>
 {

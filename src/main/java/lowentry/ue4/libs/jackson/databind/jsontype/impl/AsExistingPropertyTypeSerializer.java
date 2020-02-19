@@ -9,6 +9,7 @@ import lowentry.ue4.libs.jackson.databind.jsontype.TypeIdResolver;
  * Type serializer used with {@link As#EXISTING_PROPERTY} inclusion mechanism.
  * Expects type information to be a well-defined property on all sub-classes.
  */
+@SuppressWarnings("all")
 public class AsExistingPropertyTypeSerializer
     extends AsPropertyTypeSerializer
 {

@@ -17,6 +17,7 @@ package lowentry.ue4.libs.snakeyaml.serializer;
 
 import lowentry.ue4.libs.snakeyaml.error.YAMLException;
 
+@SuppressWarnings("all")
 public class SerializerException extends YAMLException {
     private static final long serialVersionUID = 2632638197498912433L;
 

@@ -17,6 +17,7 @@ import lowentry.ue4.libs.jackson.databind.util.Annotations;
  * 
  * @since 2.5
  */
+@SuppressWarnings("all")
 public class AttributePropertyWriter
     extends VirtualBeanPropertyWriter
 {

@@ -26,6 +26,7 @@ import static lowentry.ue4.libs.jackson.core.JsonTokenId.*;
  *
  * @author Tatu Saloranta
  */
+@SuppressWarnings("all")
 public abstract class JsonGenerator
     implements Closeable, Flushable, Versioned
 {

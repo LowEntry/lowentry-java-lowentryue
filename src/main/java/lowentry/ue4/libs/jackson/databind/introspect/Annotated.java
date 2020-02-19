@@ -12,6 +12,7 @@ import lowentry.ue4.libs.jackson.databind.type.TypeBindings;
  * Shared base class used for anything on which annotations (included
  * within a {@link AnnotationMap}).
  */
+@SuppressWarnings("all")
 public abstract class Annotated
 {
     protected Annotated() { }

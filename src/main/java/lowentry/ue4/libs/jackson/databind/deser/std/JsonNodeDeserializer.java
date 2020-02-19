@@ -12,7 +12,7 @@ import lowentry.ue4.libs.jackson.databind.util.RawValue;
  * Deserializer that can build instances of {@link JsonNode} from any
  * JSON content, using appropriate {@link JsonNode} type.
  */
-@SuppressWarnings("serial")
+@SuppressWarnings("all")
 public class JsonNodeDeserializer
     extends BaseNodeDeserializer<JsonNode>
 {
@@ -79,6 +79,7 @@ public class JsonNodeDeserializer
     /**********************************************************
      */
 
+@SuppressWarnings("all")
     final static class ObjectDeserializer
         extends BaseNodeDeserializer<ObjectNode>
     {
@@ -123,6 +124,7 @@ public class JsonNodeDeserializer
         }
     }
 
+@SuppressWarnings("all")
     final static class ArrayDeserializer
         extends BaseNodeDeserializer<ArrayNode>
     {
@@ -164,7 +166,7 @@ public class JsonNodeDeserializer
  * Base class for all actual {@link JsonNode} deserializer
  * implementations
  */
-@SuppressWarnings("serial")
+@SuppressWarnings("all")
 abstract class BaseNodeDeserializer<T extends JsonNode>
     extends StdDeserializer<T>
 {

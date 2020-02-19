@@ -7,6 +7,7 @@ import lowentry.ue4.libs.jackson.core.*;
  * core methods needed, and also exposes
  * more complete API to generator implementation classes.
  */
+@SuppressWarnings("all")
 public class JsonWriteContext extends JsonStreamContext
 {
     // // // Return values for writeValue()

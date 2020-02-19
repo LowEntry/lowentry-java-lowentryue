@@ -20,6 +20,7 @@ import lowentry.ue4.libs.jackson.databind.util.TokenBuffer;
  * {@link BeanDeserializer}; there may be opportunities to
  * refactor this in future.
  */
+@SuppressWarnings("all")
 public class BuilderBasedDeserializer
     extends BeanDeserializerBase
 {

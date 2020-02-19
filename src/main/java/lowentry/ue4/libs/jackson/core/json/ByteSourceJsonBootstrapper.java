@@ -16,6 +16,7 @@ import lowentry.ue4.libs.jackson.core.sym.CharsToNameCanonicalizer;
  * for BOM handling, which is a property of underlying
  * streams.
  */
+@SuppressWarnings("all")
 public final class ByteSourceJsonBootstrapper
 {
     public final static byte UTF8_BOM_1 = (byte) 0xEF;

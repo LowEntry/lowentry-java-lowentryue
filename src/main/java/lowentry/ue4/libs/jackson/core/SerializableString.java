@@ -21,6 +21,7 @@ import java.nio.ByteBuffer;
  * 
  * @see lowentry.ue4.libs.jackson.core.io.SerializedString
  */
+@SuppressWarnings("all")
 public interface SerializableString
 {
     /**

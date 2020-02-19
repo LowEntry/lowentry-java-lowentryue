@@ -15,6 +15,7 @@ import lowentry.ue4.libs.jackson.databind.ser.std.StdScalarSerializer;
 /**
  * @since 2.8
  */
+@SuppressWarnings("all")
 public class NioPathSerializer extends StdScalarSerializer<Path>
 {
     private static final long serialVersionUID = 1;

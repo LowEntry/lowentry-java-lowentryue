@@ -20,6 +20,7 @@ import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
  * of references (during serialization/deserialization) to help in
  * troubleshooting.
  */
+@SuppressWarnings("all")
 public class JsonMappingException
     extends JsonProcessingException
 {
@@ -43,6 +44,7 @@ public class JsonMappingException
      * lead to the problem that caused this exception to be
      * thrown.
      */
+@SuppressWarnings("all")
     public static class Reference implements Serializable
     {
         private static final long serialVersionUID = 2L; // changes between 2.7 and 2.8

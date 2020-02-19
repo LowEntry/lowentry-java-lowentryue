@@ -16,6 +16,7 @@ package lowentry.ue4.libs.jackson.databind.type;
  * Note: since class is not strictly immutable, caller must
  * know what it is doing, if changing field values.
  */
+@SuppressWarnings("all")
 public final class ClassKey
     implements Comparable<ClassKey>,
         java.io.Serializable // since 2.1

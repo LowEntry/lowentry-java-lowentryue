@@ -20,6 +20,7 @@ import lowentry.ue4.libs.snakeyaml.error.Mark;
 /**
  * Marks the inclusion of a previously anchored node.
  */
+@SuppressWarnings("all")
 public final class AliasEvent extends NodeEvent {
     public AliasEvent(String anchor, Mark startMark, Mark endMark) {
         super(anchor, startMark, endMark);

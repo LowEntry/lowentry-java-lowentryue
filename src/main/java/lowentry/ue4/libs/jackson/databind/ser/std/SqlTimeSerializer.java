@@ -10,7 +10,7 @@ import lowentry.ue4.libs.jackson.databind.jsonFormatVisitors.JsonFormatVisitorWr
 import lowentry.ue4.libs.jackson.databind.jsonFormatVisitors.JsonValueFormat;
 
 @JacksonStdImpl
-@SuppressWarnings("serial")
+@SuppressWarnings("all")
 public class SqlTimeSerializer
     extends StdScalarSerializer<java.sql.Time>
 {

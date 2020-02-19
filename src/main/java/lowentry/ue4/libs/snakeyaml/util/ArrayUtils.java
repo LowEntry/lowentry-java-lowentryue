@@ -19,6 +19,7 @@ import java.util.AbstractList;
 import java.util.Collections;
 import java.util.List;
 
+@SuppressWarnings("all")
 public class ArrayUtils {
 
     private ArrayUtils() {
@@ -56,6 +57,7 @@ public class ArrayUtils {
         return result;
     }
 
+@SuppressWarnings("all")
     private static class UnmodifiableArrayList<E> extends AbstractList<E> {
 
         private final E[] array;
@@ -78,6 +80,7 @@ public class ArrayUtils {
         }
     }
 
+@SuppressWarnings("all")
     private static class CompositeUnmodifiableArrayList<E> extends AbstractList<E> {
 
         private final E[] array1;

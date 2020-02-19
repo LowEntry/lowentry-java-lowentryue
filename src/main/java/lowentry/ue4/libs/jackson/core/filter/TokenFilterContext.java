@@ -10,6 +10,7 @@ import lowentry.ue4.libs.jackson.core.*;
  * 
  * @since 2.6
  */
+@SuppressWarnings("all")
 public class TokenFilterContext extends JsonStreamContext
 {
     /**

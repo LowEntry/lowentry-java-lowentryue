@@ -15,6 +15,7 @@ import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
  * Container class for storing information on creators (based on annotations,
  * visibility), to be able to build actual instantiator later on.
  */
+@SuppressWarnings("all")
 public class CreatorCollector {
     // Since 2.5
     protected final static int C_DEFAULT = 0;

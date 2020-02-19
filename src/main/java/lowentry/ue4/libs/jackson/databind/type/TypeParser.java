@@ -9,6 +9,7 @@ import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
  * Simple recursive-descent parser for parsing canonical {@link JavaType}
  * representations and constructing type instances.
  */
+@SuppressWarnings("all")
 public class TypeParser
     implements java.io.Serializable
 {
@@ -92,6 +93,7 @@ public class TypeParser
                 tokens.getAllInput(), tokens.getRemainingInput(), msg));
     }
 
+@SuppressWarnings("all")
     final static class MyTokenizer extends StringTokenizer
     {
         protected final String _input;

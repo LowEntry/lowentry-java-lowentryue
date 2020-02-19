@@ -114,6 +114,7 @@ import lowentry.ue4.libs.snakeyaml.util.ArrayStack;
  * Since writing a recursive-descendant parser is a straightforward task, we do
  * not give many comments here.
  */
+@SuppressWarnings("all")
 public class ParserImpl implements Parser {
     private static final Map<String, String> DEFAULT_TAGS = new HashMap<String, String>();
     static {
@@ -178,6 +179,7 @@ public class ParserImpl implements Parser {
      * explicit_document ::= DIRECTIVE* DOCUMENT-START block_node? DOCUMENT-END*
      * </pre>
      */
+@SuppressWarnings("all")
     private class ParseStreamStart implements Production {
         public Event produce() {
             // Parse the stream start.
@@ -189,6 +191,7 @@ public class ParserImpl implements Parser {
         }
     }
 
+@SuppressWarnings("all")
     private class ParseImplicitDocumentStart implements Production {
         public Event produce() {
             // Parse an implicit document.
@@ -209,6 +212,7 @@ public class ParserImpl implements Parser {
         }
     }
 
+@SuppressWarnings("all")
     private class ParseDocumentStart implements Production {
         public Event produce() {
             // Parse any extra document end indicators.
@@ -247,6 +251,7 @@ public class ParserImpl implements Parser {
         }
     }
 
+@SuppressWarnings("all")
     private class ParseDocumentEnd implements Production {
         public Event produce() {
             // Parse the document end.
@@ -266,6 +271,7 @@ public class ParserImpl implements Parser {
         }
     }
 
+@SuppressWarnings("all")
     private class ParseDocumentContent implements Production {
         public Event produce() {
             Event event;
@@ -354,6 +360,7 @@ public class ParserImpl implements Parser {
      * </pre>
      */
 
+@SuppressWarnings("all")
     private class ParseBlockNode implements Production {
         public Event produce() {
             return parseNode(true, false);
@@ -489,6 +496,7 @@ public class ParserImpl implements Parser {
     // block_sequence ::= BLOCK-SEQUENCE-START (BLOCK-ENTRY block_node?)*
     // BLOCK-END
 
+@SuppressWarnings("all")
     private class ParseBlockSequenceFirstEntry implements Production {
         public Event produce() {
             Token token = scanner.getToken();
@@ -497,6 +505,7 @@ public class ParserImpl implements Parser {
         }
     }
 
+@SuppressWarnings("all")
     private class ParseBlockSequenceEntry implements Production {
         public Event produce() {
             if (scanner.checkToken(Token.ID.BlockEntry)) {
@@ -525,6 +534,7 @@ public class ParserImpl implements Parser {
 
     // indentless_sequence ::= (BLOCK-ENTRY block_node?)+
 
+@SuppressWarnings("all")
     private class ParseIndentlessSequenceEntry implements Production {
         public Event produce() {
             if (scanner.checkToken(Token.ID.BlockEntry)) {
@@ -545,6 +555,7 @@ public class ParserImpl implements Parser {
         }
     }
 
+@SuppressWarnings("all")
     private class ParseBlockMappingFirstKey implements Production {
         public Event produce() {
             Token token = scanner.getToken();
@@ -553,6 +564,7 @@ public class ParserImpl implements Parser {
         }
     }
 
+@SuppressWarnings("all")
     private class ParseBlockMappingKey implements Production {
         public Event produce() {
             if (scanner.checkToken(Token.ID.Key)) {
@@ -579,6 +591,7 @@ public class ParserImpl implements Parser {
         }
     }
 
+@SuppressWarnings("all")
     private class ParseBlockMappingValue implements Production {
         public Event produce() {
             if (scanner.checkToken(Token.ID.Value)) {
@@ -610,6 +623,7 @@ public class ParserImpl implements Parser {
      * generate an inline mapping (set syntax).
      * </pre>
      */
+@SuppressWarnings("all")
     private class ParseFlowSequenceFirstEntry implements Production {
         public Event produce() {
             Token token = scanner.getToken();
@@ -618,6 +632,7 @@ public class ParserImpl implements Parser {
         }
     }
 
+@SuppressWarnings("all")
     private class ParseFlowSequenceEntry implements Production {
         private boolean first = false;
 
@@ -656,6 +671,7 @@ public class ParserImpl implements Parser {
         }
     }
 
+@SuppressWarnings("all")
     private class ParseFlowSequenceEntryMappingKey implements Production {
         public Event produce() {
             Token token = scanner.getToken();
@@ -669,6 +685,7 @@ public class ParserImpl implements Parser {
         }
     }
 
+@SuppressWarnings("all")
     private class ParseFlowSequenceEntryMappingValue implements Production {
         public Event produce() {
             if (scanner.checkToken(Token.ID.Value)) {
@@ -688,6 +705,7 @@ public class ParserImpl implements Parser {
         }
     }
 
+@SuppressWarnings("all")
     private class ParseFlowSequenceEntryMappingEnd implements Production {
         public Event produce() {
             state = new ParseFlowSequenceEntry(false);
@@ -705,6 +723,7 @@ public class ParserImpl implements Parser {
      *   flow_mapping_entry    ::= flow_node | KEY flow_node? (VALUE flow_node?)?
      * </pre>
      */
+@SuppressWarnings("all")
     private class ParseFlowMappingFirstKey implements Production {
         public Event produce() {
             Token token = scanner.getToken();
@@ -713,6 +732,7 @@ public class ParserImpl implements Parser {
         }
     }
 
+@SuppressWarnings("all")
     private class ParseFlowMappingKey implements Production {
         private boolean first = false;
 
@@ -755,6 +775,7 @@ public class ParserImpl implements Parser {
         }
     }
 
+@SuppressWarnings("all")
     private class ParseFlowMappingValue implements Production {
         public Event produce() {
             if (scanner.checkToken(Token.ID.Value)) {
@@ -774,6 +795,7 @@ public class ParserImpl implements Parser {
         }
     }
 
+@SuppressWarnings("all")
     private class ParseFlowMappingEmptyValue implements Production {
         public Event produce() {
             state = new ParseFlowMappingKey(false);

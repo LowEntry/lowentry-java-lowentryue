@@ -11,6 +11,7 @@ import lowentry.ue4.libs.jackson.dataformat.yaml.JacksonYAMLParseException;
  * @deprecated Since 2.8
  */
 @Deprecated
+@SuppressWarnings("all")
 public class YAMLException extends JacksonYAMLParseException
 {
     private static final long serialVersionUID = 1L;

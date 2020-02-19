@@ -8,6 +8,7 @@ import java.nio.ByteBuffer;
  * Simple {@link InputStream} implementation that exposes currently
  * available content of a {@link ByteBuffer}.
  */
+@SuppressWarnings("all")
 public class ByteBufferBackedInputStream extends InputStream {
     protected final ByteBuffer _b;
 

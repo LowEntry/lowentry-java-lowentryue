@@ -15,6 +15,7 @@ import lowentry.ue4.libs.jackson.databind.jsontype.TypeDeserializer;
  * details of calling a {@link TypeDeserializer}, most commonly used with
  * root values.
  */
+@SuppressWarnings("all")
 public final class TypeWrappedDeserializer
     extends JsonDeserializer<Object>
     implements java.io.Serializable // since 2.5

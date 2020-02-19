@@ -20,6 +20,7 @@ import lowentry.ue4.libs.jackson.core.util.TextBuffer;
  * implementations. Contains most common things that are independent
  * of actual underlying input source.
  */
+@SuppressWarnings("all")
 public abstract class ParserBase extends ParserMinimalBase
 {
     /*

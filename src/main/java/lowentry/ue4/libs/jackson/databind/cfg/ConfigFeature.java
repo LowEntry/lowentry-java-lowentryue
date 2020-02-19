@@ -6,6 +6,7 @@ package lowentry.ue4.libs.jackson.databind.cfg;
  * Necessary since enums cannot be extended using normal
  * inheritance, but can implement interfaces
  */
+@SuppressWarnings("all")
 public interface ConfigFeature
 {
     /**

@@ -13,6 +13,7 @@ import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
  *
  * @since 2.10 (cleaved off of {@link Java7Support})
  */
+@SuppressWarnings("all")
 public abstract class Java7Handlers
 {
     private final static Java7Handlers IMPL;

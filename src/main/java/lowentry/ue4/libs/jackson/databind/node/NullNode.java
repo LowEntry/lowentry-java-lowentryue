@@ -11,6 +11,7 @@ import lowentry.ue4.libs.jackson.databind.SerializerProvider;
  * This singleton value class is used to contain explicit JSON null
  * value.
  */
+@SuppressWarnings("all")
 public class NullNode
     extends ValueNode
 {

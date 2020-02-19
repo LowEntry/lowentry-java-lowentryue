@@ -10,6 +10,7 @@ import lowentry.ue4.libs.jackson.databind.JavaType;
  * 
  * @since 2.6
  */
+@SuppressWarnings("all")
 public class ReferenceType extends SimpleType
 {
     private static final long serialVersionUID = 1L;

@@ -10,6 +10,7 @@ import java.io.IOException;
  *
  * @since 2.8
  */
+@SuppressWarnings("all")
 public class RequestPayload
     implements java.io.Serializable // just in case, even though likely included as transient
 {

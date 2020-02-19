@@ -16,6 +16,7 @@ import lowentry.ue4.libs.jackson.databind.util.TokenBuffer;
  * rearranged a bit so that actual type deserializer can resolve type and 
  * finalize deserialization.
  */
+@SuppressWarnings("all")
 public class ExternalTypeHandler
 {
     private final JavaType _beanType;
@@ -378,6 +379,7 @@ public class ExternalTypeHandler
     /**********************************************************
      */
     
+@SuppressWarnings("all")
     public static class Builder
     {
         private final JavaType _beanType;
@@ -438,6 +440,7 @@ public class ExternalTypeHandler
         }
     }
 
+@SuppressWarnings("all")
     private final static class ExtTypedProperty
     {
         private final SettableBeanProperty _property;

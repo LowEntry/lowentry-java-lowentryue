@@ -9,6 +9,7 @@ import java.lang.ref.SoftReference;
  * array of "pre-read" (leftover) bytes; this is necessary when preliminary
  * stream/reader is trying to figure out underlying character encoding.
  */
+@SuppressWarnings("all")
 public final class UTF8Reader
     extends Reader
 {

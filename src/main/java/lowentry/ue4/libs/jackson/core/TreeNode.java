@@ -31,6 +31,7 @@ import java.util.Iterator;
  * 
  * @since 2.2
  */
+@SuppressWarnings("all")
 public interface TreeNode
 {
     /*

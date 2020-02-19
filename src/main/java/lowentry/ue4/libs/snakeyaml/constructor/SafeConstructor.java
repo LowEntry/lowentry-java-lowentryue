@@ -42,6 +42,7 @@ import lowentry.ue4.libs.snakeyaml.nodes.Tag;
 /**
  * Construct standard Java classes
  */
+@SuppressWarnings("all")
 public class SafeConstructor extends BaseConstructor {
 
     public static final ConstructUndefined undefinedConstructor = new ConstructUndefined();
@@ -190,6 +191,7 @@ public class SafeConstructor extends BaseConstructor {
         super.constructSet2ndStep(node, set);
     }
 
+@SuppressWarnings("all")
     public class ConstructYamlNull extends AbstractConstruct {
         @Override
         public Object construct(Node node) {
@@ -208,6 +210,7 @@ public class SafeConstructor extends BaseConstructor {
         BOOL_VALUES.put("off", Boolean.FALSE);
     }
 
+@SuppressWarnings("all")
     public class ConstructYamlBool extends AbstractConstruct {
         @Override
         public Object construct(Node node) {
@@ -216,6 +219,7 @@ public class SafeConstructor extends BaseConstructor {
         }
     }
 
+@SuppressWarnings("all")
     public class ConstructYamlInt extends AbstractConstruct {
         @Override
         public Object construct(Node node) {
@@ -302,6 +306,7 @@ public class SafeConstructor extends BaseConstructor {
         }
     }
 
+@SuppressWarnings("all")
     public class ConstructYamlFloat extends AbstractConstruct {
         @Override
         public Object construct(Node node) {
@@ -336,6 +341,7 @@ public class SafeConstructor extends BaseConstructor {
         }
     }
 
+@SuppressWarnings("all")
     public class ConstructYamlBinary extends AbstractConstruct {
         @Override
         public Object construct(Node node) {
@@ -352,6 +358,7 @@ public class SafeConstructor extends BaseConstructor {
     private final static Pattern YMD_REGEXP = Pattern
             .compile("^([0-9][0-9][0-9][0-9])-([0-9][0-9]?)-([0-9][0-9]?)$");
 
+@SuppressWarnings("all")
     public static class ConstructYamlTimestamp extends AbstractConstruct {
         private Calendar calendar;
 
@@ -419,6 +426,7 @@ public class SafeConstructor extends BaseConstructor {
         }
     }
 
+@SuppressWarnings("all")
     public class ConstructYamlOmap extends AbstractConstruct {
         @Override
         public Object construct(Node node) {
@@ -455,6 +463,7 @@ public class SafeConstructor extends BaseConstructor {
         }
     }
 
+@SuppressWarnings("all")
     public class ConstructYamlPairs extends AbstractConstruct {
         @Override
         public Object construct(Node node) {
@@ -489,6 +498,7 @@ public class SafeConstructor extends BaseConstructor {
         }
     }
 
+@SuppressWarnings("all")
     public class ConstructYamlSet implements Construct {
         @Override
         public Object construct(Node node) {
@@ -511,6 +521,7 @@ public class SafeConstructor extends BaseConstructor {
         }
     }
 
+@SuppressWarnings("all")
     public class ConstructYamlStr extends AbstractConstruct {
         @Override
         public Object construct(Node node) {
@@ -518,6 +529,7 @@ public class SafeConstructor extends BaseConstructor {
         }
     }
 
+@SuppressWarnings("all")
     public class ConstructYamlSeq implements Construct {
         @Override
         public Object construct(Node node) {
@@ -540,6 +552,7 @@ public class SafeConstructor extends BaseConstructor {
         }
     }
 
+@SuppressWarnings("all")
     public class ConstructYamlMap implements Construct {
         @Override
         public Object construct(Node node) {
@@ -562,6 +575,7 @@ public class SafeConstructor extends BaseConstructor {
         }
     }
 
+@SuppressWarnings("all")
     public static final class ConstructUndefined extends AbstractConstruct {
         @Override
         public Object construct(Node node) {

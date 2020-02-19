@@ -31,7 +31,7 @@ import lowentry.ue4.libs.jackson.databind.util.LRUMap;
  *   JavaType stringCollection = mapper.getTypeFactory().constructCollectionType(List.class, String.class);
  *</pre>
  */
-@SuppressWarnings({"rawtypes" })
+@SuppressWarnings("all")
 public class TypeFactory // note: was final in 2.9, removed from 2.10
     implements java.io.Serializable
 {

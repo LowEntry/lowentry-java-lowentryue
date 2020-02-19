@@ -10,6 +10,7 @@ import lowentry.ue4.libs.jackson.core.type.WritableTypeId;
 import lowentry.ue4.libs.jackson.databind.*;
 import lowentry.ue4.libs.jackson.databind.jsontype.TypeSerializer;
 
+@SuppressWarnings("all")
 public abstract class TypeBase
     extends JavaType
     implements JsonSerializable

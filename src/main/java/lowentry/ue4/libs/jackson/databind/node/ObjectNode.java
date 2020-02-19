@@ -16,6 +16,7 @@ import lowentry.ue4.libs.jackson.databind.util.RawValue;
  *<p>
  * Note: class was <code>final</code> temporarily for Jackson 2.2.
  */
+@SuppressWarnings("all")
 public class ObjectNode
     extends ContainerNode<ObjectNode>
     implements java.io.Serializable

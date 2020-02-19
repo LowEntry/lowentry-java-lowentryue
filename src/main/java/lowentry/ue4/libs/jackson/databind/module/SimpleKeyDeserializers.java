@@ -19,6 +19,7 @@ import lowentry.ue4.libs.jackson.databind.type.ClassKey;
  * Unlike {@link SimpleSerializers}, this class does not currently support generic mappings;
  * all mappings must be to exact declared deserialization type.
  */
+@SuppressWarnings("all")
 public class SimpleKeyDeserializers
     implements KeyDeserializers, java.io.Serializable // since 2.1
 {

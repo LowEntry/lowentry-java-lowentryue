@@ -10,6 +10,7 @@ import lowentry.ue4.libs.jackson.core.JsonParser;
  * 
  * @since 2.1
  */
+@SuppressWarnings("all")
 public class InvalidFormatException
     extends MismatchedInputException // since 2.9
 {

@@ -12,6 +12,7 @@ import lowentry.ue4.libs.jackson.core.io.SerializedString;
  *
  * @since 2.8
  */
+@SuppressWarnings("all")
 public class JsonpCharacterEscapes extends CharacterEscapes
 {
     private static final long serialVersionUID = 1L;

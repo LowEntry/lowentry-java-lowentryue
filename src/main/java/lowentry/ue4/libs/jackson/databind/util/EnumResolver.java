@@ -9,6 +9,7 @@ import lowentry.ue4.libs.jackson.databind.introspect.AnnotatedMember;
  * Helper class used to resolve String values (either JSON Object field
  * names or regular String values) into Java Enum instances.
  */
+@SuppressWarnings("all")
 public class EnumResolver implements java.io.Serializable
 {
     private static final long serialVersionUID = 1L;

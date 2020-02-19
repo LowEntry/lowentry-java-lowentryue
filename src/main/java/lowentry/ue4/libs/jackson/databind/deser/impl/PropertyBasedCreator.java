@@ -17,6 +17,7 @@ import lowentry.ue4.libs.jackson.databind.deser.ValueInstantiator;
  * require buffering of values other than ones being passed to
  * creator.
  */
+@SuppressWarnings("all")
 public final class PropertyBasedCreator
 {
     /**
@@ -222,6 +223,7 @@ public final class PropertyBasedCreator
      *
      * @since 2.8.5
      */
+@SuppressWarnings("all")
     static class CaseInsensitiveMap extends HashMap<String, SettableBeanProperty>
     {
         private static final long serialVersionUID = 1L;

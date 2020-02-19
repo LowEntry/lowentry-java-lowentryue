@@ -17,7 +17,7 @@ import lowentry.ue4.libs.jackson.databind.ser.ContextualSerializer;
  * Intermediate base class for Lists, Collections and Arrays
  * that contain static (non-dynamic) value types.
  */
-@SuppressWarnings("serial")
+@SuppressWarnings("all")
 public abstract class StaticListSerializerBase<T extends Collection<?>>
     extends StdSerializer<T>
     implements ContextualSerializer

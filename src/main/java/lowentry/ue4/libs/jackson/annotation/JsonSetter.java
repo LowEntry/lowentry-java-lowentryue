@@ -59,6 +59,7 @@ public @interface JsonSetter
      *
      * @since 2.9
      */
+@SuppressWarnings("all")
     public static class Value
         implements JacksonAnnotationValue<JsonSetter>,
             java.io.Serializable

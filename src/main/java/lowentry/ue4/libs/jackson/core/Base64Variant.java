@@ -16,6 +16,7 @@ import lowentry.ue4.libs.jackson.core.util.ByteArrayBuilder;
  * 
  * @author Tatu Saloranta
  */
+@SuppressWarnings("all")
 public final class Base64Variant
     implements java.io.Serializable
 {

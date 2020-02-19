@@ -14,6 +14,7 @@ import lowentry.ue4.libs.jackson.dataformat.javaprop.io.JPropReadContext;
 import lowentry.ue4.libs.jackson.dataformat.javaprop.util.JPropNode;
 import lowentry.ue4.libs.jackson.dataformat.javaprop.util.JPropNodeBuilder;
 
+@SuppressWarnings("all")
 public class JavaPropsParser extends ParserMinimalBase
 {
     protected final static JavaPropsSchema DEFAULT_SCHEMA = new JavaPropsSchema();

@@ -51,6 +51,7 @@ import java.util.regex.Pattern;
  * instance can be called only by one thread.
  * It is better to create an instance for every YAML stream.
  */
+@SuppressWarnings("all")
 public class Yaml {
     protected final Resolver resolver;
     private String name;
@@ -372,6 +373,7 @@ public class Yaml {
         return emitter.getEvents();
     }
 
+@SuppressWarnings("all")
     private static class SilentEmitter implements Emitable {
         private List<Event> events = new ArrayList<Event>(100);
 
@@ -502,6 +504,7 @@ public class Yaml {
         return new YamlIterable(result);
     }
 
+@SuppressWarnings("all")
     private static class YamlIterable implements Iterable<Object> {
         private Iterator<Object> iterator;
 
@@ -588,6 +591,7 @@ public class Yaml {
         return new NodeIterable(result);
     }
 
+@SuppressWarnings("all")
     private static class NodeIterable implements Iterable<Node> {
         private Iterator<Node> iterator;
 
@@ -672,6 +676,7 @@ public class Yaml {
         return new EventIterable(result);
     }
 
+@SuppressWarnings("all")
     private static class EventIterable implements Iterable<Event> {
         private Iterator<Event> iterator;
 

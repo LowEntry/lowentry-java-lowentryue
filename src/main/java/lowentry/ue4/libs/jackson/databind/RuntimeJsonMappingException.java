@@ -4,7 +4,7 @@ package lowentry.ue4.libs.jackson.databind;
  * Wrapper used when interface does not allow throwing a checked
  * {@link JsonMappingException}
  */
-@SuppressWarnings("serial")
+@SuppressWarnings("all")
 public class RuntimeJsonMappingException extends RuntimeException
 {
     public RuntimeJsonMappingException(JsonMappingException cause) {

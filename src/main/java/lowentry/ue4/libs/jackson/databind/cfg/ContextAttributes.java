@@ -18,6 +18,7 @@ import java.util.*;
  * 
  * @since 2.3
  */
+@SuppressWarnings("all")
 public abstract class ContextAttributes
 {
     public static ContextAttributes getEmpty() {
@@ -59,6 +60,7 @@ public abstract class ContextAttributes
     /**********************************************************
      */
 
+@SuppressWarnings("all")
     public static class Impl extends ContextAttributes
         implements java.io.Serializable // just so ObjectReader/ObjectWriter can retain configs
     {

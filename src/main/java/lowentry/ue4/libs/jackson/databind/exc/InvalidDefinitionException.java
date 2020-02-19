@@ -16,7 +16,7 @@ import lowentry.ue4.libs.jackson.databind.introspect.BeanPropertyDefinition;
  *
  * @since 2.9
  */
-@SuppressWarnings("serial")
+@SuppressWarnings("all")
 public class InvalidDefinitionException
     extends JsonMappingException
 {

@@ -20,6 +20,7 @@ import lowentry.ue4.libs.jackson.dataformat.csv.CsvParser;
  * (UTF-16, UTF-32). And finally, if neither found, must decide
  * between most likely alternatives, UTF-8 and Latin-1.
  */
+@SuppressWarnings("all")
 public final class CsvParserBootstrapper
 {
     final static byte UTF8_BOM_1 = (byte) 0xEF;

@@ -23,6 +23,7 @@ import lowentry.ue4.libs.jackson.databind.util.*;
 /**
  * Base class for <code>BeanDeserializer</code>.
  */
+@SuppressWarnings("all")
 public abstract class BeanDeserializerBase
     extends StdDeserializer<Object>
     implements ContextualDeserializer, ResolvableDeserializer,

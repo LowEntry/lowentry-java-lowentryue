@@ -3,6 +3,7 @@ package lowentry.ue4.libs.jackson.dataformat.yaml;
 import java.io.*;
 import java.lang.ref.SoftReference;
 
+@SuppressWarnings("all")
 public final class UTF8Writer
     extends Writer
 {

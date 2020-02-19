@@ -17,6 +17,7 @@ package lowentry.ue4.libs.snakeyaml.util;
 
 import java.util.ArrayList;
 
+@SuppressWarnings("all")
 public class ArrayStack<T> {
     private ArrayList<T> stack;
 

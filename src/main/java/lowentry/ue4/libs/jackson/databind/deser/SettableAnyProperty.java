@@ -20,6 +20,7 @@ import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
  * !!! Note: might make sense to refactor to share some code
  * with {@link SettableBeanProperty}?
  */
+@SuppressWarnings("all")
 public class SettableAnyProperty
     implements java.io.Serializable
 {
@@ -217,6 +218,7 @@ public class SettableAnyProperty
 
     @Override public String toString() { return "[any property on class "+getClassName()+"]"; }
 
+@SuppressWarnings("all")
     private static class AnySetterReferring extends Referring {
         private final SettableAnyProperty _parent;
         private final Object _pojo;

@@ -12,6 +12,7 @@ import lowentry.ue4.libs.jackson.databind.introspect.AnnotatedMethod;
  * Helper class that contains functionality needed by both serialization
  * and deserialization side.
  */
+@SuppressWarnings("all")
 public class BeanUtil
 {
     /*

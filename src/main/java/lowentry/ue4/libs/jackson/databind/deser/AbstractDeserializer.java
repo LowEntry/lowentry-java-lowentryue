@@ -23,6 +23,7 @@ import lowentry.ue4.libs.jackson.databind.jsontype.TypeDeserializer;
  * with nominal type, just {@link TypeDeserializer}; and any calls that do not
  * pass such resolver will result in an error.
  */
+@SuppressWarnings("all")
 public class AbstractDeserializer
     extends JsonDeserializer<Object>
     implements ContextualDeserializer, // since 2.9

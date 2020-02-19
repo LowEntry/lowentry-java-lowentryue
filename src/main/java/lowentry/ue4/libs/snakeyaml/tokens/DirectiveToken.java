@@ -20,6 +20,7 @@ import java.util.List;
 import lowentry.ue4.libs.snakeyaml.error.Mark;
 import lowentry.ue4.libs.snakeyaml.error.YAMLException;
 
+@SuppressWarnings("all")
 public final class DirectiveToken<T> extends Token {
     private final String name;
     private final List<T> value;

@@ -15,7 +15,7 @@ import lowentry.ue4.libs.jackson.databind.ser.BasicSerializerFactory;
  * are serializer as scalars; some using basic {@link ToStringSerializer},
  * others explicit serializers.
  */
-@SuppressWarnings("serial")
+@SuppressWarnings("all")
 public class StdJdkSerializers
 {
     /**
@@ -70,6 +70,7 @@ public class StdJdkSerializers
     /**********************************************************
      */
 
+@SuppressWarnings("all")
     public static class AtomicBooleanSerializer
         extends StdScalarSerializer<AtomicBoolean>
     {
@@ -91,6 +92,7 @@ public class StdJdkSerializers
         }
     }
     
+@SuppressWarnings("all")
     public static class AtomicIntegerSerializer
         extends StdScalarSerializer<AtomicInteger>
     {
@@ -113,6 +115,7 @@ public class StdJdkSerializers
         }
     }
 
+@SuppressWarnings("all")
     public static class AtomicLongSerializer
         extends StdScalarSerializer<AtomicLong>
     {

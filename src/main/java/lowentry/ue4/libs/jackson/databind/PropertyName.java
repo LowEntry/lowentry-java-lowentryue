@@ -12,6 +12,7 @@ import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
  * 
  * @since 2.1
  */
+@SuppressWarnings("all")
 public class PropertyName
     implements java.io.Serializable
 {

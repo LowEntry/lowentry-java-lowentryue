@@ -23,6 +23,7 @@ import lowentry.ue4.libs.jackson.databind.util.NameTransformer;
  *
  * @since 2.8
  */
+@SuppressWarnings("all")
 public abstract class ReferenceTypeSerializer<T>
     extends StdSerializer<T>
     implements ContextualSerializer

@@ -19,6 +19,7 @@ import lowentry.ue4.libs.jackson.databind.util.AccessPattern;
  * and {@link java.lang.Character} which are not strictly numeric,
  * but are part of primitive/wrapper types.
  */
+@SuppressWarnings("all")
 public class NumberDeserializers
 {
     private final static HashSet<String> _classNames = new HashSet<String>();
@@ -116,6 +117,7 @@ public class NumberDeserializers
     /**********************************************************
      */
 
+@SuppressWarnings("all")
     protected abstract static class PrimitiveOrWrapperDeserializer<T>
         extends StdScalarDeserializer<T>
     {
@@ -173,6 +175,7 @@ public class NumberDeserializers
      */
 
     @JacksonStdImpl
+@SuppressWarnings("all")
     public final static class BooleanDeserializer
         extends PrimitiveOrWrapperDeserializer<Boolean>
     {
@@ -264,6 +267,7 @@ public class NumberDeserializers
     }
 
     @JacksonStdImpl
+@SuppressWarnings("all")
     public static class ByteDeserializer
         extends PrimitiveOrWrapperDeserializer<Byte>
     {
@@ -336,6 +340,7 @@ public class NumberDeserializers
     }
 
     @JacksonStdImpl
+@SuppressWarnings("all")
     public static class ShortDeserializer
         extends PrimitiveOrWrapperDeserializer<Short>
     {
@@ -403,6 +408,7 @@ public class NumberDeserializers
     }
 
     @JacksonStdImpl
+@SuppressWarnings("all")
     public static class CharacterDeserializer
         extends PrimitiveOrWrapperDeserializer<Character>
     {
@@ -450,6 +456,7 @@ public class NumberDeserializers
     }
 
     @JacksonStdImpl
+@SuppressWarnings("all")
     public final static class IntegerDeserializer
         extends PrimitiveOrWrapperDeserializer<Integer>
     {
@@ -533,6 +540,7 @@ public class NumberDeserializers
     }
 
     @JacksonStdImpl
+@SuppressWarnings("all")
     public final static class LongDeserializer
         extends PrimitiveOrWrapperDeserializer<Long>
     {
@@ -595,6 +603,7 @@ public class NumberDeserializers
     }
 
     @JacksonStdImpl
+@SuppressWarnings("all")
     public static class FloatDeserializer
         extends PrimitiveOrWrapperDeserializer<Float>
     {
@@ -667,6 +676,7 @@ public class NumberDeserializers
     }
 
     @JacksonStdImpl
+@SuppressWarnings("all")
     public static class DoubleDeserializer
         extends PrimitiveOrWrapperDeserializer<Double>
     {
@@ -752,8 +762,8 @@ public class NumberDeserializers
      * But other numeric types may need such type information.
      * This is why {@link #deserializeWithType} must be overridden.
      */
-    @SuppressWarnings("serial")
     @JacksonStdImpl
+@SuppressWarnings("all")
     public static class NumberDeserializer
         extends StdScalarDeserializer<Object>
     {
@@ -866,8 +876,8 @@ public class NumberDeserializers
      * This is bit trickier to implement efficiently, while avoiding
      * overflow problems.
      */
-    @SuppressWarnings("serial")
     @JacksonStdImpl
+@SuppressWarnings("all")
     public static class BigIntegerDeserializer
         extends StdScalarDeserializer<BigInteger>
     {
@@ -919,8 +929,8 @@ public class NumberDeserializers
         }
     }
     
-    @SuppressWarnings("serial")
     @JacksonStdImpl
+@SuppressWarnings("all")
     public static class BigDecimalDeserializer
         extends StdScalarDeserializer<BigDecimal>
     {

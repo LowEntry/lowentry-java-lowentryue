@@ -12,7 +12,7 @@ import lowentry.ue4.libs.jackson.dataformat.javaprop.impl.PropertiesBackedGenera
 import lowentry.ue4.libs.jackson.dataformat.javaprop.impl.WriterBackedGenerator;
 import lowentry.ue4.libs.jackson.dataformat.javaprop.io.Latin1Reader;
 
-@SuppressWarnings("resource")
+@SuppressWarnings("all")
 public class JavaPropsFactory extends JsonFactory
 {
     private static final long serialVersionUID = 1L;
@@ -39,7 +39,7 @@ public class JavaPropsFactory extends JsonFactory
     }
 
     /**
-     * Constructors used by {@link CsvFactoryBuilder} for instantiation.
+     * Constructors used by CsvFactoryBuilder for instantiation.
      *
      * @since 2.9
      */

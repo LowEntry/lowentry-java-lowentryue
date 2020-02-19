@@ -22,6 +22,7 @@ import lowentry.ue4.libs.jackson.databind.util.TypeKey;
  * type to serialize, and second one is type used for determining how
  * to resolve value type. One (but not both) of entries can be null.
  */
+@SuppressWarnings("all")
 public final class SerializerCache
 {
     /**

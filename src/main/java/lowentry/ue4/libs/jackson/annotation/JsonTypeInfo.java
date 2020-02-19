@@ -311,5 +311,6 @@ public @interface JsonTypeInfo
      *    if such behavior is needed; this is rarely necessary.
      */
     @Deprecated
+@SuppressWarnings("all")
     public abstract static class None { }
 }

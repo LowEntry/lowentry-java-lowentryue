@@ -17,6 +17,7 @@ import lowentry.ue4.libs.jackson.databind.jsontype.TypeSerializer;
  *<p>
  * Since 2.10, all implements have been {@link java.io.Serializable}.
  */
+@SuppressWarnings("all")
 public abstract class BaseJsonNode
     extends JsonNode
     implements java.io.Serializable

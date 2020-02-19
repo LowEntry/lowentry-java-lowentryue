@@ -59,6 +59,7 @@ public @interface JacksonInject
      *
      * @since 2.9
      */
+@SuppressWarnings("all")
     public static class Value
         implements JacksonAnnotationValue<JacksonInject>,
             java.io.Serializable

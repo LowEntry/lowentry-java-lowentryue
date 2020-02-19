@@ -18,6 +18,7 @@ package lowentry.ue4.libs.snakeyaml.tokens;
 import lowentry.ue4.libs.snakeyaml.error.Mark;
 import lowentry.ue4.libs.snakeyaml.error.YAMLException;
 
+@SuppressWarnings("all")
 public abstract class Token {
     public enum ID {
         Alias("<alias>"),

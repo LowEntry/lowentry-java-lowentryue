@@ -33,6 +33,7 @@ import lowentry.ue4.libs.jackson.databind.type.*;
  * Default method implementations are "no-op"s, meaning that methods are implemented
  * but have no effect.
  */
+@SuppressWarnings("all")
 public abstract class BeanSerializerModifier
 {
     /**

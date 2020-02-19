@@ -17,6 +17,7 @@ import lowentry.ue4.libs.jackson.databind.jsontype.TypeSerializer;
  * 
  * @since 2.6
  */
+@SuppressWarnings("all")
 public class RawValue
     implements JsonSerializable
 {

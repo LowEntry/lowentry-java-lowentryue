@@ -15,6 +15,7 @@
  */
 package lowentry.ue4.libs.snakeyaml;
 
+@SuppressWarnings("all")
 public class LoaderOptions {
 
     private boolean allowDuplicateKeys = true;

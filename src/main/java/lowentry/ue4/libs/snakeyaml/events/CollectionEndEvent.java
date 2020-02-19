@@ -20,6 +20,7 @@ import lowentry.ue4.libs.snakeyaml.error.Mark;
 /**
  * Base class for the end events of the collection nodes.
  */
+@SuppressWarnings("all")
 public abstract class CollectionEndEvent extends Event {
 
     public CollectionEndEvent(Mark startMark, Mark endMark) {

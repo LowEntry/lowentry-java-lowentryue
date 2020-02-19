@@ -9,6 +9,7 @@ import lowentry.ue4.libs.jackson.databind.cfg.MapperBuilder;
  * Convenience version of {@link ObjectMapper} which is configured
  * with {@link lowentry.ue4.libs.jackson.dataformat.yaml.YAMLFactory}.
  */
+@SuppressWarnings("all")
 public class YAMLMapper extends ObjectMapper
 {
     private static final long serialVersionUID = 1L;
@@ -19,6 +20,7 @@ public class YAMLMapper extends ObjectMapper
      *
      * @since 3.0
      */
+@SuppressWarnings("all")
     public static class Builder extends MapperBuilder<YAMLMapper, Builder>
     {
         public Builder(YAMLMapper m) {

@@ -21,6 +21,7 @@ import lowentry.ue4.libs.jackson.databind.util.NameTransformer;
  * of JSON Object (including of properties of Object within surrounding
  * JSON object, and not as sub-object).
  */
+@SuppressWarnings("all")
 public class UnwrappingBeanPropertyWriter
     extends BeanPropertyWriter
     implements java.io.Serializable

@@ -11,6 +11,7 @@ import lowentry.ue4.libs.jackson.databind.deser.SettableBeanProperty;
  * Base class for property values that need to be buffered during
  * deserialization.
  */
+@SuppressWarnings("all")
 public abstract class PropertyValue
 {
     public final PropertyValue next;
@@ -43,6 +44,7 @@ public abstract class PropertyValue
      * Property value that used when assigning value to property using
      * a setter method or direct field access.
      */
+@SuppressWarnings("all")
     final static class Regular
         extends PropertyValue
     {
@@ -69,6 +71,7 @@ public abstract class PropertyValue
      * value arguments, allowing setting multiple different
      * properties using single method).
      */
+@SuppressWarnings("all")
     final static class Any
         extends PropertyValue
     {
@@ -96,6 +99,7 @@ public abstract class PropertyValue
      * Property value type used when storing entries to be added
      * to a Map.
      */
+@SuppressWarnings("all")
     final static class Map
         extends PropertyValue
     {

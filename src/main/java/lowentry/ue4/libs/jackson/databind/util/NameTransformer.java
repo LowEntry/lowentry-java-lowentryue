@@ -5,6 +5,7 @@ package lowentry.ue4.libs.jackson.databind.util;
  * of names using different strategies (prefixes, suffixes).
  * Default implementation is "no-operation" (aka identity transformation).
  */
+@SuppressWarnings("all")
 public abstract class NameTransformer
 {
     /**
@@ -13,6 +14,7 @@ public abstract class NameTransformer
      */
     public final static NameTransformer NOP = new NopTransformer();
     
+@SuppressWarnings("all")
     protected final static class NopTransformer
         extends NameTransformer
         implements java.io.Serializable
@@ -113,6 +115,7 @@ public abstract class NameTransformer
      */
     public abstract String reverse(String transformed);
 
+@SuppressWarnings("all")
     public static class Chained extends NameTransformer
         implements java.io.Serializable
     {

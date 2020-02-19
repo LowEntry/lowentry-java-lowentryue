@@ -10,6 +10,7 @@ import lowentry.ue4.libs.jackson.core.io.CharacterEscapes;
 import lowentry.ue4.libs.jackson.core.io.IOContext;
 import lowentry.ue4.libs.jackson.core.io.NumberOutput;
 
+@SuppressWarnings("all")
 public class UTF8JsonGenerator
     extends JsonGeneratorImpl
 {

@@ -6,6 +6,7 @@ import lowentry.ue4.libs.jackson.core.JsonParser;
 /**
  * @since 2.8
  */
+@SuppressWarnings("all")
 public class JacksonYAMLParseException extends JsonParseException
 {
     private static final long serialVersionUID = 1L;

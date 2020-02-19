@@ -9,6 +9,7 @@ import lowentry.ue4.libs.jackson.databind.JavaType;
  * Further, Object-valued arrays can have element type of any other
  * legal {@link JavaType}.
  */
+@SuppressWarnings("all")
 public final class ArrayType
     extends TypeBase
 {

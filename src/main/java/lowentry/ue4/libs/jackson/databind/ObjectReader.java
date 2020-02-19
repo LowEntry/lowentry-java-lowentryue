@@ -39,6 +39,7 @@ import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
  * but there is no expecation that functionality should be extended
  * by sub-classing.
  */
+@SuppressWarnings("all")
 public class ObjectReader
     extends ObjectCodec
     implements Versioned, java.io.Serializable // since 2.1

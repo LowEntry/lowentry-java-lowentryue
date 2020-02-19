@@ -17,6 +17,7 @@ import lowentry.ue4.libs.jackson.databind.JsonMappingException;
  *
  * @since 2.8.11
  */
+@SuppressWarnings("all")
 public class SubTypeValidator
 {
     protected final static String PREFIX_SPRING = "org.springframework.";

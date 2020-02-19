@@ -23,6 +23,7 @@ import lowentry.ue4.libs.jackson.databind.*;
  * bundle, not data-binding; but since it was only used by data binding,
  * was moved here to reduce size of core package
  */
+@SuppressWarnings("all")
 public class TokenBuffer
 /* Won't use JsonGeneratorBase, to minimize overhead for validity
  * checking
@@ -1424,6 +1425,7 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
     /**********************************************************
      */
 
+@SuppressWarnings("all")
     protected final static class Parser
         extends ParserMinimalBase
     {
@@ -2016,6 +2018,7 @@ sb.append("NativeObjectIds=").append(_hasNativeObjectIds).append(",");
      * use 16 distinct fields and switch statement (slightly more efficient
      * storage, slightly slower access)
      */
+@SuppressWarnings("all")
     protected final static class Segment 
     {
         public final static int TOKENS_PER_SEGMENT = 16;

@@ -16,6 +16,7 @@ import lowentry.ue4.libs.jackson.databind.deser.impl.ReadableObjectId;
  * 
  * @author pgelinas
  */
+@SuppressWarnings("all")
 public class UnresolvedForwardReference extends JsonMappingException {
     private static final long serialVersionUID = 1L;
     private ReadableObjectId _roid;

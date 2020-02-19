@@ -19,6 +19,7 @@ import lowentry.ue4.libs.jackson.databind.jsontype.TypeSerializer;
  * to be null and represented as value zero when used for numeric
  * conversions. 
  */
+@SuppressWarnings("all")
 public final class MissingNode
     extends ValueNode
 {

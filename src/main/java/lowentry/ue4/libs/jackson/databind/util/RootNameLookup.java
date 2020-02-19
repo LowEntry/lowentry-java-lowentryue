@@ -8,6 +8,7 @@ import lowentry.ue4.libs.jackson.databind.type.ClassKey;
 /**
  * Helper class for caching resolved root names.
  */
+@SuppressWarnings("all")
 public class RootNameLookup implements java.io.Serializable
 {
     private static final long serialVersionUID = 1L;

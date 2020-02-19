@@ -20,6 +20,7 @@ import static java.lang.Character.isLetter;
 /**
  * @since 2.8
  */
+@SuppressWarnings("all")
 public class NioPathDeserializer extends StdScalarDeserializer<Path>
 {
     private static final long serialVersionUID = 1;

@@ -31,6 +31,7 @@ import java.util.List;
  * on the name of the property.
  * </p>
  */
+@SuppressWarnings("all")
 public abstract class Property implements Comparable<Property> {
 
     private final String name;

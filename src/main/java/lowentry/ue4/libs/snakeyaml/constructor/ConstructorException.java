@@ -18,6 +18,7 @@ package lowentry.ue4.libs.snakeyaml.constructor;
 import lowentry.ue4.libs.snakeyaml.error.Mark;
 import lowentry.ue4.libs.snakeyaml.error.MarkedYAMLException;
 
+@SuppressWarnings("all")
 public class ConstructorException extends MarkedYAMLException {
     private static final long serialVersionUID = -8816339931365239910L;
 

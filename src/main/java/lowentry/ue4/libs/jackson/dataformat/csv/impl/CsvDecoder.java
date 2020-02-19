@@ -15,6 +15,7 @@ import lowentry.ue4.libs.jackson.dataformat.csv.CsvSchema;
  * Low-level helper class that handles actual reading of CSV,
  * purely based on indexes given without worrying about reordering etc.
  */
+@SuppressWarnings("all")
 public class CsvDecoder
 {
     private final static int INT_SPACE = 0x0020;

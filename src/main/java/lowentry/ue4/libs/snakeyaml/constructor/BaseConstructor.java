@@ -47,6 +47,7 @@ import java.util.SortedSet;
 import java.util.TreeMap;
 import java.util.TreeSet;
 
+@SuppressWarnings("all")
 public abstract class BaseConstructor {
     /**
      * It maps the node kind to the the Construct implementation. When the
@@ -567,6 +568,7 @@ public abstract class BaseConstructor {
         return typeDefinitions.put(definition.getType(), definition);
     }
 
+@SuppressWarnings("all")
     private static class RecursiveTuple<T, K> {
         private final T _1;
         private final K _2;

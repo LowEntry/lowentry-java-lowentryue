@@ -34,8 +34,8 @@ import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
  *  This must be done from {@link #createContextual} method, and NOT from constructor;
  * otherwise we could end up with an infinite loop.
  */
-@SuppressWarnings("serial")
 @JacksonStdImpl
+@SuppressWarnings("all")
 public class JsonValueSerializer
     extends StdSerializer<Object>
     implements ContextualSerializer, JsonFormatVisitable, SchemaAware
@@ -340,6 +340,7 @@ public class JsonValueSerializer
      * override Object to use for type id (logical type) even when asking serialization
      * of something else (delegate type)
      */
+@SuppressWarnings("all")
     static class TypeSerializerRerouter
         extends TypeSerializer
     {

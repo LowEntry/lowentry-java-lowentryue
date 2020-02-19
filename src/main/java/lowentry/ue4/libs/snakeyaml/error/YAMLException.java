@@ -15,6 +15,7 @@
  */
 package lowentry.ue4.libs.snakeyaml.error;
 
+@SuppressWarnings("all")
 public class YAMLException extends RuntimeException {
     private static final long serialVersionUID = -4738336175050337570L;
 

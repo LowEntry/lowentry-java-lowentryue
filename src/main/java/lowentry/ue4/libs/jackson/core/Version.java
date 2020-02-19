@@ -13,6 +13,7 @@ package lowentry.ue4.libs.jackson.core;
  * Note that optional group and artifact id properties are new with Jackson 2.0:
  * if provided, they should align with Maven artifact information.
  */
+@SuppressWarnings("all")
 public class Version
     implements Comparable<Version>, java.io.Serializable
 {

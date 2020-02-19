@@ -16,6 +16,7 @@ import lowentry.ue4.libs.jackson.core.json.JsonWriteFeature;
  *
  * @since 2.10
  */
+@SuppressWarnings("all")
 public class JsonFactoryBuilder extends TSFBuilder<JsonFactory, JsonFactoryBuilder>
 {
     protected CharacterEscapes _characterEscapes;

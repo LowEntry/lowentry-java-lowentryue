@@ -13,6 +13,7 @@ import lowentry.ue4.libs.jackson.core.io.DataOutputAsStream;
  *
  * @since 2.10
  */
+@SuppressWarnings("all")
 public abstract class TokenStreamFactory
     implements Versioned,
     java.io.Serializable

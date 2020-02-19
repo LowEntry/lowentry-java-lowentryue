@@ -21,6 +21,7 @@ import lowentry.ue4.libs.jackson.annotation.JsonTypeInfo.As;
  * and as such both type deserializer and serializer need to
  * JSON Object form (array, object or other (== scalar)) being used.
  */
+@SuppressWarnings("all")
 public abstract class TypeDeserializer
 {
     /*

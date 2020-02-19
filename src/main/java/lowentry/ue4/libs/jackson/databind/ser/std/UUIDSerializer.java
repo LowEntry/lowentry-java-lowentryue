@@ -16,7 +16,7 @@ import lowentry.ue4.libs.jackson.databind.util.TokenBuffer;
  * allow serialization using raw binary output (as 16-byte block)
  * if underlying data format has efficient means to access that.
  */
-@SuppressWarnings("serial")
+@SuppressWarnings("all")
 public class UUIDSerializer
     extends StdScalarSerializer<UUID>
 {

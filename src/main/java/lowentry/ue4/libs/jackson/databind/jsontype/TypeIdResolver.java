@@ -20,6 +20,7 @@ import lowentry.ue4.libs.jackson.databind.JavaType;
  * breakage in case new methds need to be added in this interface (something
  * we try to avoid doing; but which may be necessary in some cases).
  */
+@SuppressWarnings("all")
 public interface TypeIdResolver
 {
     /*

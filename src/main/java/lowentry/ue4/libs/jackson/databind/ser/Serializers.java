@@ -12,6 +12,7 @@ import lowentry.ue4.libs.jackson.databind.type.*;
  * for other providers; in former case returned serializer is used for handling of
  * instances of specified type.
  */
+@SuppressWarnings("all")
 public interface Serializers
 {
     /**
@@ -98,6 +99,7 @@ public interface Serializers
      * no serializers. Its main purpose is to serve as a base class so that
      * sub-classes only need to override methods they need.
      */
+@SuppressWarnings("all")
     public static class Base implements Serializers
     {
         @Override

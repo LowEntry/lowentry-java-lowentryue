@@ -39,7 +39,7 @@ import lowentry.ue4.libs.jackson.core.util.DefaultPrettyPrinter;
  *
  * @author Tatu Saloranta
  */
-@SuppressWarnings("resource")
+@SuppressWarnings("all")
 public class JsonFactory
     extends TokenStreamFactory
     implements Versioned,

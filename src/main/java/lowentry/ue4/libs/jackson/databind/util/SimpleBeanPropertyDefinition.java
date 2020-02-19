@@ -16,6 +16,7 @@ import lowentry.ue4.libs.jackson.databind.type.TypeFactory;
  * accessor (getter) or mutator (setter, constructor parameter)
  * (or both, for fields).
  */
+@SuppressWarnings("all")
 public class SimpleBeanPropertyDefinition
     extends BeanPropertyDefinition
 {

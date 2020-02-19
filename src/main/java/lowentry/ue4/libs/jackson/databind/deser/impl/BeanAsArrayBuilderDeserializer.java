@@ -9,6 +9,7 @@ import lowentry.ue4.libs.jackson.databind.deser.*;
 import lowentry.ue4.libs.jackson.databind.introspect.AnnotatedMethod;
 import lowentry.ue4.libs.jackson.databind.util.NameTransformer;
 
+@SuppressWarnings("all")
 public class BeanAsArrayBuilderDeserializer
     extends BeanDeserializerBase
 {

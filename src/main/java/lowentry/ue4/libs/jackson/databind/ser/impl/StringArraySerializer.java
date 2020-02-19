@@ -20,7 +20,7 @@ import lowentry.ue4.libs.jackson.databind.type.TypeFactory;
  * Standard serializer used for <code>String[]</code> values.
  */
 @JacksonStdImpl
-@SuppressWarnings("serial")
+@SuppressWarnings("all")
 public class StringArraySerializer
     extends ArraySerializerBase<String[]>
     implements ContextualSerializer

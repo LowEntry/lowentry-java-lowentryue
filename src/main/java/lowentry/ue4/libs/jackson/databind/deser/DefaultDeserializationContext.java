@@ -25,6 +25,7 @@ import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
  * are left so that custom implementations will properly implement them
  * to return intended subtype.
  */
+@SuppressWarnings("all")
 public abstract class DefaultDeserializationContext
     extends DeserializationContext
     implements java.io.Serializable // since 2.1
@@ -306,6 +307,7 @@ public abstract class DefaultDeserializationContext
     /**
      * Actual full concrete implementation
      */
+@SuppressWarnings("all")
     public final static class Impl extends DefaultDeserializationContext
     {
         private static final long serialVersionUID = 1L;

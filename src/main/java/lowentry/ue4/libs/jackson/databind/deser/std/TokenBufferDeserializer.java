@@ -21,6 +21,7 @@ import lowentry.ue4.libs.jackson.databind.util.TokenBuffer;
  * source {@link JsonParser} supports them.
  */
 @JacksonStdImpl
+@SuppressWarnings("all")
 public class TokenBufferDeserializer extends StdScalarDeserializer<TokenBuffer> {
     private static final long serialVersionUID = 1L;
     

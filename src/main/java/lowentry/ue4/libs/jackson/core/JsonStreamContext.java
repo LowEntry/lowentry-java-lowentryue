@@ -17,6 +17,7 @@ import lowentry.ue4.libs.jackson.core.io.CharTypes;
  * example, output within Array context can differ from that of
  * Object context.
  */
+@SuppressWarnings("all")
 public abstract class JsonStreamContext
 {
     // // // Type constants used internally

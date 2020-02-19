@@ -27,6 +27,7 @@ import java.util.Set;
 import lowentry.ue4.libs.snakeyaml.error.YAMLException;
 import lowentry.ue4.libs.snakeyaml.util.UriEncoder;
 
+@SuppressWarnings("all")
 public final class Tag {
     public static final String PREFIX = "tag:yaml.org,2002:";
     public static final Tag YAML = new Tag(PREFIX + "yaml");

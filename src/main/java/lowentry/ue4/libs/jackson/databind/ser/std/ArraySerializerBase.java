@@ -15,7 +15,7 @@ import lowentry.ue4.libs.jackson.databind.ser.*;
  * 
  * @param <T> Type of arrays serializer handles
  */
-@SuppressWarnings("serial")
+@SuppressWarnings("all")
 public abstract class ArraySerializerBase<T>
     extends ContainerSerializer<T>
     implements ContextualSerializer // for 'unwrapSingleElemArray'

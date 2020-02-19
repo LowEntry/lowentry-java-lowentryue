@@ -20,6 +20,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * but at this point we really try to keep external deps to minimum. But perhaps
  * a shaded variant may be used one day.
  */
+@SuppressWarnings("all")
 public class LRUMap<K,V>
     implements java.io.Serializable
 {

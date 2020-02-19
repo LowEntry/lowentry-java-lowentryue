@@ -10,6 +10,7 @@ import lowentry.ue4.libs.jackson.core.*;
  * given an ordered set of {@link JsonFactory} instances to use for actual low-level
  * detection.
  */
+@SuppressWarnings("all")
 public class DataFormatDetector
 {
     /**

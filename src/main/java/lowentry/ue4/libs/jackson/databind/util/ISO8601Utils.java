@@ -13,6 +13,7 @@ import java.util.*;
  * @see <a href="http://www.w3.org/TR/NOTE-datetime">this specification</a>
  */
 @Deprecated // since 2.9
+@SuppressWarnings("all")
 public class ISO8601Utils
 {
     protected final static int DEF_8601_LEN = "yyyy-MM-ddThh:mm:ss.SSS+00:00".length();

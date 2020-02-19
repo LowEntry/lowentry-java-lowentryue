@@ -13,6 +13,7 @@ import lowentry.ue4.libs.jackson.databind.util.RawValue;
  * Designed to be sub-classed if extended functionality (additions
  * to behavior of node types, mostly) is needed.
  */
+@SuppressWarnings("all")
 public class JsonNodeFactory
     implements java.io.Serializable, // since 2.1
         JsonNodeCreator // since 2.3

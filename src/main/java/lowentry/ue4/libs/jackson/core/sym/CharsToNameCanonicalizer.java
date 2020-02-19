@@ -42,6 +42,7 @@ import lowentry.ue4.libs.jackson.core.util.InternCache;
  * master table concurrently with child instances can only be done if
  * access to master instance is read-only (i.e. no modifications done).
  */
+@SuppressWarnings("all")
 public final class CharsToNameCanonicalizer
 {
     /* If we use "multiply-add" based hash algorithm, this is the multiplier
@@ -784,6 +785,7 @@ public final class CharsToNameCanonicalizer
      * This class is a symbol table entry. Each entry acts as a node
      * in a linked list.
      */
+@SuppressWarnings("all")
     static final class Bucket
     {
         public final String symbol;
@@ -817,6 +819,7 @@ public final class CharsToNameCanonicalizer
      * 
      * @since 2.8.7
      */
+@SuppressWarnings("all")
     private final static class TableInfo
     {
         final int size;

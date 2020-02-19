@@ -17,6 +17,7 @@ import lowentry.ue4.libs.jackson.databind.util.Annotations;
  * This concrete sub-class implements property that is set
  * using regular "setter" method.
  */
+@SuppressWarnings("all")
 public final class MethodProperty
     extends SettableBeanProperty
 {

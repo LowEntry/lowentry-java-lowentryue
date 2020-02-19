@@ -8,6 +8,7 @@ import lowentry.ue4.libs.jackson.core.JsonParser;
 /**
  * Intermediate value node used for numeric nodes.
  */
+@SuppressWarnings("all")
 public abstract class NumericNode
     extends ValueNode
 {

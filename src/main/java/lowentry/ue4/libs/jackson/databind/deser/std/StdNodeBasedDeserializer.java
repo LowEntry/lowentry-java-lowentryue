@@ -17,6 +17,7 @@ import lowentry.ue4.libs.jackson.databind.jsontype.TypeDeserializer;
  * 
  * @since 2.5
  */
+@SuppressWarnings("all")
 public abstract class StdNodeBasedDeserializer<T>
     extends StdDeserializer<T>
     implements ResolvableDeserializer

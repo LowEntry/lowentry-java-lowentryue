@@ -16,6 +16,7 @@ import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
  * Helper class used for aggregating information about a single
  * potential POJO property.
  */
+@SuppressWarnings("all")
 public class POJOPropertyBuilder
     extends BeanPropertyDefinition
     implements Comparable<POJOPropertyBuilder>
@@ -1225,6 +1226,7 @@ public class POJOPropertyBuilder
     /**********************************************************
      */
 
+@SuppressWarnings("all")
     private interface WithMember<T> {
         public T withMember(AnnotatedMember member);
     }
@@ -1232,6 +1234,7 @@ public class POJOPropertyBuilder
     /**
      * @since 2.5
      */
+@SuppressWarnings("all")
     protected static class MemberIterator<T extends AnnotatedMember>
         implements Iterator<T>
     {
@@ -1265,6 +1268,7 @@ public class POJOPropertyBuilder
      * Node used for creating simple linked lists to efficiently store small sets
      * of things.
      */
+@SuppressWarnings("all")
     protected final static class Linked<T>
     {
         public final T value;

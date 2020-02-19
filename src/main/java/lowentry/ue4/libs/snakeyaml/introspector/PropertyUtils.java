@@ -32,6 +32,7 @@ import java.util.TreeSet;
 import lowentry.ue4.libs.snakeyaml.error.YAMLException;
 import lowentry.ue4.libs.snakeyaml.util.PlatformFeatureDetector;
 
+@SuppressWarnings("all")
 public class PropertyUtils {
 
     private final Map<Class<?>, Map<String, Property>> propertiesCache = new HashMap<Class<?>, Map<String, Property>>();

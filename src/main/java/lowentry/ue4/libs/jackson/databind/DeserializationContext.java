@@ -49,6 +49,7 @@ import lowentry.ue4.libs.jackson.databind.util.*;
  * Defined as abstract class so that implementations must define methods
  * for reconfiguring blueprints and creating instances.
  */
+@SuppressWarnings("all")
 public abstract class DeserializationContext
     extends DatabindContext
     implements java.io.Serializable

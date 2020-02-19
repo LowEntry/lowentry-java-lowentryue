@@ -20,6 +20,7 @@ import lowentry.ue4.libs.jackson.databind.type.TypeFactory;
  * are always created using no-arguments constructor; protected constructor
  * is only used sub-classes.
  */
+@SuppressWarnings("all")
 public abstract class TypeIdResolverBase
     implements TypeIdResolver
 {

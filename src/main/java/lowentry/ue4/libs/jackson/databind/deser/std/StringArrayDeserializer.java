@@ -19,6 +19,7 @@ import lowentry.ue4.libs.jackson.databind.util.ObjectBuffer;
  * Used if (and only if) no custom value deserializers are used.
  */
 @JacksonStdImpl
+@SuppressWarnings("all")
 public final class StringArrayDeserializer
 // 28-Oct-2016, tatu: Should do this:
 //    extends ContainerDeserializerBase<String[]>

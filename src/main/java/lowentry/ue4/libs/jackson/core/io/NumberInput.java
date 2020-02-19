@@ -2,6 +2,7 @@ package lowentry.ue4.libs.jackson.core.io;
 
 import java.math.BigDecimal;
 
+@SuppressWarnings("all")
 public final class NumberInput
 {
     /**

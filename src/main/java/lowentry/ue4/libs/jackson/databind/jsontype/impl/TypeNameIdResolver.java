@@ -10,6 +10,7 @@ import lowentry.ue4.libs.jackson.databind.JavaType;
 import lowentry.ue4.libs.jackson.databind.cfg.MapperConfig;
 import lowentry.ue4.libs.jackson.databind.jsontype.NamedType;
 
+@SuppressWarnings("all")
 public class TypeNameIdResolver extends TypeIdResolverBase
 {
     protected final MapperConfig<?> _config;

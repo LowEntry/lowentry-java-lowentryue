@@ -6,6 +6,7 @@ import lowentry.ue4.libs.jackson.annotation.ObjectIdGenerators;
 import lowentry.ue4.libs.jackson.databind.introspect.ObjectIdInfo;
 import lowentry.ue4.libs.jackson.databind.ser.*;
 
+@SuppressWarnings("all")
 public class PropertyBasedObjectIdGenerator
     extends ObjectIdGenerators.PropertyGenerator
 {

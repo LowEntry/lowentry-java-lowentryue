@@ -8,6 +8,7 @@ import lowentry.ue4.libs.jackson.databind.JavaType;
  *
  * @since 2.8.11
  */
+@SuppressWarnings("all")
 public class PlaceholderForType extends TypeBase
 {
     private static final long serialVersionUID = 1L;

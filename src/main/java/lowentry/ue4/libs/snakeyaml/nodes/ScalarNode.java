@@ -24,6 +24,7 @@ import lowentry.ue4.libs.snakeyaml.error.Mark;
  * Scalar nodes form the leaves in the node graph.
  * </p>
  */
+@SuppressWarnings("all")
 public class ScalarNode extends Node {
     private DumperOptions.ScalarStyle style;
     private String value;

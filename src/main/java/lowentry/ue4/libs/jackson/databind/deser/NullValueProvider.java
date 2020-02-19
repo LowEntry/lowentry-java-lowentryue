@@ -13,6 +13,7 @@ import lowentry.ue4.libs.jackson.databind.util.AccessPattern;
  *
  * @since 2.9
  */
+@SuppressWarnings("all")
 public interface NullValueProvider
 {
     /**

@@ -13,6 +13,7 @@ import lowentry.ue4.libs.jackson.databind.util.NameTransformer;
  * Deserializer that builds on basic {@link BeanDeserializer} but
  * override some aspects like instance construction.
  */
+@SuppressWarnings("all")
 public class ThrowableDeserializer
     extends BeanDeserializer
 {

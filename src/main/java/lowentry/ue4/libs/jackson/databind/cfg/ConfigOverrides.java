@@ -12,6 +12,7 @@ import lowentry.ue4.libs.jackson.databind.introspect.VisibilityChecker;
  * 
  * @since 2.8
  */
+@SuppressWarnings("all")
 public class ConfigOverrides
     implements java.io.Serializable
 {

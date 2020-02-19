@@ -9,7 +9,7 @@ import lowentry.ue4.libs.jackson.core.SerializableString;
  * escaping aspects for String values, for formats that use escaping.
  * For JSON this applies to both property names and String values.
  */
-@SuppressWarnings("serial")
+@SuppressWarnings("all")
 public abstract class CharacterEscapes
     implements java.io.Serializable // since 2.1
 {

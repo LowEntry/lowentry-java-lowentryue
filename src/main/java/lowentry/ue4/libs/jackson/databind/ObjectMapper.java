@@ -116,6 +116,7 @@ Simplest usage is of form:
  * {@link TypeResolverBuilder} implementation to limit possible types to instantiate,
  * (using {@link #setDefaultTyping}).
  */
+@SuppressWarnings("all")
 public class ObjectMapper
     extends ObjectCodec
     implements Versioned,
@@ -213,6 +214,7 @@ public class ObjectMapper
      * This is important since build calls may be sent for any and all types, and
      * type information should NOT be applied to all of them.
      */
+@SuppressWarnings("all")
     public static class DefaultTypeResolverBuilder
         extends StdTypeResolverBuilder
         implements java.io.Serializable

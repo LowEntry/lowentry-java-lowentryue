@@ -14,6 +14,7 @@ import lowentry.ue4.libs.jackson.databind.cfg.PackageVersion;
  *
  * @since 2.10
  */
+@SuppressWarnings("all")
 public class JsonMapper extends ObjectMapper
 {
     private static final long serialVersionUID = 1L;
@@ -24,6 +25,7 @@ public class JsonMapper extends ObjectMapper
      *
      * @since 2.10
      */
+@SuppressWarnings("all")
     public static class Builder extends MapperBuilder<JsonMapper, Builder>
     {
         public Builder(JsonMapper m) {

@@ -7,6 +7,7 @@ import lowentry.ue4.libs.jackson.databind.JavaType;
  *
  * @since 2.7
  */
+@SuppressWarnings("all")
 public class ResolvedRecursiveType extends TypeBase
 {
     private static final long serialVersionUID = 1L;

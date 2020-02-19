@@ -16,6 +16,7 @@ import lowentry.ue4.libs.jackson.core.util.VersionUtil;
  * 
  * @since 2.1
  */
+@SuppressWarnings("all")
 public abstract class JsonGeneratorImpl extends GeneratorBase
 {
     /*

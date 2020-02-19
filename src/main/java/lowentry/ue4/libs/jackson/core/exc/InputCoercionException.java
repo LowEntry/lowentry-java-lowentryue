@@ -12,6 +12,7 @@ import lowentry.ue4.libs.jackson.core.util.RequestPayload;
  *
  * @since 2.10
  */
+@SuppressWarnings("all")
 public class InputCoercionException extends StreamReadException {
     private static final long serialVersionUID = 1L;
 

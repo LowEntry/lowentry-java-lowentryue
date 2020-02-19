@@ -14,6 +14,7 @@ import lowentry.ue4.libs.jackson.databind.util.TokenBuffer;
  * Deserializer class that can deserialize instances of
  * arbitrary bean objects, usually from JSON Object structs,
  */
+@SuppressWarnings("all")
 public class BeanDeserializer
     extends BeanDeserializerBase
     implements java.io.Serializable
@@ -1020,6 +1021,7 @@ public class BeanDeserializer
     /**
      * @since 2.8
      */
+@SuppressWarnings("all")
     static class BeanReferring extends Referring
     {
         private final DeserializationContext _context;

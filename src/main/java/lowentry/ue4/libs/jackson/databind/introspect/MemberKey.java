@@ -8,6 +8,7 @@ import java.lang.reflect.Method;
  * member functions ({@link Method}s and {@link Constructor}s)
  * in {@link java.util.Map}s.
  */
+@SuppressWarnings("all")
 public final class MemberKey
 {
     final static Class<?>[] NO_CLASSES = new Class<?>[0];

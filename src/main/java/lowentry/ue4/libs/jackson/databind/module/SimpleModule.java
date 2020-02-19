@@ -36,6 +36,7 @@ import lowentry.ue4.libs.jackson.databind.ser.BeanSerializerModifier;
  * and/or {@link lowentry.ue4.libs.jackson.databind.ser.Serializers} callbacks to match full type
  * signatures (with {@link JavaType}).
  */
+@SuppressWarnings("all")
 public class SimpleModule
     extends lowentry.ue4.libs.jackson.databind.Module
     implements java.io.Serializable

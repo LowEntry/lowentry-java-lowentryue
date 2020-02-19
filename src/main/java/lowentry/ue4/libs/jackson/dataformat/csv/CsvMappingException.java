@@ -8,6 +8,7 @@ import lowentry.ue4.libs.jackson.databind.JsonMappingException;
  *
  * @since 2.9
  */
+@SuppressWarnings("all")
 public class CsvMappingException extends JsonMappingException
 {
     private static final long serialVersionUID = 1L;

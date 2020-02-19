@@ -14,6 +14,7 @@ import lowentry.ue4.libs.jackson.databind.jsontype.TypeSerializer;
  * all non-container (array or object) nodes, except for the
  * "missing node".
  */
+@SuppressWarnings("all")
 public abstract class ValueNode
     extends BaseJsonNode
 {

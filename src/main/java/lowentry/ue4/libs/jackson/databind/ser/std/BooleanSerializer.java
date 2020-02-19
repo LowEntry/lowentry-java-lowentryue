@@ -25,6 +25,7 @@ import lowentry.ue4.libs.jackson.databind.ser.ContextualSerializer;
  * included on serialization (unlike for most other scalar types)
  */
 @JacksonStdImpl
+@SuppressWarnings("all")
 public final class BooleanSerializer
 //In 2.9, removed use of intermediate type `NonTypedScalarSerializerBase`
     extends StdScalarSerializer<Object>
@@ -86,6 +87,7 @@ public final class BooleanSerializer
      * 
      * @since 2.9
      */
+@SuppressWarnings("all")
     final static class AsNumber
         extends StdScalarSerializer<Object>
         implements ContextualSerializer

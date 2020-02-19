@@ -33,7 +33,7 @@ import lowentry.ue4.libs.jackson.databind.util.*;
  * no additional introspection or customizability of these types,
  * this factory is essentially stateless.
  */
-@SuppressWarnings("serial")
+@SuppressWarnings("all")
 public abstract class BasicSerializerFactory
     extends SerializerFactory
     implements java.io.Serializable

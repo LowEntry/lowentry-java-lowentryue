@@ -8,6 +8,7 @@ import lowentry.ue4.libs.jackson.databind.util.ArrayIterator;
  * Configuration settings container class for
  * {@link SerializerFactory} implementations.
  */
+@SuppressWarnings("all")
 public final class SerializerFactoryConfig
     implements java.io.Serializable
 {

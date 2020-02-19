@@ -17,6 +17,7 @@ import lowentry.ue4.libs.jackson.core.io.NumberInput;
  *
  * @since 2.3
  */
+@SuppressWarnings("all")
 public class JsonPointer
 {
     /**

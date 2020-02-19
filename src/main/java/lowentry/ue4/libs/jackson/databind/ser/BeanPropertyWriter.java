@@ -35,6 +35,7 @@ import lowentry.ue4.libs.jackson.databind.util.NameTransformer;
  */
 @JacksonStdImpl
 // since 2.6. NOTE: sub-classes typically are not
+@SuppressWarnings("all")
 public class BeanPropertyWriter extends PropertyWriter // which extends
                                                        // `ConcreteBeanPropertyBase`
         implements java.io.Serializable // since 2.6

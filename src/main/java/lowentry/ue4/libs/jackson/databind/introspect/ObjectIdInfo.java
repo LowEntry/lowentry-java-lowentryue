@@ -12,6 +12,7 @@ import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
  * derived from {@link JsonIdentityInfo} annotation or its
  * custom alternatives
  */
+@SuppressWarnings("all")
 public class ObjectIdInfo
 {
     protected final PropertyName _propertyName;

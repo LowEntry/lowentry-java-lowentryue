@@ -7,6 +7,7 @@ import lowentry.ue4.libs.jackson.databind.JavaType;
 /**
  * Type that represents "true" Java Map types.
  */
+@SuppressWarnings("all")
 public final class MapType extends MapLikeType
 {
     private static final long serialVersionUID = 1L;

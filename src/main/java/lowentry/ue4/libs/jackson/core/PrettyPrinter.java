@@ -23,6 +23,7 @@ import lowentry.ue4.libs.jackson.core.util.Separators;
  * state corruption.
  * Stateless implementations need not do this; but those are less common.
  */
+@SuppressWarnings("all")
 public interface PrettyPrinter
 {
     /**

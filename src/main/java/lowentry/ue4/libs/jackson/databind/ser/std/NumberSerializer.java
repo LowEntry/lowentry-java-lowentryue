@@ -21,7 +21,7 @@ import lowentry.ue4.libs.jackson.databind.ser.ContextualSerializer;
  * like {@link BigInteger} and {@link BigDecimal}.
  */
 @JacksonStdImpl
-@SuppressWarnings("serial")
+@SuppressWarnings("all")
 public class NumberSerializer
     extends StdScalarSerializer<Number>
     implements ContextualSerializer
@@ -118,6 +118,7 @@ public class NumberSerializer
         return BigDecimalAsStringSerializer.BD_INSTANCE;
     }
     
+@SuppressWarnings("all")
     final static class BigDecimalAsStringSerializer
         extends ToStringSerializerBase
     {

@@ -22,6 +22,7 @@ import lowentry.ue4.libs.snakeyaml.error.Mark;
  * 
  * @see MappingStartEvent
  */
+@SuppressWarnings("all")
 public final class MappingEndEvent extends CollectionEndEvent {
 
     public MappingEndEvent(Mark startMark, Mark endMark) {

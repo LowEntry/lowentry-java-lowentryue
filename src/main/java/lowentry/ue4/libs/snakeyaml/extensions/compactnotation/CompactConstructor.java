@@ -36,6 +36,7 @@ import lowentry.ue4.libs.snakeyaml.nodes.SequenceNode;
 /**
  * Construct a custom Java instance out of a compact object notation format.
  */
+@SuppressWarnings("all")
 public class CompactConstructor extends Constructor {
     private static final Pattern GUESS_COMPACT = Pattern
             .compile("\\p{Alpha}.*\\s*\\((?:,?\\s*(?:(?:\\w*)|(?:\\p{Alpha}\\w*\\s*=.+))\\s*)+\\)");
@@ -154,6 +155,7 @@ public class CompactConstructor extends Constructor {
         return super.getConstructor(node);
     }
 
+@SuppressWarnings("all")
     public class ConstructCompactObject extends ConstructMapping {
 
         @Override

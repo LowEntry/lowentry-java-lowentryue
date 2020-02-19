@@ -40,6 +40,7 @@ import lowentry.ue4.libs.snakeyaml.nodes.Tag;
 /**
  * Construct a custom Java instance.
  */
+@SuppressWarnings("all")
 public class Constructor extends SafeConstructor {
 
     public Constructor() {
@@ -116,6 +117,7 @@ public class Constructor extends SafeConstructor {
      * Construct mapping instance (Map, JavaBean) when the runtime class is
      * known.
      */
+@SuppressWarnings("all")
     protected class ConstructMapping implements Construct {
 
         /**
@@ -294,6 +296,7 @@ public class Constructor extends SafeConstructor {
      * appropriate constructor based on the node kind (scalar, sequence,
      * mapping)
      */
+@SuppressWarnings("all")
     protected class ConstructYamlObject implements Construct {
 
         private Construct getConstructor(Node node) {
@@ -331,6 +334,7 @@ public class Constructor extends SafeConstructor {
      * Construct scalar instance when the runtime class is known. Recursive
      * structures are not supported.
      */
+@SuppressWarnings("all")
     protected class ConstructScalar extends AbstractConstruct {
         public Object construct(Node nnode) {
             ScalarNode node = (ScalarNode) nnode;
@@ -499,6 +503,7 @@ public class Constructor extends SafeConstructor {
      * Construct sequence (List, Array, or immutable object) when the runtime
      * class is known.
      */
+@SuppressWarnings("all")
     protected class ConstructSequence implements Construct {
         @SuppressWarnings("unchecked")
         public Object construct(Node node) {

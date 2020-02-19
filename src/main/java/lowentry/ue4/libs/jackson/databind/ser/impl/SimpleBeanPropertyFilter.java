@@ -17,7 +17,7 @@ import lowentry.ue4.libs.jackson.databind.ser.*;
  * because it can provide default implementation for any methods that may
  * be added in {@link PropertyFilter} (as unfortunate as additions may be).
  */
-@SuppressWarnings("deprecation")
+@SuppressWarnings("all")
 public class SimpleBeanPropertyFilter
     implements BeanPropertyFilter, PropertyFilter
         // sub-classes must also implement java.io.Serializable
@@ -252,6 +252,7 @@ public class SimpleBeanPropertyFilter
      * Filter implementation which defaults to filtering out unknown
      * properties and only serializes ones explicitly listed.
      */
+@SuppressWarnings("all")
     public static class FilterExceptFilter
         extends SimpleBeanPropertyFilter
         implements java.io.Serializable
@@ -282,6 +283,7 @@ public class SimpleBeanPropertyFilter
      * Filter implementation which defaults to serializing all
      * properties, except for ones explicitly listed to be filtered out.
      */
+@SuppressWarnings("all")
     public static class SerializeExceptFilter
         extends SimpleBeanPropertyFilter
         implements java.io.Serializable

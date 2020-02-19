@@ -27,6 +27,7 @@ import lowentry.ue4.libs.snakeyaml.tokens.Token;
  *
  * @see lowentry.ue4.libs.snakeyaml.tokens.Token
  */
+@SuppressWarnings("all")
 public interface Scanner {
 
     /**

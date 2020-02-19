@@ -21,6 +21,7 @@ import lowentry.ue4.libs.jackson.databind.jsontype.TypeIdResolver;
  * Also note that this type of type id inclusion will NOT try to make use
  * of native Type Ids, even if those exist.
  */
+@SuppressWarnings("all")
 public class AsExternalTypeSerializer extends TypeSerializerBase
 {
     protected final String _typePropertyName;

@@ -5,6 +5,7 @@ import java.lang.reflect.*;
 import lowentry.ue4.libs.jackson.databind.JavaType;
 import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
 
+@SuppressWarnings("all")
 public final class AnnotatedMethod
     extends AnnotatedWithParams
     implements java.io.Serializable
@@ -281,6 +282,7 @@ public final class AnnotatedMethod
      * Field references. It basically just stores declaring class
      * and field name.
      */
+@SuppressWarnings("all")
     private final static class Serialization
         implements java.io.Serializable
     {

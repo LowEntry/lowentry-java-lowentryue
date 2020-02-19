@@ -18,6 +18,7 @@ import lowentry.ue4.libs.jackson.databind.util.TokenBuffer;
  * {@link As#WRAPPER_ARRAY} works.
  * Latter is used if JSON representation is polymorphic
  */
+@SuppressWarnings("all")
 public class AsPropertyTypeDeserializer extends AsArrayTypeDeserializer
 {
     private static final long serialVersionUID = 1L;

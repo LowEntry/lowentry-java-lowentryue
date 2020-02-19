@@ -27,6 +27,7 @@ import lowentry.ue4.libs.jackson.databind.util.Converter;
  * Care has to be taken to ensure that if instance returned is shared, it will
  * be thread-safe; caller will not synchronize access to returned instances.
  */
+@SuppressWarnings("all")
 public abstract class HandlerInstantiator
 {
     /*

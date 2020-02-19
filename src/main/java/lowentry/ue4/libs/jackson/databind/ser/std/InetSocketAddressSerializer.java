@@ -12,7 +12,7 @@ import lowentry.ue4.libs.jackson.databind.jsontype.TypeSerializer;
 /**
  * Simple serializer for {@link InetSocketAddress}.
  */
-@SuppressWarnings("serial")
+@SuppressWarnings("all")
 public class InetSocketAddressSerializer
     extends StdScalarSerializer<InetSocketAddress>
 {

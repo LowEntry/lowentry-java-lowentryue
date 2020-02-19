@@ -11,6 +11,7 @@ import lowentry.ue4.libs.jackson.databind.introspect.ClassIntrospector.MixInReso
 import lowentry.ue4.libs.jackson.databind.type.TypeFactory;
 import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
 
+@SuppressWarnings("all")
 public class AnnotatedMethodCollector
     extends CollectorBase
 {
@@ -181,6 +182,7 @@ public class AnnotatedMethodCollector
         return (pcount <= 2);
     }
 
+@SuppressWarnings("all")
     private final static class MethodBuilder {
         public TypeResolutionContext typeContext;
 

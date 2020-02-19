@@ -10,6 +10,7 @@ package lowentry.ue4.libs.jackson.core;
  * to output  content in wrong context (non-matching end-array or end-object,
  * for example).
  */
+@SuppressWarnings("all")
 public class JsonGenerationException
     extends JsonProcessingException
 {

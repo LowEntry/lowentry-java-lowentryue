@@ -17,6 +17,7 @@ import lowentry.ue4.libs.jackson.databind.util.TokenBuffer;
  * is done using a single-element JSON Object where type id is the key,
  * and actual object data as the value.
  */
+@SuppressWarnings("all")
 public class AsWrapperTypeDeserializer
     extends TypeDeserializerBase
     implements java.io.Serializable

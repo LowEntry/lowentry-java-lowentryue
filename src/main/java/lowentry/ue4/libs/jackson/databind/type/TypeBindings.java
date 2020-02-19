@@ -9,6 +9,7 @@ import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
 /**
  * Helper class used for resolving type parameters for given class
  */
+@SuppressWarnings("all")
 public class TypeBindings
     implements java.io.Serializable
 {
@@ -380,6 +381,7 @@ name, i, t.getRawClass()));
      * Partly isolated to avoid initialization for cases where no generic types are
      * used.
      */
+@SuppressWarnings("all")
     static class TypeParamStash {
         private final static TypeVariable<?>[] VARS_ABSTRACT_LIST = AbstractList.class.getTypeParameters();
         private final static TypeVariable<?>[] VARS_COLLECTION = Collection.class.getTypeParameters();
@@ -431,6 +433,7 @@ name, i, t.getRawClass()));
      *
      * @since 2.8
      */
+@SuppressWarnings("all")
     final static class AsKey {
         private final Class<?> _raw;
         private final JavaType[] _params;

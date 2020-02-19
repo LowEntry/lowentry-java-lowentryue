@@ -31,6 +31,7 @@ import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
  * entries with specified names.
  */
 @JacksonStdImpl
+@SuppressWarnings("all")
 public class MapSerializer
     extends ContainerSerializer<Map<?,?>>
     implements ContextualSerializer

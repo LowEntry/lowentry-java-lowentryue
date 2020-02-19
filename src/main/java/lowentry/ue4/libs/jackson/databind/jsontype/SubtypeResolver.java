@@ -12,6 +12,7 @@ import lowentry.ue4.libs.jackson.databind.introspect.AnnotatedMember;
  * Helper object used for handling registration on resolving of super-types
  * to sub-types.
  */
+@SuppressWarnings("all")
 public abstract class SubtypeResolver
 {
     /*

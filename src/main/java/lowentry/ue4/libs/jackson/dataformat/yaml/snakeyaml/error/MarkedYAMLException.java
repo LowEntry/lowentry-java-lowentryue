@@ -10,6 +10,7 @@ import lowentry.ue4.libs.jackson.core.JsonParser;
  * @deprecated Since 2.8
  */
 @Deprecated
+@SuppressWarnings("all")
 public class MarkedYAMLException extends YAMLException
 {
     private static final long serialVersionUID = 1L;

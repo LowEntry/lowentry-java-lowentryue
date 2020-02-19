@@ -15,6 +15,7 @@ import lowentry.ue4.libs.jackson.databind.jsontype.TypeDeserializer;
  * default constructor AND because it has size limit used for constructing
  * underlying storage automatically.
  */
+@SuppressWarnings("all")
 public class ArrayBlockingQueueDeserializer
     extends CollectionDeserializer
 {

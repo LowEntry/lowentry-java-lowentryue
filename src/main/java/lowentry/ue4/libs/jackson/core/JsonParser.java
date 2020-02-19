@@ -21,6 +21,7 @@ import lowentry.ue4.libs.jackson.core.util.RequestPayload;
  *
  * @author Tatu Saloranta
  */
+@SuppressWarnings("all")
 public abstract class JsonParser
     implements Closeable, Versioned
 {

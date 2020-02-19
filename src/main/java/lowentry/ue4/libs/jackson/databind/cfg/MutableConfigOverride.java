@@ -15,6 +15,7 @@ import lowentry.ue4.libs.jackson.annotation.JsonSetter;
  *
  * @since 2.8
  */
+@SuppressWarnings("all")
 public class MutableConfigOverride
     extends ConfigOverride
     implements java.io.Serializable

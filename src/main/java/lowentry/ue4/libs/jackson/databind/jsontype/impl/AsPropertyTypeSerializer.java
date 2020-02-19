@@ -12,6 +12,7 @@ import lowentry.ue4.libs.jackson.databind.jsontype.TypeIdResolver;
  * uses a JSON Array wrapper (similar to how
  * {@link As#WRAPPER_ARRAY} always works) as a fallback.
  */
+@SuppressWarnings("all")
 public class AsPropertyTypeSerializer
     extends AsArrayTypeSerializer
 {

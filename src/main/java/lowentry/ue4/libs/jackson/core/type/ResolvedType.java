@@ -11,6 +11,7 @@ package lowentry.ue4.libs.jackson.core.type;
  * 
  * @since 2.0
  */
+@SuppressWarnings("all")
 public abstract class ResolvedType
 {
     /*

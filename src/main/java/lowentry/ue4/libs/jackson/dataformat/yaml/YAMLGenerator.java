@@ -21,6 +21,7 @@ import lowentry.ue4.libs.jackson.core.base.GeneratorBase;
 import lowentry.ue4.libs.jackson.core.json.JsonWriteContext;
 import lowentry.ue4.libs.jackson.core.io.IOContext;
 
+@SuppressWarnings("all")
 public class YAMLGenerator extends GeneratorBase
 {
     /**

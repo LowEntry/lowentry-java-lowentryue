@@ -32,6 +32,7 @@ import lowentry.ue4.libs.jackson.databind.util.Converter;
  * @see StdNodeBasedDeserializer
  * @see Converter
  */
+@SuppressWarnings("all")
 public class StdDelegatingDeserializer<T>
     extends StdDeserializer<T>
     implements ContextualDeserializer, ResolvableDeserializer

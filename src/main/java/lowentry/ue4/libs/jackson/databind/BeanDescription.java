@@ -19,6 +19,7 @@ import lowentry.ue4.libs.jackson.databind.util.Converter;
  * {@link lowentry.ue4.libs.jackson.databind.introspect.BasicBeanDescription},
  * meaning that it is safe to upcast to this type.
  */
+@SuppressWarnings("all")
 public abstract class BeanDescription
 {
     /**

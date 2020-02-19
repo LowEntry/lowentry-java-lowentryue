@@ -19,6 +19,7 @@ import lowentry.ue4.libs.jackson.databind.util.ObjectBuffer;
  * Basic serializer that can serialize non-primitive arrays.
  */
 @JacksonStdImpl
+@SuppressWarnings("all")
 public class ObjectArrayDeserializer
     extends ContainerDeserializerBase<Object[]>
     implements ContextualDeserializer

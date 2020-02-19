@@ -26,6 +26,7 @@ import lowentry.ue4.libs.snakeyaml.error.Mark;
  * This event followed by the document's content and a {@link DocumentEndEvent}.
  * </p>
  */
+@SuppressWarnings("all")
 public final class DocumentStartEvent extends Event {
     private final boolean explicit;
     private final Version version;

@@ -14,6 +14,7 @@ import lowentry.ue4.libs.jackson.databind.JsonDeserializer;
  * 
  * @since 2.9 Note: prior to this version was named <code>NoClassDefFoundDeserializer</code>
  */
+@SuppressWarnings("all")
 public class ErrorThrowingDeserializer extends JsonDeserializer<Object>
 {
     private final Error _cause;

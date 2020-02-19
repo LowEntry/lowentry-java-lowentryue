@@ -41,6 +41,7 @@ import lowentry.ue4.libs.snakeyaml.reader.StreamReader;
 /**
  * Represent standard Java classes
  */
+@SuppressWarnings("all")
 class SafeRepresenter extends BaseRepresenter {
 
     protected Map<Class<? extends Object>, Tag> classTags;
@@ -106,6 +107,7 @@ class SafeRepresenter extends BaseRepresenter {
         return classTags.put(clazz, tag);
     }
 
+@SuppressWarnings("all")
     protected class RepresentNull implements Represent {
         public Node representData(Object data) {
             return representScalar(Tag.NULL, "null");
@@ -114,6 +116,7 @@ class SafeRepresenter extends BaseRepresenter {
 
     private static final Pattern MULTILINE_PATTERN = Pattern.compile("\n|\u0085|\u2028|\u2029");
 
+@SuppressWarnings("all")
     protected class RepresentString implements Represent {
         public Node representData(Object data) {
             Tag tag = Tag.STR;
@@ -147,6 +150,7 @@ class SafeRepresenter extends BaseRepresenter {
         }
     }
 
+@SuppressWarnings("all")
     protected class RepresentBoolean implements Represent {
         public Node representData(Object data) {
             String value;
@@ -159,6 +163,7 @@ class SafeRepresenter extends BaseRepresenter {
         }
     }
 
+@SuppressWarnings("all")
     protected class RepresentNumber implements Represent {
         public Node representData(Object data) {
             Tag tag;
@@ -184,6 +189,7 @@ class SafeRepresenter extends BaseRepresenter {
         }
     }
 
+@SuppressWarnings("all")
     protected class RepresentList implements Represent {
         @SuppressWarnings("unchecked")
         public Node representData(Object data) {
@@ -191,6 +197,7 @@ class SafeRepresenter extends BaseRepresenter {
         }
     }
 
+@SuppressWarnings("all")
     protected class RepresentIterator implements Represent {
         @SuppressWarnings("unchecked")
         public Node representData(Object data) {
@@ -200,6 +207,7 @@ class SafeRepresenter extends BaseRepresenter {
         }
     }
 
+@SuppressWarnings("all")
     private static class IteratorWrapper implements Iterable<Object> {
         private Iterator<Object> iter;
 
@@ -212,6 +220,7 @@ class SafeRepresenter extends BaseRepresenter {
         }
     }
 
+@SuppressWarnings("all")
     protected class RepresentArray implements Represent {
         public Node representData(Object data) {
             Object[] array = (Object[]) data;
@@ -225,6 +234,7 @@ class SafeRepresenter extends BaseRepresenter {
      * them into equivalent List<Short> and List<Float> using the appropriate
      * autoboxing type.
      */
+@SuppressWarnings("all")
     protected class RepresentPrimitiveArray implements Represent {
         public Node representData(Object data) {
             Class<?> type = data.getClass().getComponentType();
@@ -315,6 +325,7 @@ class SafeRepresenter extends BaseRepresenter {
         }
     }
 
+@SuppressWarnings("all")
     protected class RepresentMap implements Represent {
         @SuppressWarnings("unchecked")
         public Node representData(Object data) {
@@ -323,6 +334,7 @@ class SafeRepresenter extends BaseRepresenter {
         }
     }
 
+@SuppressWarnings("all")
     protected class RepresentSet implements Represent {
         @SuppressWarnings("unchecked")
         public Node representData(Object data) {
@@ -335,6 +347,7 @@ class SafeRepresenter extends BaseRepresenter {
         }
     }
 
+@SuppressWarnings("all")
     protected class RepresentDate implements Represent {
         public Node representData(Object data) {
             // because SimpleDateFormat ignores timezone we have to use Calendar
@@ -424,6 +437,7 @@ class SafeRepresenter extends BaseRepresenter {
         }
     }
 
+@SuppressWarnings("all")
     protected class RepresentEnum implements Represent {
         public Node representData(Object data) {
             Tag tag = new Tag(data.getClass());
@@ -431,6 +445,7 @@ class SafeRepresenter extends BaseRepresenter {
         }
     }
 
+@SuppressWarnings("all")
     protected class RepresentByteArray implements Represent {
         public Node representData(Object data) {
             char[] binary = Base64Coder.encode((byte[]) data);
@@ -446,6 +461,7 @@ class SafeRepresenter extends BaseRepresenter {
         this.timeZone = timeZone;
     }
 
+@SuppressWarnings("all")
     protected class RepresentUuid implements Represent {
         public Node representData(Object data) {
             return representScalar(getTag(data.getClass(), new Tag(UUID.class)), data.toString());

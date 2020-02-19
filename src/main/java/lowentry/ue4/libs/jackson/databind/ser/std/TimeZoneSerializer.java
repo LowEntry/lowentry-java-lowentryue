@@ -8,7 +8,7 @@ import lowentry.ue4.libs.jackson.core.type.WritableTypeId;
 import lowentry.ue4.libs.jackson.databind.SerializerProvider;
 import lowentry.ue4.libs.jackson.databind.jsontype.TypeSerializer;
 
-@SuppressWarnings("serial")
+@SuppressWarnings("all")
 public class TimeZoneSerializer extends StdScalarSerializer<TimeZone>
 {
     public TimeZoneSerializer() { super(TimeZone.class); }

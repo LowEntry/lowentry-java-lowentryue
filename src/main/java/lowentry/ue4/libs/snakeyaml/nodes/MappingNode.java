@@ -26,6 +26,7 @@ import lowentry.ue4.libs.snakeyaml.error.Mark;
  * A map is a collection of unsorted key-value pairs.
  * </p>
  */
+@SuppressWarnings("all")
 public class MappingNode extends CollectionNode<NodeTuple> {
     private List<NodeTuple> value;
     private boolean merged = false;

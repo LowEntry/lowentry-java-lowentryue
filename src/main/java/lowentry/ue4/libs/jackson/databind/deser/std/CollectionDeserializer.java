@@ -25,6 +25,7 @@ import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
  * POJO types, only other containers and primitives/wrappers.
  */
 @JacksonStdImpl
+@SuppressWarnings("all")
 public class CollectionDeserializer
     extends ContainerDeserializerBase<Collection<Object>>
     implements ContextualDeserializer
@@ -409,6 +410,7 @@ _containerType,
      * Helper class for dealing with Object Id references for values contained in
      * collections being deserialized.
      */
+@SuppressWarnings("all")
     public static class CollectionReferringAccumulator {
         private final Class<?> _elementType;
         private final Collection<Object> _result;
@@ -468,6 +470,7 @@ _containerType,
      * object associated with {@link #_id} comes before the values in
      * {@link #next}.
      */
+@SuppressWarnings("all")
     private final static class CollectionReferring extends Referring {
         private final CollectionReferringAccumulator _parent;
         public final List<Object> next = new ArrayList<Object>();

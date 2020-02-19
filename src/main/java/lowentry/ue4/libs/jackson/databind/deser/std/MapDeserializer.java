@@ -27,6 +27,7 @@ import lowentry.ue4.libs.jackson.databind.util.ArrayBuilders;
  * POJO types, only other containers and primitives/wrappers.
  */
 @JacksonStdImpl
+@SuppressWarnings("all")
 public class MapDeserializer
     extends ContainerDeserializerBase<Map<Object,Object>>
     implements ContextualDeserializer, ResolvableDeserializer
@@ -773,6 +774,7 @@ public class MapDeserializer
         reference.getRoid().appendReferring(referring);
     }
 
+@SuppressWarnings("all")
     private final static class MapReferringAccumulator {
         private final Class<?> _valueType;
         private Map<Object,Object> _result;
@@ -831,6 +833,7 @@ public class MapDeserializer
      * The resolved object associated with {@link #key} comes before the values in
      * {@link #next}.
      */
+@SuppressWarnings("all")
     static class MapReferring extends Referring {
         private final MapReferringAccumulator _parent;
 

@@ -10,6 +10,7 @@ import lowentry.ue4.libs.jackson.databind.JavaType;
  *
  * @since 2.7
  */
+@SuppressWarnings("all")
 public final class ClassStack
 {
     protected final ClassStack _parent;

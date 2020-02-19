@@ -28,6 +28,7 @@ import lowentry.ue4.libs.snakeyaml.error.Mark;
  * See {@link Event} for an exemplary output.
  * </p>
  */
+@SuppressWarnings("all")
 public final class StreamEndEvent extends Event {
     public StreamEndEvent(Mark startMark, Mark endMark) {
         super(startMark, endMark);

@@ -9,6 +9,7 @@ import java.lang.reflect.Type;
 /**
  * Marker interface for schema-aware serializers.
  */
+@SuppressWarnings("all")
 public interface SchemaAware
 {
     /**

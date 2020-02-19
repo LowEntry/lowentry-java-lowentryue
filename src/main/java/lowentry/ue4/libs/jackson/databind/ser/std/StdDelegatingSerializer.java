@@ -25,7 +25,7 @@ import java.lang.reflect.Type;
  *
  * @since 2.1
  */
-@SuppressWarnings("serial")
+@SuppressWarnings("all")
 public class StdDelegatingSerializer
     extends StdSerializer<Object>
     implements ContextualSerializer, ResolvableSerializer,

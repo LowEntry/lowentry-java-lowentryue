@@ -12,6 +12,7 @@ import lowentry.ue4.libs.jackson.databind.util.*;
  * construct {@link BeanPropertyWriter} instances. Can be sub-classed
  * to change behavior.
  */
+@SuppressWarnings("all")
 public class PropertyBuilder
 {
     // @since 2.7

@@ -17,6 +17,7 @@ package lowentry.ue4.libs.snakeyaml.emitter;
 
 import lowentry.ue4.libs.snakeyaml.error.YAMLException;
 
+@SuppressWarnings("all")
 public class EmitterException extends YAMLException {
     private static final long serialVersionUID = -8280070025452995908L;
 

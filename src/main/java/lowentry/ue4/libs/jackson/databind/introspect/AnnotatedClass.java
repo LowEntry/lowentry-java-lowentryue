@@ -13,6 +13,7 @@ import lowentry.ue4.libs.jackson.databind.type.TypeFactory;
 import lowentry.ue4.libs.jackson.databind.util.Annotations;
 import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
 
+@SuppressWarnings("all")
 public final class AnnotatedClass
     extends Annotated
     implements TypeResolutionContext
@@ -417,6 +418,7 @@ public final class AnnotatedClass
     /**********************************************************
      */
 
+@SuppressWarnings("all")
     public static final class Creators
     {
         /**

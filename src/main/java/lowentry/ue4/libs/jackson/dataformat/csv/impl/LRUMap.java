@@ -6,7 +6,7 @@ import java.util.Map;
 /**
  * Helper for simple bounded LRU maps used for reusing lookup values.
  */
-@SuppressWarnings("serial")
+@SuppressWarnings("all")
 public class LRUMap<K,V> extends LinkedHashMap<K,V>
 {
     protected final int _maxEntries;

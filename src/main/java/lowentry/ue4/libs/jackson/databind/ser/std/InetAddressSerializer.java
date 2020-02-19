@@ -22,7 +22,7 @@ import lowentry.ue4.libs.jackson.databind.ser.ContextualSerializer;
  * (or <code>ARRAY</code>) is used, will serialize as "host address"
  * (dotted numbers) instead of simple conversion.
  */
-@SuppressWarnings("serial")
+@SuppressWarnings("all")
 public class InetAddressSerializer
     extends StdScalarSerializer<InetAddress>
     implements ContextualSerializer

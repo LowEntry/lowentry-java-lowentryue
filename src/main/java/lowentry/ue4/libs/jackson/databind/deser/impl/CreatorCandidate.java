@@ -7,6 +7,7 @@ import lowentry.ue4.libs.jackson.databind.introspect.AnnotatedParameter;
 import lowentry.ue4.libs.jackson.databind.introspect.AnnotatedWithParams;
 import lowentry.ue4.libs.jackson.databind.introspect.BeanPropertyDefinition;
 
+@SuppressWarnings("all")
 public final class CreatorCandidate
 {
     protected final AnnotationIntrospector _intr;
@@ -91,6 +92,7 @@ public final class CreatorCandidate
         return _creator.toString();
     }
 
+@SuppressWarnings("all")
     public final static class Param {
         public final AnnotatedParameter annotated;
         public final BeanPropertyDefinition propDef;

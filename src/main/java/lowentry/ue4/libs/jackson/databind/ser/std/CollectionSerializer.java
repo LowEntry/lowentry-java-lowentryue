@@ -22,6 +22,7 @@ import lowentry.ue4.libs.jackson.databind.ser.impl.PropertySerializerMap;
  * If so, we will just construct an {@link java.util.Iterator}
  * to iterate over elements.
  */
+@SuppressWarnings("all")
 public class CollectionSerializer
     extends AsArraySerializerBase<Collection<?>>
 {

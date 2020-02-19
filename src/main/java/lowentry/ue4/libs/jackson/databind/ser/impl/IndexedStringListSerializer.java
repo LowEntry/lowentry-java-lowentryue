@@ -20,6 +20,7 @@ import lowentry.ue4.libs.jackson.databind.ser.std.StaticListSerializerBase;
  * String serializer.
  */
 @JacksonStdImpl
+@SuppressWarnings("all")
 public final class IndexedStringListSerializer
     extends StaticListSerializerBase<List<String>>
 {

@@ -15,6 +15,7 @@ import java.util.Arrays;
  * CSV output, based only on indexes given without worrying about reordering,
  * or binding from logical properties.
  */
+@SuppressWarnings("all")
 public class CsvEncoder
 {
 

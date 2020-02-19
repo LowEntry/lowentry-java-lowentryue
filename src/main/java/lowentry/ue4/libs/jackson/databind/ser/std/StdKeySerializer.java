@@ -11,8 +11,8 @@ import lowentry.ue4.libs.jackson.databind.*;
  *
  * @deprecated Since 2.8, use {@link StdKeySerializers.Default} instead.
  */
-@SuppressWarnings("serial")
 @Deprecated // since 2.8,
+@SuppressWarnings("all")
 public class StdKeySerializer extends StdSerializer<Object>
 {
     public StdKeySerializer() { super(Object.class); }

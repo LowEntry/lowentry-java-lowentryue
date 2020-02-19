@@ -33,6 +33,7 @@ import lowentry.ue4.libs.snakeyaml.util.ArrayUtils;
  * setter nor getter.
  * </p>
  */
+@SuppressWarnings("all")
 public class MethodProperty extends GenericProperty {
 
     private final PropertyDescriptor property;

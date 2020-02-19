@@ -5,6 +5,7 @@ import java.util.Arrays;
 /**
  * Container class for definitions of characters to escape.
  */
+@SuppressWarnings("all")
 public class JPropEscapes
 {
     private final static char[] HEX = "0123456789ABCDEF".toCharArray();

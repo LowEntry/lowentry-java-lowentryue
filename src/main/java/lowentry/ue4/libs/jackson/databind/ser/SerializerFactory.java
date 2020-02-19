@@ -8,6 +8,7 @@ import lowentry.ue4.libs.jackson.databind.jsontype.TypeSerializer;
  * to obtain actual
  * {@link JsonSerializer} instances from multiple distinct factories.
  */
+@SuppressWarnings("all")
 public abstract class SerializerFactory
 {
     /*

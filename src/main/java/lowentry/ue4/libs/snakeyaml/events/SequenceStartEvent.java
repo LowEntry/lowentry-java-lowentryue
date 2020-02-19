@@ -27,6 +27,7 @@ import lowentry.ue4.libs.snakeyaml.error.Mark;
  * 
  * @see SequenceEndEvent
  */
+@SuppressWarnings("all")
 public final class SequenceStartEvent extends CollectionStartEvent {
     public SequenceStartEvent(String anchor, String tag, boolean implicit, Mark startMark,
             Mark endMark, DumperOptions.FlowStyle flowStyle) {

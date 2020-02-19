@@ -16,6 +16,7 @@ import lowentry.ue4.libs.jackson.databind.util.Annotations;
  * a POJO, in order to build a {@link JsonDeserializer} for deserializing
  * instances.
  */
+@SuppressWarnings("all")
 public class BeanDeserializerBuilder
 {
     /*

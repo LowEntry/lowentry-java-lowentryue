@@ -13,6 +13,7 @@ import lowentry.ue4.libs.jackson.core.util.RequestPayload;
  * (content that does not conform to JSON syntax as per specification)
  * is encountered.
  */
+@SuppressWarnings("all")
 public class JsonParseException extends StreamReadException
 {
     private static final long serialVersionUID = 2L; // 2.7

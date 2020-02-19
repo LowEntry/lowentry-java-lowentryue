@@ -22,6 +22,7 @@ import lowentry.ue4.libs.jackson.annotation.JsonTypeInfo;
  * call pattern so that return value of "prefix" write needs to be passed to "suffix"
  * write.
  */
+@SuppressWarnings("all")
 public abstract class TypeSerializer
 {
     /*

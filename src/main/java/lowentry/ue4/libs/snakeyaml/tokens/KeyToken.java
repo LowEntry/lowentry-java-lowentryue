@@ -17,6 +17,7 @@ package lowentry.ue4.libs.snakeyaml.tokens;
 
 import lowentry.ue4.libs.snakeyaml.error.Mark;
 
+@SuppressWarnings("all")
 public final class KeyToken extends Token {
 
     public KeyToken(Mark startMark, Mark endMark) {

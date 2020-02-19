@@ -9,6 +9,7 @@ import lowentry.ue4.libs.jackson.databind.*;
  * for key deserializers that can be configured by annotations, or should otherwise
  * have differing behavior depending on what kind of Map property keys are being deserialized.
  */
+@SuppressWarnings("all")
 public interface ContextualKeyDeserializer
 {
     /**

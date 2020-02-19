@@ -13,6 +13,7 @@ import lowentry.ue4.libs.jackson.databind.SerializerProvider;
  * Simple value container used to keep track of Object Ids during
  * serialization.
  */
+@SuppressWarnings("all")
 public final class WritableObjectId
 {
     public final ObjectIdGenerator<?> generator;

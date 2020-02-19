@@ -15,6 +15,7 @@ import lowentry.ue4.libs.jackson.databind.jsontype.TypeIdResolver;
  * "wrapper-array" style inclusion. This intermediate form is chosen to allow
  * supporting all possible JSON structures.
  */
+@SuppressWarnings("all")
 public class AsExternalTypeDeserializer extends AsArrayTypeDeserializer
 {
     private static final long serialVersionUID = 1L;

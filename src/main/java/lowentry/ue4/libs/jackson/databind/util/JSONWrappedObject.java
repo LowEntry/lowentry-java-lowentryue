@@ -15,6 +15,7 @@ import lowentry.ue4.libs.jackson.databind.jsontype.TypeSerializer;
  * 
  * @see lowentry.ue4.libs.jackson.databind.util.JSONPObject
  */
+@SuppressWarnings("all")
 public class JSONWrappedObject implements JsonSerializable
 {
     /**

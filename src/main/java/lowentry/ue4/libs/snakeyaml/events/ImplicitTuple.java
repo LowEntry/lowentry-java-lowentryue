@@ -22,6 +22,7 @@ package lowentry.ue4.libs.snakeyaml.events;
  * 
  * @see <a href="http://pyyaml.org/wiki/PyYAMLDocumentation#Events">Events</a>
  */
+@SuppressWarnings("all")
 public class ImplicitTuple {
     private final boolean plain;
     private final boolean nonPlain;

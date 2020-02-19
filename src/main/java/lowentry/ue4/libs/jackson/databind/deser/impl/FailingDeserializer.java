@@ -13,6 +13,7 @@ import lowentry.ue4.libs.jackson.databind.deser.std.StdDeserializer;
  * a value. This is used as placeholder to avoid NPEs for uninitialized
  * structured serializers or handlers.
  */
+@SuppressWarnings("all")
 public class FailingDeserializer extends StdDeserializer<Object>
 {
     private static final long serialVersionUID = 1L;

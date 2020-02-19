@@ -9,6 +9,7 @@ import java.nio.ByteBuffer;
  *
  * @since 2.9
  */
+@SuppressWarnings("all")
 public interface ByteBufferFeeder extends NonBlockingInputFeeder
 {
      /**

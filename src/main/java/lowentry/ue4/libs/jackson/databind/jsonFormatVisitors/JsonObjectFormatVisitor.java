@@ -10,6 +10,7 @@ import lowentry.ue4.libs.jackson.databind.SerializerProvider;
  * are being visited: this usually means POJOs, but sometimes other
  * types use it too (like {@link java.util.EnumMap}).
  */
+@SuppressWarnings("all")
 public interface JsonObjectFormatVisitor extends JsonFormatVisitorWithSerializerProvider
 {
     /**
@@ -34,6 +35,7 @@ public interface JsonObjectFormatVisitor extends JsonFormatVisitorWithSerializer
      * especially as it is guaranteed to implement all the method
      * of the interface, even if new methods are getting added.
      */
+@SuppressWarnings("all")
     public static class Base
         implements JsonObjectFormatVisitor
     {

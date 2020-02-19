@@ -9,6 +9,7 @@ import java.io.Reader;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 
+@SuppressWarnings("all")
 public class JsonGeneratorDelegate extends JsonGenerator
 {
     /**

@@ -8,6 +8,7 @@ import lowentry.ue4.libs.jackson.core.*;
 import lowentry.ue4.libs.jackson.core.io.IOContext;
 import lowentry.ue4.libs.jackson.dataformat.javaprop.JavaPropsGenerator;
 
+@SuppressWarnings("all")
 public class PropertiesBackedGenerator extends JavaPropsGenerator
 {
     /*

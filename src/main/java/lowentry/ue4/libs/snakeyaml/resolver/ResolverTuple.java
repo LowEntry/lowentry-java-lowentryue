@@ -19,6 +19,7 @@ import java.util.regex.Pattern;
 
 import lowentry.ue4.libs.snakeyaml.nodes.Tag;
 
+@SuppressWarnings("all")
 final class ResolverTuple {
     private final Tag tag;
     private final Pattern regexp;

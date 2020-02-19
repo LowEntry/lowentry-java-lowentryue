@@ -17,6 +17,7 @@ package lowentry.ue4.libs.snakeyaml.tokens;
 
 import lowentry.ue4.libs.snakeyaml.error.Mark;
 
+@SuppressWarnings("all")
 public final class ValueToken extends Token {
 
     public ValueToken(Mark startMark, Mark endMark) {

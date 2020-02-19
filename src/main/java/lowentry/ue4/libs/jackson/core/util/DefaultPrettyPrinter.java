@@ -12,7 +12,7 @@ import lowentry.ue4.libs.jackson.core.io.SerializedString;
  * method {@link JsonGenerator#useDefaultPrettyPrinter} is
  * used, which will use an instance of this class for operation.
  */
-@SuppressWarnings("serial")
+@SuppressWarnings("all")
 public class DefaultPrettyPrinter
     implements PrettyPrinter, Instantiatable<DefaultPrettyPrinter>,
         java.io.Serializable
@@ -33,6 +33,7 @@ public class DefaultPrettyPrinter
      * context just means insertion of white space, independent of whether
      * linefeeds are output.
      */
+@SuppressWarnings("all")
     public interface Indenter
     {
         void writeIndentation(JsonGenerator g, int level) throws IOException;
@@ -390,6 +391,7 @@ public class DefaultPrettyPrinter
     /**
      * Dummy implementation that adds no indentation whatsoever
      */
+@SuppressWarnings("all")
     public static class NopIndenter
         implements Indenter, java.io.Serializable
     {
@@ -407,6 +409,7 @@ public class DefaultPrettyPrinter
      * single space for indentation. It is used as the default
      * indenter for array values.
      */
+@SuppressWarnings("all")
     public static class FixedSpaceIndenter extends NopIndenter
     {
         public static final FixedSpaceIndenter instance = new FixedSpaceIndenter();

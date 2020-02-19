@@ -29,6 +29,7 @@ import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
  * implementations must sub-class this class: {@link ObjectMapper}
  * requires this type, not basic provider type.
  */
+@SuppressWarnings("all")
 public abstract class DefaultSerializerProvider
     extends SerializerProvider
     implements java.io.Serializable // since 2.1; only because ObjectWriter needs it
@@ -603,6 +604,7 @@ filter.getClass().getName(), t.getClass().getName(), ClassUtil.exceptionMessage(
      * Concrete implementation that defines factory method(s),
      * defined as final.
      */
+@SuppressWarnings("all")
     public final static class Impl extends DefaultSerializerProvider {
         private static final long serialVersionUID = 1L;
 

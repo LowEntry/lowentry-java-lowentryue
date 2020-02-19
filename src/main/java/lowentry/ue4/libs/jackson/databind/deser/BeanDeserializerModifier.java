@@ -47,6 +47,7 @@ import lowentry.ue4.libs.jackson.databind.type.ReferenceType;
  * but have no effect; this is mostly so that new methods can be added in later
  * versions.
  */
+@SuppressWarnings("all")
 public abstract class BeanDeserializerModifier
 {
     /**

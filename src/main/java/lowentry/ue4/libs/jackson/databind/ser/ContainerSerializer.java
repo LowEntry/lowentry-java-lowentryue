@@ -11,7 +11,7 @@ import lowentry.ue4.libs.jackson.databind.ser.std.StdSerializer;
  * etc) and {@link java.util.Map}s and iterable things
  * ({@link java.util.Iterator}s).
  */
-@SuppressWarnings("serial")
+@SuppressWarnings("all")
 public abstract class ContainerSerializer<T>
     extends StdSerializer<T>
 {

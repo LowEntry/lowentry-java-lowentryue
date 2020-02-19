@@ -46,6 +46,7 @@ import lowentry.ue4.libs.snakeyaml.resolver.Resolver;
  * <a href="http://yaml.org/spec/1.1/">YAML Specification</a>.
  * </p>
  */
+@SuppressWarnings("all")
 public class Composer {
     protected final Parser parser;
     private final Resolver resolver;

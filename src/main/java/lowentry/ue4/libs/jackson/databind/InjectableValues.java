@@ -8,6 +8,7 @@ import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
  * Abstract class that defines API for objects that provide value to
  * "inject" during deserialization. An instance of this object
  */
+@SuppressWarnings("all")
 public abstract class InjectableValues
 {
     /**
@@ -37,6 +38,7 @@ public abstract class InjectableValues
      * Simple standard implementation which uses a simple Map to
      * store values to inject, identified by simple String keys.
      */
+@SuppressWarnings("all")
     public static class Std
         extends InjectableValues
         implements java.io.Serializable

@@ -21,6 +21,7 @@ import lowentry.ue4.libs.snakeyaml.error.Mark;
 /**
  * Marks a scalar value.
  */
+@SuppressWarnings("all")
 public final class ScalarEvent extends NodeEvent {
     private final String tag;
     // style flag of a scalar event indicates the style of the scalar. Possible

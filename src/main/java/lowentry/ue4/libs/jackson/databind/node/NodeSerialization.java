@@ -9,6 +9,7 @@ import java.io.ObjectOutput;
  *
  * @since 2.10
  */
+@SuppressWarnings("all")
 class NodeSerialization implements java.io.Serializable,
     java.io.Externalizable
 {

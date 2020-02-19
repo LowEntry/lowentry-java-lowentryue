@@ -10,6 +10,7 @@ import lowentry.ue4.libs.jackson.databind.JavaType;
  * need not know anything further, since we have no way of dealing
  * with generic types other than Collections and Maps.
  */
+@SuppressWarnings("all")
 public class SimpleType // note: until 2.6 was final
     extends TypeBase
 {

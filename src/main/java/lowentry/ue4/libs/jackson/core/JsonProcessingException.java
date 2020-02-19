@@ -12,6 +12,7 @@ package lowentry.ue4.libs.jackson.core;
  * Regular {@link java.io.IOException}s will be passed through as is.
  * Sub-class of {@link java.io.IOException} for convenience.
  */
+@SuppressWarnings("all")
 public class JsonProcessingException extends java.io.IOException
 {
     final static long serialVersionUID = 123; // Stupid eclipse...

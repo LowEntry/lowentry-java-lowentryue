@@ -27,6 +27,7 @@ import lowentry.ue4.libs.jackson.databind.util.*;
  * {@link AnnotationIntrospector} implementation that handles standard
  * Jackson annotations.
  */
+@SuppressWarnings("all")
 public class JacksonAnnotationIntrospector
     extends AnnotationIntrospector
     implements java.io.Serializable

@@ -50,6 +50,7 @@ import lowentry.ue4.libs.jackson.databind.util.NameTransformer;
  * are implemented, resolution of serializers occurs before
  * contextualization.
  */
+@SuppressWarnings("all")
 public abstract class JsonSerializer<T>
     implements JsonFormatVisitable // since 2.1
 {
@@ -289,6 +290,7 @@ public abstract class JsonSerializer<T>
      * Specifically, this class is to be used as the marker for
      * annotation {@link lowentry.ue4.libs.jackson.databind.annotation.JsonSerialize}.
      */
+@SuppressWarnings("all")
     public abstract static class None
         extends JsonSerializer<Object> { }
 }

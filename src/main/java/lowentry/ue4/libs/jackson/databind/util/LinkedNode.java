@@ -5,6 +5,7 @@ package lowentry.ue4.libs.jackson.databind.util;
  * 
  * @author tatu
  */
+@SuppressWarnings("all")
 public final class LinkedNode<T>
 {
     private final T value;

@@ -10,6 +10,7 @@ import lowentry.ue4.libs.jackson.core.JsonGenerator;
  * 
  * @since 2.5
  */
+@SuppressWarnings("all")
 public class DefaultIndenter
     extends DefaultPrettyPrinter.NopIndenter
 {

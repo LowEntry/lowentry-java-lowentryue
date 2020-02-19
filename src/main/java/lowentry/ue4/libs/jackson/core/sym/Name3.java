@@ -5,6 +5,7 @@ package lowentry.ue4.libs.jackson.core.sym;
  * that consists of 9 to 12 bytes. It's the longest special purpose
  * implementaion; longer ones are expressed using {@link NameN}.
  */
+@SuppressWarnings("all")
 public final class Name3 extends Name
 {
     private final int q1,  q2, q3;

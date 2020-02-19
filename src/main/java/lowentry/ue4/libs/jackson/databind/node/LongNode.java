@@ -12,7 +12,7 @@ import lowentry.ue4.libs.jackson.databind.SerializerProvider;
 /**
  * Numeric node that contains simple 64-bit integer values.
  */
-@SuppressWarnings("serial")
+@SuppressWarnings("all")
 public class LongNode
     extends NumericNode
 {

@@ -29,6 +29,7 @@ import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
  * Instances are initially constructed by {@link ObjectMapper} and can be
  * reused in completely thread-safe manner with no explicit synchronization
  */
+@SuppressWarnings("all")
 public class ObjectWriter
     implements Versioned,
         java.io.Serializable // since 2.1
@@ -1193,6 +1194,7 @@ public class ObjectWriter
      * 
      * @since 2.5
      */
+@SuppressWarnings("all")
     public final static class GeneratorSettings
         implements java.io.Serializable
     {
@@ -1320,6 +1322,7 @@ public class ObjectWriter
      * 
      * @since 2.5
      */
+@SuppressWarnings("all")
     public final static class Prefetch
         implements java.io.Serializable
     {

@@ -19,7 +19,7 @@ import lowentry.ue4.libs.jackson.databind.jsonFormatVisitors.*;
 import lowentry.ue4.libs.jackson.databind.ser.ContextualSerializer;
 import lowentry.ue4.libs.jackson.databind.util.StdDateFormat;
 
-@SuppressWarnings("serial")
+@SuppressWarnings("all")
 public abstract class DateTimeSerializerBase<T>
     extends StdScalarSerializer<T>
     implements ContextualSerializer

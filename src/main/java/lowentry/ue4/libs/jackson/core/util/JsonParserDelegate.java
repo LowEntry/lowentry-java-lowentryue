@@ -15,6 +15,7 @@ import lowentry.ue4.libs.jackson.core.*;
  * The idea is that any functionality to be modified can be simply
  * overridden; and anything else will be delegated by default.
  */
+@SuppressWarnings("all")
 public class JsonParserDelegate extends JsonParser
 {
     /**

@@ -10,6 +10,7 @@ import java.io.*;
  * This is similar to {@link java.io.PushbackInputStream}, but here there's
  * only one implicit pushback, when instance is constructed.
  */
+@SuppressWarnings("all")
 public final class MergedStream extends InputStream
 {
     final private IOContext _ctxt;

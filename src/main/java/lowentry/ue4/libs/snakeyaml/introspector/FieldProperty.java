@@ -29,6 +29,7 @@ import lowentry.ue4.libs.snakeyaml.util.ArrayUtils;
  * have any scope (public, package, protected, private).
  * </p>
  */
+@SuppressWarnings("all")
 public class FieldProperty extends GenericProperty {
 
     private final Field field;

@@ -10,6 +10,7 @@ import lowentry.ue4.libs.jackson.databind.DeserializationContext;
 import lowentry.ue4.libs.jackson.databind.JsonMappingException;
 import lowentry.ue4.libs.jackson.databind.exc.InvalidFormatException;
 
+@SuppressWarnings("all")
 public class UUIDDeserializer extends FromStringDeserializer<UUID>
 {
     private static final long serialVersionUID = 1L;

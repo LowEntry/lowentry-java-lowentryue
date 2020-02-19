@@ -8,6 +8,7 @@ import lowentry.ue4.libs.jackson.databind.*;
 /**
  * Object that knows how to serialize Object Ids.
  */
+@SuppressWarnings("all")
 public final class ObjectIdWriter
 {
     public final JavaType idType;

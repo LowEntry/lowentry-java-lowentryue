@@ -20,6 +20,7 @@ import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
  *<p>
  * Also with 2.7 we are supporting JDK 1.7/Java 7 type(s).
  */
+@SuppressWarnings("all")
 public class OptionalHandlerFactory implements java.io.Serializable
 {
     private static final long serialVersionUID = 1;

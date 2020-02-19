@@ -30,6 +30,7 @@ import lowentry.ue4.libs.jackson.databind.type.TypeFactory;
  *
  * @since 2.10
  */
+@SuppressWarnings("all")
 public abstract class MapperBuilder<M extends ObjectMapper,
     B extends MapperBuilder<M,B>>
 {

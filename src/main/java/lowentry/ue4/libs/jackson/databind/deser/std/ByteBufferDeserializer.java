@@ -7,6 +7,7 @@ import lowentry.ue4.libs.jackson.core.*;
 import lowentry.ue4.libs.jackson.databind.*;
 import lowentry.ue4.libs.jackson.databind.util.ByteBufferBackedOutputStream;
 
+@SuppressWarnings("all")
 public class ByteBufferDeserializer extends StdScalarDeserializer<ByteBuffer>
 {
     private static final long serialVersionUID = 1L;

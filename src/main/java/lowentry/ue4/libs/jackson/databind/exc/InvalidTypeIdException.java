@@ -8,6 +8,7 @@ import lowentry.ue4.libs.jackson.databind.JavaType;
  *
  * @since 2.8
  */
+@SuppressWarnings("all")
 public class InvalidTypeIdException
     extends MismatchedInputException // since 2.9
 {

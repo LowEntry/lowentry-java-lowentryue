@@ -27,6 +27,7 @@ import lowentry.ue4.libs.snakeyaml.nodes.Tag;
 /**
  * Resolver tries to detect a type by content (when the tag is implicit)
  */
+@SuppressWarnings("all")
 public class Resolver {
     public static final Pattern BOOL = Pattern
             .compile("^(?:yes|Yes|YES|no|No|NO|true|True|TRUE|false|False|FALSE|on|On|ON|off|Off|OFF)$");

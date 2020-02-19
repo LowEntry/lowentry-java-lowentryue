@@ -27,7 +27,7 @@ package lowentry.ue4.libs.snakeyaml.external.com.google.gdata.util.common.base;
  * <p>
  * In most cases this class should not need to be used directly. If you have no
  * special requirements for escaping your URIs, you should use either
- * {@link CharEscapers#uriEscaper()} or {@link CharEscapers#uriEscaper(boolean)}.
+ * CharEscapers#uriEscaper() or CharEscapers#uriEscaper(boolean).
  * 
  * <p>
  * When encoding a String, the following rules apply:
@@ -64,6 +64,7 @@ package lowentry.ue4.libs.snakeyaml.external.com.google.gdata.util.common.base;
  * 
  * 
  */
+@SuppressWarnings("all")
 public class PercentEscaper extends UnicodeEscaper {
     /**
      * A string of safe characters that mimics the behavior of
@@ -167,7 +168,7 @@ public class PercentEscaper extends UnicodeEscaper {
     /*
      * Overridden for performance. For unescaped strings this improved the
      * performance of the uri escaper from ~760ns to ~400ns as measured by
-     * {@link CharEscapersBenchmark}.
+     * CharEscapersBenchmark.
      */
     @Override
     protected int nextEscapeIndex(CharSequence csq, int index, int end) {
@@ -183,7 +184,7 @@ public class PercentEscaper extends UnicodeEscaper {
     /*
      * Overridden for performance. For unescaped strings this improved the
      * performance of the uri escaper from ~400ns to ~170ns as measured by
-     * {@link CharEscapersBenchmark}.
+     * CharEscapersBenchmark.
      */
     @Override
     public String escape(String s) {

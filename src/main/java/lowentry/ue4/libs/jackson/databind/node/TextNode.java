@@ -13,6 +13,7 @@ import lowentry.ue4.libs.jackson.databind.exc.InvalidFormatException;
 /**
  * Value node that contains a text value.
  */
+@SuppressWarnings("all")
 public class TextNode
     extends ValueNode
 {

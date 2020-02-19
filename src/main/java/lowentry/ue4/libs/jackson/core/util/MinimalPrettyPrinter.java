@@ -22,6 +22,7 @@ import lowentry.ue4.libs.jackson.core.PrettyPrinter;
  * a stateless implementation; that is, a single instance can be
  * shared between threads.
  */
+@SuppressWarnings("all")
 public class MinimalPrettyPrinter
     implements PrettyPrinter, java.io.Serializable
 {

@@ -11,6 +11,7 @@ import lowentry.ue4.libs.jackson.databind.util.AccessPattern;
  * Base class for deserializers that handle types that are serialized
  * as JSON scalars (non-structured, i.e. non-Object, non-Array, values).
  */
+@SuppressWarnings("all")
 public abstract class StdScalarDeserializer<T> extends StdDeserializer<T>
 {
     private static final long serialVersionUID = 1L;

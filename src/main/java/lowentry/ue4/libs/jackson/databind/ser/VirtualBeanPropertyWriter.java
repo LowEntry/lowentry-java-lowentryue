@@ -20,6 +20,7 @@ import lowentry.ue4.libs.jackson.databind.util.Annotations;
  * 
  * @see lowentry.ue4.libs.jackson.databind.ser.impl.AttributePropertyWriter
  */
+@SuppressWarnings("all")
 public abstract class VirtualBeanPropertyWriter
     extends BeanPropertyWriter
     implements java.io.Serializable

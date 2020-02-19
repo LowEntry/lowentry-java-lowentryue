@@ -23,6 +23,7 @@ import lowentry.ue4.libs.snakeyaml.events.Event;
  * 
  * @see <a href="http://en.wikipedia.org/wiki/LL_parser">LL parser</a>
  */
+@SuppressWarnings("all")
 interface Production {
     Event produce();
 }

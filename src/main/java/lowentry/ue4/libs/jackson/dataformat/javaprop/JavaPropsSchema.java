@@ -16,6 +16,7 @@ import lowentry.ue4.libs.jackson.dataformat.javaprop.util.Markers;
  *    </li>
  *</ul>
  */
+@SuppressWarnings("all")
 public class JavaPropsSchema
     implements FormatSchema,
     java.io.Serializable

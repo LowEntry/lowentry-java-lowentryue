@@ -23,6 +23,7 @@ import lowentry.ue4.libs.jackson.core.util.BufferRecycler;
  * in form that allows other Jackson functionality to process YAML content,
  * such as binding POJOs to and from it, and building tree representations.
  */
+@SuppressWarnings("all")
 public class YAMLParser extends ParserBase
 {
     /**

@@ -42,7 +42,7 @@ import lowentry.ue4.libs.jackson.databind.util.*;
  * no additional introspection or customizability of these types,
  * this factory is stateless.
  */
-@SuppressWarnings("serial")
+@SuppressWarnings("all")
 public abstract class BasicDeserializerFactory
     extends DeserializerFactory
     implements java.io.Serializable
@@ -2203,7 +2203,7 @@ nonAnnotatedParamIndex, ctor);
      *
      * @since 2.10
      */
-    @SuppressWarnings("rawtypes")
+@SuppressWarnings("all")
     protected static class ContainerDefaultMappings {
         // We do some defaulting for abstract Collection classes and
         // interfaces, to avoid having to use exact types or annotations in

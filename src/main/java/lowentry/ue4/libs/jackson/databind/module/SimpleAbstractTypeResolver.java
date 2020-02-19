@@ -26,6 +26,7 @@ import lowentry.ue4.libs.jackson.databind.type.ClassKey;
  * concrete implementations; however, only works with abstract types (since
  * this is only called for abstract types)
  */
+@SuppressWarnings("all")
 public class SimpleAbstractTypeResolver
     extends AbstractTypeResolver
     implements java.io.Serializable

@@ -8,6 +8,7 @@ import lowentry.ue4.libs.jackson.annotation.ObjectIdGenerator.IdKey;
  *
  * @since 2.4
  */
+@SuppressWarnings("all")
 public interface ObjectIdResolver {
     /**
      * Method called when a POJO is deserialized and has an Object Identifier.

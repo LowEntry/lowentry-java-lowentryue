@@ -12,6 +12,7 @@ import lowentry.ue4.libs.jackson.databind.JsonMappingException;
  * not be mapped to an Object property (via getter, constructor argument
  * or field).
  */
+@SuppressWarnings("all")
 public class UnrecognizedPropertyException
     extends PropertyBindingException
 {

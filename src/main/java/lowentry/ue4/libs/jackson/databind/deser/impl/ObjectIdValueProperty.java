@@ -14,6 +14,7 @@ import lowentry.ue4.libs.jackson.databind.introspect.AnnotatedMember;
  * for virtual property that represents Object Id that is used
  * for some POJO types (or properties).
  */
+@SuppressWarnings("all")
 public final class ObjectIdValueProperty
     extends SettableBeanProperty
 {

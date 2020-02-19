@@ -59,6 +59,7 @@ import lowentry.ue4.libs.snakeyaml.util.ArrayStack;
  * mapping ::= MAPPING-START (node node)* MAPPING-END
  * </pre>
  */
+@SuppressWarnings("all")
 public final class Emitter implements Emitable {
     private static final Map<Character, String> ESCAPE_REPLACEMENTS = new HashMap<Character, String>();
     public static final int MIN_INDENT = 1;
@@ -277,6 +278,7 @@ public final class Emitter implements Emitable {
 
     // Stream handlers.
 
+@SuppressWarnings("all")
     private class ExpectStreamStart implements EmitterState {
         public void expect() throws IOException {
             if (event instanceof StreamStartEvent) {
@@ -288,6 +290,7 @@ public final class Emitter implements Emitable {
         }
     }
 
+@SuppressWarnings("all")
     private class ExpectNothing implements EmitterState {
         public void expect() throws IOException {
             throw new EmitterException("expecting nothing, but got " + event);
@@ -296,12 +299,14 @@ public final class Emitter implements Emitable {
 
     // Document handlers.
 
+@SuppressWarnings("all")
     private class ExpectFirstDocumentStart implements EmitterState {
         public void expect() throws IOException {
             new ExpectDocumentStart(true).expect();
         }
     }
 
+@SuppressWarnings("all")
     private class ExpectDocumentStart implements EmitterState {
         private boolean first;
 
@@ -357,6 +362,7 @@ public final class Emitter implements Emitable {
         }
     }
 
+@SuppressWarnings("all")
     private class ExpectDocumentEnd implements EmitterState {
         public void expect() throws IOException {
             if (event instanceof DocumentEndEvent) {
@@ -373,6 +379,7 @@ public final class Emitter implements Emitable {
         }
     }
 
+@SuppressWarnings("all")
     private class ExpectDocumentRoot implements EmitterState {
         public void expect() throws IOException {
             states.push(new ExpectDocumentEnd());
@@ -440,6 +447,7 @@ public final class Emitter implements Emitable {
         state = new ExpectFirstFlowSequenceItem();
     }
 
+@SuppressWarnings("all")
     private class ExpectFirstFlowSequenceItem implements EmitterState {
         public void expect() throws IOException {
             if (event instanceof SequenceEndEvent) {
@@ -457,6 +465,7 @@ public final class Emitter implements Emitable {
         }
     }
 
+@SuppressWarnings("all")
     private class ExpectFlowSequenceItem implements EmitterState {
         public void expect() throws IOException {
             if (event instanceof SequenceEndEvent) {
@@ -494,6 +503,7 @@ public final class Emitter implements Emitable {
         state = new ExpectFirstFlowMappingKey();
     }
 
+@SuppressWarnings("all")
     private class ExpectFirstFlowMappingKey implements EmitterState {
         public void expect() throws IOException {
             if (event instanceof MappingEndEvent) {
@@ -517,6 +527,7 @@ public final class Emitter implements Emitable {
         }
     }
 
+@SuppressWarnings("all")
     private class ExpectFlowMappingKey implements EmitterState {
         public void expect() throws IOException {
             if (event instanceof MappingEndEvent) {
@@ -548,6 +559,7 @@ public final class Emitter implements Emitable {
         }
     }
 
+@SuppressWarnings("all")
     private class ExpectFlowMappingSimpleValue implements EmitterState {
         public void expect() throws IOException {
             writeIndicator(":", false, false, false);
@@ -556,6 +568,7 @@ public final class Emitter implements Emitable {
         }
     }
 
+@SuppressWarnings("all")
     private class ExpectFlowMappingValue implements EmitterState {
         public void expect() throws IOException {
             if (canonical || (column > bestWidth) || prettyFlow) {
@@ -575,12 +588,14 @@ public final class Emitter implements Emitable {
         state = new ExpectFirstBlockSequenceItem();
     }
 
+@SuppressWarnings("all")
     private class ExpectFirstBlockSequenceItem implements EmitterState {
         public void expect() throws IOException {
             new ExpectBlockSequenceItem(true).expect();
         }
     }
 
+@SuppressWarnings("all")
     private class ExpectBlockSequenceItem implements EmitterState {
         private boolean first;
 
@@ -608,12 +623,14 @@ public final class Emitter implements Emitable {
         state = new ExpectFirstBlockMappingKey();
     }
 
+@SuppressWarnings("all")
     private class ExpectFirstBlockMappingKey implements EmitterState {
         public void expect() throws IOException {
             new ExpectBlockMappingKey(true).expect();
         }
     }
 
+@SuppressWarnings("all")
     private class ExpectBlockMappingKey implements EmitterState {
         private boolean first;
 
@@ -639,6 +656,7 @@ public final class Emitter implements Emitable {
         }
     }
 
+@SuppressWarnings("all")
     private class ExpectBlockMappingSimpleValue implements EmitterState {
         public void expect() throws IOException {
             writeIndicator(":", false, false, false);
@@ -647,6 +665,7 @@ public final class Emitter implements Emitable {
         }
     }
 
+@SuppressWarnings("all")
     private class ExpectBlockMappingValue implements EmitterState {
         public void expect() throws IOException {
             writeIndent();

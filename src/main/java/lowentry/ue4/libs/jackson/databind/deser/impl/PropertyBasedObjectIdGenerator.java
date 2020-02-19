@@ -4,6 +4,7 @@ import lowentry.ue4.libs.jackson.annotation.ObjectIdGenerator;
 import lowentry.ue4.libs.jackson.annotation.ObjectIdGenerators;
 
 // Simple placeholder
+@SuppressWarnings("all")
 public class PropertyBasedObjectIdGenerator
 	extends ObjectIdGenerators.PropertyGenerator
 {

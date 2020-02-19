@@ -15,7 +15,7 @@ import lowentry.ue4.libs.jackson.databind.jsonFormatVisitors.JsonFormatVisitorWr
  * Also: default bean access will not do much good with Class.class. But
  * we can just serialize the class name and that should be enough.
  */
-@SuppressWarnings("serial")
+@SuppressWarnings("all")
 public class ClassSerializer
     extends StdScalarSerializer<Class<?>>
 {

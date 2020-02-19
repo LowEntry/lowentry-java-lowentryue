@@ -28,6 +28,7 @@ import lowentry.ue4.libs.jackson.databind.introspect.AnnotatedWithParams;
  * which implements all methods, and as such will be compatible
  * across versions even if new methods were added to this interface.
  */
+@SuppressWarnings("all")
 public abstract class ValueInstantiator
 {
     /*
@@ -382,6 +383,7 @@ public abstract class ValueInstantiator
     /**
      * @since 2.9
      */
+@SuppressWarnings("all")
     public interface Gettable {
         public ValueInstantiator getValueInstantiator();
     }
@@ -396,6 +398,7 @@ public abstract class ValueInstantiator
      * Partial {@link ValueInstantiator} implementation that is strongly recommended
      * to be used instead of directly extending {@link ValueInstantiator} itself.
      */
+@SuppressWarnings("all")
     public static class Base extends ValueInstantiator
         implements java.io.Serializable // just because used as base for "standard" variants
     {

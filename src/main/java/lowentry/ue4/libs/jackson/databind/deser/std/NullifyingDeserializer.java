@@ -12,6 +12,7 @@ import lowentry.ue4.libs.jackson.databind.jsontype.TypeDeserializer;
  *
  * @since 2.2
  */
+@SuppressWarnings("all")
 public class NullifyingDeserializer
     extends StdDeserializer<Object>
 {

@@ -29,6 +29,7 @@ import lowentry.ue4.libs.jackson.databind.util.Converter;
  * base class to use).
  * Provides convenience methods for implementing {@link SchemaAware}
  */
+@SuppressWarnings("all")
 public abstract class StdSerializer<T>
     extends JsonSerializer<T>
     implements JsonFormatVisitable, SchemaAware, java.io.Serializable

@@ -13,6 +13,7 @@ import lowentry.ue4.libs.jackson.databind.JavaType;
  * {@link MapLikeType} and {@link CollectionLikeType} instances,
  * as those cannot be constructed in generic fashion.
  */
+@SuppressWarnings("all")
 public abstract class TypeModifier
 {
     /**

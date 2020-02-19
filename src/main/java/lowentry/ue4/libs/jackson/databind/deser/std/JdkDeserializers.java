@@ -10,6 +10,7 @@ import lowentry.ue4.libs.jackson.databind.*;
  * Container class that contains serializers for JDK types that
  * require special handling for some reason.
  */
+@SuppressWarnings("all")
 public class JdkDeserializers
 {
     private final static HashSet<String> _classNames = new HashSet<String>();

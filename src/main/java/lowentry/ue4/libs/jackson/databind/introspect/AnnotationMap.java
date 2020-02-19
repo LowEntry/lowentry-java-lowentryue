@@ -11,6 +11,7 @@ import lowentry.ue4.libs.jackson.databind.util.Annotations;
  * (methods, constructors, classes).
  * Note that only Jackson-owned annotations are tracked (for now?).
  */
+@SuppressWarnings("all")
 public final class AnnotationMap implements Annotations
 {
     protected HashMap<Class<?>,Annotation> _annotations;

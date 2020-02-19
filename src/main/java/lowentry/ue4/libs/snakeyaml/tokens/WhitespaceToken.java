@@ -20,6 +20,7 @@ import lowentry.ue4.libs.snakeyaml.error.Mark;
 /**
  * @deprecated it will be removed because it is not used
  */
+@SuppressWarnings("all")
 public class WhitespaceToken extends Token {
     public WhitespaceToken(Mark startMark, Mark endMark) {
         super(startMark, endMark);

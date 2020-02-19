@@ -13,6 +13,7 @@ import lowentry.ue4.libs.jackson.databind.util.Annotations;
  *
  * @since 2.9
  */
+@SuppressWarnings("all")
 public abstract class AnnotationCollector
 {
     protected final static Annotations NO_ANNOTATIONS = new NoAnnotations();
@@ -59,6 +60,7 @@ public abstract class AnnotationCollector
     /**********************************************************
      */
 
+@SuppressWarnings("all")
     static class EmptyCollector extends AnnotationCollector
     {
         public final static EmptyCollector instance = new EmptyCollector(null);
@@ -84,6 +86,7 @@ public abstract class AnnotationCollector
         }
     }
 
+@SuppressWarnings("all")
     static class OneCollector extends AnnotationCollector
     {
         private Class<?> _type;
@@ -123,6 +126,7 @@ public abstract class AnnotationCollector
         }
     }
 
+@SuppressWarnings("all")
     static class NCollector extends AnnotationCollector
     {
         protected final HashMap<Class<?>,Annotation> _annotations;
@@ -180,6 +184,7 @@ public abstract class AnnotationCollector
      *
      * @since 2.9
      */
+@SuppressWarnings("all")
     public static class NoAnnotations
         implements Annotations, java.io.Serializable
     {
@@ -208,6 +213,7 @@ public abstract class AnnotationCollector
         }
     }
 
+@SuppressWarnings("all")
     public static class OneAnnotation
         implements Annotations, java.io.Serializable
     {
@@ -251,6 +257,7 @@ public abstract class AnnotationCollector
         }
     }
 
+@SuppressWarnings("all")
     public static class TwoAnnotations
         implements Annotations, java.io.Serializable
     {

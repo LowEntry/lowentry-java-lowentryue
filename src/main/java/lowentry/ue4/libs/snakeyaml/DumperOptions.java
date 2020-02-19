@@ -23,6 +23,7 @@ import lowentry.ue4.libs.snakeyaml.error.YAMLException;
 import lowentry.ue4.libs.snakeyaml.serializer.AnchorGenerator;
 import lowentry.ue4.libs.snakeyaml.serializer.NumberAnchorGenerator;
 
+@SuppressWarnings("all")
 public class DumperOptions {
     /**
      * YAML provides a rich set of scalar styles. Block scalar styles include

@@ -7,6 +7,7 @@ import java.util.List;
  * Helper class to use for constructing Object arrays by appending entries
  * to create arrays of various lengths (length that is not known a priori).
  */
+@SuppressWarnings("all")
 public final class ObjectBuffer
 {
     // // // Config constants

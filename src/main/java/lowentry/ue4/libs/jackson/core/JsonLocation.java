@@ -12,6 +12,7 @@ import java.nio.charset.Charset;
  * parsing (or potentially generation) errors, as well as current location
  * within input streams.
  */
+@SuppressWarnings("all")
 public class JsonLocation
     implements java.io.Serializable
 {

@@ -7,6 +7,7 @@ import lowentry.ue4.libs.jackson.databind.JavaType;
  * cases were raw class type is available (for example, when using
  * runtime type); and one with full generics-including.
  */
+@SuppressWarnings("all")
 public class TypeKey
 {
     protected int _hashCode;

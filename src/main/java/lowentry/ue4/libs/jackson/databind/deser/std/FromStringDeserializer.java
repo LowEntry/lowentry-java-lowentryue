@@ -50,7 +50,7 @@ import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
  *  </li>
  * </ul>
  */
-@SuppressWarnings("serial")
+@SuppressWarnings("all")
 public abstract class FromStringDeserializer<T> extends StdScalarDeserializer<T>
 {
     public static Class<?>[] types() {
@@ -203,6 +203,7 @@ public abstract class FromStringDeserializer<T> extends StdScalarDeserializer<T>
      * 
      * @since 2.4
      */
+@SuppressWarnings("all")
     public static class Std extends FromStringDeserializer<Object>
     {
         private static final long serialVersionUID = 1;

@@ -24,6 +24,7 @@ import lowentry.ue4.libs.snakeyaml.nodes.Node;
  * @see <a href="http://yaml.org/spec/1.1/#id859109">Chapter 3. Processing YAML
  *      Information</a>
  */
+@SuppressWarnings("all")
 public interface Represent {
     /**
      * Create a Node

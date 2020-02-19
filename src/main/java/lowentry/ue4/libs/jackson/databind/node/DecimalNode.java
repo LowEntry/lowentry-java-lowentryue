@@ -11,6 +11,7 @@ import lowentry.ue4.libs.jackson.databind.*;
  * Numeric node that contains values that do not fit in simple
  * integer (int, long) or floating point (double) values.
  */
+@SuppressWarnings("all")
 public class DecimalNode
     extends NumericNode
 {

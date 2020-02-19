@@ -8,6 +8,7 @@ package lowentry.ue4.libs.jackson.dataformat.yaml.snakeyaml.error;
  * @deprecated Should use basic {@link lowentry.ue4.libs.jackson.core.JsonLocation} instead
  */
 @Deprecated // since 2.8
+@SuppressWarnings("all")
 public class Mark
 {
     protected final lowentry.ue4.libs.snakeyaml.error.Mark _source;

@@ -8,6 +8,7 @@ import java.io.IOException;
  * 
  * @since 2.3
  */
+@SuppressWarnings("all")
 public abstract class TreeCodec
 {
     public abstract <T extends TreeNode> T readTree(JsonParser p) throws IOException, JsonProcessingException;

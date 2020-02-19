@@ -12,6 +12,7 @@ import lowentry.ue4.libs.jackson.core.JsonToken;
  *
  * @since 2.8
  */
+@SuppressWarnings("all")
 public class JsonEOFException extends JsonParseException
 {
     private static final long serialVersionUID = 1L;

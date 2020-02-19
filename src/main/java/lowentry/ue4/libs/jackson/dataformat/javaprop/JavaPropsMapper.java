@@ -12,6 +12,7 @@ import lowentry.ue4.libs.jackson.databind.JavaType;
 import lowentry.ue4.libs.jackson.databind.ObjectMapper;
 import lowentry.ue4.libs.jackson.databind.cfg.MapperBuilder;
 
+@SuppressWarnings("all")
 public class JavaPropsMapper extends ObjectMapper
 {
     private static final long serialVersionUID = 1L;
@@ -22,6 +23,7 @@ public class JavaPropsMapper extends ObjectMapper
      *
      * @since 2.10
      */
+@SuppressWarnings("all")
     public static class Builder extends MapperBuilder<JavaPropsMapper, Builder>
     {
         public Builder(JavaPropsMapper m) {

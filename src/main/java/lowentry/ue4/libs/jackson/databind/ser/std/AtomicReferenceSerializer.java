@@ -7,6 +7,7 @@ import lowentry.ue4.libs.jackson.databind.jsontype.TypeSerializer;
 import lowentry.ue4.libs.jackson.databind.type.ReferenceType;
 import lowentry.ue4.libs.jackson.databind.util.NameTransformer;
 
+@SuppressWarnings("all")
 public class AtomicReferenceSerializer
     extends ReferenceTypeSerializer<AtomicReference<?>>
 {

@@ -18,6 +18,7 @@ import lowentry.ue4.libs.jackson.databind.util.StdDateFormat;
  * settings. Since instances are fully immutable, instances can
  * be freely shared and used without synchronization.
  */
+@SuppressWarnings("all")
 public final class BaseSettings
     implements java.io.Serializable
 {

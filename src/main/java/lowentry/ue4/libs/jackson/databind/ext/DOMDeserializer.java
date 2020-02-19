@@ -19,6 +19,7 @@ import lowentry.ue4.libs.jackson.databind.deser.std.FromStringDeserializer;
  * Nominal type can be either {@link org.w3c.dom.Node} or
  * {@link org.w3c.dom.Document}.
  */
+@SuppressWarnings("all")
 public abstract class DOMDeserializer<T> extends FromStringDeserializer<T>
 {
     private static final long serialVersionUID = 1L;
@@ -71,6 +72,7 @@ public abstract class DOMDeserializer<T> extends FromStringDeserializer<T>
     /**********************************************************
      */
     
+@SuppressWarnings("all")
     public static class NodeDeserializer extends DOMDeserializer<Node> {
         private static final long serialVersionUID = 1L;
         public NodeDeserializer() { super(Node.class); }
@@ -80,6 +82,7 @@ public abstract class DOMDeserializer<T> extends FromStringDeserializer<T>
         }
     }    
 
+@SuppressWarnings("all")
     public static class DocumentDeserializer extends DOMDeserializer<Document> {
         private static final long serialVersionUID = 1L;
         public DocumentDeserializer() { super(Document.class); }

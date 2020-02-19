@@ -2,6 +2,7 @@ package lowentry.ue4.libs.jackson.dataformat.csv.impl;
 
 /* NOTE: copied from Jackson core, to reduce coupling
  */
+@SuppressWarnings("all")
 public final class NumberInput
 {
     /**

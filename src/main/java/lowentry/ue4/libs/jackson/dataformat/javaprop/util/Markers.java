@@ -4,6 +4,7 @@ package lowentry.ue4.libs.jackson.dataformat.javaprop.util;
  * Simple value class for encapsulating a pair of start and end markers;
  * initially needed for index markers (like "[" and "]").
  */
+@SuppressWarnings("all")
 public class Markers
 {
     protected final String _start, _end;

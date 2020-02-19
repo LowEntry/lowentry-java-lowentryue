@@ -6,6 +6,7 @@ package lowentry.ue4.libs.jackson.databind;
  * ones; either by using static mappings, or possibly by materializing
  * implementations dynamically.
  */
+@SuppressWarnings("all")
 public abstract class AbstractTypeResolver
 {
     /**

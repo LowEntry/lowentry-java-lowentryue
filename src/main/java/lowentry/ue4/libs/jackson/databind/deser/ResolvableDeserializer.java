@@ -28,6 +28,7 @@ import lowentry.ue4.libs.jackson.databind.JsonMappingException;
  * -- resolution via this interface occurs first, and contextual
  * resolution (using {@link ContextualDeserializer}) later on.
  */
+@SuppressWarnings("all")
 public interface ResolvableDeserializer
 {
     /**

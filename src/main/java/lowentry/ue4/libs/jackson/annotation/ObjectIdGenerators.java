@@ -18,12 +18,13 @@ import java.util.UUID;
  * This limitation may be lifted in future versions but it is the limitation at least
  * up to and including Jackson 2.9.
  */
+@SuppressWarnings("all")
 public class ObjectIdGenerators
 {
     /**
      * Shared base class for concrete implementations.
      */
-    @SuppressWarnings("serial")
+@SuppressWarnings("all")
     private abstract static class Base<T> extends ObjectIdGenerator<T>
     {
         protected final Class<?> _scope;
@@ -57,7 +58,7 @@ public class ObjectIdGenerators
      * that no generator is used; which also implies that no
      * Object Id is to be included or used.
      */
-    @SuppressWarnings("serial")
+@SuppressWarnings("all")
     public abstract static class None extends ObjectIdGenerator<Object> { }
     
     /**
@@ -69,6 +70,7 @@ public class ObjectIdGenerators
      * Actual implementation class is part of <code>databind</code>
      * package.
      */
+@SuppressWarnings("all")
     public abstract static class PropertyGenerator extends Base<Object> {
         private static final long serialVersionUID = 1L;
 
@@ -79,6 +81,7 @@ public class ObjectIdGenerators
      * Simple sequence-number based generator, which uses basic Java
      * <code>int</code>s (starting with value 1) as Object Identifiers.
      */
+@SuppressWarnings("all")
     public final static class IntSequenceGenerator extends Base<Integer>
     {
         private static final long serialVersionUID = 1L;
@@ -133,6 +136,7 @@ public class ObjectIdGenerators
      * set as <code>Object.class</code> (regardless of arguments): this
      * because UUIDs are globally unique, and scope has no meaning.
      */
+@SuppressWarnings("all")
     public final static class UUIDGenerator extends Base<UUID>
     {
         private static final long serialVersionUID = 1L;
@@ -194,6 +198,7 @@ public class ObjectIdGenerators
      *
      * @since 2.7
      */
+@SuppressWarnings("all")
     public final static class StringIdGenerator extends Base<String>
     {
         private static final long serialVersionUID = 1L;

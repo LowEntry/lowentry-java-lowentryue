@@ -7,6 +7,7 @@ package lowentry.ue4.libs.jackson.core.sym;
  *
  * @author Tatu Saloranta
  */
+@SuppressWarnings("all")
 public abstract class Name
 {
     protected final String _name;

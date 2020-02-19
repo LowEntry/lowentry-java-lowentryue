@@ -36,6 +36,7 @@ import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
  * core databind uses for methods like {@link ObjectMapper#treeToValue(TreeNode, Class)}
  * and {@link ObjectMapper#treeAsTokens(TreeNode)}
  */
+@SuppressWarnings("all")
 public abstract class JsonNode
     extends JsonSerializable.Base // i.e. implements JsonSerializable
     implements TreeNode, Iterable<JsonNode>

@@ -14,6 +14,7 @@ import static lowentry.ue4.libs.jackson.core.JsonTokenId.*;
 /**
  * Intermediate base class for non-blocking JSON parsers.
  */
+@SuppressWarnings("all")
 public abstract class NonBlockingJsonParserBase
     extends ParserBase
 {

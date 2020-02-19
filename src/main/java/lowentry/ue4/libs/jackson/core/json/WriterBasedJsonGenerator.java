@@ -14,6 +14,7 @@ import lowentry.ue4.libs.jackson.core.io.NumberOutput;
  * {@link JsonGenerator} that outputs JSON content using a {@link java.io.Writer}
  * which handles character encoding.
  */
+@SuppressWarnings("all")
 public class WriterBasedJsonGenerator
     extends JsonGeneratorImpl
 {

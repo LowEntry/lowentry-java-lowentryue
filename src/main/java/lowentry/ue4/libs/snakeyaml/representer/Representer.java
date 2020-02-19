@@ -41,6 +41,7 @@ import lowentry.ue4.libs.snakeyaml.nodes.Tag;
 /**
  * Represent JavaBeans
  */
+@SuppressWarnings("all")
 public class Representer extends SafeRepresenter {
 
     protected Map<Class<? extends Object>, TypeDescription> typeDefinitions = Collections
@@ -75,6 +76,7 @@ public class Representer extends SafeRepresenter {
         }
     }
 
+@SuppressWarnings("all")
     protected class RepresentJavaBean implements Represent {
         public Node representData(Object data) {
             return representJavaBean(getProperties(data.getClass()), data);

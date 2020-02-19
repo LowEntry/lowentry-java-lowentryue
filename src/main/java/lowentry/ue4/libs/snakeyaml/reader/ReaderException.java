@@ -17,6 +17,7 @@ package lowentry.ue4.libs.snakeyaml.reader;
 
 import lowentry.ue4.libs.snakeyaml.error.YAMLException;
 
+@SuppressWarnings("all")
 public class ReaderException extends YAMLException {
     private static final long serialVersionUID = 8710781187529689083L;
     private final String name;

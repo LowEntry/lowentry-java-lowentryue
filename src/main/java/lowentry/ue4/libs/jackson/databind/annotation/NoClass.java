@@ -12,6 +12,7 @@ package lowentry.ue4.libs.jackson.databind.annotation;
  * a notable exception}) usage should start using
  * {@link java.lang.Void} instead as the "not defined" marker.
  */
+@SuppressWarnings("all")
 public final class NoClass
 {
     private NoClass() { }

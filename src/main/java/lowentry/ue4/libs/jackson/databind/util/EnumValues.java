@@ -10,6 +10,7 @@ import lowentry.ue4.libs.jackson.databind.cfg.MapperConfig;
  * Helper class used for storing String serializations of
  * enumerations.
  */
+@SuppressWarnings("all")
 public final class EnumValues
     implements java.io.Serializable
 {

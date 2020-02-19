@@ -10,6 +10,7 @@ import java.lang.annotation.Annotation;
  *<p>
  * Standard mutable implementation is {@link lowentry.ue4.libs.jackson.databind.introspect.AnnotationMap}
  */
+@SuppressWarnings("all")
 public interface Annotations
 {
     /**

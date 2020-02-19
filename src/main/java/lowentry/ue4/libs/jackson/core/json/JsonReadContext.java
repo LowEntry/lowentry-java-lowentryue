@@ -7,6 +7,7 @@ import lowentry.ue4.libs.jackson.core.*;
  * core methods needed, and also exposes
  * more complete API to parser implementation classes.
  */
+@SuppressWarnings("all")
 public final class JsonReadContext extends JsonStreamContext
 {
     // // // Configuration

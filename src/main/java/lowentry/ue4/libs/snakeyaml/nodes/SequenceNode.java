@@ -26,6 +26,7 @@ import lowentry.ue4.libs.snakeyaml.error.Mark;
  * A sequence is a ordered collection of nodes.
  * </p>
  */
+@SuppressWarnings("all")
 public class SequenceNode extends CollectionNode<Node> {
     final private List<Node> value;
 

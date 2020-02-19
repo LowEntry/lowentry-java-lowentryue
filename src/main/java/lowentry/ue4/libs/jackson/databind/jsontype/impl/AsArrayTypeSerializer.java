@@ -9,6 +9,7 @@ import lowentry.ue4.libs.jackson.databind.jsontype.TypeIdResolver;
  * Type serializer that will embed type information in an array,
  * as the first element, and actual value as the second element.
  */
+@SuppressWarnings("all")
 public class AsArrayTypeSerializer extends TypeSerializerBase
 {
     public AsArrayTypeSerializer(TypeIdResolver idRes, BeanProperty property) {

@@ -9,6 +9,7 @@ import lowentry.ue4.libs.jackson.databind.util.ArrayIterator;
 /**
  * Configuration settings container class for {@link DeserializerFactory}.
  */
+@SuppressWarnings("all")
 public class DeserializerFactoryConfig
     implements java.io.Serializable // since 2.1
 {

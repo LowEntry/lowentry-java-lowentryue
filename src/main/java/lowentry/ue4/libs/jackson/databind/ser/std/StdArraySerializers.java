@@ -19,7 +19,7 @@ import lowentry.ue4.libs.jackson.databind.type.TypeFactory;
  * Dummy container class to group standard homogenous array serializer implementations
  * (primitive arrays and String array).
  */
-@SuppressWarnings("serial")
+@SuppressWarnings("all")
 public class StdArraySerializers
 {
     protected final static HashMap<String, JsonSerializer<?>> _arraySerializers =
@@ -56,6 +56,7 @@ public class StdArraySerializers
      * Intermediate base class used for cases where we may add
      * type information (excludes boolean/int/double arrays).
      */
+@SuppressWarnings("all")
     protected abstract static class TypedPrimitiveArraySerializer<T>
         extends ArraySerializerBase<T>
     {
@@ -84,6 +85,7 @@ public class StdArraySerializers
      */
 
     @JacksonStdImpl
+@SuppressWarnings("all")
     public static class BooleanArraySerializer
         extends ArraySerializerBase<boolean[]>
     {
@@ -172,6 +174,7 @@ public class StdArraySerializers
     }
 
     @JacksonStdImpl
+@SuppressWarnings("all")
     public static class ShortArraySerializer extends TypedPrimitiveArraySerializer<short[]>
     {
         // as above, assuming no one re-defines primitive/wrapper types
@@ -257,6 +260,7 @@ public class StdArraySerializers
      * NOTE: since it is NOT serialized as an array, cannot use AsArraySerializer as base
      */
     @JacksonStdImpl
+@SuppressWarnings("all")
     public static class CharArraySerializer extends StdSerializer<char[]>
     {
         public CharArraySerializer() { super(char[].class); }
@@ -326,6 +330,7 @@ public class StdArraySerializers
     }
 
     @JacksonStdImpl
+@SuppressWarnings("all")
     public static class IntArraySerializer extends ArraySerializerBase<int[]>
     {
         // as above, assuming no one re-defines primitive/wrapper types
@@ -411,6 +416,7 @@ public class StdArraySerializers
     }
 
     @JacksonStdImpl
+@SuppressWarnings("all")
     public static class LongArraySerializer extends TypedPrimitiveArraySerializer<long[]>
     {
         // as above, assuming no one re-defines primitive/wrapper types
@@ -486,6 +492,7 @@ public class StdArraySerializers
     }
 
     @JacksonStdImpl
+@SuppressWarnings("all")
     public static class FloatArraySerializer extends TypedPrimitiveArraySerializer<float[]>
     {
         // as above, assuming no one re-defines primitive/wrapper types
@@ -561,6 +568,7 @@ public class StdArraySerializers
     }
 
     @JacksonStdImpl
+@SuppressWarnings("all")
     public static class DoubleArraySerializer extends ArraySerializerBase<double[]>
     {
         // as above, assuming no one re-defines primitive/wrapper types

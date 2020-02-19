@@ -18,6 +18,7 @@ import lowentry.ue4.libs.jackson.databind.util.Converter;
  *
  * @since 2.9.4
  */
+@SuppressWarnings("all")
 public abstract class JavaUtilCollectionsDeserializers
 {
     private final static int TYPE_SINGLETON_SET = 1;
@@ -115,6 +116,7 @@ public abstract class JavaUtilCollectionsDeserializers
      * types ({@link java.util.Set}, {@link java.util.List}, {@link java.util.Map})
      * into more specific implementations accessible via {@code java.util.Collections}.
      */
+@SuppressWarnings("all")
     private static class JavaUtilCollectionsConverter implements Converter<Object,Object>
     {
         private final JavaType _inputType;

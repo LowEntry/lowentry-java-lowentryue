@@ -28,6 +28,7 @@ import lowentry.ue4.libs.jackson.databind.util.Converter;
  * base functionality for dealing with primitive values, such
  * as (re)parsing from String.
  */
+@SuppressWarnings("all")
 public abstract class StdDeserializer<T>
     extends JsonDeserializer<T>
     implements java.io.Serializable

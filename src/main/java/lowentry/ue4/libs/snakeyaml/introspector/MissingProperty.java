@@ -23,6 +23,7 @@ import java.util.List;
  * A property that does not map to a real property; this is used when {@link
  * PropertyUtils}.setSkipMissingProperties(boolean) is set to true.
  */
+@SuppressWarnings("all")
 public class MissingProperty extends Property {
 
     public MissingProperty(String name) {

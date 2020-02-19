@@ -19,6 +19,7 @@ import lowentry.ue4.libs.jackson.databind.util.AccessPattern;
  *
  * @since 2.8
  */
+@SuppressWarnings("all")
 public abstract class ReferenceTypeDeserializer<T>
     extends StdDeserializer<T>
     implements ContextualDeserializer

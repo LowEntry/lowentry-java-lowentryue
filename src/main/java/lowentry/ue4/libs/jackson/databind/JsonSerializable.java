@@ -19,6 +19,7 @@ import lowentry.ue4.libs.jackson.databind.jsontype.TypeSerializer;
  * actual implementations are strongly recommended to instead extend
  * {@link JsonSerializable.Base}.
  */
+@SuppressWarnings("all")
 public interface JsonSerializable
 {
     /**
@@ -51,6 +52,7 @@ public interface JsonSerializable
      *
      * @since 2.6
      */
+@SuppressWarnings("all")
     public abstract static class Base implements JsonSerializable
     {
         /**

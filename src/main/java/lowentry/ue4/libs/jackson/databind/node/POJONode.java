@@ -11,6 +11,7 @@ import lowentry.ue4.libs.jackson.databind.SerializerProvider;
  * a JSON constructed through data mapping (usually done by
  * calling {@link lowentry.ue4.libs.jackson.databind.ObjectMapper}).
  */
+@SuppressWarnings("all")
 public class POJONode
     extends ValueNode
 {

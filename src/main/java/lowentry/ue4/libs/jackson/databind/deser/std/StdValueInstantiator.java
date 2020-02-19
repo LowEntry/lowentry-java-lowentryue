@@ -16,6 +16,7 @@ import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
  * annotations.
  */
 @JacksonStdImpl
+@SuppressWarnings("all")
 public class StdValueInstantiator
     extends ValueInstantiator
     implements java.io.Serializable

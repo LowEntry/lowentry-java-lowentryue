@@ -7,6 +7,7 @@ import java.io.IOException;
  * field names into Java Map keys. These deserializers are only used
  * if the Map key class is not <code>String</code> or <code>Object</code>.
  */
+@SuppressWarnings("all")
 public abstract class KeyDeserializer
 {
     /**
@@ -22,6 +23,7 @@ public abstract class KeyDeserializer
      * Specifically, this class is to be used as the marker for
      * annotation {@link lowentry.ue4.libs.jackson.databind.annotation.JsonDeserialize}.
      */
+@SuppressWarnings("all")
     public abstract static class None
         extends KeyDeserializer { }
 }

@@ -15,6 +15,7 @@
  */
 package lowentry.ue4.libs.snakeyaml.tokens;
 
+@SuppressWarnings("all")
 public final class TagTuple {
     private final String handle;
     private final String suffix;

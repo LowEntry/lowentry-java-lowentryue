@@ -12,6 +12,7 @@ import lowentry.ue4.libs.jackson.databind.util.RawValue;
  *
  * @since 2.3
  */
+@SuppressWarnings("all")
 public interface JsonNodeCreator
 {
     // Enumerated/singleton types

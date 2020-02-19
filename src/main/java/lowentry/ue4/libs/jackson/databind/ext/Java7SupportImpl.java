@@ -11,6 +11,7 @@ import lowentry.ue4.libs.jackson.databind.introspect.AnnotatedWithParams;
 /**
  * @since 2.8
  */
+@SuppressWarnings("all")
 public class Java7SupportImpl extends Java7Support
 {
     @SuppressWarnings("unused") // compiler warns, just needed side-effects

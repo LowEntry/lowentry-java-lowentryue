@@ -4,6 +4,7 @@ package lowentry.ue4.libs.jackson.databind.util;
  * Helper class used for checking whether a property is visible
  * in the active view
  */
+@SuppressWarnings("all")
 public class ViewMatcher implements java.io.Serializable
 {
     private static final long serialVersionUID = 1L;
@@ -32,6 +33,7 @@ public class ViewMatcher implements java.io.Serializable
     /**********************************************************
      */
 
+@SuppressWarnings("all")
     private final static class Single extends ViewMatcher
     {
         private static final long serialVersionUID = 1L;
@@ -44,6 +46,7 @@ public class ViewMatcher implements java.io.Serializable
         }
     }
 
+@SuppressWarnings("all")
     private final static class Multi extends ViewMatcher
         implements java.io.Serializable
     {

@@ -11,6 +11,7 @@ import lowentry.ue4.libs.jackson.databind.SerializerProvider;
  * In most cases it will make more sense to extend {@link JsonFormatVisitorWrapper.Base}
  * instead of directly implementing this interface.
  */
+@SuppressWarnings("all")
 public interface JsonFormatVisitorWrapper extends JsonFormatVisitorWithSerializerProvider
 {
     /**
@@ -69,6 +70,7 @@ public interface JsonFormatVisitorWrapper extends JsonFormatVisitorWithSerialize
      *
      * @since 2.5
      */
+@SuppressWarnings("all")
     public static class Base implements JsonFormatVisitorWrapper {
         protected SerializerProvider _provider;
 

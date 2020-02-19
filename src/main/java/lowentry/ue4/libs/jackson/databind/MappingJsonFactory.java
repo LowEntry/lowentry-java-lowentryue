@@ -14,6 +14,7 @@ import lowentry.ue4.libs.jackson.core.format.MatchStrength;
  * is that {@link ObjectMapper} is constructed and passed as
  * the codec to use.
  */
+@SuppressWarnings("all")
 public class MappingJsonFactory
     extends JsonFactory
 {

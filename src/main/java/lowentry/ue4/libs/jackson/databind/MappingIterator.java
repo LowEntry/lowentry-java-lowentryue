@@ -11,6 +11,7 @@ import lowentry.ue4.libs.jackson.core.*;
  * objects. Extension is done to allow more convenient exposing of
  * {@link IOException} (which basic {@link Iterator} does not expose)
  */
+@SuppressWarnings("all")
 public class MappingIterator<T> implements Iterator<T>, Closeable
 {
     protected final static MappingIterator<?> EMPTY_ITERATOR =

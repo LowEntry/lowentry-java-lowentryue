@@ -12,6 +12,7 @@ import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
  * of things that can represent logical properties as it contains
  * constructors in addition to fields and methods.
  */
+@SuppressWarnings("all")
 public abstract class AnnotatedMember
     extends Annotated
     implements java.io.Serializable

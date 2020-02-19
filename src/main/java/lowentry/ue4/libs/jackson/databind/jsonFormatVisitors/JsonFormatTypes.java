@@ -5,6 +5,7 @@ import java.util.*;
 import lowentry.ue4.libs.jackson.annotation.JsonCreator;
 import lowentry.ue4.libs.jackson.annotation.JsonValue;
 
+@SuppressWarnings("all")
 public enum JsonFormatTypes
 {
 	STRING,

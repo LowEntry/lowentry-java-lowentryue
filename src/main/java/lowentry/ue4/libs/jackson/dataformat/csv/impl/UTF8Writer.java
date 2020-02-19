@@ -10,6 +10,7 @@ import lowentry.ue4.libs.jackson.core.io.IOContext;
  * Note: original implementation based on writer from Jackson core package;
  * modified slightly, copied to reduce dependency to impl details.
  */
+@SuppressWarnings("all")
 public final class UTF8Writer
     extends Writer
 {

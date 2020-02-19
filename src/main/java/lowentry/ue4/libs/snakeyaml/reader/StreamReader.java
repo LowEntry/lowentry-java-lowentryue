@@ -28,6 +28,7 @@ import lowentry.ue4.libs.snakeyaml.scanner.Constant;
  * Reader: checks if code points are in allowed range. Returns '\0' when end of
  * data has been reached.
  */
+@SuppressWarnings("all")
 public class StreamReader {
     private String name;
     private final Reader stream;

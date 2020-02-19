@@ -19,6 +19,7 @@ import lowentry.ue4.libs.jackson.databind.introspect.AnnotatedMember;
  * and hence need buffering before instance (that will have properties
  * to assign values to) is constructed.
  */
+@SuppressWarnings("all")
 public class PropertyValueBuffer
 {
     /*

@@ -18,6 +18,7 @@ import lowentry.ue4.libs.jackson.databind.util.AccessPattern;
  * 
  * @since 2.1
  */
+@SuppressWarnings("all")
 public abstract class DelegatingDeserializer
     extends StdDeserializer<Object>
     implements ContextualDeserializer, ResolvableDeserializer

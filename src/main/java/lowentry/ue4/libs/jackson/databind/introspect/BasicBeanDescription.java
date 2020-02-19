@@ -25,6 +25,7 @@ import lowentry.ue4.libs.jackson.databind.util.Converter;
  * Separation from API is mostly to isolate some implementation details
  * here and keep API simple.
  */
+@SuppressWarnings("all")
 public class BasicBeanDescription extends BeanDescription
 {
     // since 2.9

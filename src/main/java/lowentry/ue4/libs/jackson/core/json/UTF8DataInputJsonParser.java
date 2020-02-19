@@ -32,6 +32,7 @@ import static lowentry.ue4.libs.jackson.core.JsonTokenId.*;
  *
  * @since 2.8
  */
+@SuppressWarnings("all")
 public class UTF8DataInputJsonParser
     extends ParserBase
 {

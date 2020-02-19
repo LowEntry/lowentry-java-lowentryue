@@ -23,6 +23,7 @@ import lowentry.ue4.libs.snakeyaml.scanner.Constant;
  * It's just a record and its only use is producing nice error messages. Parser
  * does not use it for any other purposes.
  */
+@SuppressWarnings("all")
 public final class Mark implements Serializable {
     private String name;
     private int index;

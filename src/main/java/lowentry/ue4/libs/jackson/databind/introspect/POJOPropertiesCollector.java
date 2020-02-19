@@ -18,6 +18,7 @@ import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
  * Helper class used for aggregating information about all possible
  * properties of a POJO.
  */
+@SuppressWarnings("all")
 public class POJOPropertiesCollector
 {
     /*

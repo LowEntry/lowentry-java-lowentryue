@@ -18,6 +18,7 @@ package lowentry.ue4.libs.snakeyaml.nodes;
 /**
  * Stores one key value pair used in a map.
  */
+@SuppressWarnings("all")
 public final class NodeTuple {
 
     private Node keyNode;

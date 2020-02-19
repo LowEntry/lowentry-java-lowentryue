@@ -13,6 +13,7 @@ import lowentry.ue4.libs.jackson.core.util.TextBuffer;
  * Reason is that conversion method results are expected to be cached so that
  * these methods will not be hot spots during normal operation.
  */
+@SuppressWarnings("all")
 public final class JsonStringEncoder
 {
     /*

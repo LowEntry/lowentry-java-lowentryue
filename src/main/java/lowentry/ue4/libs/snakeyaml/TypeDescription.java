@@ -44,6 +44,7 @@ import lowentry.ue4.libs.snakeyaml.nodes.Tag;
  * TypeDescription that is passed to it, hence you may end up in a situation
  * when propertyUtils in TypeDescription is from different Constructor.
  */
+@SuppressWarnings("all")
 public class TypeDescription {
     final private static Logger log = Logger
             .getLogger(TypeDescription.class.getPackage().getName());

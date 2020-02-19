@@ -25,6 +25,7 @@ import lowentry.ue4.libs.snakeyaml.nodes.Node;
  * @see <a href="http://yaml.org/spec/1.1/#id859109">Chapter 3. Processing YAML
  *      Information</a>
  */
+@SuppressWarnings("all")
 public interface Construct {
     /**
      * Construct a Java instance with all the properties injected when it is

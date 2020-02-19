@@ -25,6 +25,7 @@ import lowentry.ue4.libs.snakeyaml.error.Mark;
  * 
  * @see ScannerImpl
  */
+@SuppressWarnings("all")
 final class SimpleKey {
     private int tokenNumber;
     private boolean required;

@@ -17,6 +17,7 @@ import static lowentry.ue4.libs.jackson.core.JsonTokenId.*;
  * 
  * @since 2.6
  */
+@SuppressWarnings("all")
 public class FilteringParserDelegate extends JsonParserDelegate
 {
     /*

@@ -13,6 +13,7 @@ import lowentry.ue4.libs.jackson.core.*;
  * Fairly simple use of {@link JsonParserDelegate}: only need
  * to override {@link #nextToken} to handle transition
  */
+@SuppressWarnings("all")
 public class JsonParserSequence extends JsonParserDelegate
 {
     /**

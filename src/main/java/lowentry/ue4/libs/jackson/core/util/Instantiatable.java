@@ -13,6 +13,7 @@ package lowentry.ue4.libs.jackson.core.util;
  * 
  * @since 2.1
  */
+@SuppressWarnings("all")
 public interface Instantiatable<T>
 {
     /**

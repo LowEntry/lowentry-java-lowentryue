@@ -22,6 +22,7 @@ import lowentry.ue4.libs.jackson.databind.node.ObjectNode;
  * 
  * @since 2.3
  */
+@SuppressWarnings("all")
 public interface PropertyFilter
 {
     /**

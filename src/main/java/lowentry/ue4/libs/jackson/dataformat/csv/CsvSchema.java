@@ -74,6 +74,7 @@ import lowentry.ue4.libs.jackson.core.FormatSchema;
  *  </li>
  *</ul>
  */
+@SuppressWarnings("all")
 public class CsvSchema 
     implements FormatSchema,
         Iterable<CsvSchema.Column>,
@@ -238,6 +239,7 @@ public class CsvSchema
     /**
      * Representation of info for a single column
      */
+@SuppressWarnings("all")
     public static class Column implements java.io.Serializable // since 2.4.3
     {
         private static final long serialVersionUID = 1L;
@@ -382,6 +384,7 @@ public class CsvSchema
     /**
      * Class used for building {@link CsvSchema} instances.
      */
+@SuppressWarnings("all")
     public static class Builder
     {
         protected final ArrayList<Column> _columns = new ArrayList<Column>();

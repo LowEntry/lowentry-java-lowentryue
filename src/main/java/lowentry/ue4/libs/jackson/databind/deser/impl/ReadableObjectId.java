@@ -16,6 +16,7 @@ import lowentry.ue4.libs.jackson.databind.deser.UnresolvedForwardReference;
  * Simple value container for containing information about single Object Id
  * during deserialization
  */
+@SuppressWarnings("all")
 public class ReadableObjectId
 {
     /**
@@ -125,6 +126,7 @@ public class ReadableObjectId
     /**********************************************************
      */
 
+@SuppressWarnings("all")
     public static abstract class Referring {
         private final UnresolvedForwardReference _reference;
         private final Class<?> _beanType;

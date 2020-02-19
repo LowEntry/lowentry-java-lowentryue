@@ -16,6 +16,7 @@ import lowentry.ue4.libs.jackson.databind.ser.std.AsArraySerializerBase;
  * that cannot}.
  */
 @JacksonStdImpl
+@SuppressWarnings("all")
 public final class IndexedListSerializer
     extends AsArraySerializerBase<List<?>>
 {

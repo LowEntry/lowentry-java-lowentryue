@@ -11,6 +11,7 @@ import java.io.Serializable;
  * 
  * @since 2.9
  */
+@SuppressWarnings("all")
 public class Separators implements Serializable
 {
     private static final long serialVersionUID = 1;

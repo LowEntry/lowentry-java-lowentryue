@@ -11,6 +11,7 @@ import lowentry.ue4.libs.jackson.core.util.BufferRecycler;
  * textual content
  *
  */
+@SuppressWarnings("all")
 public final class TextBuffer
 {
     final static char[] NO_CHARS = new char[0];

@@ -10,6 +10,7 @@ import java.lang.ref.SoftReference;
  *
  * @since 2.9.2
  */
+@SuppressWarnings("all")
 public class BufferRecyclers
 {
     /**

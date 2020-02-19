@@ -19,6 +19,7 @@ import java.io.IOException;
 
 import lowentry.ue4.libs.snakeyaml.events.Event;
 
+@SuppressWarnings("all")
 public interface Emitable {
     void emit(Event event) throws IOException;
 }

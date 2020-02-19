@@ -25,6 +25,7 @@ import lowentry.ue4.libs.jackson.databind.util.EnumValues;
  * scalar (String).
  */
 @JacksonStdImpl
+@SuppressWarnings("all")
 public class EnumSerializer
     extends StdScalarSerializer<Enum<?>>
     implements ContextualSerializer

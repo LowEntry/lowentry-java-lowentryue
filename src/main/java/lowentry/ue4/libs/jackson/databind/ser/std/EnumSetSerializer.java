@@ -7,7 +7,7 @@ import lowentry.ue4.libs.jackson.core.*;
 import lowentry.ue4.libs.jackson.databind.*;
 import lowentry.ue4.libs.jackson.databind.jsontype.TypeSerializer;
 
-@SuppressWarnings("serial")
+@SuppressWarnings("all")
 public class EnumSetSerializer
     extends AsArraySerializerBase<EnumSet<? extends Enum<?>>>
 {

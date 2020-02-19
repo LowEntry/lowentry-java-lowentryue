@@ -10,6 +10,7 @@ import lowentry.ue4.libs.jackson.core.JsonPointer;
  * 
  * @since 2.6
  */
+@SuppressWarnings("all")
 public class JsonPointerBasedFilter extends TokenFilter
 {
     protected final JsonPointer _pathToMatch;

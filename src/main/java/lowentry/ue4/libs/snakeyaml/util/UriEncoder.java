@@ -28,6 +28,7 @@ import lowentry.ue4.libs.snakeyaml.error.YAMLException;
 import lowentry.ue4.libs.snakeyaml.external.com.google.gdata.util.common.base.Escaper;
 import lowentry.ue4.libs.snakeyaml.external.com.google.gdata.util.common.base.PercentEscaper;
 
+@SuppressWarnings("all")
 public abstract class UriEncoder {
     private static final CharsetDecoder UTF8Decoder = Charset.forName("UTF-8").newDecoder()
             .onMalformedInput(CodingErrorAction.REPORT);

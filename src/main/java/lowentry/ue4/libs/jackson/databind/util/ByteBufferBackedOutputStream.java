@@ -7,6 +7,7 @@ import java.nio.ByteBuffer;
  * Simple {@link OutputStream} implementation that appends content
  * written in given {@link ByteBuffer} instance.
  */
+@SuppressWarnings("all")
 public class ByteBufferBackedOutputStream extends OutputStream {
     protected final ByteBuffer _b;
 

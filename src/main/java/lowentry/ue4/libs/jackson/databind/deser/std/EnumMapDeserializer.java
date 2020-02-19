@@ -21,7 +21,7 @@ import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
  * Note: casting within this class is all messed up -- just could not figure out a way
  * to properly deal with recursive definition of "EnumMap&lt;K extends Enum&lt;K&gt;, V&gt;
  */
-@SuppressWarnings({ "unchecked", "rawtypes" }) 
+@SuppressWarnings("all")
 public class EnumMapDeserializer
     extends ContainerDeserializerBase<EnumMap<?,?>>
     implements ContextualDeserializer, ResolvableDeserializer

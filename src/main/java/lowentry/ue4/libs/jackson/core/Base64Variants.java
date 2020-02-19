@@ -15,6 +15,7 @@ package lowentry.ue4.libs.jackson.core;
  * 
  * @author Tatu Saloranta
  */
+@SuppressWarnings("all")
 public final class Base64Variants
 {
     final static String STD_BASE64_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";

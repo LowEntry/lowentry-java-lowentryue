@@ -4,6 +4,7 @@ import lowentry.ue4.libs.jackson.databind.JavaType;
 import lowentry.ue4.libs.jackson.databind.JsonMappingException;
 import lowentry.ue4.libs.jackson.databind.SerializerProvider;
 
+@SuppressWarnings("all")
 public interface JsonArrayFormatVisitor extends JsonFormatVisitorWithSerializerProvider
 {
     /**
@@ -30,6 +31,7 @@ public interface JsonArrayFormatVisitor extends JsonFormatVisitorWithSerializerP
      * especially as it is guaranteed to implement all the method
      * of the interface, even if new methods are getting added.
      */
+@SuppressWarnings("all")
     public static class Base implements JsonArrayFormatVisitor {
         protected SerializerProvider _provider;
 

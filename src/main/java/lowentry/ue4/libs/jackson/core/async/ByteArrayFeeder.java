@@ -8,6 +8,7 @@ import java.io.IOException;
  *
  * @since 2.9
  */
+@SuppressWarnings("all")
 public interface ByteArrayFeeder extends NonBlockingInputFeeder
 {
      /**

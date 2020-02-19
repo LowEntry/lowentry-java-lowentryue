@@ -20,7 +20,7 @@ import lowentry.ue4.libs.jackson.databind.util.StdDateFormat;
 /**
  * Container class for core JDK date/time type deserializers.
  */
-@SuppressWarnings("serial")
+@SuppressWarnings("all")
 public class DateDeserializers
 {
     private final static HashSet<String> _classNames = new HashSet<String>();
@@ -66,6 +66,7 @@ public class DateDeserializers
     /**********************************************************
      */
 
+@SuppressWarnings("all")
     protected abstract static class DateBasedDeserializer<T>
         extends StdScalarDeserializer<T>
         implements ContextualDeserializer
@@ -203,6 +204,7 @@ public class DateDeserializers
      */
 
     @JacksonStdImpl
+@SuppressWarnings("all")
     public static class CalendarDeserializer extends DateBasedDeserializer<Calendar>
     {
         /**
@@ -266,6 +268,7 @@ public class DateDeserializers
      * deserializer calls.
      */
     @JacksonStdImpl
+@SuppressWarnings("all")
     public static class DateDeserializer extends DateBasedDeserializer<Date>
     {
         public final static DateDeserializer instance = new DateDeserializer();
@@ -290,6 +293,7 @@ public class DateDeserializers
      * Compared to plain old {@link java.util.Date}, SQL version is easier
      * to deal with: mostly because it is more limited.
      */
+@SuppressWarnings("all")
     public static class SqlDateDeserializer
         extends DateBasedDeserializer<java.sql.Date>
     {
@@ -317,6 +321,7 @@ public class DateDeserializers
      * {@link DeserializationContext#parseDate} that this basic
      * deserializer calls.
      */
+@SuppressWarnings("all")
     public static class TimestampDeserializer extends DateBasedDeserializer<Timestamp>
     {
         public TimestampDeserializer() { super(Timestamp.class); }

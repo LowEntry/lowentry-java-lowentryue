@@ -43,6 +43,7 @@ import lowentry.ue4.libs.jackson.databind.util.NameTransformer;
  * are implemented, resolution of deserializers occurs before
  * contextualization.
  */
+@SuppressWarnings("all")
 public abstract class JsonDeserializer<T>
     implements NullValueProvider // since 2.9
 {
@@ -435,6 +436,7 @@ public abstract class JsonDeserializer<T>
      * Specifically, this class is to be used as the marker for
      * annotation {@link lowentry.ue4.libs.jackson.databind.annotation.JsonDeserialize}
      */
+@SuppressWarnings("all")
     public abstract static class None extends JsonDeserializer<Object> {
         private None() { } // not to be instantiated
     }

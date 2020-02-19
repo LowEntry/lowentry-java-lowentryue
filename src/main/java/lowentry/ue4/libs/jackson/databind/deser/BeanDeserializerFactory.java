@@ -26,6 +26,7 @@ import lowentry.ue4.libs.jackson.databind.util.SimpleBeanPropertyDefinition;
  * done by using "fluent factories" (methods that construct new factory
  * instances with different configuration, instead of modifying instance).
  */
+@SuppressWarnings("all")
 public class BeanDeserializerFactory
     extends BasicDeserializerFactory
     implements java.io.Serializable // since 2.1

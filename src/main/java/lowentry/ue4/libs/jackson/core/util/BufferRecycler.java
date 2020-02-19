@@ -13,6 +13,7 @@ import java.util.concurrent.atomic.AtomicReferenceArray;
  * Rewritten in 2.10 to be thread-safe (see [jackson-core#479] for details),
  * to not rely on {@code ThreadLocal} access.
  */
+@SuppressWarnings("all")
 public class BufferRecycler
 {
     /**

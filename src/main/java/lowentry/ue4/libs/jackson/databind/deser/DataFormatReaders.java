@@ -17,6 +17,7 @@ import lowentry.ue4.libs.jackson.databind.*;
  * 
  * @since 2.1
  */
+@SuppressWarnings("all")
 public class DataFormatReaders
 {
     /**
@@ -248,6 +249,7 @@ public class DataFormatReaders
     /**
      * We need sub-class here as well, to be able to access efficiently.
      */
+@SuppressWarnings("all")
     protected class AccessorForReader extends InputAccessor.Std
     {
         public AccessorForReader(InputStream in, byte[] buffer) {
@@ -270,6 +272,7 @@ public class DataFormatReaders
     /**
      * Result class, similar to {@link DataFormatMatcher}
      */
+@SuppressWarnings("all")
     public static class Match
     {
         protected final InputStream _originalStream;

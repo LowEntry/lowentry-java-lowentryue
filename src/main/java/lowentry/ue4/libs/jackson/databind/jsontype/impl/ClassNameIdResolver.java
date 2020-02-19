@@ -15,6 +15,7 @@ import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
  * that converts between fully-qualified
  * Java class names and (JSON) Strings.
  */
+@SuppressWarnings("all")
 public class ClassNameIdResolver
     extends TypeIdResolverBase
 {

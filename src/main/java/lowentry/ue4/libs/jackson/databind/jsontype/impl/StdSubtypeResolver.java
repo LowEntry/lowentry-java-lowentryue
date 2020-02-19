@@ -13,6 +13,7 @@ import lowentry.ue4.libs.jackson.databind.jsontype.SubtypeResolver;
 /**
  * Standard {@link SubtypeResolver} implementation.
  */
+@SuppressWarnings("all")
 public class StdSubtypeResolver
     extends SubtypeResolver
     implements java.io.Serializable

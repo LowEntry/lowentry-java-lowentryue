@@ -8,7 +8,7 @@ package lowentry.ue4.libs.jackson.annotation;
  *
  * @param <T> Type of Object Identifiers produced.
  */
-@SuppressWarnings("serial")
+@SuppressWarnings("all")
 public abstract class ObjectIdGenerator<T>
     implements java.io.Serializable
 {
@@ -125,6 +125,7 @@ public abstract class ObjectIdGenerator<T>
      * ObjectId-to-POJO mappings, when multiple ObjectId types
      * and scopes are used.
      */
+@SuppressWarnings("all")
     public final static class IdKey
         implements java.io.Serializable
     {

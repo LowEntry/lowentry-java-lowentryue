@@ -12,6 +12,7 @@ import lowentry.ue4.libs.jackson.core.json.JsonWriteContext;
 import lowentry.ue4.libs.jackson.dataformat.javaprop.io.JPropWriteContext;
 import lowentry.ue4.libs.jackson.dataformat.javaprop.util.Markers;
 
+@SuppressWarnings("all")
 public abstract class JavaPropsGenerator extends GeneratorBase
 {
     // As an optimization we try coalescing short writes into

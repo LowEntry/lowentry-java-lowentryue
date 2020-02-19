@@ -20,7 +20,7 @@ import lowentry.ue4.libs.jackson.databind.ser.impl.PropertySerializerMap;
  * Generic serializer for Object arrays (<code>Object[]</code>).
  */
 @JacksonStdImpl
-@SuppressWarnings("serial")
+@SuppressWarnings("all")
 public class ObjectArraySerializer
     extends ArraySerializerBase<Object[]>
     implements ContextualSerializer

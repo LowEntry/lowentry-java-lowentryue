@@ -7,6 +7,7 @@ import lowentry.ue4.libs.jackson.databind.JsonMappingException;
  * Interface {@link lowentry.ue4.libs.jackson.databind.JsonSerializer} implements
  * to allow for visiting type hierarchy.
  */
+@SuppressWarnings("all")
 public interface JsonFormatVisitable
 {
     /**

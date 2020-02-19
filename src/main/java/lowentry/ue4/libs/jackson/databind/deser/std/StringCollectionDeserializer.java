@@ -19,6 +19,7 @@ import lowentry.ue4.libs.jackson.databind.jsontype.TypeDeserializer;
  * type and we can make use of the fact that Strings are final.
  */
 @JacksonStdImpl
+@SuppressWarnings("all")
 public final class StringCollectionDeserializer
     extends ContainerDeserializerBase<Collection<String>>
     implements ContextualDeserializer

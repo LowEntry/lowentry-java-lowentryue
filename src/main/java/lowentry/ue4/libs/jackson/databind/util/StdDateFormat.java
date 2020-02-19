@@ -24,7 +24,7 @@ import lowentry.ue4.libs.jackson.core.io.NumberInput;
  * Note also that to enable use of colon in timezone is possible by using method
  * {@link #withColonInTimeZone} for creating new differently configured format instance.
  */
-@SuppressWarnings("serial")
+@SuppressWarnings("all")
 public class StdDateFormat
     extends DateFormat
 {

@@ -13,6 +13,7 @@ package lowentry.ue4.libs.jackson.core;
  * 
  * @since 2.6 (to be fully used in 2.7 and beyond)
  */
+@SuppressWarnings("all")
 public interface FormatFeature
 {
     /**

@@ -11,6 +11,7 @@ import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
  *
  * @since 2.9
  */
+@SuppressWarnings("all")
 public class InvalidNullException
     extends MismatchedInputException // since 2.9
 {

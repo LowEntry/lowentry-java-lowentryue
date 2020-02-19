@@ -17,6 +17,7 @@ package lowentry.ue4.libs.snakeyaml.scanner;
 
 import java.util.Arrays;
 
+@SuppressWarnings("all")
 public final class Constant {
     private final static String ALPHA_S = "abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-_";
 

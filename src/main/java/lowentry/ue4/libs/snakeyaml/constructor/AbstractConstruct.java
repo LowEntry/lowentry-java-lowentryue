@@ -22,6 +22,7 @@ import lowentry.ue4.libs.snakeyaml.nodes.Node;
  * Because recursive structures are not very common we provide a way to save
  * some typing when extending a constructor
  */
+@SuppressWarnings("all")
 public abstract class AbstractConstruct implements Construct {
 
     /**

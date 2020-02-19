@@ -22,6 +22,7 @@ import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
  * 
  * @since 2.8 (as stand-alone class; was static inner class of {@link EnumDeserializer}
  */
+@SuppressWarnings("all")
 class FactoryBasedEnumDeserializer
     extends StdDeserializer<Object>
     implements ContextualDeserializer

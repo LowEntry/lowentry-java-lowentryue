@@ -12,6 +12,7 @@ package lowentry.ue4.libs.jackson.core.async;
  *
  * @since 2.9
  */
+@SuppressWarnings("all")
 public interface NonBlockingInputFeeder
 {
     /**

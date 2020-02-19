@@ -12,6 +12,7 @@ import lowentry.ue4.libs.jackson.databind.util.NameTransformer;
  * Decorated {@link BeanPropertyWriter} that will filter out properties
  * that are not to be included in currently active JsonView.
  */
+@SuppressWarnings("all")
 public abstract class FilteredBeanPropertyWriter
 {    
     public static BeanPropertyWriter constructViewBased(BeanPropertyWriter base, Class<?>[] viewsToIncludeIn)
@@ -28,6 +29,7 @@ public abstract class FilteredBeanPropertyWriter
     /**********************************************************
      */
 
+@SuppressWarnings("all")
     private final static class SingleView
         extends BeanPropertyWriter
         implements java.io.Serializable
@@ -95,6 +97,7 @@ public abstract class FilteredBeanPropertyWriter
         }
     }
 
+@SuppressWarnings("all")
     private final static class MultiView
         extends BeanPropertyWriter
         implements java.io.Serializable

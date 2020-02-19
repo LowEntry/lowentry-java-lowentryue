@@ -17,6 +17,7 @@ import lowentry.ue4.libs.jackson.annotation.JsonAutoDetect.Visibility;
  * Note on type declaration: funky recursive type is necessary to
  * support builder/fluent pattern.
  */
+@SuppressWarnings("all")
 public interface VisibilityChecker<T extends VisibilityChecker<T>>
 {
     // // Builder methods
@@ -151,6 +152,7 @@ public interface VisibilityChecker<T extends VisibilityChecker<T>>
     * type, to allow for sub-classing of build methods with property type
     * co-variance.
     */
+@SuppressWarnings("all")
     public static class Std
         implements VisibilityChecker<Std>,
             java.io.Serializable

@@ -15,6 +15,7 @@
  */
 package lowentry.ue4.libs.snakeyaml.util;
 
+@SuppressWarnings("all")
 public class PlatformFeatureDetector {
 
     private Boolean isRunningOnAndroid = null;

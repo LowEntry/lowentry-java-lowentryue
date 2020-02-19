@@ -12,6 +12,7 @@ import java.lang.annotation.Annotation;
  *
  * @since 2.6
  */
+@SuppressWarnings("all")
 public interface JacksonAnnotationValue<A extends Annotation>
 {
     /**

@@ -15,6 +15,7 @@ import lowentry.ue4.libs.jackson.databind.deser.ValueInstantiator;
  * {@link ValueInstantiator} (not that explicit one would be very
  * hard but...)
  */
+@SuppressWarnings("all")
 public class JsonLocationInstantiator
     extends ValueInstantiator.Base
 {

@@ -13,6 +13,7 @@ import lowentry.ue4.libs.jackson.databind.type.SimpleType;
 import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
 import lowentry.ue4.libs.jackson.databind.util.LRUMap;
 
+@SuppressWarnings("all")
 public class BasicClassIntrospector
     extends ClassIntrospector
     implements java.io.Serializable

@@ -8,6 +8,7 @@ import lowentry.ue4.libs.jackson.databind.annotation.JacksonStdImpl;
 import lowentry.ue4.libs.jackson.databind.jsontype.TypeDeserializer;
 
 @JacksonStdImpl
+@SuppressWarnings("all")
 public class StringDeserializer extends StdScalarDeserializer<String> // non-final since 2.9
 {
     private static final long serialVersionUID = 1L;

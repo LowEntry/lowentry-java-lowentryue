@@ -6,6 +6,7 @@ import java.util.Arrays;
  * Generic implementation of PName used for "long" names, where long
  * means that its byte (UTF-8) representation is 13 bytes or more.
  */
+@SuppressWarnings("all")
 public final class NameN extends Name
 {
     private final int q1, q2, q3, q4; // first four quads

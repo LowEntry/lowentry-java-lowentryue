@@ -12,6 +12,7 @@ import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
  * and {@link Java7SupportImpl} is JDK7-dependent implementation of
  * functionality.
  */
+@SuppressWarnings("all")
 public abstract class Java7Support
 {
     private final static Java7Support IMPL;

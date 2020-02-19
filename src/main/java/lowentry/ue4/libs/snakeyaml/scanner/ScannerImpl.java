@@ -80,6 +80,7 @@ import lowentry.ue4.libs.snakeyaml.util.UriEncoder;
  * Read comments in the Scanner code for more details.
  * </pre>
  */
+@SuppressWarnings("all")
 public final class ScannerImpl implements Scanner {
     /**
      * A regular expression matching characters which are not in the hexadecimal
@@ -2248,6 +2249,7 @@ public final class ScannerImpl implements Scanner {
     /**
      * Chomping the tail may have 3 values - yes, no, not defined.
      */
+@SuppressWarnings("all")
     private static class Chomping {
         private final Boolean value;
         private final int increment;

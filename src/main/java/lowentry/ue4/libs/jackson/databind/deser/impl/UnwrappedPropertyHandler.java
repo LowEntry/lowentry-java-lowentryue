@@ -15,6 +15,7 @@ import lowentry.ue4.libs.jackson.databind.util.TokenBuffer;
  * deserializing "unwrapped" values; sets of properties that are
  * embedded (inlined) as properties of parent JSON object.
  */
+@SuppressWarnings("all")
 public class UnwrappedPropertyHandler
 {
     protected final List<SettableBeanProperty> _properties;

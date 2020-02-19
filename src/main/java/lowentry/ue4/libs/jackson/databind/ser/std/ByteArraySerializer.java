@@ -28,6 +28,7 @@ import lowentry.ue4.libs.jackson.databind.node.ObjectNode;
  * {@link StdArraySerializers}.
  */
 @JacksonStdImpl
+@SuppressWarnings("all")
 public class ByteArraySerializer extends StdSerializer<byte[]>
 {
     private static final long serialVersionUID = 1L;

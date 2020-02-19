@@ -21,6 +21,7 @@ import lowentry.ue4.libs.jackson.databind.util.EnumResolver;
  * specified Enum class from Strings and Integers.
  */
 @JacksonStdImpl // was missing until 2.6
+@SuppressWarnings("all")
 public class EnumDeserializer
     extends StdScalarDeserializer<Object>
     implements ContextualDeserializer

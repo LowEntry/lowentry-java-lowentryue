@@ -26,6 +26,7 @@ import lowentry.ue4.libs.jackson.databind.ser.std.ToStringSerializer;
  * care not to just use straight equivalency check but rather consider
  * subclassing as well.
  */
+@SuppressWarnings("all")
 public class CoreXMLSerializers extends Serializers.Base
 {
     @Override
@@ -42,7 +43,7 @@ public class CoreXMLSerializers extends Serializers.Base
         return null;
     }
 
-    @SuppressWarnings("serial")
+@SuppressWarnings("all")
     public static class XMLGregorianCalendarSerializer
         extends StdSerializer<XMLGregorianCalendar>
         implements ContextualSerializer

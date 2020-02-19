@@ -9,6 +9,7 @@ package lowentry.ue4.libs.jackson.core.sym;
  * and to a lesser degree performance. Both are achieved for short
  * Strings by avoiding another level of indirection (via quad arrays)
  */
+@SuppressWarnings("all")
 public final class Name2 extends Name
 {
     private final int q1,  q2;

@@ -22,6 +22,7 @@ import lowentry.ue4.libs.snakeyaml.DumperOptions.Version;
 /**
  * Store the internal state for directives
  */
+@SuppressWarnings("all")
 class VersionTagsTuple {
     private Version version;
     private Map<String, String> tags;

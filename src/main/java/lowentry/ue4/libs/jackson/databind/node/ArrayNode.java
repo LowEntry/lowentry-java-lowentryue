@@ -21,6 +21,7 @@ import java.util.List;
  *<p>
  * Note: class was <code>final</code> temporarily for Jackson 2.2.
  */
+@SuppressWarnings("all")
 public class ArrayNode
     extends ContainerNode<ArrayNode>
     implements java.io.Serializable // since 2.10

@@ -2,6 +2,7 @@ package lowentry.ue4.libs.jackson.databind.jsonFormatVisitors;
 
 import java.util.Set;
 
+@SuppressWarnings("all")
 public interface JsonValueFormatVisitor {
     /**
      * Method called to indicate configured format for value type being visited.
@@ -19,6 +20,7 @@ public interface JsonValueFormatVisitor {
      * especially as it is guaranteed to implement all the method
      * of the interface, even if new methods are getting added.
      */
+@SuppressWarnings("all")
     public static class Base implements JsonValueFormatVisitor {
         @Override
         public void format(JsonValueFormat format) { }

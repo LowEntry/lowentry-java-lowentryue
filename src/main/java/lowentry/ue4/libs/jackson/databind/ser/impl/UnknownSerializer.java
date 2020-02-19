@@ -10,7 +10,7 @@ import lowentry.ue4.libs.jackson.databind.jsonFormatVisitors.JsonFormatVisitorWr
 import lowentry.ue4.libs.jackson.databind.jsontype.TypeSerializer;
 import lowentry.ue4.libs.jackson.databind.ser.std.StdSerializer;
 
-@SuppressWarnings("serial")
+@SuppressWarnings("all")
 public class UnknownSerializer
     extends StdSerializer<Object>
 {

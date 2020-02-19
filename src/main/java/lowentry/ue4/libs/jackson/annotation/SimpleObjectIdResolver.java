@@ -10,6 +10,7 @@ import lowentry.ue4.libs.jackson.annotation.ObjectIdGenerator.IdKey;
  * 
  * @author Pascal Gélinas
  */
+@SuppressWarnings("all")
 public class SimpleObjectIdResolver implements ObjectIdResolver {
     protected Map<IdKey,Object> _items;
 

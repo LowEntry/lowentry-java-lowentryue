@@ -8,6 +8,7 @@ import java.io.*;
  *
  * @since 2.8
  */
+@SuppressWarnings("all")
 public class DataOutputAsStream extends OutputStream
 {
     protected final DataOutput _output;

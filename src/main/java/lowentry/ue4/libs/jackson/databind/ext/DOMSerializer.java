@@ -15,7 +15,7 @@ import lowentry.ue4.libs.jackson.databind.SerializerProvider;
 import lowentry.ue4.libs.jackson.databind.jsonFormatVisitors.JsonFormatVisitorWrapper;
 import lowentry.ue4.libs.jackson.databind.ser.std.StdSerializer;
 
-@SuppressWarnings("serial")
+@SuppressWarnings("all")
 public class DOMSerializer extends StdSerializer<Node>
 {
     protected final DOMImplementationLS _domImpl;

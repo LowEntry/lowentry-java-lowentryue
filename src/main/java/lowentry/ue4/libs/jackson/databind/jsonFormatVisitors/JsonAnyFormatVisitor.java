@@ -1,5 +1,6 @@
 package lowentry.ue4.libs.jackson.databind.jsonFormatVisitors;
 
+@SuppressWarnings("all")
 public interface JsonAnyFormatVisitor
 {
     /**
@@ -7,5 +8,6 @@ public interface JsonAnyFormatVisitor
      * especially as it is guaranteed to implement all the method
      * of the interface, even if new methods are getting added.
      */
+@SuppressWarnings("all")
     public static class Base implements JsonAnyFormatVisitor { }
 }

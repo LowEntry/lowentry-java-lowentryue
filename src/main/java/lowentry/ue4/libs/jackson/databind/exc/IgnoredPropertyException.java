@@ -13,6 +13,7 @@ import lowentry.ue4.libs.jackson.databind.JsonMappingException;
  * 
  * @since 2.3
  */
+@SuppressWarnings("all")
 public class IgnoredPropertyException
     extends PropertyBindingException
 {

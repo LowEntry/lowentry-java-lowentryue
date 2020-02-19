@@ -10,6 +10,7 @@ import lowentry.ue4.libs.jackson.core.io.MergedStream;
  * Result object constructed by {@link DataFormatDetector} when requested
  * to detect format of given input data.
  */
+@SuppressWarnings("all")
 public class DataFormatMatcher
 {
     protected final InputStream _originalStream;

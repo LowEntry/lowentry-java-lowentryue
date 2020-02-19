@@ -12,7 +12,7 @@ import lowentry.ue4.libs.jackson.databind.SerializerProvider;
 import lowentry.ue4.libs.jackson.databind.jsonFormatVisitors.JsonFormatVisitorWrapper;
 import lowentry.ue4.libs.jackson.databind.jsontype.TypeSerializer;
 
-@SuppressWarnings("serial")
+@SuppressWarnings("all")
 public abstract class StdScalarSerializer<T>
     extends StdSerializer<T>
 {

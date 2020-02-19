@@ -10,6 +10,7 @@ import lowentry.ue4.libs.jackson.databind.introspect.ClassIntrospector.MixInReso
 import lowentry.ue4.libs.jackson.databind.type.TypeFactory;
 import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
 
+@SuppressWarnings("all")
 public class AnnotatedFieldCollector
     extends CollectorBase
 {
@@ -130,6 +131,7 @@ public class AnnotatedFieldCollector
         return true;
     }
 
+@SuppressWarnings("all")
     private final static class FieldBuilder {
         public final TypeResolutionContext typeContext;
         public final Field field;

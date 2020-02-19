@@ -14,6 +14,7 @@ import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
 /**
  * Default {@link TypeResolverBuilder} implementation.
  */
+@SuppressWarnings("all")
 public class StdTypeResolverBuilder
     implements TypeResolverBuilder<StdTypeResolverBuilder>
 {

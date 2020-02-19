@@ -34,6 +34,7 @@ import lowentry.ue4.libs.jackson.databind.util.Named;
  * especially when further resolving dependent handlers like value
  * serializers/deserializers or structured types.
  */
+@SuppressWarnings("all")
 public interface BeanProperty extends Named
 {
     public final static JsonFormat.Value EMPTY_FORMAT = new JsonFormat.Value();
@@ -211,6 +212,7 @@ public interface BeanProperty extends Named
      * Simple stand-alone implementation, useful as a placeholder
      * or base class for more complex implementations.
      */
+@SuppressWarnings("all")
     public static class Std implements BeanProperty,
         java.io.Serializable // 2.9
     {
@@ -349,6 +351,7 @@ public interface BeanProperty extends Named
      *
      * @since 2.9
      */
+@SuppressWarnings("all")
     public static class Bogus implements BeanProperty
     {
         @Override

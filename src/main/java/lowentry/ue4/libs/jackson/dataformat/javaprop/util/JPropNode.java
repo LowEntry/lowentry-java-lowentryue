@@ -10,6 +10,7 @@ import java.util.*;
  * So, code does bit coercion as necessary, trying to maintain something
  * consistent and usable at all times, without failure.
  */
+@SuppressWarnings("all")
 public class JPropNode
 {
     /**

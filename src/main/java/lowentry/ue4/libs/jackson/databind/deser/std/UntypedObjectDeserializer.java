@@ -30,6 +30,7 @@ import lowentry.ue4.libs.jackson.databind.util.ObjectBuffer;
  * strings to {@link java.lang.String} (and nulls to nulls).
  */
 @JacksonStdImpl
+@SuppressWarnings("all")
 public class UntypedObjectDeserializer
     extends StdDeserializer<Object>
     implements ResolvableDeserializer, ContextualDeserializer
@@ -606,6 +607,7 @@ public class UntypedObjectDeserializer
      */
 
     @JacksonStdImpl
+@SuppressWarnings("all")
     public static class Vanilla
         extends StdDeserializer<Object>
     {

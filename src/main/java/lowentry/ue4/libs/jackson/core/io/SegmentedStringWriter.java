@@ -13,6 +13,7 @@ import lowentry.ue4.libs.jackson.core.util.TextBuffer;
  * if so, instance of this class can be given as the writer to
  * <code>JsonGenerator</code>.
  */
+@SuppressWarnings("all")
 public final class SegmentedStringWriter extends Writer
 {
     final private TextBuffer _buffer;

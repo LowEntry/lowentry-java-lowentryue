@@ -14,6 +14,7 @@ import lowentry.ue4.libs.jackson.databind.*;
  * -- resolution via this interface occurs first, and contextual
  * resolution (using {@link ContextualSerializer}) later on.
  */
+@SuppressWarnings("all")
 public interface ResolvableSerializer
 {
     /**

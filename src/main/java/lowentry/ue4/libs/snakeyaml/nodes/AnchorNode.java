@@ -18,6 +18,7 @@ package lowentry.ue4.libs.snakeyaml.nodes;
 /**
  * This class is only used during representation (dumping)
  */
+@SuppressWarnings("all")
 public class AnchorNode extends Node {
 
     private Node realNode;

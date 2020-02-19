@@ -3,6 +3,7 @@ package lowentry.ue4.libs.jackson.dataformat.javaprop.io;
 import lowentry.ue4.libs.jackson.core.*;
 //import lowentry.ue4.libs.jackson.core.json.JsonWriteContext;
 
+@SuppressWarnings("all")
 public class JPropWriteContext
     extends JsonStreamContext
 {

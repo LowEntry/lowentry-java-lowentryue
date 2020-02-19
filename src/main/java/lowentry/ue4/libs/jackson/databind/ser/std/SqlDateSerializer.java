@@ -14,7 +14,7 @@ import lowentry.ue4.libs.jackson.databind.annotation.JacksonStdImpl;
  * that should not be used by plain SQL date.
  */
 @JacksonStdImpl
-@SuppressWarnings("serial")
+@SuppressWarnings("all")
 public class SqlDateSerializer
     extends DateTimeSerializerBase<java.sql.Date>
 {

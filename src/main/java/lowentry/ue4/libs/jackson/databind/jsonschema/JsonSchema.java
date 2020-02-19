@@ -20,6 +20,7 @@ import lowentry.ue4.libs.jackson.databind.node.ObjectNode;
  *   <a href="https://github.com/FasterXML/jackson-module-jsonSchema">JSON Schema generator module</a>
  */
 @Deprecated
+@SuppressWarnings("all")
 public class JsonSchema
 {
     private final ObjectNode schema;

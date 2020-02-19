@@ -21,6 +21,7 @@ import lowentry.ue4.libs.jackson.databind.cfg.MapperConfig;
  *
  * @since 2.10
  */
+@SuppressWarnings("all")
 public class BasicPolymorphicTypeValidator
     extends PolymorphicTypeValidator.Base
     implements java.io.Serializable
@@ -37,6 +38,7 @@ public class BasicPolymorphicTypeValidator
      * General matcher interface (predicate) for validating class values
      * (base type or resolved subtype)
      */
+@SuppressWarnings("all")
     protected abstract static class TypeMatcher {
         public abstract boolean match(Class<?> clazz);
     }
@@ -45,6 +47,7 @@ public class BasicPolymorphicTypeValidator
      * General matcher interface (predicate) for validating unresolved
      * subclass class name.
      */
+@SuppressWarnings("all")
     protected abstract static class NameMatcher {
         public abstract boolean match(String clazzName);
     }
@@ -63,6 +66,7 @@ public class BasicPolymorphicTypeValidator
      * ({@link PolymorphicTypeValidator.Validity#ALLOWED} or {@link PolymorphicTypeValidator.Validity#DENIED}) is used and no further
      * rules are checked.
      */
+@SuppressWarnings("all")
     public static class Builder {
         protected Set<Class<?>> _invalidBaseTypes;
 

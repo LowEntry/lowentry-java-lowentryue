@@ -132,6 +132,7 @@ public @interface JsonAutoDetect
      *
      * @since 2.9
      */
+@SuppressWarnings("all")
     public static class Value
         implements JacksonAnnotationValue<JsonAutoDetect>,
             java.io.Serializable

@@ -238,6 +238,7 @@ public @interface JsonInclude
      *
      * @since 2.6
      */
+@SuppressWarnings("all")
     public static class Value
         implements JacksonAnnotationValue<JsonInclude>, // since 2.6
             java.io.Serializable

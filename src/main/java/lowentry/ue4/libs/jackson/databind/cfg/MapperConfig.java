@@ -34,6 +34,7 @@ import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
  * {@link BaseSettings} instance that contains configuration
  * that is shared between different types of instances.
  */
+@SuppressWarnings("all")
 public abstract class MapperConfig<T extends MapperConfig<T>>
     implements ClassIntrospector.MixInResolver,
         java.io.Serializable

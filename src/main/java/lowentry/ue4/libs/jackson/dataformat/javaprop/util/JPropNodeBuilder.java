@@ -5,6 +5,7 @@ import java.util.Properties;
 
 import lowentry.ue4.libs.jackson.dataformat.javaprop.*;
 
+@SuppressWarnings("all")
 public class JPropNodeBuilder
 {
     /**

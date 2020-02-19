@@ -17,6 +17,7 @@ import lowentry.ue4.libs.jackson.core.*;
  * 
  * @since 2.3
  */
+@SuppressWarnings("all")
 public class DupDetector
 {
     /**

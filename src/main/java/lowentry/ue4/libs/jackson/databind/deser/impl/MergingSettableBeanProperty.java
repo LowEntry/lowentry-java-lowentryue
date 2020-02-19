@@ -19,6 +19,7 @@ import lowentry.ue4.libs.jackson.databind.introspect.AnnotatedMember;
  *
  * @since 2.9
  */
+@SuppressWarnings("all")
 public class MergingSettableBeanProperty
     extends SettableBeanProperty.Delegating
 {

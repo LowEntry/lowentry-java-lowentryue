@@ -24,6 +24,7 @@ import lowentry.ue4.libs.jackson.databind.type.MapType;
  * is found first. As an example, handler for {@link CharSequence} would also be used
  * serializing {@link StringBuilder} instances, unless a direct mapping was found.
  */
+@SuppressWarnings("all")
 public class SimpleSerializers
     extends Serializers.Base
     implements java.io.Serializable

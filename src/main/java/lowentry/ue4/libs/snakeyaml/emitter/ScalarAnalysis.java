@@ -19,6 +19,7 @@ package lowentry.ue4.libs.snakeyaml.emitter;
 /**
  * Accumulate information to choose the scalar style
  */
+@SuppressWarnings("all")
 public final class ScalarAnalysis {
     private String scalar;
     private boolean empty;

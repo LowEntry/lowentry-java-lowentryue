@@ -25,6 +25,7 @@ import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
  * things. This is necessary to add proper priority, as well as to simplify
  * coordination.
  */
+@SuppressWarnings("all")
 public class CreatorProperty
     extends SettableBeanProperty
 {

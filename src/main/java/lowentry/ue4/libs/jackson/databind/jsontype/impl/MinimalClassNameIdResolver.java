@@ -9,6 +9,7 @@ import lowentry.ue4.libs.jackson.databind.cfg.MapperConfig;
 import lowentry.ue4.libs.jackson.databind.jsontype.PolymorphicTypeValidator;
 import lowentry.ue4.libs.jackson.databind.type.TypeFactory;
 
+@SuppressWarnings("all")
 public class MinimalClassNameIdResolver
     extends ClassNameIdResolver
 {

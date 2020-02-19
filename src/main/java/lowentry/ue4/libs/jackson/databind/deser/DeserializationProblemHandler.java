@@ -30,6 +30,7 @@ import lowentry.ue4.libs.jackson.databind.jsontype.TypeIdResolver;
  * token stream (read via {@link JsonParser}, in case a structured
  * (JSON Object or JSON Array) value is being pointed to by parser.
  */
+@SuppressWarnings("all")
 public abstract class DeserializationProblemHandler
 {
     /**
@@ -203,7 +204,7 @@ public abstract class DeserializationProblemHandler
 
     /**
      * Deprecated variant of
-     * {@link #handleUnexpectedToken(DeserializationContext, JavaType, JsonToken, JsonParser, String)
+     * {@link #handleUnexpectedToken(DeserializationContext, JavaType, JsonToken, JsonParser, String)}
      *
      * @since 2.8
      *

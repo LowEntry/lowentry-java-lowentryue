@@ -12,6 +12,7 @@ import lowentry.ue4.libs.jackson.databind.jsontype.PolymorphicTypeValidator;
  *
  * @since 2.10
  */
+@SuppressWarnings("all")
 public final class LaissezFaireSubTypeValidator
     extends PolymorphicTypeValidator.Base
 {

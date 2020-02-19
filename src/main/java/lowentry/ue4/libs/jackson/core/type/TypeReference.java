@@ -24,6 +24,7 @@ import java.lang.reflect.Type;
  * which can be passed to methods that accept TypeReference, or resolved
  * using <code>TypeFactory</code> to obtain {@link ResolvedType}.
  */
+@SuppressWarnings("all")
 public abstract class TypeReference<T> implements Comparable<TypeReference<T>>
 {
     protected final Type _type;

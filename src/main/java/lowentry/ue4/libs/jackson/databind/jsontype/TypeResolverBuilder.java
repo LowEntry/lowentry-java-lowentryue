@@ -37,6 +37,7 @@ import lowentry.ue4.libs.jackson.databind.SerializationConfig;
  * in second case builder has to first verify whether type information is
  * applicable for given type, and if not, just return null to indicate this.
  */
+@SuppressWarnings("all")
 public interface TypeResolverBuilder<T extends TypeResolverBuilder<T>>
 {
     /*

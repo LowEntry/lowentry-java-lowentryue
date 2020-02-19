@@ -11,6 +11,7 @@ import lowentry.ue4.libs.jackson.databind.BeanProperty;
 import lowentry.ue4.libs.jackson.databind.jsontype.TypeIdResolver;
 import lowentry.ue4.libs.jackson.databind.jsontype.TypeSerializer;
 
+@SuppressWarnings("all")
 public abstract class TypeSerializerBase extends TypeSerializer
 {
     protected final TypeIdResolver _idResolver;

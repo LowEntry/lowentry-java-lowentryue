@@ -23,6 +23,7 @@ import lowentry.ue4.libs.jackson.databind.util.NameTransformer;
  * done from {@link #resolve} method, and NOT from constructor;
  * otherwise we could end up with an infinite loop.
  */
+@SuppressWarnings("all")
 public class BeanSerializer
     extends BeanSerializerBase
 {

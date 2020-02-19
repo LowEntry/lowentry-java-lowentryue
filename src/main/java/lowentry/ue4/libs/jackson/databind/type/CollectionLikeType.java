@@ -12,6 +12,7 @@ import lowentry.ue4.libs.jackson.databind.JavaType;
  * settings used for Map types, and pass these to custom handlers that may be more
  * familiar with actual type.
  */
+@SuppressWarnings("all")
 public class CollectionLikeType extends TypeBase
 {
     private static final long serialVersionUID = 1L;

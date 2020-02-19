@@ -50,6 +50,7 @@ import lowentry.ue4.libs.jackson.databind.util.Converter;
  * factory is stateless.
  * This means that a global singleton instance can be used.
  */
+@SuppressWarnings("all")
 public class BeanSerializerFactory
     extends BasicSerializerFactory
     implements java.io.Serializable // since 2.1

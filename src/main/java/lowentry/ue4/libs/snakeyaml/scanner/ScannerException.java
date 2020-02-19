@@ -22,6 +22,7 @@ import lowentry.ue4.libs.snakeyaml.error.MarkedYAMLException;
  * Exception thrown by the {@link Scanner} implementations in case of malformed
  * input.
  */
+@SuppressWarnings("all")
 public class ScannerException extends MarkedYAMLException {
 
     private static final long serialVersionUID = 4782293188600445954L;

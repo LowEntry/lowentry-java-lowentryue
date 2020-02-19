@@ -22,6 +22,7 @@ import java.util.Collections;
  * to provide a well-defined set of extensions to default functionality; such as
  * support for new data types.
  */
+@SuppressWarnings("all")
 public abstract class Module
     implements Versioned
 {
@@ -100,6 +101,7 @@ public abstract class Module
      * NOT rely on this -- if they do require access to mapper instance,
      * they need to call {@link SetupContext#getOwner} method.
      */
+@SuppressWarnings("all")
     public static interface SetupContext
     {
         /*

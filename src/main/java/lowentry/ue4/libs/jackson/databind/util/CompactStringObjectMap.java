@@ -14,6 +14,7 @@ import java.util.*;
  *
  * @since 2.6
  */
+@SuppressWarnings("all")
 public final class CompactStringObjectMap
     implements java.io.Serializable // since 2.6.2
 {

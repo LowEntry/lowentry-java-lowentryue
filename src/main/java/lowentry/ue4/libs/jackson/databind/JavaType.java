@@ -17,6 +17,7 @@ import lowentry.ue4.libs.jackson.databind.type.TypeFactory;
  * Since 2.2 this implements {@link java.lang.reflect.Type} to allow
  * it to be pushed through interfaces that only expose that type.
  */
+@SuppressWarnings("all")
 public abstract class JavaType
     extends ResolvedType
     implements java.io.Serializable, // 2.1

@@ -10,7 +10,7 @@ import lowentry.ue4.libs.jackson.databind.jsontype.TypeSerializer;
 import lowentry.ue4.libs.jackson.databind.ser.ContainerSerializer;
 
 @JacksonStdImpl
-@SuppressWarnings("serial")
+@SuppressWarnings("all")
 public class IterableSerializer
     extends AsArraySerializerBase<Iterable<?>>
 {

@@ -1,5 +1,6 @@
 package lowentry.ue4.libs.jackson.core.io;
 
+@SuppressWarnings("all")
 public final class NumberOutput
 {
     private static int MILLION = 1000000;

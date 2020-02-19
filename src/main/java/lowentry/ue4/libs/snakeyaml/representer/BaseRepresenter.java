@@ -37,6 +37,7 @@ import lowentry.ue4.libs.snakeyaml.nodes.Tag;
 /**
  * Represent basic YAML structures: scalar, sequence, mapping
  */
+@SuppressWarnings("all")
 public abstract class BaseRepresenter {
     protected final Map<Class<?>, Represent> representers = new HashMap<Class<?>, Represent>();
     /**

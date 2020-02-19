@@ -9,6 +9,7 @@ import lowentry.ue4.libs.jackson.databind.JavaType;
  * Intermediate base class that encapsulates features that
  * constructors and methods share.
  */
+@SuppressWarnings("all")
 public abstract class AnnotatedWithParams
     extends AnnotatedMember
 {

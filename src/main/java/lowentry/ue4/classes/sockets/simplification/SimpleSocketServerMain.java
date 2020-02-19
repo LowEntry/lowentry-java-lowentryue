@@ -41,25 +41,12 @@ public final class SimpleSocketServerMain
 			
 			final Thread thread = new Thread(() ->
 			{
-				// force-quit after 30 seconds
-				LowEntry.sleep(30000);
+				// force-quit after 3 seconds
+				LowEntry.sleep(3000);
 				System.exit(0);
 			}, "main-forceful-shutdown-timer");
 			thread.setDaemon(true);
 			thread.start();
-			
-			try
-			{
-				final SimpleSocketServer server = instance.serverVolatile;
-				instance.serverVolatile = null;
-				if(server != null)
-				{
-					server.terminateImmediately();
-				}
-			}
-			catch(Exception e)
-			{
-			}
 		}
 	}
 	
@@ -82,7 +69,7 @@ public final class SimpleSocketServerMain
 			if(FILE_STATUS_IS_RUNNING.exists())
 			{
 				FILE_STATUS_IS_RUNNING.delete();
-				LowEntry.sleep(TIME_BETWEEN_FILE_CHECKS * 2);
+				LowEntry.sleep(TIME_BETWEEN_FILE_CHECKS * 6);
 			}
 			
 			FILE_STATUS_IS_RUNNING.createNewFile();

@@ -14,6 +14,7 @@ import lowentry.ue4.libs.jackson.databind.json.JsonMapper;
  *
  * @since 2.10 (but not to be included in 3.0)
  */
+@SuppressWarnings("all")
 final class InternalNodeMapper {
     private final static JsonMapper JSON_MAPPER = new JsonMapper();
 

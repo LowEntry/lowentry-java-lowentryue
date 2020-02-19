@@ -12,6 +12,7 @@ import lowentry.ue4.libs.jackson.databind.ser.std.MapSerializer;
  * for serializing {@link lowentry.ue4.libs.jackson.annotation.JsonAnyGetter} annotated
  * (Map) properties
  */
+@SuppressWarnings("all")
 public class AnyGetterWriter
 {
     protected final BeanProperty _property;

@@ -8,6 +8,7 @@ import lowentry.ue4.libs.jackson.databind.JsonSerializer;
 /**
  * @since 2.10
  */
+@SuppressWarnings("all")
 public class Java7HandlersImpl extends Java7Handlers
 {
     private final Class<?> _pathClass;

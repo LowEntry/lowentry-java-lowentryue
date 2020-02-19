@@ -11,6 +11,7 @@ import lowentry.ue4.libs.jackson.databind.SerializerProvider;
  * values. Only two instances are ever created, to minimize memory
  * usage.
  */
+@SuppressWarnings("all")
 public class BooleanNode
     extends ValueNode
 {

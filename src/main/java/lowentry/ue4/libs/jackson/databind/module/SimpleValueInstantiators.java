@@ -8,6 +8,7 @@ import lowentry.ue4.libs.jackson.databind.deser.ValueInstantiator;
 import lowentry.ue4.libs.jackson.databind.deser.ValueInstantiators;
 import lowentry.ue4.libs.jackson.databind.type.ClassKey;
 
+@SuppressWarnings("all")
 public class SimpleValueInstantiators
     extends ValueInstantiators.Base
     implements java.io.Serializable

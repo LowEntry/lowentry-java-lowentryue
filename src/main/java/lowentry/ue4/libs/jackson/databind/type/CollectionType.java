@@ -7,6 +7,7 @@ import lowentry.ue4.libs.jackson.databind.JavaType;
 /**
  * Type that represents Java Collection types (Lists, Sets).
  */
+@SuppressWarnings("all")
 public final class CollectionType
     extends CollectionLikeType
 {

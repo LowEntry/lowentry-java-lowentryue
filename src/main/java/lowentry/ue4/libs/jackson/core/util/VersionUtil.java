@@ -23,6 +23,7 @@ import lowentry.ue4.libs.jackson.core.Versioned;
  * Note that functionality for reading "VERSION.txt" was removed completely
  * from Jackson 2.6.
  */
+@SuppressWarnings("all")
 public class VersionUtil
 {
     private final static Pattern V_SEP = Pattern.compile("[-_./;:]");

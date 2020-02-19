@@ -26,7 +26,7 @@ import lowentry.ue4.libs.jackson.databind.introspect.AnnotatedParameter;
  * from methods (as well as lower-cases initial sequence of capitalized
  * characters).
  */
-@SuppressWarnings("serial")
+@SuppressWarnings("all")
 public class PropertyNamingStrategy // NOTE: was abstract until 2.7
     implements java.io.Serializable
 {
@@ -175,6 +175,7 @@ public class PropertyNamingStrategy // NOTE: was abstract until 2.7
     /**********************************************************
      */
     
+@SuppressWarnings("all")
     public static abstract class PropertyNamingStrategyBase extends PropertyNamingStrategy
     {
         @Override
@@ -301,6 +302,7 @@ public class PropertyNamingStrategy // NOTE: was abstract until 2.7
      *
      * @since 2.7 (was previously called }
      */
+@SuppressWarnings("all")
     public static class SnakeCaseStrategy extends PropertyNamingStrategyBase
     {
         @Override
@@ -353,6 +355,7 @@ public class PropertyNamingStrategy // NOTE: was abstract until 2.7
      * 
      * @since 2.7 (was formerly called {@link PascalCaseStrategy})
      */
+@SuppressWarnings("all")
     public static class UpperCamelCaseStrategy extends PropertyNamingStrategyBase
     {
         /**
@@ -389,6 +392,7 @@ public class PropertyNamingStrategy // NOTE: was abstract until 2.7
      * 
      * @since 2.4
      */
+@SuppressWarnings("all")
     public static class LowerCaseStrategy extends PropertyNamingStrategyBase
     {
         @Override
@@ -404,6 +408,7 @@ public class PropertyNamingStrategy // NOTE: was abstract until 2.7
      *
      * @since 2.7
      */
+@SuppressWarnings("all")
     public static class KebabCaseStrategy extends PropertyNamingStrategyBase
     {
         @Override
@@ -418,6 +423,7 @@ public class PropertyNamingStrategy // NOTE: was abstract until 2.7
      *
      * @since 2.10
      */
+@SuppressWarnings("all")
     public static class LowerDotCaseStrategy extends PropertyNamingStrategyBase {
         @Override
         public String translate(String input){
@@ -447,12 +453,14 @@ public class PropertyNamingStrategy // NOTE: was abstract until 2.7
      * @deprecated In 2.7 use {@link SnakeCaseStrategy} instead
      */
     @Deprecated
+@SuppressWarnings("all")
     public static class LowerCaseWithUnderscoresStrategy extends SnakeCaseStrategy {}
 
     /**
      * @deprecated In 2.7 use {@link UpperCamelCaseStrategy} instead
      */
     @Deprecated
+@SuppressWarnings("all")
     public static class PascalCaseStrategy extends UpperCamelCaseStrategy {}
 }
 

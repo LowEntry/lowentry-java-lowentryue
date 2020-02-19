@@ -19,7 +19,7 @@ import lowentry.ue4.libs.jackson.databind.JsonMappingException;
  *
  * @since 2.10
  */
-@SuppressWarnings("serial")
+@SuppressWarnings("all")
 public class ValueInstantiationException
     extends JsonMappingException
 {

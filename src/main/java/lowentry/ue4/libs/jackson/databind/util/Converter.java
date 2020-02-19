@@ -19,6 +19,7 @@ import lowentry.ue4.libs.jackson.databind.type.TypeFactory;
  *
  * @since 2.1
  */
+@SuppressWarnings("all")
 public interface Converter<IN,OUT>
 {
     /**
@@ -62,6 +63,7 @@ public interface Converter<IN,OUT>
      * 
      * @since 2.2
      */
+@SuppressWarnings("all")
     public abstract static class None
         implements Converter<Object,Object> { }
 }

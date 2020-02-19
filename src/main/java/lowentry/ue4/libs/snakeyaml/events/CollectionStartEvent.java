@@ -21,6 +21,7 @@ import lowentry.ue4.libs.snakeyaml.error.Mark;
 /**
  * Base class for the start events of the collection nodes.
  */
+@SuppressWarnings("all")
 public abstract class CollectionStartEvent extends NodeEvent {
     private final String tag;
     // The implicit flag of a collection start event indicates if the tag may be

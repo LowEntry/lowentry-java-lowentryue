@@ -14,7 +14,7 @@ import lowentry.ue4.libs.jackson.databind.annotation.JacksonStdImpl;
  * (standard Java 64-bit timestamp) or textual formats (usually ISO-8601).
  */
 @JacksonStdImpl
-@SuppressWarnings("serial")
+@SuppressWarnings("all")
 public class CalendarSerializer
     extends DateTimeSerializerBase<Calendar>
 {

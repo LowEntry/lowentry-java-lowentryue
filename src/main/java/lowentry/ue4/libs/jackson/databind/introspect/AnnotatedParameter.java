@@ -12,6 +12,7 @@ import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
  * JDK objects associated; so access should mostly be limited to checking
  * annotation values which are properly aggregated and included.
  */
+@SuppressWarnings("all")
 public final class AnnotatedParameter
     extends AnnotatedMember
 {

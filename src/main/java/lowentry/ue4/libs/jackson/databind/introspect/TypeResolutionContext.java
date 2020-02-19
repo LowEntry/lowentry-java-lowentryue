@@ -12,9 +12,11 @@ import lowentry.ue4.libs.jackson.databind.type.TypeFactory;
  *
  * @since 2.7
  */
+@SuppressWarnings("all")
 public interface TypeResolutionContext {
     public JavaType resolveType(Type t);
 
+@SuppressWarnings("all")
     public static class Basic
         implements TypeResolutionContext
     {

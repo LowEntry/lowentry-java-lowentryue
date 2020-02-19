@@ -12,6 +12,7 @@ import lowentry.ue4.libs.jackson.databind.deser.impl.ReadableObjectId.Referring;
 import lowentry.ue4.libs.jackson.databind.introspect.AnnotatedMember;
 import lowentry.ue4.libs.jackson.databind.introspect.ObjectIdInfo;
 
+@SuppressWarnings("all")
 public class ObjectIdReferenceProperty extends SettableBeanProperty
 {
     private static final long serialVersionUID = 1L;
@@ -112,6 +113,7 @@ public class ObjectIdReferenceProperty extends SettableBeanProperty
         return _forward.setAndReturn(instance, value);
     }
 
+@SuppressWarnings("all")
     public final static class PropertyReferring extends Referring {
         private final ObjectIdReferenceProperty _parent;
         public final Object _pojo;

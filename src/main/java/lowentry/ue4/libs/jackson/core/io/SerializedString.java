@@ -14,6 +14,7 @@ import lowentry.ue4.libs.jackson.core.SerializableString;
  * Class is final for performance reasons and since this is not designed to
  * be extensible or customizable (customizations would occur in calling code)
  */
+@SuppressWarnings("all")
 public class SerializedString
     implements SerializableString, java.io.Serializable
 {

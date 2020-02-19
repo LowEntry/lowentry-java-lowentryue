@@ -9,6 +9,7 @@ import lowentry.ue4.libs.jackson.databind.util.AccessPattern;
  * Simple {@link NullValueProvider} that will always throw a
  * {@link InvalidNullException} when a null is encountered.
  */
+@SuppressWarnings("all")
 public class NullsFailProvider
     implements NullValueProvider, java.io.Serializable
 {

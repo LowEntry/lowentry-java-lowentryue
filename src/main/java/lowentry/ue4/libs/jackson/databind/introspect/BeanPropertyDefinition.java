@@ -17,6 +17,7 @@ import lowentry.ue4.libs.jackson.databind.util.Named;
  * flow, and are typically use to construct actual
  * {@link BeanProperty} instances.
  */
+@SuppressWarnings("all")
 public abstract class BeanPropertyDefinition
     implements Named
 {

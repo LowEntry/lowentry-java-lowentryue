@@ -15,6 +15,7 @@ import lowentry.ue4.libs.jackson.annotation.JsonSetter;
  *
  * @since 2.8
  */
+@SuppressWarnings("all")
 public abstract class ConfigOverride
 {
     /**
@@ -129,6 +130,7 @@ public abstract class ConfigOverride
      *
      * @since 2.9
      */
+@SuppressWarnings("all")
     final static class Empty extends ConfigOverride {
         final static Empty INSTANCE = new Empty();
 

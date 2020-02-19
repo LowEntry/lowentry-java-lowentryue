@@ -20,6 +20,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+@SuppressWarnings("all")
 public class CompactData {
     private String prefix;
     private List<String> arguments = new ArrayList<String>();

@@ -12,6 +12,7 @@ import lowentry.ue4.libs.jackson.core.json.JsonWriteContext;
 import lowentry.ue4.libs.jackson.core.io.IOContext;
 import lowentry.ue4.libs.jackson.dataformat.csv.impl.CsvEncoder;
 
+@SuppressWarnings("all")
 public class CsvGenerator extends GeneratorBase
 {
     /**

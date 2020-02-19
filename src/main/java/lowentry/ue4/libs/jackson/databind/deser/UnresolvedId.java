@@ -8,6 +8,7 @@ import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
  * 
  * @author pgelinas
  */
+@SuppressWarnings("all")
 public class UnresolvedId {
     private final Object _id;
     private final JsonLocation _location;

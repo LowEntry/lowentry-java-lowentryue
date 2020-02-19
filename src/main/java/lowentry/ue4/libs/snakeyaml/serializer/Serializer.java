@@ -47,6 +47,7 @@ import lowentry.ue4.libs.snakeyaml.nodes.SequenceNode;
 import lowentry.ue4.libs.snakeyaml.nodes.Tag;
 import lowentry.ue4.libs.snakeyaml.resolver.Resolver;
 
+@SuppressWarnings("all")
 public final class Serializer {
     private final Emitable emitter;
     private final Resolver resolver;

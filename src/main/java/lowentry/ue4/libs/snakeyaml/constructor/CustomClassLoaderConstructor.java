@@ -18,6 +18,7 @@ package lowentry.ue4.libs.snakeyaml.constructor;
 /**
  * Construct instances with a custom Class Loader.
  */
+@SuppressWarnings("all")
 public class CustomClassLoaderConstructor extends Constructor {
     private ClassLoader loader = CustomClassLoaderConstructor.class.getClassLoader();
 

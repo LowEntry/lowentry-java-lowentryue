@@ -47,6 +47,7 @@ import lowentry.ue4.libs.jackson.databind.cfg.MapperConfig;
  *
  * @since 2.10
  */
+@SuppressWarnings("all")
 public abstract class PolymorphicTypeValidator
     implements java.io.Serializable
 {
@@ -146,6 +147,7 @@ public abstract class PolymorphicTypeValidator
      * {@link Validity#INDETERMINATE}) and convenience methods for indicating failure reasons.
      * Use of this base class is strongly recommended over directly implement
      */
+@SuppressWarnings("all")
     public abstract static class Base
         extends PolymorphicTypeValidator
         implements java.io.Serializable

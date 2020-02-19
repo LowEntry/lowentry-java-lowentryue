@@ -10,6 +10,7 @@ import lowentry.ue4.libs.jackson.databind.type.TypeFactory;
  * 
  * @since 2.2
  */
+@SuppressWarnings("all")
 public abstract class StdConverter<IN,OUT>
     implements Converter<IN,OUT>
 {

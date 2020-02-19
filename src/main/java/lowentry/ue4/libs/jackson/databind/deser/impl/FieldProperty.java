@@ -21,6 +21,7 @@ import lowentry.ue4.libs.jackson.databind.util.ClassUtil;
  * This concrete sub-class implements property that is set
  * directly assigning to a Field.
  */
+@SuppressWarnings("all")
 public final class FieldProperty
     extends SettableBeanProperty
 {

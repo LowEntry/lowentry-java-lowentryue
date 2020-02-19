@@ -26,6 +26,7 @@ import lowentry.ue4.libs.jackson.core.util.InternCache;
  *
  * @since 2.6
  */
+@SuppressWarnings("all")
 public final class ByteQuadsCanonicalizer
 {
     /**
@@ -1245,6 +1246,7 @@ public final class ByteQuadsCanonicalizer
      * 
      * @since 2.1
      */
+@SuppressWarnings("all")
     private final static class TableInfo
     {
         public final int size;

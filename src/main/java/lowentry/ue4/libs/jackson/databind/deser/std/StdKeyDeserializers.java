@@ -25,6 +25,7 @@ import lowentry.ue4.libs.jackson.databind.util.EnumResolver;
  *   (if not explicitly @JsonIgnore'd)</li>
  *</ul>
  */
+@SuppressWarnings("all")
 public class StdKeyDeserializers
     implements KeyDeserializers, java.io.Serializable
 {

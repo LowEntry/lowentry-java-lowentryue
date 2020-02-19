@@ -9,6 +9,7 @@ import lowentry.ue4.libs.jackson.core.TSFBuilder;
  *
  * @since 3.0
  */
+@SuppressWarnings("all")
 public class CsvFactoryBuilder extends TSFBuilder<CsvFactory, CsvFactoryBuilder>
 {
     /*

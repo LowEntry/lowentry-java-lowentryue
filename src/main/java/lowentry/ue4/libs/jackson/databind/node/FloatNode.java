@@ -14,7 +14,7 @@ import lowentry.ue4.libs.jackson.databind.SerializerProvider;
  * 
  * @since 2.2
  */
-@SuppressWarnings("serial")
+@SuppressWarnings("all")
 public class FloatNode extends NumericNode
 {
     protected final float _value;

@@ -29,6 +29,7 @@ package lowentry.ue4.libs.snakeyaml.external.biz.base64Coder;
  * Author: Christian d'Heureuse, Inventec Informatik AG, Zurich, Switzerland<br>
  * Multi-licensed: EPL / LGPL / GPL / AL / BSD.
  */
+@SuppressWarnings("all")
 public class Base64Coder {
 
     // The line separator string of the operating system.

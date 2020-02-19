@@ -21,8 +21,8 @@ import lowentry.ue4.libs.jackson.databind.util.BeanUtil;
 /**
  * @since 2.5
  */
-@SuppressWarnings("serial")
 @JacksonStdImpl
+@SuppressWarnings("all")
 public class MapEntrySerializer
     extends ContainerSerializer<Map.Entry<?,?>>
     implements ContextualSerializer

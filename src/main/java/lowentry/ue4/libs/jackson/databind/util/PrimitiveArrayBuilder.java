@@ -3,6 +3,7 @@ package lowentry.ue4.libs.jackson.databind.util;
 /**
  * Base class for specialized primitive array builders.
  */
+@SuppressWarnings("all")
 public abstract class PrimitiveArrayBuilder<T>
 {
     /**
@@ -140,6 +141,7 @@ public abstract class PrimitiveArrayBuilder<T>
      * take type; hence we can implement some aspects of primitive data
      * handling in generic fashion.
      */
+@SuppressWarnings("all")
     final static class Node<T>
     {
         /**

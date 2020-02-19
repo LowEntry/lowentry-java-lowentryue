@@ -13,6 +13,7 @@ import lowentry.ue4.libs.jackson.databind.deser.SettableBeanProperty;
 /**
  * Object that knows how to deserialize Object Ids.
  */
+@SuppressWarnings("all")
 public class ObjectIdReader
     implements java.io.Serializable
 {

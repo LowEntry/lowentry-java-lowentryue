@@ -11,6 +11,7 @@ import lowentry.ue4.libs.jackson.core.io.IOContext;
 import lowentry.ue4.libs.jackson.core.sym.ByteQuadsCanonicalizer;
 import lowentry.ue4.libs.jackson.core.util.VersionUtil;
 
+@SuppressWarnings("all")
 public class NonBlockingJsonParser
     extends NonBlockingJsonParserBase
     implements ByteArrayFeeder

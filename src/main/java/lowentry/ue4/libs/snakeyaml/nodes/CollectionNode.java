@@ -24,6 +24,7 @@ import lowentry.ue4.libs.snakeyaml.error.Mark;
  * Base class for the two collection types {@link MappingNode mapping} and
  * {@link SequenceNode collection}.
  */
+@SuppressWarnings("all")
 public abstract class CollectionNode<T> extends Node {
     private DumperOptions.FlowStyle flowStyle;
 

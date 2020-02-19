@@ -2,6 +2,7 @@ package lowentry.ue4.libs.jackson.databind.jsonFormatVisitors;
 
 import lowentry.ue4.libs.jackson.core.JsonParser;
 
+@SuppressWarnings("all")
 public interface JsonNumberFormatVisitor extends JsonValueFormatVisitor
 {
     /**
@@ -17,6 +18,7 @@ public interface JsonNumberFormatVisitor extends JsonValueFormatVisitor
      * especially as it is guaranteed to implement all the method
      * of the interface, even if new methods are getting added.
      */
+@SuppressWarnings("all")
     public static class Base extends JsonValueFormatVisitor.Base
         implements JsonNumberFormatVisitor {
         @Override

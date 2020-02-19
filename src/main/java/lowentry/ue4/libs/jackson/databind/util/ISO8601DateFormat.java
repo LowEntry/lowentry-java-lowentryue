@@ -15,6 +15,7 @@ import java.util.GregorianCalendar;
  * @deprecated Use {@link lowentry.ue4.libs.jackson.databind.util.StdDateFormat} instead
  */
 @Deprecated // since 2.9
+@SuppressWarnings("all")
 public class ISO8601DateFormat extends DateFormat
 {
     private static final long serialVersionUID = 1L;
