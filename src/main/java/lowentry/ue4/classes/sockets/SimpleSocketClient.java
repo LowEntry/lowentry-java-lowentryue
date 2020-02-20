@@ -26,6 +26,8 @@ public class SimpleSocketClient
 	protected boolean            isWebsocket                    = false;
 	protected Collection<byte[]> bufferedPacketsDuringHandshake = null;
 	
+	protected volatile String addressText = null;
+	
 	protected final int hashCode;
 	
 	
@@ -220,7 +222,7 @@ public class SimpleSocketClient
 		{
 			if(SimpleSocketServer.IS_DEBUGGING)
 			{
-				SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Can't send a packet to a client:");
+				SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + this + " can't be send a packet:");
 				SimpleSocketServer.DEBUGGING_PRINTSTREAM.println(LowEntry.getStackTrace(e));
 			}
 		}
@@ -311,7 +313,7 @@ public class SimpleSocketClient
 			{
 				if(SocketServer.IS_DEBUGGING)
 				{
-					SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Can't send FIN + CLOSE to a client (websocket):");
+					SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + this + " can't send be send FIN + CLOSE (websocket):");
 					SocketServer.DEBUGGING_PRINTSTREAM.println(LowEntry.getStackTrace(e));
 				}
 			}
@@ -380,10 +382,32 @@ public class SimpleSocketClient
 	}
 	
 	
+	protected void saveAddressText()
+	{
+		if(client == null)
+		{
+			addressText = "closed";
+			return;
+		}
+		addressText = client.getAddressText();
+	}
+	public String getAddressText()
+	{
+		final String addressText = this.addressText;
+		if(addressText != null)
+		{
+			return addressText;
+		}
+		if(client == null)
+		{
+			return "closed";
+		}
+		return client.getAddressText();
+	}
 	@Override
 	public String toString()
 	{
-		return getClass().getSimpleName() + "[" + client + "]";
+		return getClass().getSimpleName() + "[" + getAddressText() + "]";
 	}
 	
 	@Override

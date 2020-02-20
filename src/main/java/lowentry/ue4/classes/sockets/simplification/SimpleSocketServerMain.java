@@ -36,7 +36,7 @@ public final class SimpleSocketServerMain
 		{
 			if(SimpleSocketServer.IS_DEBUGGING)
 			{
-				SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Shutting down...");
+				SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + instance + " shutting down...");
 			}
 			
 			final Thread thread = new Thread(() ->
@@ -329,7 +329,7 @@ public final class SimpleSocketServerMain
 				}
 				catch(Exception e)
 				{
-					System.err.println("[ERROR] Errored outside of the server try-catch block:");
+					System.err.println("[ERROR] " + this + " errored outside of the server try-catch block:");
 					System.err.println(LowEntry.getStackTrace(e));
 				}
 			}
@@ -342,7 +342,7 @@ public final class SimpleSocketServerMain
 		}
 		catch(Throwable e)
 		{
-			System.err.println("[ERROR] FATAL ERROR:");
+			System.err.println("[ERROR] " + this + " FATAL ERROR:");
 			System.err.println(LowEntry.getStackTrace(e));
 			throw e;
 		}
@@ -383,7 +383,7 @@ public final class SimpleSocketServerMain
 				{
 					shouldExit = true;
 					shouldStop = true;
-					System.err.println("[ERROR] Failed in a worker thread:");
+					System.err.println("[ERROR] " + this + " failed in a worker thread:");
 					System.err.println(LowEntry.getStackTrace(e));
 					return;
 				}

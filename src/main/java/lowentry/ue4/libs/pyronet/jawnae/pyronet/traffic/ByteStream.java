@@ -40,10 +40,9 @@ public class ByteStream
 	
 	public boolean hasData()
 	{
-		int size = this.queue.size();
-		for(int i = 0; i < size; i++)
+		for(ByteBuffer byteBuffer : this.queue)
 		{
-			if(this.queue.get(i).hasRemaining())
+			if(byteBuffer.hasRemaining())
 			{
 				return true;
 			}
@@ -53,12 +52,10 @@ public class ByteStream
 	
 	public int getByteCount()
 	{
-		int size = this.queue.size();
-		
 		int sum = 0;
-		for(int i = 0; i < size; i++)
+		for(ByteBuffer byteBuffer : this.queue)
 		{
-			sum += this.queue.get(i).remaining();
+			sum += byteBuffer.remaining();
 		}
 		return sum;
 	}

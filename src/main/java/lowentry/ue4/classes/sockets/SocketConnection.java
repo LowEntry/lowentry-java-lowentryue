@@ -1159,17 +1159,21 @@ public class SocketConnection
 	}
 	
 	
-	@Override
-	public String toString()
+	public String getAddressText()
 	{
 		if(connection == null)
 		{
-			return getClass().getSimpleName() + "[closed]";
+			return "closed";
 		}
 		if(connectionUdp == null)
 		{
-			return getClass().getSimpleName() + "[" + connection + "]";
+			return connection.getAddressText();
 		}
-		return getClass().getSimpleName() + "[" + connection + ", " + connectionUdp + "]";
+		return connection.getAddressText() + ", " + connectionUdp.getAddressText();
+	}
+	@Override
+	public String toString()
+	{
+		return getClass().getSimpleName() + "[" + getAddressText() + "]";
 	}
 }

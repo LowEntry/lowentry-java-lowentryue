@@ -160,7 +160,7 @@ public class PyroClientUdp
 	}
 	
 	@SuppressWarnings("resource")
-	private final String getAddressText()
+	public final String getAddressText()
 	{
 		DatagramSocket sockaddr = channel.socket();
 		if(sockaddr == null)

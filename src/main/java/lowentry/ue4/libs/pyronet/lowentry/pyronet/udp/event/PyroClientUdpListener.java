@@ -6,5 +6,5 @@ import java.nio.ByteBuffer;
 
 public interface PyroClientUdpListener
 {
-	public void receivedDataUdp(ByteBuffer data);
+	void receivedDataUdp(ByteBuffer data);
 }

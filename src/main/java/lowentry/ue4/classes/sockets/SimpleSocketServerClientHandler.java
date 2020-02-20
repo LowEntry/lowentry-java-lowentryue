@@ -85,7 +85,7 @@ public class SimpleSocketServerClientHandler implements PyroClientListener
 	{
 		if(SimpleSocketServer.IS_DEBUGGING)
 		{
-			SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client was unconnectable");
+			SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + socketClient + " was unconnectable");
 		}
 	}
 	
@@ -94,7 +94,8 @@ public class SimpleSocketServerClientHandler implements PyroClientListener
 	{
 		if(SimpleSocketServer.IS_DEBUGGING)
 		{
-			SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client has connected");
+			socketClient.saveAddressText();
+			SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + socketClient + " has connected");
 		}
 		synchronized(socketServer.clients)
 		{
@@ -109,7 +110,7 @@ public class SimpleSocketServerClientHandler implements PyroClientListener
 	{
 		if(SimpleSocketServer.IS_DEBUGGING)
 		{
-			SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client was dropped:");
+			SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + socketClient + " was dropped:");
 			SimpleSocketServer.DEBUGGING_PRINTSTREAM.println(LowEntry.getStackTrace(cause));
 		}
 		hasDisconnected();
@@ -119,7 +120,7 @@ public class SimpleSocketServerClientHandler implements PyroClientListener
 	{
 		if(SimpleSocketServer.IS_DEBUGGING)
 		{
-			SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client was disconnected");
+			SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + socketClient + " was disconnected");
 		}
 		hasDisconnected();
 	}
@@ -164,7 +165,7 @@ public class SimpleSocketServerClientHandler implements PyroClientListener
 			// can't handle packet that large
 			if(SimpleSocketServer.IS_DEBUGGING)
 			{
-				SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Declined a client packet, packet size: " + totalLength + " bytes, it's larger than the maximum Java can handle (" + Integer.MAX_VALUE + ")");
+				SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + socketClient + " was prevented from sending a packet, packet size: " + totalLength + " bytes, it's larger than the maximum Java can handle (" + Integer.MAX_VALUE + ")");
 			}
 			disconnect();
 			return true;
@@ -175,7 +176,7 @@ public class SimpleSocketServerClientHandler implements PyroClientListener
 			// it got declined
 			if(SimpleSocketServer.IS_DEBUGGING)
 			{
-				SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Declined a client packet, packet size: " + receivingPacketSizeSoFar + " bytes");
+				SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + socketClient + " was prevented from sending a packet, packet size: " + receivingPacketSizeSoFar + " bytes");
 			}
 			disconnect();
 			return true;
@@ -205,7 +206,7 @@ public class SimpleSocketServerClientHandler implements PyroClientListener
 					// can't handle packet that large
 					if(SimpleSocketServer.IS_DEBUGGING)
 					{
-						SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Declined a client packet, packet size: " + totalLength + " bytes, it's larger than the maximum Java can handle (" + Integer.MAX_VALUE + ")");
+						SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + socketClient + " was prevented from sending a packet, packet size: " + totalLength + " bytes, it's larger than the maximum Java can handle (" + Integer.MAX_VALUE + ")");
 					}
 					disconnect();
 					return true;
@@ -302,7 +303,7 @@ public class SimpleSocketServerClientHandler implements PyroClientListener
 							// handshake packet too big
 							if(SimpleSocketServer.IS_DEBUGGING)
 							{
-								SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client has sent a handshake that is too big, handshakes can't be over 8192 bytes");
+								SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + socketClient + " has sent a handshake that is too big, handshakes can't be over 8192 bytes");
 							}
 							disconnect();
 							return;
@@ -363,8 +364,8 @@ public class SimpleSocketServerClientHandler implements PyroClientListener
 					// regular socket
 					if(SimpleSocketServer.IS_DEBUGGING)
 					{
-						SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client has completed the handshake: " + LowEntry.toJsonString("\r\n\r\n"));
-						SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client is a regular socket");
+						SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + socketClient + " has completed the handshake: " + LowEntry.toJsonString("\r\n\r\n"));
+						SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + socketClient + " is a regular socket");
 					}
 					socketClient.onHandshakeCompleted(false);
 					break;
@@ -375,7 +376,7 @@ public class SimpleSocketServerClientHandler implements PyroClientListener
 				
 				if(SimpleSocketServer.IS_DEBUGGING)
 				{
-					SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client has completed the handshake: " + LowEntry.toJsonString(header));
+					SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + socketClient + " has completed the handshake: " + LowEntry.toJsonString(header));
 				}
 				
 				int websocketKeyStartIndex = header.toLowerCase(Locale.ENGLISH).indexOf(WEBSOCKET_KEY_STRING);
@@ -384,7 +385,7 @@ public class SimpleSocketServerClientHandler implements PyroClientListener
 					// regular socket
 					if(SimpleSocketServer.IS_DEBUGGING)
 					{
-						SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client is a regular socket");
+						SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + socketClient + " is a regular socket");
 					}
 					socketClient.onHandshakeCompleted(false);
 					break;
@@ -393,7 +394,7 @@ public class SimpleSocketServerClientHandler implements PyroClientListener
 				// websocket
 				if(SimpleSocketServer.IS_DEBUGGING)
 				{
-					SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client is a websocket");
+					SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + socketClient + " is a websocket");
 				}
 				
 				String key;
@@ -423,7 +424,7 @@ public class SimpleSocketServerClientHandler implements PyroClientListener
 						// failed to write
 						if(SimpleSocketServer.IS_DEBUGGING)
 						{
-							SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Can't send data to a client:");
+							SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + socketClient + " can't be send a handshake response:");
 							SimpleSocketServer.DEBUGGING_PRINTSTREAM.println(LowEntry.getStackTrace(e));
 						}
 						disconnect();
@@ -455,7 +456,7 @@ public class SimpleSocketServerClientHandler implements PyroClientListener
 							// CLOSE received
 							if(SimpleSocketServer.IS_DEBUGGING)
 							{
-								SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client has sent CLOSE (websocket)");
+								SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + socketClient + " has sent CLOSE (websocket)");
 							}
 							disconnect();
 							return;
@@ -704,7 +705,7 @@ public class SimpleSocketServerClientHandler implements PyroClientListener
 										// ping packet too big
 										if(SimpleSocketServer.IS_DEBUGGING)
 										{
-											SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client has sent a ping that is too big (websocket), pings can't be over 8192 bytes");
+											SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + socketClient + " has sent a ping (websocket) that is too big, pings can't be over 8192 bytes");
 										}
 										disconnect();
 										return;
@@ -730,7 +731,7 @@ public class SimpleSocketServerClientHandler implements PyroClientListener
 										// failed to write
 										if(SimpleSocketServer.IS_DEBUGGING)
 										{
-											SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Can't send data to a client:");
+											SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + socketClient + " can't be send data:");
 											SimpleSocketServer.DEBUGGING_PRINTSTREAM.println(LowEntry.getStackTrace(e));
 										}
 										disconnect();
@@ -792,7 +793,7 @@ public class SimpleSocketServerClientHandler implements PyroClientListener
 						// it got declined
 						if(SimpleSocketServer.IS_DEBUGGING)
 						{
-							SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Declined a client packet, packet size: " + receivingPacketSize + " bytes");
+							SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + socketClient + " has been prevented from sending a packet, packet size: " + receivingPacketSize + " bytes");
 						}
 						disconnect();
 						return;

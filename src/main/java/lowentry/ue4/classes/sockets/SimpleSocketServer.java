@@ -35,6 +35,8 @@ public class SimpleSocketServer implements Iterable<SimpleSocketClient>
 	protected       long                                        lastHandshakingClientHandlerValidation = CachedTime.millisSinceStart();
 	protected final Collection<SimpleSocketServerClientHandler> handshakingClientHandlers              = new LinkedHashSet<>();
 	
+	protected final String addressText;
+	
 	
 	/**
 	 * Causes debug messages to be printed.<br>
@@ -65,6 +67,7 @@ public class SimpleSocketServer implements Iterable<SimpleSocketClient>
 		this.socketListener = listener;
 		PyroSelector selector = new PyroSelector();
 		this.server = selector.listen(acceptExternalConnections, port, NEW_CONNECTIONS_QUEUE_SIZE, createServerListener());
+		this.addressText = getAddressText();
 	}
 	
 	
@@ -137,7 +140,7 @@ public class SimpleSocketServer implements Iterable<SimpleSocketClient>
 			{
 				if(SimpleSocketServer.IS_DEBUGGING)
 				{
-					SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Server listen caused an exception:");
+					SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + this + " listen caused an exception:");
 					SimpleSocketServer.DEBUGGING_PRINTSTREAM.println(LowEntry.getStackTrace(e));
 				}
 			}
@@ -169,7 +172,7 @@ public class SimpleSocketServer implements Iterable<SimpleSocketClient>
 			if(SimpleSocketServer.IS_DEBUGGING)
 			{
 				byte[] handshake = (clientHandler.handshakingPacket == null) ? null : clientHandler.handshakingPacket.toByteArray();
-				SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client was disconnected because the handshake took too long, maximum time for a handshake is 15 seconds" + ((handshake == null) ? "" : ", handshake so far was: " + LowEntry.bytesToHex(handshake) + " => " + LowEntry.bytesToStringLatin1(handshake).replaceAll("[\\p{C}]", "?")));
+				SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + clientHandler.socketClient + " was disconnected because the handshake took too long, maximum time for a handshake is 15 seconds" + ((handshake == null) ? "" : ", handshake so far was: " + LowEntry.bytesToHex(handshake) + " => " + LowEntry.bytesToStringLatin1(handshake).replaceAll("[\\p{C}]", "?")));
 			}
 			iterator.remove();
 			clientHandler.disconnect();
@@ -368,9 +371,21 @@ public class SimpleSocketServer implements Iterable<SimpleSocketClient>
 	}
 	
 	
+	public String getAddressText()
+	{
+		if(addressText != null)
+		{
+			return addressText;
+		}
+		if(server == null)
+		{
+			return "closed";
+		}
+		return server.getAddressText();
+	}
 	@Override
 	public String toString()
 	{
-		return getClass().getSimpleName() + "[" + server + "]";
+		return getClass().getSimpleName() + "[" + getAddressText() + "]";
 	}
 }

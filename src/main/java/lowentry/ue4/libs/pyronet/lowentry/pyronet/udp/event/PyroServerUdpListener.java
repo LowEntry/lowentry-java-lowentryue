@@ -7,5 +7,5 @@ import java.nio.ByteBuffer;
 
 public interface PyroServerUdpListener
 {
-	public void receivedDataUdp(SocketAddress client, ByteBuffer data);
+	void receivedDataUdp(SocketAddress client, ByteBuffer data);
 }

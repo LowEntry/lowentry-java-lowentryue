@@ -16,12 +16,12 @@ public class SimpleBlockingQueue<T>
 	
 	public SimpleBlockingQueue()
 	{
-		this(new LinkedBlockingQueue<T>(), Integer.MAX_VALUE);
+		this(new LinkedBlockingQueue<>(), Integer.MAX_VALUE);
 	}
 	
 	public SimpleBlockingQueue(int cap)
 	{
-		this(new ArrayBlockingQueue<T>(cap), cap);
+		this(new ArrayBlockingQueue<>(cap), cap);
 	}
 	
 	private SimpleBlockingQueue(BlockingQueue<T> backing, int capacity)
@@ -109,7 +109,6 @@ public class SimpleBlockingQueue<T>
 			}
 			catch(InterruptedException exc)
 			{
-				continue;
 			}
 		}
 	}

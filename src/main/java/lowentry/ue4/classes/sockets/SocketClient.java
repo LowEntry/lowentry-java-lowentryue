@@ -28,6 +28,8 @@ public class SocketClient
 	protected boolean            isWebsocket                     = false;
 	protected Collection<byte[]> bufferedMessagesDuringHandshake = null;
 	
+	protected volatile String addressText = null;
+	
 	protected final int hashCode;
 	
 	
@@ -55,7 +57,7 @@ public class SocketClient
 		
 		if(SocketServer.IS_DEBUGGING)
 		{
-			SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client" + (isWebsocket ? " (websocket) " : " ") + "has send UDP port " + port + " which resulted in UDP address: " + clientUdpAddress);
+			SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + this + " has send UDP port " + port + " which resulted in UDP address: " + clientUdpAddress);
 		}
 	}
 	
@@ -308,7 +310,7 @@ public class SocketClient
 			{
 				if(SocketServer.IS_DEBUGGING)
 				{
-					SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Can't send an unreliable message to a client:");
+					SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + this + " can't be send an unreliable message:");
 					SocketServer.DEBUGGING_PRINTSTREAM.println(LowEntry.getStackTrace(e));
 				}
 			}
@@ -403,7 +405,7 @@ public class SocketClient
 		{
 			if(SocketServer.IS_DEBUGGING)
 			{
-				SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Can't send a message to a client:");
+				SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + this + " can't be send a message:");
 				SocketServer.DEBUGGING_PRINTSTREAM.println(LowEntry.getStackTrace(e));
 			}
 		}
@@ -468,7 +470,7 @@ public class SocketClient
 		{
 			if(SocketServer.IS_DEBUGGING)
 			{
-				SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Can't send a function call response to a client:");
+				SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + this + " can't be send a function call response:");
 				SocketServer.DEBUGGING_PRINTSTREAM.println(LowEntry.getStackTrace(e));
 			}
 		}
@@ -533,7 +535,7 @@ public class SocketClient
 		{
 			if(SocketServer.IS_DEBUGGING)
 			{
-				SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Can't send a latent function call response to a client:");
+				SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + this + " can't be send a latent function call response:");
 				SocketServer.DEBUGGING_PRINTSTREAM.println(LowEntry.getStackTrace(e));
 			}
 		}
@@ -592,7 +594,7 @@ public class SocketClient
 		{
 			if(SocketServer.IS_DEBUGGING)
 			{
-				SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Can't send a latent function call cancel to a client:");
+				SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + this + " can't be send a latent function call cancel:");
 				SocketServer.DEBUGGING_PRINTSTREAM.println(LowEntry.getStackTrace(e));
 			}
 		}
@@ -651,7 +653,7 @@ public class SocketClient
 		{
 			if(SocketServer.IS_DEBUGGING)
 			{
-				SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Can't send a connection validation response to a client:");
+				SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + this + " can't be send a connection validation response:");
 				SocketServer.DEBUGGING_PRINTSTREAM.println(LowEntry.getStackTrace(e));
 			}
 		}
@@ -742,7 +744,7 @@ public class SocketClient
 			{
 				if(SocketServer.IS_DEBUGGING)
 				{
-					SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Can't send FIN + CLOSE to a client (websocket):");
+					SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + this + " can't be send FIN + CLOSE (websocket):");
 					SocketServer.DEBUGGING_PRINTSTREAM.println(LowEntry.getStackTrace(e));
 				}
 			}
@@ -819,10 +821,32 @@ public class SocketClient
 	}
 	
 	
+	protected void saveAddressText()
+	{
+		if(client == null)
+		{
+			addressText = "closed";
+			return;
+		}
+		addressText = client.getAddressText();
+	}
+	public String getAddressText()
+	{
+		final String addressText = this.addressText;
+		if(addressText != null)
+		{
+			return addressText;
+		}
+		if(client == null)
+		{
+			return "closed";
+		}
+		return client.getAddressText();
+	}
 	@Override
 	public String toString()
 	{
-		return getClass().getSimpleName() + "[" + server + "]";
+		return getClass().getSimpleName() + "[" + getAddressText() + "]";
 	}
 	
 	@Override

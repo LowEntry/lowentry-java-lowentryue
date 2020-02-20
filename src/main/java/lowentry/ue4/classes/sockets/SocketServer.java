@@ -47,6 +47,8 @@ public class SocketServer implements Iterable<SocketClient>
 	
 	protected final ByteBuffer clientDataBuffer = ByteBuffer.allocateDirect(PyroSelector.BUFFER_SIZE);
 	
+	protected final String addressText;
+	
 	
 	/**
 	 * Causes debug messages to be printed.<br>
@@ -80,6 +82,7 @@ public class SocketServer implements Iterable<SocketClient>
 		this.server = selector.listen(acceptExternalConnections, portTcp, NEW_CONNECTIONS_QUEUE_SIZE, createServerListener());
 		this.serverUdp = null;
 		this.serverUdpNetworkBuffer = null;
+		this.addressText = getAddressText();
 	}
 	
 	public SocketServer(final boolean acceptExternalConnections, final int portTcp, final int portUdp, final SocketServerListener listener) throws Exception
@@ -92,6 +95,7 @@ public class SocketServer implements Iterable<SocketClient>
 		this.server = selector.listen(acceptExternalConnections, portTcp, NEW_CONNECTIONS_QUEUE_SIZE, createServerListener());
 		this.serverUdp = ((portUdp <= 0) ? null : new PyroServerUdp(acceptExternalConnections, portUdp, createServerUdpListener()));
 		this.serverUdpNetworkBuffer = ((serverUdp == null) ? null : ByteBuffer.allocate(PyroSelector.BUFFER_SIZE));
+		this.addressText = getAddressText();
 	}
 	
 	
@@ -197,7 +201,7 @@ public class SocketServer implements Iterable<SocketClient>
 				{
 					if(SocketServer.IS_DEBUGGING)
 					{
-						SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Server listen caused an exception:");
+						SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + this + " UDP listen caused an exception:");
 						SocketServer.DEBUGGING_PRINTSTREAM.println(LowEntry.getStackTrace(e));
 					}
 				}
@@ -210,7 +214,7 @@ public class SocketServer implements Iterable<SocketClient>
 				{
 					if(SocketServer.IS_DEBUGGING)
 					{
-						SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Server listen caused an exception:");
+						SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + this + " listen caused an exception:");
 						SocketServer.DEBUGGING_PRINTSTREAM.println(LowEntry.getStackTrace(e));
 					}
 				}
@@ -228,7 +232,7 @@ public class SocketServer implements Iterable<SocketClient>
 				{
 					if(SocketServer.IS_DEBUGGING)
 					{
-						SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Server listen caused an exception:");
+						SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + this + " listen caused an exception:");
 						SocketServer.DEBUGGING_PRINTSTREAM.println(LowEntry.getStackTrace(e));
 					}
 				}
@@ -261,7 +265,7 @@ public class SocketServer implements Iterable<SocketClient>
 			if(SocketServer.IS_DEBUGGING)
 			{
 				byte[] handshake = (clientHandler.handshakingPacket == null) ? null : clientHandler.handshakingPacket.toByteArray();
-				SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client was disconnected because the handshake took too long, maximum time for a handshake is 15 seconds" + ((handshake == null) ? "" : ", handshake so far was: " + LowEntry.bytesToHex(handshake) + " => " + LowEntry.bytesToStringLatin1(handshake).replaceAll("[\\p{C}]", "?")));
+				SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + clientHandler.socketClient + " was disconnected because the handshake took too long, maximum time for a handshake is 15 seconds" + ((handshake == null) ? "" : ", handshake so far was: " + LowEntry.bytesToHex(handshake) + " => " + LowEntry.bytesToStringLatin1(handshake).replaceAll("[\\p{C}]", "?")));
 			}
 			iterator.remove();
 			clientHandler.disconnect();
@@ -526,13 +530,25 @@ public class SocketServer implements Iterable<SocketClient>
 	}
 	
 	
+	public String getAddressText()
+	{
+		if(addressText != null)
+		{
+			return addressText;
+		}
+		if(server == null)
+		{
+			return "closed";
+		}
+		if(serverUdp == null)
+		{
+			return server.getAddressText();
+		}
+		return server.getAddressText() + ", " + serverUdp.getAddressText();
+	}
 	@Override
 	public String toString()
 	{
-		if(serverUdp == null)
-		{
-			return getClass().getSimpleName() + "[" + server + "]";
-		}
-		return getClass().getSimpleName() + "[" + server + ", " + serverUdp + "]";
+		return getClass().getSimpleName() + "[" + getAddressText() + "]";
 	}
 }

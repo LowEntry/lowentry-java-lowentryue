@@ -98,7 +98,7 @@ public class SocketServerClientHandler implements PyroClientListener
 	{
 		if(SocketServer.IS_DEBUGGING)
 		{
-			SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client was unconnectable");
+			SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + socketClient + " was unconnectable");
 		}
 	}
 	
@@ -107,7 +107,8 @@ public class SocketServerClientHandler implements PyroClientListener
 	{
 		if(SocketServer.IS_DEBUGGING)
 		{
-			SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client has connected");
+			socketClient.saveAddressText();
+			SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + socketClient + " has connected");
 		}
 		synchronized(socketServer.clients)
 		{
@@ -122,7 +123,7 @@ public class SocketServerClientHandler implements PyroClientListener
 	{
 		if(SocketServer.IS_DEBUGGING)
 		{
-			SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client was dropped:");
+			SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + socketClient + " was dropped:");
 			SocketServer.DEBUGGING_PRINTSTREAM.println(LowEntry.getStackTrace(cause));
 		}
 		hasDisconnected();
@@ -132,7 +133,7 @@ public class SocketServerClientHandler implements PyroClientListener
 	{
 		if(SocketServer.IS_DEBUGGING)
 		{
-			SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client was disconnected");
+			SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + socketClient + " was disconnected");
 		}
 		hasDisconnected();
 	}
@@ -206,7 +207,7 @@ public class SocketServerClientHandler implements PyroClientListener
 			// it got declined
 			if(SocketServer.IS_DEBUGGING)
 			{
-				SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Declined a client packet, packet type: " + SocketMessageType.format(SocketMessageType.UNRELIABLE_MESSAGE) + ", packet size: " + data.remaining() + " bytes");
+				SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + socketClient + " was prevented from sending a packet, packet type: " + SocketMessageType.format(SocketMessageType.UNRELIABLE_MESSAGE) + ", packet size: " + data.remaining() + " bytes");
 			}
 			disconnect();
 		}
@@ -278,7 +279,7 @@ public class SocketServerClientHandler implements PyroClientListener
 			// should not be possible
 			if(SocketServer.IS_DEBUGGING)
 			{
-				SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client has sent an invalid uint, uints of 4 bytes can't be below 128, uint value: " + value);
+				SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + socketClient + " has sent an invalid uint, uints of 4 bytes can't be below 128, uint value: " + value);
 			}
 			disconnect();
 			return -1;
@@ -366,7 +367,7 @@ public class SocketServerClientHandler implements PyroClientListener
 							// handshake packet too big
 							if(SocketServer.IS_DEBUGGING)
 							{
-								SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client has sent a handshake that is too big, handshakes can't be over 8192 bytes");
+								SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + socketClient + " has sent a handshake that is too big, handshakes can't be over 8192 bytes");
 							}
 							disconnect();
 							return;
@@ -427,8 +428,8 @@ public class SocketServerClientHandler implements PyroClientListener
 					// regular socket
 					if(SocketServer.IS_DEBUGGING)
 					{
-						SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client has completed the handshake: " + LowEntry.toJsonString("\r\n\r\n"));
-						SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client is a regular socket");
+						SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + socketClient + " has completed the handshake: " + LowEntry.toJsonString("\r\n\r\n"));
+						SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + socketClient + " is a regular socket");
 					}
 					socketClient.onHandshakeCompleted(false);
 					break;
@@ -439,7 +440,7 @@ public class SocketServerClientHandler implements PyroClientListener
 				
 				if(SocketServer.IS_DEBUGGING)
 				{
-					SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client has completed the handshake: " + LowEntry.toJsonString(header));
+					SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + socketClient + " has completed the handshake: " + LowEntry.toJsonString(header));
 				}
 				
 				int websocketKeyStartIndex = header.toLowerCase(Locale.ENGLISH).indexOf(WEBSOCKET_KEY_STRING);
@@ -448,7 +449,7 @@ public class SocketServerClientHandler implements PyroClientListener
 					// regular socket
 					if(SocketServer.IS_DEBUGGING)
 					{
-						SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client is a regular socket");
+						SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + socketClient + " is a regular socket");
 					}
 					socketClient.onHandshakeCompleted(false);
 				}
@@ -456,7 +457,7 @@ public class SocketServerClientHandler implements PyroClientListener
 				// websocket
 				if(SocketServer.IS_DEBUGGING)
 				{
-					SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client is a websocket");
+					SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + socketClient + " is a websocket");
 				}
 				
 				String key;
@@ -486,7 +487,7 @@ public class SocketServerClientHandler implements PyroClientListener
 						// failed to write
 						if(SocketServer.IS_DEBUGGING)
 						{
-							SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Can't send data to a client:");
+							SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + socketClient + " can't be send a handshake response:");
 							SocketServer.DEBUGGING_PRINTSTREAM.println(LowEntry.getStackTrace(e));
 						}
 						disconnect();
@@ -522,7 +523,7 @@ public class SocketServerClientHandler implements PyroClientListener
 								// CLOSE received
 								if(SocketServer.IS_DEBUGGING)
 								{
-									SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client has sent CLOSE (websocket)");
+									SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + socketClient + " has sent CLOSE (websocket)");
 								}
 								disconnect();
 								return;
@@ -740,7 +741,7 @@ public class SocketServerClientHandler implements PyroClientListener
 											// ping packet too big
 											if(SocketServer.IS_DEBUGGING)
 											{
-												SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client has sent a ping that is too big (websocket), pings can't be over 8192 bytes");
+												SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + socketClient + " has sent a ping (websocket) that is too big, pings can't be over 8192 bytes");
 											}
 											disconnect();
 											return;
@@ -766,7 +767,7 @@ public class SocketServerClientHandler implements PyroClientListener
 											// failed to write
 											if(SocketServer.IS_DEBUGGING)
 											{
-												SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Can't send data to a client:");
+												SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + socketClient + " can't be send data:");
 												SocketServer.DEBUGGING_PRINTSTREAM.println(LowEntry.getStackTrace(e));
 											}
 											disconnect();
@@ -828,7 +829,7 @@ public class SocketServerClientHandler implements PyroClientListener
 							// received invalid UDP port
 							if(SocketServer.IS_DEBUGGING)
 							{
-								SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client received an invalid server UDP port: " + receivedInt);
+								SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + socketClient + " has sent an invalid server UDP port: " + receivedInt);
 							}
 							disconnect();
 							return;
@@ -839,7 +840,7 @@ public class SocketServerClientHandler implements PyroClientListener
 							// client didn't try to connect over UDP, even though the server is listening for UDP
 							if(SocketServer.IS_DEBUGGING)
 							{
-								SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client didn't try to connect over UDP, even though the server is listening for UDP");
+								SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + socketClient + " didn't try to connect over UDP, even though the server is listening for UDP");
 							}
 							disconnect();
 							return;
@@ -849,7 +850,7 @@ public class SocketServerClientHandler implements PyroClientListener
 							// client tries to connect over UDP, even though the server isn't listening for UDP
 							if(SocketServer.IS_DEBUGGING)
 							{
-								SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client tried to connect over UDP, even though the server isn't listening for UDP");
+								SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + socketClient + " tried to connect over UDP, even though the server isn't listening for UDP");
 							}
 							disconnect();
 							return;
@@ -859,7 +860,7 @@ public class SocketServerClientHandler implements PyroClientListener
 							// client tries to connect over UDP, but connected to the wrong port
 							if(SocketServer.IS_DEBUGGING)
 							{
-								SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client tried to connect over UDP, but tried to connect to the wrong port (expected " + socketServer.getPortUdp() + ", received " + receivedInt + ")");
+								SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + socketClient + " tried to connect over UDP, but tried to connect to the wrong port (expected " + socketServer.getPortUdp() + ", received " + receivedInt + ")");
 							}
 							disconnect();
 							return;
@@ -882,7 +883,7 @@ public class SocketServerClientHandler implements PyroClientListener
 							// received invalid UDP port
 							if(SocketServer.IS_DEBUGGING)
 							{
-								SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client received an invalid client UDP port: " + receivedInt);
+								SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + socketClient + " has sent an invalid client UDP port: " + receivedInt);
 							}
 							disconnect();
 							return;
@@ -899,7 +900,7 @@ public class SocketServerClientHandler implements PyroClientListener
 								// client didn't try to connect over UDP, even though the server is listening for UDP
 								if(SocketServer.IS_DEBUGGING)
 								{
-									SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client didn't try to connect over UDP, even though the server is listening for UDP");
+									SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + socketClient + " didn't try to connect over UDP, even though the server is listening for UDP");
 								}
 								disconnect();
 								return;
@@ -909,7 +910,7 @@ public class SocketServerClientHandler implements PyroClientListener
 								// client tries to connect over UDP, even though the server isn't listening for UDP
 								if(SocketServer.IS_DEBUGGING)
 								{
-									SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client tried to connect over UDP, even though the server isn't listening for UDP");
+									SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + socketClient + " tried to connect over UDP, even though the server isn't listening for UDP");
 								}
 								disconnect();
 								return;
@@ -937,7 +938,7 @@ public class SocketServerClientHandler implements PyroClientListener
 								// received simulated unreliable message when not needed
 								if(SocketServer.IS_DEBUGGING)
 								{
-									SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client received a simulated unreliable message while not being a websocket");
+									SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + socketClient + " has sent a simulated unreliable message while not being a websocket");
 								}
 								disconnect();
 								return;
@@ -947,7 +948,7 @@ public class SocketServerClientHandler implements PyroClientListener
 								// received simulated unreliable message when not listening for UDP
 								if(SocketServer.IS_DEBUGGING)
 								{
-									SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client received a simulated unreliable message while the server isn't listening for UDP");
+									SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + socketClient + " has sent a simulated unreliable message while the server isn't listening for UDP");
 								}
 								disconnect();
 								return;
@@ -979,7 +980,7 @@ public class SocketServerClientHandler implements PyroClientListener
 							// received invalid type
 							if(SocketServer.IS_DEBUGGING)
 							{
-								SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client received an invalid packet type, receiving stage: RECEIVE_TYPE, packet type: " + SocketMessageType.format(receivingType));
+								SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + socketClient + " has sent an invalid packet type, receiving stage: RECEIVE_TYPE, packet type: " + SocketMessageType.format(receivingType));
 							}
 							disconnect();
 							return;
@@ -1058,7 +1059,7 @@ public class SocketServerClientHandler implements PyroClientListener
 							// received invalid type
 							if(SocketServer.IS_DEBUGGING)
 							{
-								SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client received an invalid packet type, receiving stage: RECEIVE_PACKET_SIZE, packet type: " + SocketMessageType.format(receivingType));
+								SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + socketClient + " has sent an invalid packet type, receiving stage: RECEIVE_PACKET_SIZE, packet type: " + SocketMessageType.format(receivingType));
 							}
 							disconnect();
 							return;
@@ -1069,7 +1070,7 @@ public class SocketServerClientHandler implements PyroClientListener
 							// it got declined
 							if(SocketServer.IS_DEBUGGING)
 							{
-								SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Declined a client packet, packet type: " + SocketMessageType.format(receivingType) + ", packet size: " + receivingPacketSize + " bytes");
+								SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + socketClient + " has been prevented from sending a packet, packet type: " + SocketMessageType.format(receivingType) + ", packet size: " + receivingPacketSize + " bytes");
 							}
 							disconnect();
 							return;
@@ -1125,7 +1126,7 @@ public class SocketServerClientHandler implements PyroClientListener
 								// received invalid type
 								if(SocketServer.IS_DEBUGGING)
 								{
-									SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] Client received an invalid packet type, receiving stage: RECEIVE_PACKET, packet type: " + SocketMessageType.format(receivingType));
+									SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + socketClient + " has sent an invalid packet type, receiving stage: RECEIVE_PACKET, packet type: " + SocketMessageType.format(receivingType));
 								}
 								disconnect();
 								return;

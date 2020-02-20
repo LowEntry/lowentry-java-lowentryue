@@ -164,7 +164,7 @@ public class PyroServerUdp
 	}
 	
 	@SuppressWarnings("resource")
-	private final String getAddressText()
+	public final String getAddressText()
 	{
 		if(!channel.isOpen())
 		{
@@ -177,6 +177,10 @@ public class PyroServerUdp
 			return "connecting";
 		}
 		InetAddress inetaddr = sockaddr.getLocalAddress();
+		if(inetaddr == null)
+		{
+			return "connecting";
+		}
 		return inetaddr.getHostAddress() + ":" + sockaddr.getLocalPort();
 	}
 }

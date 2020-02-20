@@ -304,7 +304,7 @@ public class PyroClient
 				{
 					if(key.channel().isOpen())
 					{
-						((SocketChannel) key.channel()).close();
+						key.channel().close();
 					}
 				}
 				catch(IOException exc)
@@ -326,7 +326,7 @@ public class PyroClient
 	{
 		this.selector.checkThread();
 		
-		return !((SocketChannel) this.key.channel()).isOpen();
+		return !this.key.channel().isOpen();
 	}
 	
 	//
@@ -437,7 +437,7 @@ public class PyroClient
 		try
 		{
 			// if the key is invalid, the channel may remain open!!
-			((SocketChannel) this.key.channel()).close();
+			this.key.channel().close();
 		}
 		catch(IOException exc)
 		{
@@ -445,14 +445,7 @@ public class PyroClient
 			// message: "A non-blocking socket operation could not be completed immediately"
 			
 			// try again later
-			this.selector.scheduleTask(new Runnable()
-			{
-				@Override
-				public void run()
-				{
-					PyroClient.this.onConnectionError(cause);
-				}
-			});
+			this.selector.scheduleTask(() -> PyroClient.this.onConnectionError(cause));
 			
 			return;
 		}
@@ -542,7 +535,7 @@ public class PyroClient
 		return this.getClass().getSimpleName() + "[" + this.getAddressText() + "]";
 	}
 	
-	private final String getAddressText()
+	public final String getAddressText()
 	{
 		InetSocketAddress sockaddr = this.getRemoteAddress();
 		if(sockaddr == null)
@@ -554,6 +547,14 @@ public class PyroClient
 			return "connecting";
 		}
 		InetAddress inetaddr = sockaddr.getAddress();
+		if(inetaddr == null)
+		{
+			if(!this.key.channel().isOpen())
+			{
+				return "closed";
+			}
+			return "connecting";
+		}
 		return inetaddr.getHostAddress() + ":" + sockaddr.getPort();
 	}
 }

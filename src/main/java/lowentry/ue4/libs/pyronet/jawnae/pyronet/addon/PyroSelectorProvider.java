@@ -8,5 +8,5 @@ import java.nio.channels.SocketChannel;
 
 public interface PyroSelectorProvider
 {
-	public PyroSelector provideFor(SocketChannel channel);
+	PyroSelector provideFor(SocketChannel channel);
 }

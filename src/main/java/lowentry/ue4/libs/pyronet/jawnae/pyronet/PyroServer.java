@@ -133,23 +133,19 @@ public class PyroServer
 		else
 		{
 			// create client in PyroClient-selector thread
-			acceptedClientSelector.scheduleTask(new Runnable()
+			acceptedClientSelector.scheduleTask(() ->
 			{
-				@Override
-				public void run()
+				SelectionKey clientKey;
+				try
 				{
-					SelectionKey clientKey;
-					try
-					{
-						clientKey = PyroClient.configure(acceptedClientSelector, channel, false);
-					}
-					catch(IOException exc)
-					{
-						throw new IllegalStateException(exc);
-					}
-					final PyroClient client = new PyroClient(acceptedClientSelector, clientKey, null);
-					PyroServer.this.fireAcceptedClient(client);
+					clientKey = PyroClient.configure(acceptedClientSelector, channel, false);
 				}
+				catch(IOException exc)
+				{
+					throw new IllegalStateException(exc);
+				}
+				final PyroClient client = new PyroClient(acceptedClientSelector, clientKey, null);
+				PyroServer.this.fireAcceptedClient(client);
 			});
 			acceptedClientSelector.wakeup();
 		}
@@ -168,7 +164,7 @@ public class PyroServer
 		return this.getClass().getSimpleName() + "[" + this.getAddressText() + "]";
 	}
 	
-	private final String getAddressText()
+	public final String getAddressText()
 	{
 		if(!this.serverKey.channel().isOpen())
 		{
@@ -181,6 +177,10 @@ public class PyroServer
 			return "connecting";
 		}
 		InetAddress inetaddr = sockaddr.getAddress();
+		if(inetaddr == null)
+		{
+			return "connecting";
+		}
 		return inetaddr.getHostAddress() + ":" + sockaddr.getPort();
 	}
 }

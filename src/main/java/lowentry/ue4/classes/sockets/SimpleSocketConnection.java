@@ -409,13 +409,17 @@ public class SimpleSocketConnection
 	}
 	
 	
-	@Override
-	public String toString()
+	public String getAddressText()
 	{
 		if(connection == null)
 		{
-			return getClass().getSimpleName() + "[closed]";
+			return "closed";
 		}
-		return getClass().getSimpleName() + "[" + connection + "]";
+		return connection.getAddressText();
+	}
+	@Override
+	public String toString()
+	{
+		return getClass().getSimpleName() + "[" + getAddressText() + "]";
 	}
 }
