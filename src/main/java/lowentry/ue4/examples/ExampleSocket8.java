@@ -30,7 +30,7 @@ public class ExampleSocket8 extends SimpleSocketServerMainListener
 	
 	public ExampleSocket8()
 	{
-		// allows you to add socket conections to other SimpleSocketServer servers
+		// allows you to add socket connections to other SimpleSocketServer servers
 		// normally you only want to do this once, so we do this in the constructor
 		
 		// addSocketConnection("localhost", 7781, new ThreadedSimpleSocketConnectionListener()
