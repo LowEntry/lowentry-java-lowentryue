@@ -786,7 +786,9 @@ public abstract class BitDataWriter
 	{
 		if(value <= 0)
 		{
-			addRawByte((byte) 0);
+			addingUnsafe(2);
+			addRawByteUnsafe((byte) 0);
+			addRawByteUnsafe((byte) 0);
 		}
 		else if(value < 32768)
 		{
@@ -815,7 +817,10 @@ public abstract class BitDataWriter
 	{
 		if(value <= 0)
 		{
-			addRawByte((byte) 0);
+			addingUnsafe(3);
+			addRawByteUnsafe((byte) 0);
+			addRawByteUnsafe((byte) 0);
+			addRawByteUnsafe((byte) 0);
 		}
 		else if(value < 8388608)
 		{

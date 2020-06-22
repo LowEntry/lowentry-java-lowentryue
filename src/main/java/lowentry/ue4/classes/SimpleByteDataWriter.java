@@ -16,6 +16,10 @@ public abstract class SimpleByteDataWriter extends ByteDataWriter
 	 */
 	protected void addUinteger(int value)
 	{
+		if(value < 0)
+		{
+			value = 0;
+		}
 		addingUnsafe(4);
 		addRawByteUnsafe((byte) (value >> 24));
 		addRawByteUnsafe((byte) (value >> 16));
@@ -28,6 +32,10 @@ public abstract class SimpleByteDataWriter extends ByteDataWriter
 	 */
 	protected void addUintegerUnsafe(int value)
 	{
+		if(value < 0)
+		{
+			value = 0;
+		}
 		addRawByteUnsafe((byte) (value >> 24));
 		addRawByteUnsafe((byte) (value >> 16));
 		addRawByteUnsafe((byte) (value >> 8));

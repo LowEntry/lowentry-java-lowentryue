@@ -10,6 +10,15 @@ public abstract class SimpleByteDataReader extends ByteDataReader
 {
 	protected int getUinteger()
 	{
+		int value = _getUinteger();
+		if(value < 0)
+		{
+			value = 0;
+		}
+		return value;
+	}
+	private int _getUinteger()
+	{
 		int count = getTotalCountImplementation();
 		
 		int pos = getAndIncreasePosition(4);
