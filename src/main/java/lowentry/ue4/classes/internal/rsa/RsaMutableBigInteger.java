@@ -34,7 +34,9 @@ class RsaMutableBigInteger
 	{
 		if(val == null)
 		{
-			val = new int[1];
+			value = new int[1];
+			intLen = 0;
+			return;
 		}
 		value = val;
 		intLen = val.length;
