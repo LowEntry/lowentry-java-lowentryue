@@ -6,9 +6,14 @@ import lowentry.ue4.classes.RsaPrivateKey;
 import lowentry.ue4.classes.RsaPublicKey;
 import lowentry.ue4.classes.internal.rsa.RsaBigInteger;
 
+import java.security.SecureRandom;
+
 
 public class EncryptionRsa
 {
+	private static final SecureRandom SECURE_RANDOM = new SecureRandom();
+	
+	
 	public static RsaKeys generateKeys(int bits)
 	{
 		for(int i = 1; i <= 100; i++)
@@ -108,7 +113,7 @@ public class EncryptionRsa
 		{
 			return new byte[0];
 		}
-		byte[] padded = PaddingOaep.pad(bytes, (int) Math.ceil(publicKey.n.bitLength() / 8.0));
+		byte[] padded = PaddingOaep.pad(bytes, (publicKey.n.bitLength() + 7) / 8);
 		RsaBigInteger integer = new RsaBigInteger(1, padded);
 		integer = integer.modPow(publicKey.e, publicKey.n);
 		if(integer == null)
@@ -178,6 +183,48 @@ public class EncryptionRsa
 		byte[] padded = integer.toByteArray();
 		return PaddingOaep.unpad(padded);
 	}
+	
+	
+	public static byte[] sign(byte[] hash, RsaPrivateKey privateKey)
+	{
+		if((hash == null) || (privateKey == null) || (privateKey.d == null) || (privateKey.n == null))
+		{
+			return new byte[0];
+		}
+		int lengthN = (privateKey.n.bitLength() + 7) / 8;
+		int randomBytesCount = lengthN - (hash.length + 3);
+		if(randomBytesCount < (lengthN / 2))
+		{
+			// the given hash was too large for the given private key
+			return new byte[0];
+		}
+		byte[] randomBytes = new byte[randomBytesCount];
+		SECURE_RANDOM.nextBytes(randomBytes);
+		byte[] paddedHash = mergeBytes(new byte[]{0, 2}, randomBytes, new byte[]{0}, hash);
+		RsaBigInteger signature = (new RsaBigInteger(1, paddedHash)).modPow(privateKey.d, privateKey.n);
+		if(signature == null)
+		{
+			return new byte[0];
+		}
+		return signature.toByteArray();
+	}
+	
+	public static boolean verifySignature(byte[] signature, byte[] expectedHash, RsaPublicKey publicKey)
+	{
+		if((signature == null) || (publicKey == null) || (publicKey.e == null) || (publicKey.n == null))
+		{
+			return false;
+		}
+		RsaBigInteger signaturePaddedHash = (new RsaBigInteger(1, signature)).modPow(publicKey.e, publicKey.n);
+		if(signaturePaddedHash == null)
+		{
+			return false;
+		}
+		byte[] signaturePaddedHashBytes = signaturePaddedHash.toByteArray();
+		byte[] signatureHash = bytesSubArray(signaturePaddedHashBytes, signaturePaddedHashBytes.length - expectedHash.length, expectedHash.length);
+		return areBytesEqual(signatureHash, expectedHash);
+	}
+	
 	
 	public static byte[] publicKeyToBytes(RsaPublicKey publicKey)
 	{
@@ -392,5 +439,30 @@ public class EncryptionRsa
 			}
 		}
 		return merged;
+	}
+	
+	private static boolean areBytesEqual(byte[] a, byte[] b)
+	{
+		if((a == null) || (b == null))
+		{
+			return false;
+		}
+		if(a == b)
+		{
+			return true;
+		}
+		if(a.length != b.length)
+		{
+			return false;
+		}
+		
+		for(int i = 0; i < a.length; i++)
+		{
+			if(a[i] != b[i])
+			{
+				return false;
+			}
+		}
+		return true;
 	}
 }

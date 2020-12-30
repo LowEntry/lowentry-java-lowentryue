@@ -762,7 +762,7 @@ public abstract class BitDataReader
 		{
 			return new byte[0];
 		}
-		length = Math.min(length, (int) Math.ceil(maxElementsRemaining(1) * (8.0 / bitcount)));
+		length = Math.min(length, (int) Math.round(Math.ceil(maxElementsRemaining(1) * (8.0 / bitcount))));
 		if(length <= 0)
 		{
 			return new byte[0];
@@ -787,7 +787,7 @@ public abstract class BitDataReader
 		{
 			return new byte[0];
 		}
-		length = Math.min(length, (int) Math.ceil(maxElementsRemaining(1) * (8.0 / bitcount)));
+		length = Math.min(length, (int) Math.round(Math.ceil(maxElementsRemaining(1) * (8.0 / bitcount))));
 		if(length <= 0)
 		{
 			return new byte[0];
@@ -812,7 +812,7 @@ public abstract class BitDataReader
 		{
 			return new int[0];
 		}
-		length = Math.min(length, (int) Math.ceil(maxElementsRemaining(1) * (8.0 / bitcount)));
+		length = Math.min(length, (int) Math.round(Math.ceil(maxElementsRemaining(1) * (8.0 / bitcount))));
 		if(length <= 0)
 		{
 			return new int[0];
@@ -837,7 +837,7 @@ public abstract class BitDataReader
 		{
 			return new int[0];
 		}
-		length = Math.min(length, (int) Math.ceil(maxElementsRemaining(1) * (8.0 / bitcount)));
+		length = Math.min(length, (int) Math.round(Math.ceil(maxElementsRemaining(1) * (8.0 / bitcount))));
 		if(length <= 0)
 		{
 			return new int[0];
