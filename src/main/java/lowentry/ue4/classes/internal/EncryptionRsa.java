@@ -211,7 +211,7 @@ public class EncryptionRsa
 	
 	public static boolean verifySignature(byte[] signature, byte[] expectedHash, RsaPublicKey publicKey)
 	{
-		if((signature == null) || (publicKey == null) || (publicKey.e == null) || (publicKey.n == null))
+		if((signature == null) || (expectedHash == null) || (publicKey == null) || (publicKey.e == null) || (publicKey.n == null))
 		{
 			return false;
 		}
