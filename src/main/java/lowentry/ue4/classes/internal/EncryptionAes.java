@@ -39,7 +39,7 @@ public class EncryptionAes
 		byte[] hh = new byte[HASH_LENGTH];
 		for(int j = 0; j < hh.length; j++)
 		{
-			byte h = pearson[((data[0] + j) & 0xff) % 256];
+			byte h = pearson[(data[0] + j) & 0xff];
 			for(int i = 1; i < data.length; i++)
 			{
 				h = pearson[(h ^ data[i & 0xff]) & 0xff];

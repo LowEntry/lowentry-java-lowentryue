@@ -19,7 +19,7 @@ public class HashingPearson
 		byte[] hh = new byte[hashLength];
 		for(int j = 0; j < hashLength; j++)
 		{
-			byte h = pearson[((data[0] + j) & 0xff) % 256];
+			byte h = pearson[(data[0] + j) & 0xff];
 			for(int i = 1; i < data.length; i++)
 			{
 				h = pearson[(h ^ data[i & 0xff]) & 0xff];
@@ -57,7 +57,7 @@ public class HashingPearson
 		byte[] hh = new byte[hashLength];
 		for(int j = 0; j < hashLength; j++)
 		{
-			byte h = pearson[((data[index] + j) & 0xff) % 256];
+			byte h = pearson[(data[index] + j) & 0xff];
 			for(int i = 1; i < length; i++)
 			{
 				h = pearson[(h ^ data[(index + i) & 0xff]) & 0xff];
