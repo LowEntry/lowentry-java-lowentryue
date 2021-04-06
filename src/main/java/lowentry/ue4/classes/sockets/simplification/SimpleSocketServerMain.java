@@ -8,12 +8,15 @@ import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroException;
 
 import java.io.File;
 import java.nio.file.Files;
+import java.util.concurrent.atomic.AtomicLong;
 
 
 public final class SimpleSocketServerMain
 {
-	private final static long MAX_TICK_TIME            = 100;
-	private final static long TIME_BETWEEN_FILE_CHECKS = 1000;
+	private final static long MAX_TICK_TIME                             = 100;
+	private final static long TIME_BETWEEN_FILE_CHECKS                  = 1000;
+	private final static long TIME_BETWEEN_DOTENV_FILE_TIMESTAMP_CHECKS = 5000;
+	private final static long TIME_BETWEEN_DOTENV_FILE_HASH_CHECKS      = 60000;
 	
 	private volatile SimpleSocketServer serverVolatile = null;
 	private volatile boolean            shouldExit     = false; // forcefully stops the server, doesn't run shutdown events
@@ -60,6 +63,7 @@ public final class SimpleSocketServerMain
 		
 		final File FILE_STATUS_IS_RUNNING = FilePath.getAsFile(listener.getClass(), "_STATUS__IS_RUNNING_");
 		final File FILE_ACTION_SHUTDOWN = FilePath.getAsFile(listener.getClass(), "_ACTION__SHUTDOWN_");
+		final File FILE_DOTENV = FilePath.getAsFile(listener.getClass(), ".env");
 		
 		try
 		{
@@ -90,6 +94,77 @@ public final class SimpleSocketServerMain
 					shouldStop = true;
 				}
 			});
+			
+			final byte[] FILE_DOTENV_MD5 = ((System.getenv("LOWENTRY_DOTENV_MD5") == null) ? null : LowEntry.hexToBytes(System.getenv("LOWENTRY_DOTENV_MD5").trim()));
+			if(FILE_DOTENV_MD5 != null)
+			{
+				if(FILE_DOTENV_MD5.length == 16)
+				{
+					final AtomicLong FILE_DOTENV_LAST_MODIFIED = new AtomicLong(FILE_DOTENV.lastModified());
+					runThread("main-dotenv-file-checker", () ->
+					{
+						LowEntry.sleep(TIME_BETWEEN_DOTENV_FILE_TIMESTAMP_CHECKS);
+						try
+						{
+							if(!FILE_DOTENV.exists())
+							{
+								shouldStop = true;
+								return;
+							}
+						}
+						catch(Throwable e)
+						{
+						}
+						try
+						{
+							long lastModified = FILE_DOTENV.lastModified();
+							if(lastModified != FILE_DOTENV_LAST_MODIFIED.get())
+							{
+								FILE_DOTENV_LAST_MODIFIED.set(lastModified);
+								if(!LowEntry.areBytesEqual(FILE_DOTENV_MD5, LowEntry.md5(Files.readAllBytes(FILE_DOTENV.toPath()))))
+								{
+									shouldStop = true;
+								}
+							}
+						}
+						catch(Throwable e)
+						{
+						}
+					});
+					
+					runThread("main-dotenv-file-checker-fallback", () ->
+					{
+						LowEntry.sleep(TIME_BETWEEN_DOTENV_FILE_HASH_CHECKS);
+						try
+						{
+							if(!LowEntry.areBytesEqual(FILE_DOTENV_MD5, LowEntry.md5(Files.readAllBytes(FILE_DOTENV.toPath()))))
+							{
+								shouldStop = true;
+							}
+						}
+						catch(Throwable e)
+						{
+						}
+					});
+				}
+				else
+				{
+					runThread("main-dotenv-file-checker", () ->
+					{
+						LowEntry.sleep(TIME_BETWEEN_DOTENV_FILE_TIMESTAMP_CHECKS);
+						try
+						{
+							if(FILE_DOTENV.exists())
+							{
+								shouldStop = true;
+							}
+						}
+						catch(Throwable e)
+						{
+						}
+					});
+				}
+			}
 			
 			while(!shouldStop)
 			{
