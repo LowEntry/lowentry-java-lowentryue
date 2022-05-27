@@ -101,16 +101,16 @@ public class LowEntry
 	
 	public static final class Millis
 	{
-		private static final double NANOSECONDS = 0.000001;
-		private static final long   SECOND      = 1000;
-		private static final long   MINUTE      = SECOND * 60;
-		private static final long   HOUR        = MINUTE * 60;
-		private static final long   DAY         = HOUR * 24;
-		private static final long   WEEK        = DAY * 7;
+		private static final double NANOSECOND = 0.000001;
+		private static final long   SECOND     = 1000;
+		private static final long   MINUTE     = SECOND * 60;
+		private static final long   HOUR       = MINUTE * 60;
+		private static final long   DAY        = HOUR * 24;
+		private static final long   WEEK       = DAY * 7;
 		
 		public static long NANOSECONDS(long times)
 		{
-			return (long) (NANOSECONDS * times);
+			return (long) (NANOSECOND * times);
 		}
 		public static long MILLISECONDS(long times)
 		{
@@ -139,7 +139,7 @@ public class LowEntry
 		
 		public static double NANOSECONDS(double times)
 		{
-			return NANOSECONDS * times;
+			return NANOSECOND * times;
 		}
 		public static double MILLISECONDS(double times)
 		{
