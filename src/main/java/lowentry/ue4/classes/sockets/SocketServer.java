@@ -10,6 +10,7 @@ import lowentry.ue4.libs.pyronet.lowentry.pyronet.udp.PyroServerUdp;
 import lowentry.ue4.libs.pyronet.lowentry.pyronet.udp.event.PyroServerUdpListener;
 
 import java.io.PrintStream;
+import java.net.InetSocketAddress;
 import java.net.SocketAddress;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
@@ -94,6 +95,33 @@ public class SocketServer implements Iterable<SocketClient>
 		PyroSelector selector = new PyroSelector();
 		this.server = selector.listen(acceptExternalConnections, portTcp, NEW_CONNECTIONS_QUEUE_SIZE, createServerListener());
 		this.serverUdp = ((portUdp <= 0) ? null : new PyroServerUdp(acceptExternalConnections, portUdp, createServerUdpListener()));
+		this.serverUdpNetworkBuffer = ((serverUdp == null) ? null : ByteBuffer.allocate(PyroSelector.BUFFER_SIZE));
+		this.addressText = getAddressText();
+	}
+	
+	
+	public SocketServer(final String bindAddress, final int portTcp, final SocketServerListener listener) throws Exception
+	{
+		this.serverPortTcp = portTcp;
+		this.serverPortUdp = 0;
+		
+		this.socketListener = listener;
+		PyroSelector selector = new PyroSelector();
+		this.server = selector.listen(new InetSocketAddress(bindAddress, portTcp), NEW_CONNECTIONS_QUEUE_SIZE, createServerListener());
+		this.serverUdp = null;
+		this.serverUdpNetworkBuffer = null;
+		this.addressText = getAddressText();
+	}
+	
+	public SocketServer(final String bindAddress, final int portTcp, final int portUdp, final SocketServerListener listener) throws Exception
+	{
+		this.serverPortTcp = portTcp;
+		this.serverPortUdp = ((portUdp <= 0) ? 0 : portUdp);
+		
+		this.socketListener = listener;
+		PyroSelector selector = new PyroSelector();
+		this.server = selector.listen(new InetSocketAddress(bindAddress, portTcp), NEW_CONNECTIONS_QUEUE_SIZE, createServerListener());
+		this.serverUdp = ((portUdp <= 0) ? null : new PyroServerUdp(new InetSocketAddress(bindAddress, portUdp), createServerUdpListener()));
 		this.serverUdpNetworkBuffer = ((serverUdp == null) ? null : ByteBuffer.allocate(PyroSelector.BUFFER_SIZE));
 		this.addressText = getAddressText();
 	}

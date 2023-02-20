@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="WINDOWS-1252" standalone="no"?>
+<?xml version="1.0" encoding="windows-1252" standalone="no"?>
 <jardesc>
     <jar path="[Java] Plugin - Low Entry UE4/LowEntryUE4.jar"/>
     <options buildIfNeeded="true" compress="true" descriptionLocation="/[Java] Plugin - Low Entry UE4/export.jardesc" exportErrors="true" exportWarnings="true" includeDirectoryEntries="false" overwrite="true" saveDescription="true" storeRefactorings="false" useSourceFolders="false"/>
