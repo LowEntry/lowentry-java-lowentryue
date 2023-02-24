@@ -1,18 +1,16 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-	xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/maven-v4_0_0.xsd">
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/maven-v4_0_0.xsd">
 	<modelVersion>4.0.0</modelVersion>
-
 
 
 	<groupId>com.lowentry</groupId>
 	<artifactId>lowentryue4</artifactId>
-	<version>2.4.0</version>
+	<version>2.5.0</version>
 	<packaging>jar</packaging>
 
 	<name>LowEntryUE4Java</name>
 	<description>A Java library for the Low Entry UE4 plugins.</description>
-	<url>https://public.lowentry.com/files/LowEntryUE4/java/release_notes.php</url>
+	<url>https://public.lowentry.com/files/LowEntryUE4/java/</url>
 
 	<licenses>
 		<license>
@@ -31,15 +29,14 @@
 	</developers>
 
 	<scm>
-		<connection>scm:git:https://code.lowentry.com/Applications/Plugins/Java/LowEntryUE4</connection>
-		<developerConnection>scm:git:https://code.lowentry.com/Applications/Plugins/Java/LowEntryUE4</developerConnection>
-		<url>https://code.lowentry.com/Applications/Plugins/Java/LowEntryUE4</url>
+		<connection>scm:git:https://bitbucket.org/lowentry/plugin_java_lowentryue4</connection>
+		<developerConnection>scm:git:https://bitbucket.org/lowentry/plugin_java_lowentryue4</developerConnection>
+		<url>https://bitbucket.org/lowentry/plugin_java_lowentryue4</url>
 	</scm>
 	<organization>
 		<name>Low Entry</name>
 		<url>https://lowentry.com</url>
 	</organization>
-
 
 
 	<distributionManagement>
@@ -59,8 +56,7 @@
 		<maven.compiler.target>11</maven.compiler.target>
 	</properties>
 
-	<dependencies>
-	</dependencies>
+	<dependencies></dependencies>
 
 	<build>
 		<plugins>
@@ -106,6 +102,17 @@
 						</goals>
 					</execution>
 				</executions>
+			</plugin>
+			<plugin>
+				<groupId>org.sonatype.plugins</groupId>
+				<artifactId>nexus-staging-maven-plugin</artifactId>
+				<version>1.6.13</version>
+				<extensions>true</extensions>
+				<configuration>
+					<serverId>ossrh</serverId>
+					<nexusUrl>https://oss.sonatype.org/</nexusUrl>
+					<autoReleaseAfterClose>true</autoReleaseAfterClose>
+				</configuration>
 			</plugin>
 		</plugins>
 	</build>
