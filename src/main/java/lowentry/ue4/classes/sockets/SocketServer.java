@@ -17,8 +17,10 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 
 
@@ -28,23 +30,27 @@ public class SocketServer implements Iterable<SocketClient>
 	public static PrintStream DEBUGGING_PRINTSTREAM = System.out;
 	
 	
-	private static final int NEW_CONNECTIONS_QUEUE_SIZE = 500;
+	protected static final int NEW_CONNECTIONS_QUEUE_SIZE = 500;
+	protected static final int HANDSHAKE_TIMEOUT_MS       = 30000;
 	
 	
 	protected final PyroServer               server;
 	protected final Collection<SocketClient> clients = new LinkedHashSet<>();
 	
 	protected final PyroServerUdp                                    serverUdp;
-	protected final HashMap<SocketAddress,SocketServerClientHandler> serverUdpClientHandlers = new HashMap<>();
+	protected final HashMap<SocketAddress,SocketServerClientHandler> serverUdpClientHandlers    = new HashMap<>();
 	protected final ByteBuffer                                       serverUdpNetworkBuffer;
+	protected       long                                             serverUdpNextHandshakingId = 1;
 	
 	protected final int serverPortTcp;
 	protected final int serverPortUdp;
 	
 	protected final SocketServerListener socketListener;
 	
-	protected       long                                  lastHandshakingClientHandlerValidation = CachedTime.millisSinceStart();
-	protected final Collection<SocketServerClientHandler> handshakingClientHandlers              = new LinkedHashSet<>();
+	protected       long                                      lastHandshakingClientHandlerValidation = CachedTime.millisSinceStart();
+	protected       long                                      lastHandshakingClientHandlerUdpSend    = CachedTime.millisSinceStart();
+	protected final Collection<SocketServerClientHandler>     handshakingTcpClientHandlers           = new LinkedHashSet<>();
+	protected final Map<ByteBuffer,SocketServerClientHandler> handshakingUdpClientHandlers           = new LinkedHashMap<>();
 	
 	protected final ByteBuffer clientDataBuffer = ByteBuffer.allocateDirect(PyroSelector.BUFFER_SIZE);
 	
@@ -143,11 +149,7 @@ public class SocketServer implements Iterable<SocketClient>
 	{
 		return (client, data) ->
 		{
-			SocketServerClientHandler clientHandler = serverUdpClientHandlers.get(client);
-			if(clientHandler != null)
-			{
-				clientHandler.receivedDataUdp(client, data);
-			}
+			SocketServerClientHandler.receiveDataUdpUnknownClient(this, client, data);
 		};
 	}
 	
@@ -186,7 +188,7 @@ public class SocketServer implements Iterable<SocketClient>
 	 * <br>
 	 * <b>WARNING:</b> Only call this on the same thread this object was created in! Use {@link #execute(Runnable)} in case of doubt.<br>
 	 */
-	public void listen(final long eventTimeout)
+	public void listen(long eventTimeout)
 	{
 		server.selector().checkThread();
 		
@@ -194,10 +196,19 @@ public class SocketServer implements Iterable<SocketClient>
 		{
 			pyroListen(eventTimeout);
 			handleHandshakingTimeouts();
+			sendHandshakeUdpMessages();
 			return;
 		}
 		
 		long startTime = CachedTime.millisSinceStart();
+		while(eventTimeout > 200)
+		{
+			listen(200);
+			long lastTime = CachedTime.millisSinceStart();
+			eventTimeout -= (lastTime - startTime);
+			startTime = lastTime;
+		}
+		
 		pyroListen(eventTimeout);
 		long lastTime = CachedTime.millisSinceStart();
 		long timeSpend = (lastTime - startTime);
@@ -211,8 +222,8 @@ public class SocketServer implements Iterable<SocketClient>
 				timeSpend = (lastTime - startTime);
 			}
 		}
-		
 		handleHandshakingTimeouts();
+		sendHandshakeUdpMessages();
 	}
 	
 	private void pyroListen(final long eventTimeout)
@@ -281,22 +292,64 @@ public class SocketServer implements Iterable<SocketClient>
 		}
 		lastHandshakingClientHandlerValidation = time;
 		
-		for(Iterator<SocketServerClientHandler> iterator = handshakingClientHandlers.iterator(); iterator.hasNext(); )
+		for(Iterator<SocketServerClientHandler> iterator = handshakingTcpClientHandlers.iterator(); iterator.hasNext(); )
 		{
 			SocketServerClientHandler clientHandler = iterator.next();
-			if((time - clientHandler.handshakingStartTime) < 15000) // 15 seconds
+			if((time - clientHandler.handshakingStartTime) < HANDSHAKE_TIMEOUT_MS)
 			{
 				// this is the oldest clientHandler
 				// if this didn't timeout, the others didn't either
-				return;
+				break;
 			}
 			if(SocketServer.IS_DEBUGGING)
 			{
 				byte[] handshake = (clientHandler.handshakingPacket == null) ? null : clientHandler.handshakingPacket.toByteArray();
-				SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + clientHandler.socketClient + " was disconnected because the handshake took too long, maximum time for a handshake is 15 seconds" + ((handshake == null) ? "" : ", handshake so far was: " + LowEntry.bytesToHex(handshake) + " => " + LowEntry.bytesToStringLatin1(handshake).replaceAll("[\\p{C}]", "?")));
+				SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + clientHandler.socketClient + " was disconnected because the handshake took too long" + ((handshake == null) ? "" : ", handshake so far was: " + LowEntry.bytesToHex(handshake) + " => " + LowEntry.bytesToStringLatin1(handshake).replaceAll("[\\p{C}]", "?")));
 			}
 			iterator.remove();
 			clientHandler.disconnect();
+		}
+		
+		for(Iterator<SocketServerClientHandler> iterator = handshakingUdpClientHandlers.values().iterator(); iterator.hasNext(); )
+		{
+			SocketServerClientHandler clientHandler = iterator.next();
+			if((time - clientHandler.handshakingStartTime) < HANDSHAKE_TIMEOUT_MS)
+			{
+				// this is the oldest clientHandler
+				// if this didn't timeout, the others didn't either
+				break;
+			}
+			if(SocketServer.IS_DEBUGGING)
+			{
+				SimpleSocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + clientHandler.socketClient + " was disconnected because the UDP handshake took too long");
+			}
+			iterator.remove();
+			clientHandler.disconnect();
+		}
+	}
+	
+	/**
+	 * Sends the UDP handshaking message to clients that are currently in their UDP handshake phase.
+	 */
+	protected void sendHandshakeUdpMessages()
+	{
+		long time = CachedTime.millisSinceStart();
+		if((time - lastHandshakingClientHandlerUdpSend) < 500) // 0.5 seconds
+		{
+			return;
+		}
+		lastHandshakingClientHandlerUdpSend = time;
+		
+		for(SocketServerClientHandler clientHandler : handshakingUdpClientHandlers.values())
+		{
+			if(clientHandler.hasReceivedClientUdpMessage)
+			{
+				SocketAddress address = clientHandler.socketClient.clientUdpAddress;
+				if(address != null)
+				{
+					serverUdp.write(ByteBuffer.wrap(clientHandler.handshakingUdpId), address);
+				}
+			}
 		}
 	}
 	

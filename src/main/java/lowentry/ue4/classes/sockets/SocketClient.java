@@ -8,6 +8,7 @@ import lowentry.ue4.libs.pyronet.jawnae.pyronet.PyroSelector;
 
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.net.SocketAddress;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -18,7 +19,7 @@ public class SocketClient
 	protected final SocketServer server;
 	protected final PyroClient   client;
 	
-	protected InetSocketAddress clientUdpAddress;
+	protected SocketAddress clientUdpAddress = null;
 	
 	protected volatile Object attachment;
 	
@@ -42,23 +43,44 @@ public class SocketClient
 	
 	
 	/**
-	 * Call this after receiving the remote UDP port.
+	 * Will send the bytes immediately.
 	 */
-	protected void setRemoteUdpPort(final int port)
+	protected void setRemoteUdpAddress(final SocketAddress address)
 	{
-		if(port <= 0)
+		if(client.selector().isNetworkThread())
 		{
-			clientUdpAddress = null;
+			setRemoteUdpAddressCode(address);
 		}
 		else
 		{
-			clientUdpAddress = new InetSocketAddress(client.getRemoteAddress().getAddress(), port);
+			client.selector().scheduleTask(() -> setRemoteUdpAddressCode(address));
+		}
+	}
+	/**
+	 * Call this after receiving the remote UDP port.
+	 */
+	protected void setRemoteUdpAddressCode(final SocketAddress address)
+	{
+		SocketAddress currentClientUdpAddress = clientUdpAddress;
+		if(currentClientUdpAddress == null)
+		{
+			if(address == null)
+			{
+				// nothing changed
+				return;
+			}
+		}
+		else if(currentClientUdpAddress.equals(address))
+		{
+			// nothing changed
+			return;
 		}
 		
 		if(SocketServer.IS_DEBUGGING)
 		{
-			SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + this + " has send UDP port " + port + " which resulted in UDP address: " + clientUdpAddress);
+			SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + this + " has UDP address: " + address);
 		}
+		clientUdpAddress = address;
 	}
 	
 	
@@ -114,26 +136,6 @@ public class SocketClient
 	}
 	
 	/**
-	 * Returns the remote UDP socket address (host and port), can return null.
-	 */
-	public InetSocketAddress getRemoteAddressUdp()
-	{
-		return clientUdpAddress;
-	}
-	
-	/**
-	 * Returns the remote UDP port, returns 0 if there is no UDP connection.
-	 */
-	public int getRemotePortUdp()
-	{
-		if(clientUdpAddress == null)
-		{
-			return 0;
-		}
-		return clientUdpAddress.getPort();
-	}
-	
-	/**
 	 * Returns the IP, can return null.
 	 */
 	public InetAddress getIp()
@@ -156,9 +158,30 @@ public class SocketClient
 	
 	
 	/**
+	 * Will set flags.
+	 */
+	protected void onHandshakeCompletedTcp(final boolean isWebsocket)
+	{
+		if(this.isHandshakeCompleted)
+		{
+			return;
+		}
+		
+		this.isWebsocket = isWebsocket;
+	}
+	
+	/**
+	 * Will set flags.
+	 */
+	protected void onHandshakeCompletedUdp()
+	{
+		onHandshakeCompleted();
+	}
+	
+	/**
 	 * Will set flags and send pending data.
 	 */
-	protected void onHandshakeCompleted(final boolean isWebsocket)
+	private void onHandshakeCompleted()
 	{
 		if(this.isHandshakeCompleted)
 		{
@@ -166,7 +189,6 @@ public class SocketClient
 		}
 		
 		this.isHandshakeCompleted = true;
-		this.isWebsocket = isWebsocket;
 		
 		if(bufferedMessagesDuringHandshake != null)
 		{
@@ -288,7 +310,6 @@ public class SocketClient
 			SocketFunctions.putWebsocketSizeBytes(buffer, size);
 			buffer.put(SocketMessageType.SIMULATED_UNRELIABLE_MESSAGE);
 			SocketFunctions.putUint(buffer, bytes.remaining());
-			
 			buffer.flip();
 			
 			try
@@ -327,12 +348,17 @@ public class SocketClient
 				return;
 			}
 			
-			if(clientUdpAddress == null)
+			SocketAddress currentClientUdpAddress = clientUdpAddress;
+			if(currentClientUdpAddress == null)
 			{
 				return;
 			}
 			
-			server.serverUdp.write(bytes, clientUdpAddress);
+			ByteBuffer buffer = ByteBuffer.allocate(1 + bytes.remaining());
+			buffer.put(SocketMessageUdpType.MESSAGE);
+			buffer.put(bytes);
+			buffer.flip();
+			server.serverUdp.write(buffer, currentClientUdpAddress);
 		}
 	}
 	
