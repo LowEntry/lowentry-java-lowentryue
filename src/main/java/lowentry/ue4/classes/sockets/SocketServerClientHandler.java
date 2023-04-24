@@ -957,16 +957,6 @@ public class SocketServerClientHandler implements PyroClientListener
 							disconnect();
 							return;
 						}
-						else if(receivedInt != socketServer.getPortUdp())
-						{
-							// client tries to connect over UDP, but connected to the wrong port
-							if(SocketServer.IS_DEBUGGING)
-							{
-								SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + socketClient + " tried to connect over UDP, but tried to connect to the wrong port (expected " + socketServer.getPortUdp() + ", received " + receivedInt + ")");
-							}
-							disconnect();
-							return;
-						}
 					}
 				}// get server UDP port <<
 				
