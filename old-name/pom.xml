@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Released once: tells Maven that com.lowentry:lowentryue4 is now called com.lowentry:lowentryue -->
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/maven-v4_0_0.xsd">
+	<modelVersion>4.0.0</modelVersion>
+
+	<groupId>com.lowentry</groupId>
+	<artifactId>lowentryue4</artifactId>
+	<version>4.0.0</version>
+	<packaging>pom</packaging>
+
+	<name>LowEntryUE4</name>
+	<description>This library is now called com.lowentry:lowentryue.</description>
+	<url>https://public.lowentry.com/files/LowEntryUE/java/</url>
+
+	<licenses>
+		<license>
+			<name>The Apache Software License Version 2.0</name>
+			<url>http://www.apache.org/licenses/LICENSE-2.0.txt</url>
+		</license>
+	</licenses>
+
+	<developers>
+		<developer>
+			<name>Low Entry</name>
+			<organization>Low Entry</organization>
+			<organizationUrl>https://lowentry.com</organizationUrl>
+		</developer>
+	</developers>
+
+	<scm>
+		<connection>scm:git:https://github.com/LowEntry/lowentry-java-lowentryue.git</connection>
+		<developerConnection>scm:git:https://github.com/LowEntry/lowentry-java-lowentryue.git</developerConnection>
+		<url>https://github.com/LowEntry/lowentry-java-lowentryue</url>
+	</scm>
+
+	<distributionManagement>
+		<relocation>
+			<artifactId>lowentryue</artifactId>
+			<message>LowEntryUE4 is now called LowEntryUE. Replace lowentry.ue4 with lowentry.ue in your code.</message>
+		</relocation>
+	</distributionManagement>
+
+	<build>
+		<plugins>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-gpg-plugin</artifactId>
+				<version>3.2.8</version>
+				<executions>
+					<execution>
+						<id>sign-artifacts</id>
+						<phase>verify</phase>
+						<goals>
+							<goal>sign</goal>
+						</goals>
+						<configuration>
+							<gpgArguments>
+								<arg>--pinentry-mode</arg>
+								<arg>loopback</arg>
+							</gpgArguments>
+						</configuration>
+					</execution>
+				</executions>
+			</plugin>
+			<plugin>
+				<groupId>org.sonatype.central</groupId>
+				<artifactId>central-publishing-maven-plugin</artifactId>
+				<version>0.12.0</version>
+				<extensions>true</extensions>
+				<configuration>
+					<publishingServerId>central</publishingServerId>
+					<autoPublish>true</autoPublish>
+					<waitUntil>published</waitUntil>
+				</configuration>
+			</plugin>
+		</plugins>
+	</build>
+</project>

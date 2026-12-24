@@ -22,10 +22,10 @@ This library was called `lowentryue4` up to version 3.0.1. Change the dependency
 
 ## Releasing
 
-Everything goes through https://central.sonatype.com, the old `oss.sonatype.org` was shut down in June 2025.
+1. Change the version in `pom.xml` and in this file.
+2. Write what is new in `RELEASE_NOTES.md`.
+3. Push it, and run the "Release" workflow on GitHub (Actions, Release, Run workflow).
 
-1. Once per computer: a user token of central.sonatype.com in `~/.m2/settings.xml` as the server `central`, and a GPG key that was sent to `keyserver.ubuntu.com`.
-2. Change the version in `pom.xml` and in this file.
-3. `mvn clean deploy -Prelease`
-4. Check it on https://central.sonatype.com/publishing/deployments and click on Publish. A version can never be changed or removed after that.
-5. Add the jar and the release notes to the page (repository `lowentry-www-public`).
+The workflow runs the tests, publishes to Maven, and makes a release on GitHub with the jar and the notes. The page on public.lowentry.com shows the releases of this repository, so it's always the same. A version on Maven can never be changed or removed.
+
+The secrets of the workflow: `CENTRAL_USERNAME` and `CENTRAL_PASSWORD` are a user token of https://central.sonatype.com (they expire, make a new one then), `GPG_PRIVATE_KEY` is a key without a password that was sent to `keyserver.ubuntu.com`.
