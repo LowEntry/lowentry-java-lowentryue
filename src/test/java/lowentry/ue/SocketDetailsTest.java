@@ -586,6 +586,54 @@ class SocketDetailsTest
 	}
 	
 	
+	@Test
+	void latentFunctionCallsOverWebSocket() throws Exception
+	{
+		byte[] big = BytesTest.noise(200, 4);
+		Server listener = new Server()
+		{
+			@Override
+			public void receivedLatentFunctionCall(SocketServer server, SocketClient client, byte[] bytes, LatentResponse response)
+			{
+				if(bytes.length <= 0)
+				{
+					response.cancel();
+				}
+				else
+				{
+					response.done(bytes);
+				}
+			}
+		};
+		byte[] data = LowEntry.mergeBytes(WEBSOCKET, frame(2, new byte[8]), frame(2, bytes(4, 7, 2, 1, 2)), frame(2, bytes(4, 8, 0)), frame(2, LowEntry.mergeBytes(bytes(4, 0x80, 0, 1, 0, 0x80, 0, 0, 200), big)));
+		byte[] expected = LowEntry.mergeBytes(bytes(0x82, 5, 5, 7, 2, 1, 2), bytes(0x82, 2, 6, 8), bytes(0x82, 126, 0, 209, 5, 0x80, 0, 1, 0, 0x80, 0, 0, 200), big);
+		byte[] answer = talk(listener, false, 100000, data, 129 + expected.length);
+		assertArrayEquals(expected, Arrays.copyOfRange(answer, 129, answer.length));
+	}
+	
+	/** Listening takes as long as was asked, and handles what arrives in the meantime */
+	@Test
+	void listeningForLonger() throws Exception
+	{
+		try(Running running = new Running(true))
+		{
+			SocketTest.Client client = new SocketTest.Client();
+			SocketConnection connection = running.connect(client);
+			for(int time : new int[]{50, 450})
+			{
+				connection.sendMessage(new byte[]{1});
+				long start = System.nanoTime();
+				connection.listen(time);
+				long took = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
+				assertTrue((took >= (time - 40)) && (took < (time + 1000)), "asked " + time + " ms, took " + took + " ms");
+			}
+			assertEquals(2, client.messages.size());
+			connection.disconnect();
+			connection.listen(5);
+		}
+	}
+	
+	
 	static class Simple implements SimpleSocketServerListener, SimpleSocketConnectionListener
 	{
 		final List<byte[]> atServer = Collections.synchronizedList(new ArrayList<>());
