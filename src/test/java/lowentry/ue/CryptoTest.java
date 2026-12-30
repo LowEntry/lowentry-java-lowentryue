@@ -110,6 +110,50 @@ class CryptoTest
 		assertFalse(Arrays.equals(data, decrypted));
 	}
 	
+	/** With java.util.Random the first 4 bytes of a message are one nextInt(), which gives away all but 16 bits of its state, and with that every IV after it */
+	@Test
+	void aesIvsCanNotBePredicted()
+	{
+		AesKey key = LowEntry.createAesKey(BytesTest.noise(32, 1));
+		byte[] keyBytes = BytesTest.noise(32, 1);
+		byte[] data = new byte[16]; // gives 16 bytes of padding, so 4 calls to nextInt()
+		assertFalse(isNextIvPredictable(LowEntry.encryptAes(data, keyBytes), LowEntry.encryptAes(data, keyBytes), LowEntry.encryptAes(data, keyBytes)));
+		assertFalse(isNextIvPredictable(LowEntry.encryptAes(data, key), LowEntry.encryptAes(data, key), LowEntry.encryptAes(data, key)));
+	}
+	
+	private static boolean isNextIvPredictable(byte[] first, byte[] second, byte[] third)
+	{
+		for(int low = 0; low < 65536; low++)
+		{
+			long state = ((iv(first) & 0xffffffffL) << 16) | low;
+			state = skipRandom(state, 5);
+			if((int) (state >>> 16) != iv(second))
+			{
+				continue;
+			}
+			state = skipRandom(state, 5);
+			if((int) (state >>> 16) == iv(third))
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+	
+	private static long skipRandom(long state, int count)
+	{
+		for(int i = 0; i < count; i++)
+		{
+			state = ((state * 0x5DEECE66DL) + 0xBL) & ((1L << 48) - 1);
+		}
+		return state;
+	}
+	
+	private static int iv(byte[] encrypted)
+	{
+		return (encrypted[0] & 0xff) | ((encrypted[1] & 0xff) << 8) | ((encrypted[2] & 0xff) << 16) | (encrypted[3] << 24);
+	}
+	
 	@Test
 	void brokenInputNeverThrows()
 	{

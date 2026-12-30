@@ -6,8 +6,8 @@ import lowentry.ue.classes.AesKey1D;
 import lowentry.ue.classes.internal.aes.EncryptionAesFastEngine;
 import lowentry.ue.classes.internal.aes.EncryptionAesFastEngine1D;
 
+import java.security.SecureRandom;
 import java.util.Arrays;
-import java.util.Random;
 
 
 /**
@@ -21,7 +21,8 @@ import java.util.Random;
  */
 public class EncryptionAes
 {
-	private final static Random RANDOM = new Random();
+	/** Has to be secure: the IV is sent along with the message, java.util.Random would give away all the next IVs */
+	private final static SecureRandom SECURE_RANDOM = new SecureRandom();
 	
 	
 	private static final int IV_LENGTH   = 4;
@@ -109,7 +110,7 @@ public class EncryptionAes
 	private static byte[] randomBytes(final int length)
 	{
 		byte[] bytes = new byte[length];
-		RANDOM.nextBytes(bytes);
+		SECURE_RANDOM.nextBytes(bytes);
 		return bytes;
 	}
 	
