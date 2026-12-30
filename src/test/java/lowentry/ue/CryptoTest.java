@@ -3,12 +3,16 @@ package lowentry.ue;
 
 import lowentry.ue.classes.AesKey;
 import lowentry.ue.classes.RsaKeys;
+import lowentry.ue.classes.RsaPrivateKey;
+import lowentry.ue.classes.RsaPublicKey;
 import lowentry.ue.library.LowEntry;
 import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -152,6 +156,84 @@ class CryptoTest
 	private static int iv(byte[] encrypted)
 	{
 		return (encrypted[0] & 0xff) | ((encrypted[1] & 0xff) << 8) | ((encrypted[2] & 0xff) << 16) | (encrypted[3] << 24);
+	}
+	
+	@Test
+	void aesIvsAreDifferentEveryTime()
+	{
+		AesKey key = LowEntry.createAesKey(BytesTest.noise(32, 1));
+		byte[] keyBytes = BytesTest.noise(32, 1);
+		Set<Integer> ivs = new HashSet<>();
+		for(int i = 0; i < 100; i++)
+		{
+			ivs.add(iv(LowEntry.encryptAes(new byte[16], keyBytes)));
+			ivs.add(iv(LowEntry.encryptAes(new byte[16], key)));
+		}
+		assertTrue(ivs.size() > 195, "only " + ivs.size() + " different IVs in 200 messages");
+	}
+	
+	/** Made with version 4.0.0, the plugins and the PHP library have the same test: data that was encrypted before always has to stay readable */
+	@Test
+	void dataOfOlderVersionsStaysReadable()
+	{
+		byte[] key = "a key that both sides know".getBytes(StandardCharsets.UTF_8);
+		byte[] data = new byte[300];
+		for(int i = 0; i < data.length; i++)
+		{
+			data[i] = (byte) (i * 7);
+		}
+		byte[] aes = BytesTest.hex("39c01efaaa43fec1bdef238ff3d5f244b4df37e7cdae3e3b66308366c12c8eef7001a9bfd285a269678f4009c7b4b81cfe42d44d42cf1b8fab41314804d41e628b3b70b0bf6bce15e8900e237999d4ab27b93046bd314812b7685c03f05d902fa270db0725ea1a3e6b770b683fc0002b58095f1b0c4f8bd2a801aaf58f2cee1631baa47cae1c27a60a55e6e1f8c7632000e68aad66c35103886d9f32a71c54e1eacb1345caf1138b192b32d6ab57ed18d3a5fc0ccc9fd162855eac55c50479a9d422142962436987234b2efcf4fdb1d44c5f2b34c88abfff40d74622ff411a68ca4b1e0ba5e62d6f851eee2ff731047dbd48ea119b7592b0cbcd9bb9c94326c4b412db0c44c40083ec621a067f15259d0a13f42dfa20b640a37af4ffaa48ed0b8298c7f10e9bee9b7d92cef0a892a20a1d347a1e");
+		assertArrayEquals(data, LowEntry.decryptAes(aes, key, true));
+		assertArrayEquals(data, LowEntry.decryptAes(aes, LowEntry.createAesKey(key), true));
+		assertEquals(0, LowEntry.decryptAes(BytesTest.hex("069ffc0bea8c19c6f94f5808cab8bb7d4c5393c2"), key, true).length);
+		
+		RsaPublicKey publicKey = LowEntry.bytesToRsaPublicKey(BytesTest.hex("4050c5935cefbd636bd1d17ece1c2079602ce056dde1f487b33dab4be11a46005d107e2c36d514d330c122d0d8407abc294af5779157e105b69898b5410fe796018968d696c4d3c501f27a50215be3c7db"));
+		RsaPrivateKey privateKey = LowEntry.bytesToRsaPrivateKey(BytesTest.hex("4050c5935cefbd636bd1d17ece1c2079602ce056dde1f487b33dab4be11a46005d107e2c36d514d330c122d0d8407abc294af5779157e105b69898b5410fe7960140377bf07fbcfad7b9010e19c7487a9a87847a2d0c196c2723fbf514aacf74445afe33caa40a1c8cb37283f2aa4ce79904301f83e34a6e9447c459230ce529dbff209eb87471916701115fd0afa63178c59b354a9730cb9c15ebcf9b6fb5c25be4ef8246d1587182e67b9fbc95560d9011686ef606629d73fab9898351922485940f"));
+		assertArrayEquals("secret".getBytes(StandardCharsets.UTF_8), LowEntry.decryptRsa(BytesTest.hex("18f3a86cb7d739e371144f78f2079dcd8ca26dd6f1ac53900bd3359389eb84ed8d3b250beb6b044ec06ba6c6bd5d010a1075c813a2f9447feb571028359370d3"), privateKey));
+		assertTrue(LowEntry.verifySignatureRsa(BytesTest.hex("19efdf427ce35071d9760220cfd04244e5d23f571f881fe0cd0d307bc28492667f4cad0641617ceabb894bf2008d318c0f72146f8a544a518f489afe147c2c1d"), LowEntry.md5(data), publicKey));
+		assertArrayEquals(BytesTest.hex("4050c5935cefbd636bd1d17ece1c2079602ce056dde1f487b33dab4be11a46005d107e2c36d514d330c122d0d8407abc294af5779157e105b69898b5410fe796018968d696c4d3c501f27a50215be3c7db"), LowEntry.rsaPublicKeyToBytes(publicKey));
+		assertArrayEquals(BytesTest.hex("4050c5935cefbd636bd1d17ece1c2079602ce056dde1f487b33dab4be11a46005d107e2c36d514d330c122d0d8407abc294af5779157e105b69898b5410fe7960140377bf07fbcfad7b9010e19c7487a9a87847a2d0c196c2723fbf514aacf74445afe33caa40a1c8cb37283f2aa4ce79904301f83e34a6e9447c459230ce529dbff209eb87471916701115fd0afa63178c59b354a9730cb9c15ebcf9b6fb5c25be4ef8246d1587182e67b9fbc95560d9011686ef606629d73fab9898351922485940f"), LowEntry.rsaPrivateKeyToBytes(privateKey));
+	}
+	
+	@Test
+	void rsaMessagesOfEveryLength()
+	{
+		RsaKeys keys = LowEntry.generateRsaKeys(1024);
+		RsaKeys largeKeys = LowEntry.generateRsaKeys(2560); // more than 225 bytes of padding is stored in another way
+		for(int size = 1; size <= 94; size++)
+		{
+			byte[] data = BytesTest.noise(size, size);
+			assertArrayEquals(data, LowEntry.decryptRsa(LowEntry.encryptRsa(data, keys.publicKey), keys.privateKey), "size " + size);
+			if((size <= 3) || (size % 20 == 0))
+			{
+				assertArrayEquals(data, LowEntry.decryptRsa(LowEntry.encryptRsa(data, largeKeys.publicKey), largeKeys.privateKey), "large key, size " + size);
+			}
+		}
+		// known and kept: what doesn't fit is left out
+		byte[] data = BytesTest.noise(200, 1);
+		assertArrayEquals(Arrays.copyOf(data, 94), LowEntry.decryptRsa(LowEntry.encryptRsa(data, keys.publicKey), keys.privateKey));
+		assertEquals(0, LowEntry.encryptRsa(new byte[0], keys.publicKey).length);
+	}
+	
+	@Test
+	void missingInputGivesNothing()
+	{
+		RsaKeys keys = LowEntry.generateRsaKeys(512);
+		byte[] key = {1, 2, 3};
+		assertEquals(0, LowEntry.encryptAes(null, key).length);
+		assertEquals(0, LowEntry.decryptAes(null, key).length);
+		assertEquals(0, LowEntry.encryptRsa(null, keys.publicKey).length);
+		assertEquals(0, LowEntry.encryptRsa(key, null).length);
+		assertEquals(0, LowEntry.decryptRsa(null, keys.privateKey).length);
+		assertEquals(0, LowEntry.decryptRsa(key, null).length);
+		assertEquals(0, LowEntry.signRsa(null, keys.privateKey).length);
+		assertEquals(0, LowEntry.signRsa(key, null).length);
+		assertEquals(0, LowEntry.signRsa(new byte[64], keys.privateKey).length, "the hash is too long for the key");
+		assertFalse(LowEntry.verifySignatureRsa(null, key, keys.publicKey));
+		assertFalse(LowEntry.verifySignatureRsa(key, null, keys.publicKey));
+		assertFalse(LowEntry.verifySignatureRsa(key, key, null));
+		assertEquals(0, LowEntry.rsaPublicKeyToBytes(null).length);
+		assertEquals(0, LowEntry.rsaPrivateKeyToBytes(null).length);
 	}
 	
 	@Test
