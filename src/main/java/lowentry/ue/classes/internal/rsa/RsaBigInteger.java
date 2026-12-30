@@ -261,6 +261,21 @@ public class RsaBigInteger
 			//throw new ArithmeticException("Prime search implementation restriction on bitLength");
 			return null;
 		}
+		if(bitLength < 95)
+		{
+			// the sieve removes small primes too, for short primes it would search forever
+			do
+			{
+				p.mag[p.mag.length - 1] |= 1;
+				if(p.primeToCertainty(certainty))
+				{
+					return p;
+				}
+				p = new RsaBigInteger(bitLength).setBit(bitLength - 1);
+			}
+			while((p != null) && (p.mag.length > 0));
+			return null;
+		}
 		int searchLen = (bitLength / 20) * 64;
 		
 		RsaBitSieve searchSieve = new RsaBitSieve(p, searchLen);
@@ -429,7 +444,7 @@ public class RsaBigInteger
 				return j;
 			}
 			
-			if(u < p)
+			if(u >= p)
 			{
 				return -1;
 			}
@@ -1319,7 +1334,7 @@ public class RsaBigInteger
 		{
 			return null;
 		}
-		tm1 = v1.shiftRight(1);
+		tm1 = tm1.shiftRight(1);
 		if(tm1 == null)
 		{
 			return null;
@@ -1971,7 +1986,7 @@ public class RsaBigInteger
 	
 	private static int[] leftShift(int[] a, int len, int n)
 	{
-		if((a == null) || (a.length <= 1))
+		if((a == null) || (a.length <= 0))
 		{
 			return new int[0];
 		}
@@ -2011,7 +2026,7 @@ public class RsaBigInteger
 	
 	private static void primitiveRightShift(int[] a, int len, int n)
 	{
-		if((a == null) || (a.length <= 1))
+		if((a == null) || (a.length <= 0))
 		{
 			return;
 		}
@@ -2033,7 +2048,7 @@ public class RsaBigInteger
 	
 	private static void primitiveLeftShift(int[] a, int len, int n)
 	{
-		if((a == null) || (a.length <= 1))
+		if((a == null) || (a.length <= 0))
 		{
 			return;
 		}
@@ -2060,7 +2075,7 @@ public class RsaBigInteger
 	
 	private static int bitLength(int[] val, int len)
 	{
-		if((val == null) || (val.length <= 1))
+		if((val == null) || (val.length <= 0))
 		{
 			return 0;
 		}

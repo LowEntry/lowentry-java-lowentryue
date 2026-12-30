@@ -6,7 +6,7 @@ A Java library for the [Low Entry Unreal Engine plugins](https://public.lowentry
 <dependency>
 	<groupId>com.lowentry</groupId>
 	<artifactId>lowentryue</artifactId>
-	<version>4.0.1</version>
+	<version>4.0.2</version>
 </dependency>
 ```
 

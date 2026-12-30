@@ -1,1 +1,1 @@
-encryptAes now uses secure random numbers for the IV. Before, someone who saw a few encrypted messages could predict the IVs of the next ones, and use that to check guesses about earlier messages. Everything stays compatible with the plugins and with existing data.
+Fixed several bugs in RSA: keys of less than 256 bits often didn't work, public keys with a small exponent like 65537 didn't work, and generating a very short key could take forever. Keys are also generated faster. Everything stays compatible with the plugins and with existing keys.
