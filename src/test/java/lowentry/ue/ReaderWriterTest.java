@@ -8,9 +8,12 @@ import lowentry.ue.classes.ByteDataWriter;
 import lowentry.ue.library.LowEntry;
 import org.junit.jupiter.api.Test;
 
+import java.lang.reflect.Array;
+import java.lang.reflect.Method;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -22,6 +25,7 @@ import java.util.function.Supplier;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 
@@ -510,6 +514,62 @@ class ReaderWriterTest
 	}
 	
 	
+	private static byte[] pattern(int length)
+	{
+		byte[] bytes = new byte[length];
+		for(int i = 0; i < length; i++)
+		{
+			bytes[i] = (byte) (i * 7);
+		}
+		return bytes;
+	}
+	
+	/** ReaderWriterTests.cpp of the plugins writes the same values, the results have to be the same bytes */
+	@Test
+	void sameBytesAsThePlugins()
+	{
+		ByteDataWriter w = LowEntry.writeByteData();
+		for(byte v : BYTES) w.addByte(v);
+		for(int v : INTEGERS) w.addInteger(v);
+		for(int v : POSITIVES) w.addPositiveInteger1(v).addPositiveInteger2(v).addPositiveInteger3(v);
+		w.addPositiveInteger1(-5).addPositiveInteger2(-5).addPositiveInteger3(-5);
+		for(long v : LONGS) w.addLong(v);
+		for(float v : FLOATS) w.addFloat(v);
+		for(double v : DOUBLES) w.addDouble(v);
+		w.addBoolean(true).addBoolean(false);
+		for(String v : TEXTS) w.addStringUtf8(v);
+		for(int length : new int[]{0, 1, 127, 128, 1000}) w.addByteArray(pattern(length));
+		for(int length : new int[]{0, 1, 7, 8, 9, 100, 1000}) w.addBooleanArray(booleans(length));
+		w.addIntegerArray(INTEGERS).addPositiveInteger1Array(POSITIVES).addPositiveInteger2Array(POSITIVES).addPositiveInteger3Array(POSITIVES).addLongArray(LONGS).addFloatArray(FLOATS).addDoubleArray(DOUBLES).addStringUtf8Array(TEXTS);
+		assertEquals("4594 3fc508b97255f3534243e5f03b5a2bb1", w.getBytes().length + " " + LowEntry.bytesToHex(LowEntry.md5(w.getBytes())).toLowerCase());
+		
+		BitDataWriter b = LowEntry.writeBitData().addBit(true).addBit(false).addBit(true);
+		for(int bits = 0; bits <= 9; bits++)
+		{
+			for(int v : new int[]{0, 0b10110101, 0xff}) b.addByteLeastSignificantBits((byte) v, bits).addByteMostSignificantBits((byte) v, bits);
+			b.addByteArrayLeastSignificantBits(pattern(20), Math.max(1, bits)).addByteArrayMostSignificantBits(pattern(20), Math.max(1, bits));
+		}
+		for(int bits = 0; bits <= 33; bits++)
+		{
+			for(int v : INTEGERS) b.addIntegerLeastSignificantBits(v, bits).addIntegerMostSignificantBits(v, bits);
+			b.addIntegerArrayLeastSignificantBits(INTEGERS, Math.max(1, bits)).addIntegerArrayMostSignificantBits(INTEGERS, Math.max(1, bits));
+		}
+		for(int length : new int[]{0, 1, 7, 8, 9, 100, 1000}) b.addBitArray(booleans(length)).addBooleanArray(booleans(length));
+		for(byte v : BYTES) b.addByte(v);
+		for(int v : INTEGERS) b.addInteger(v);
+		for(int v : POSITIVES) b.addPositiveInteger1(v).addPositiveInteger2(v).addPositiveInteger3(v);
+		b.addPositiveInteger1(-5).addPositiveInteger2(-5).addPositiveInteger3(-5);
+		for(long v : LONGS) b.addLong(v);
+		for(float v : FLOATS) b.addFloat(v);
+		for(double v : DOUBLES) b.addDouble(v);
+		b.addBoolean(true).addBoolean(false);
+		for(String v : TEXTS) b.addStringUtf8(v);
+		for(int length : new int[]{0, 1, 127, 128, 1000}) b.addByteArray(pattern(length));
+		b.addIntegerArray(INTEGERS).addPositiveInteger1Array(POSITIVES).addPositiveInteger2Array(POSITIVES).addPositiveInteger3Array(POSITIVES).addLongArray(LONGS).addFloatArray(FLOATS).addDoubleArray(DOUBLES).addStringUtf8Array(TEXTS);
+		assertEquals("9571 b44966d76eed2264a182e57d7341c1aa", b.getBytes().length + " " + LowEntry.bytesToHex(LowEntry.md5(b.getBytes())).toLowerCase());
+	}
+	
+	
 	/** Missing bytes at the end: what is there counts as the lowest bytes */
 	@Test
 	void dataThatIsCutOff()
@@ -525,11 +585,27 @@ class ReaderWriterTest
 			}
 			assertEquals(expected, LowEntry.readByteData(bytes).getLong());
 			assertEquals(expected, LowEntry.bytesToLong(bytes));
+			assertEquals(expected, LowEntry.readBitData(bytes).getLong());
+			
+			// the same when the data doesn't start at a whole byte, the last part of a byte counts as a byte
+			BitDataWriter shifted = LowEntry.writeBitData().addBit(true);
+			for(byte b : bytes)
+			{
+				shifted.addByte(b);
+			}
+			BitDataReader shiftedReader = LowEntry.readBitData(shifted.getBytes());
+			assertTrue(shiftedReader.getBit());
+			assertEquals((size == 8) ? expected : (expected << 8), shiftedReader.getLong(), "size " + size);
 			if(size <= 4)
 			{
 				assertEquals((int) expected, LowEntry.readByteData(bytes).getInteger());
 				assertEquals((int) expected, LowEntry.readSimpleByteData(bytes).getInteger());
 				assertEquals((int) expected, LowEntry.bytesToInteger(bytes));
+				assertEquals((int) expected, LowEntry.readBitData(bytes).getInteger());
+				
+				// the simple format writes sizes as an integer
+				byte[] all0 = {0, 0, 0, 5, 1, 2, 3, 4, 5};
+				assertEquals((size == 4) ? 5 : 0, LowEntry.readSimpleByteData(Arrays.copyOf(all0, size + ((size == 4) ? 5 : 0))).getByteArray().length);
 			}
 		}
 		
@@ -553,6 +629,70 @@ class ReaderWriterTest
 		assertEquals("ab", LowEntry.readBitData(BytesTest.hex("056162")).getStringUtf8());
 		assertArrayEquals(new byte[]{1, 2}, LowEntry.readByteData(BytesTest.hex("050102")).getByteArray());
 		assertArrayEquals(new byte[]{1, 2}, LowEntry.readBitData(BytesTest.hex("050102")).getByteArray());
+	}
+	
+	/** The size in the simple format, when a part of it is missing or when it's negative */
+	@Test
+	void simpleSizes()
+	{
+		byte[] bytes = new byte[100000];
+		System.arraycopy(LowEntry.integerToBytes(0x00010203), 0, bytes, 0, 4);
+		assertEquals(0x00010203, LowEntry.readSimpleByteData(bytes).getByteArray().length);
+		System.arraycopy(LowEntry.integerToBytes(-5), 0, bytes, 0, 4);
+		assertEquals(0, LowEntry.readSimpleByteData(bytes).getByteArray().length);
+		assertArrayEquals(BytesTest.hex("000000020102"), LowEntry.writeSimpleByteData().addByteArray(new byte[]{1, 2}).getBytes());
+		assertArrayEquals(BytesTest.hex("00000003010001"), LowEntry.writeSimpleByteData().addBooleanArray(new boolean[]{true, false, true}).getBytes());
+	}
+	
+	/** So that calls can be written after each other */
+	@Test
+	void everythingThatAddsReturnsTheWriter() throws Exception
+	{
+		for(Supplier<Object> create : List.<Supplier<Object>>of(LowEntry::writeByteData, LowEntry::writeSimpleByteData, LowEntry::writeBitData, () -> LowEntry.writeByteData(ByteBuffer.allocate(1000)), () -> LowEntry.writeBitData(ByteBuffer.allocate(1000))))
+		{
+			int checked = 0;
+			for(Method method : create.get().getClass().getMethods())
+			{
+				if(!method.getName().startsWith("add") && !method.getName().equals("reset"))
+				{
+					continue;
+				}
+				method.setAccessible(true);
+				Class<?>[] types = method.getParameterTypes();
+				for(boolean empty : new boolean[]{true, false})
+				{
+					Object[] arguments = new Object[types.length];
+					for(int i = 0; i < types.length; i++)
+					{
+						arguments[i] = argument(types[i], empty);
+					}
+					Object writer = create.get();
+					assertSame(writer, method.invoke(writer, arguments), method.toString());
+					checked++;
+				}
+			}
+			assertTrue(checked > 100, "" + checked);
+		}
+	}
+	
+	private static Object argument(Class<?> type, boolean empty)
+	{
+		if(type == byte.class) return (byte) 1;
+		if(type == int.class) return 1;
+		if(type == long.class) return 1L;
+		if(type == float.class) return 1f;
+		if(type == double.class) return 1.0;
+		if(type == boolean.class) return true;
+		if(empty) return null;
+		if(type.isArray()) return Array.newInstance(type.getComponentType(), 1);
+		if(type == Collection.class) return new ArrayList<>();
+		if(type == Byte.class) return (byte) 1;
+		if(type == Integer.class) return 1;
+		if(type == Long.class) return 1L;
+		if(type == Float.class) return 1f;
+		if(type == Double.class) return 1.0;
+		if(type == Boolean.class) return true;
+		return "a";
 	}
 	
 	/** Never throws, and never makes huge arrays because the data says so */

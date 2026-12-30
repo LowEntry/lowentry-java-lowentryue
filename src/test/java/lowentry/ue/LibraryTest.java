@@ -420,6 +420,27 @@ class LibraryTest
 		assertArrayEquals(LowEntry.bcrypt(new byte[]{2, 3}, new byte[16], 4), LowEntry.bcrypt(new byte[]{1, 2, 3, 4}, 1, 2, new byte[16], 4));
 	}
 	
+	/** The same result is in LibraryTests.cpp of the plugins */
+	@Test
+	void hashesAreTheSameAsInThePlugins() throws Exception
+	{
+		MessageDigest all = MessageDigest.getInstance("MD5");
+		for(int size = 0; size < 300; size++)
+		{
+			byte[] data = new byte[size];
+			for(int i = 0; i < size; i++)
+			{
+				data[i] = (byte) ((i * 7) + size);
+			}
+			all.update(LowEntry.md5(data));
+			all.update(LowEntry.sha1(data));
+			all.update(LowEntry.sha256(data));
+			all.update(LowEntry.sha512(data));
+			all.update(LowEntry.pearson(data, 20));
+		}
+		assertEquals("3adc8402ca111daad0cdadfc79120f1a", LowEntry.bytesToHex(all.digest()).toLowerCase());
+	}
+	
 	@Test
 	void hashcash()
 	{
@@ -502,6 +523,27 @@ class LibraryTest
 		assertNull(LowEntry.parseJsonString(null));
 		assertEquals("[1,2]", LowEntry.toJsonString(new int[]{1, 2}));
 		assertTrue(LowEntry.toJsonString(new int[]{1, 2}, true).length() > 5);
+	}
+	
+	@Test
+	void units()
+	{
+		assertEquals(3000L, LowEntry.Millis.SECONDS(3));
+		assertEquals(180000L, LowEntry.Millis.MINUTES(3));
+		assertEquals(10800000L, LowEntry.Millis.HOURS(3));
+		assertEquals(259200000L, LowEntry.Millis.DAYS(3));
+		assertEquals(1814400000L, LowEntry.Millis.WEEKS(3));
+		assertEquals(3L, LowEntry.Millis.MILLISECONDS(3));
+		assertEquals(3L, LowEntry.Millis.NANOSECONDS(3000000));
+		assertEquals(1500.0, LowEntry.Millis.SECONDS(1.5));
+		assertEquals(3000000000L, LowEntry.Nanos.SECONDS(3));
+		assertEquals(180000000000L, LowEntry.Nanos.MINUTES(3));
+		assertEquals(10800000000000L, LowEntry.Nanos.HOURS(3));
+		assertEquals(259200000000000L, LowEntry.Nanos.DAYS(3));
+		assertEquals(1814400000000000L, LowEntry.Nanos.WEEKS(3));
+		assertEquals(3000000L, LowEntry.Nanos.MILLISECONDS(3));
+		assertEquals(3L, LowEntry.Nanos.NANOSECONDS(3));
+		assertEquals(1500000000.0, LowEntry.Nanos.SECONDS(1.5));
 	}
 	
 	@Test
