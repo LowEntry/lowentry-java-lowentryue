@@ -278,6 +278,7 @@ public class ThreadedSocketConnection
 				if(connected)
 				{
 					connection.disconnect();
+					connection.listen(1); // disconnecting happens while listening
 					
 					connected = false;
 					if(listenerWrapper.connectedWasCalled.getAndSet(false))

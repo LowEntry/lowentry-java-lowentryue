@@ -904,39 +904,95 @@ public class SocketServerClientHandler implements PyroClientListener
 				}
 				
 				socketServer.clientDataBuffer.flip();
-				if(!socketServer.clientDataBuffer.hasRemaining())
-				{
-					return;
-				}
 			}
 			
-			
-			final ByteBuffer d = ((websocket == null) ? data : socketServer.clientDataBuffer);
-			
-			
-			while(d.hasRemaining())
+			// this is a separate function because it stops when there isn't enough yet, there can be more WebSocket packets after this one
+			receivedPayload(client, ((websocket == null) ? data : socketServer.clientDataBuffer));
+			if(stopReceivingAnything)
 			{
-				{// get server UDP port >>
-					if(!hasReceivedServerUdpPort)
+				return;
+			}
+		}
+	}
+	
+	protected void receivedPayload(final PyroClient client, final ByteBuffer d)
+	{
+		while(d.hasRemaining())
+		{
+			{// get server UDP port >>
+				if(!hasReceivedServerUdpPort)
+				{
+					Integer receivedInt = receiveInt(d);
+					if(receivedInt == null)
 					{
-						Integer receivedInt = receiveInt(d);
-						if(receivedInt == null)
+						return;
+					}
+					hasReceivedServerUdpPort = true;
+					
+					if(receivedInt < 0)
+					{
+						// received invalid UDP port
+						if(SocketServer.IS_DEBUGGING)
 						{
-							return;
+							SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + socketClient + " has sent an invalid server UDP port: " + receivedInt);
 						}
-						hasReceivedServerUdpPort = true;
-						
-						if(receivedInt < 0)
+						disconnect();
+						return;
+					}
+					
+					if((receivedInt == 0) && (socketServer.serverUdp != null))
+					{
+						// client didn't try to connect over UDP, even though the server is listening for UDP
+						if(SocketServer.IS_DEBUGGING)
 						{
-							// received invalid UDP port
-							if(SocketServer.IS_DEBUGGING)
-							{
-								SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + socketClient + " has sent an invalid server UDP port: " + receivedInt);
-							}
-							disconnect();
-							return;
+							SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + socketClient + " didn't try to connect over UDP, even though the server is listening for UDP");
 						}
-						
+						disconnect();
+						return;
+					}
+					else if((receivedInt > 0) && (socketServer.serverUdp == null))
+					{
+						// client tries to connect over UDP, even though the server isn't listening for UDP
+						if(SocketServer.IS_DEBUGGING)
+						{
+							SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + socketClient + " tried to connect over UDP, even though the server isn't listening for UDP");
+						}
+						disconnect();
+						return;
+					}
+				}
+			}// get server UDP port <<
+			
+			{// get client UDP port >>
+				if(!hasReceivedClientUdpPort)
+				{
+					Integer receivedInt = receiveInt(d);
+					if(receivedInt == null)
+					{
+						return;
+					}
+					hasReceivedClientUdpPort = true;
+					
+					if(receivedInt < 0)
+					{
+						// received invalid UDP port
+						if(SocketServer.IS_DEBUGGING)
+						{
+							SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + socketClient + " has sent an invalid client UDP port: " + receivedInt);
+						}
+						disconnect();
+						return;
+					}
+					
+					if(websocket != null)
+					{
+						socketClient.setRemoteUdpAddress(null);
+						hasReceivedClientUdpMessage = true;
+						hasReceivedClientUdpResponseOfServerUdpMessage = true;
+						socketClient.onHandshakeCompletedUdp();
+					}
+					else
+					{
 						if((receivedInt == 0) && (socketServer.serverUdp != null))
 						{
 							// client didn't try to connect over UDP, even though the server is listening for UDP
@@ -957,31 +1013,8 @@ public class SocketServerClientHandler implements PyroClientListener
 							disconnect();
 							return;
 						}
-					}
-				}// get server UDP port <<
-				
-				{// get client UDP port >>
-					if(!hasReceivedClientUdpPort)
-					{
-						Integer receivedInt = receiveInt(d);
-						if(receivedInt == null)
-						{
-							return;
-						}
-						hasReceivedClientUdpPort = true;
 						
-						if(receivedInt < 0)
-						{
-							// received invalid UDP port
-							if(SocketServer.IS_DEBUGGING)
-							{
-								SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + socketClient + " has sent an invalid client UDP port: " + receivedInt);
-							}
-							disconnect();
-							return;
-						}
-						
-						if(websocket != null)
+						if(socketServer.serverUdp == null)
 						{
 							socketClient.setRemoteUdpAddress(null);
 							hasReceivedClientUdpMessage = true;
@@ -990,325 +1023,294 @@ public class SocketServerClientHandler implements PyroClientListener
 						}
 						else
 						{
-							if((receivedInt == 0) && (socketServer.serverUdp != null))
+							try
 							{
-								// client didn't try to connect over UDP, even though the server is listening for UDP
+								handshakingUdpId = generateNextHandshakingUdpId();
+								socketServer.handshakingUdpClientHandlers.put(ByteBuffer.wrap(handshakingUdpId), this);
+								
+								ByteBuffer buffer = ByteBuffer.allocate(1 + handshakingUdpId.length);
+								buffer.put((byte) handshakingUdpId.length);
+								buffer.put(handshakingUdpId);
+								buffer.flip();
+								client.write(buffer);
+							}
+							catch(PyroException e)
+							{
+								// failed to write
 								if(SocketServer.IS_DEBUGGING)
 								{
-									SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + socketClient + " didn't try to connect over UDP, even though the server is listening for UDP");
+									SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + socketClient + " can't be send a UDP handshake request:");
+									SocketServer.DEBUGGING_PRINTSTREAM.println(LowEntry.getStackTrace(e));
 								}
 								disconnect();
 								return;
-							}
-							else if((receivedInt > 0) && (socketServer.serverUdp == null))
-							{
-								// client tries to connect over UDP, even though the server isn't listening for UDP
-								if(SocketServer.IS_DEBUGGING)
-								{
-									SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + socketClient + " tried to connect over UDP, even though the server isn't listening for UDP");
-								}
-								disconnect();
-								return;
-							}
-							
-							if(socketServer.serverUdp == null)
-							{
-								socketClient.setRemoteUdpAddress(null);
-								hasReceivedClientUdpMessage = true;
-								hasReceivedClientUdpResponseOfServerUdpMessage = true;
-								socketClient.onHandshakeCompletedUdp();
-							}
-							else
-							{
-								try
-								{
-									handshakingUdpId = generateNextHandshakingUdpId();
-									socketServer.handshakingUdpClientHandlers.put(ByteBuffer.wrap(handshakingUdpId), this);
-									
-									ByteBuffer buffer = ByteBuffer.allocate(1 + handshakingUdpId.length);
-									buffer.put((byte) handshakingUdpId.length);
-									buffer.put(handshakingUdpId);
-									buffer.flip();
-									client.write(buffer);
-								}
-								catch(PyroException e)
-								{
-									// failed to write
-									if(SocketServer.IS_DEBUGGING)
-									{
-										SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + socketClient + " can't be send a UDP handshake request:");
-										SocketServer.DEBUGGING_PRINTSTREAM.println(LowEntry.getStackTrace(e));
-									}
-									disconnect();
-									return;
-								}
 							}
 						}
 					}
-				}// get client UDP port <<
-				
-				{// wait for a UDP packet from the client >>
-					if(!hasReceivedClientUdpMessage)
+				}
+			}// get client UDP port <<
+			
+			{// wait for a UDP packet from the client >>
+				if(!hasReceivedClientUdpMessage)
+				{
+					if(d.hasRemaining())
 					{
-						if(d.hasRemaining())
+						// client tries to send data, while the server is still waiting for the UDP handshake
+						if(SocketServer.IS_DEBUGGING)
 						{
-							// client tries to send data, while the server is still waiting for the UDP handshake
-							if(SocketServer.IS_DEBUGGING)
-							{
-								SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + socketClient + " tried to send data, while the server is still waiting for the UDP handshake");
-							}
-							disconnect();
-							return;
+							SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + socketClient + " tried to send data, while the server is still waiting for the UDP handshake");
 						}
-						
-						// continuation happens in the static receiveDataUdp function, located at the top of this file
+						disconnect();
 						return;
 					}
-				}// wait for a UDP packet from the client <<
-				
-				{// wait for the response of the client, to the UDP packet that the server has sent >>
-					if(!hasReceivedClientUdpResponseOfServerUdpMessage)
+					
+					// continuation happens in the static receiveDataUdp function, located at the top of this file
+					return;
+				}
+			}// wait for a UDP packet from the client <<
+			
+			{// wait for the response of the client, to the UDP packet that the server has sent >>
+				if(!hasReceivedClientUdpResponseOfServerUdpMessage)
+				{
+					if(!d.hasRemaining())
 					{
-						if(!d.hasRemaining())
+						return;
+					}
+					
+					if(d.get() != 85) // 01010101
+					{
+						// received an incorrect value
+						if(SocketServer.IS_DEBUGGING)
 						{
-							return;
+							SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + socketClient + " has sent an incorrect response to the UDP handshake packet of the server");
 						}
-						
-						if(d.get() != 85) // 01010101
+						disconnect();
+						return;
+					}
+					
+					hasReceivedClientUdpResponseOfServerUdpMessage = true;
+					socketServer.handshakingUdpClientHandlers.remove(ByteBuffer.wrap(handshakingUdpId));
+					handshakingUdpId = null;
+					socketClient.onHandshakeCompletedUdp();
+				}
+			}// wait for the response of the client, to the UDP packet that the server has sent <<
+			
+			{// get type >>
+				if(receivingStage == ReceivingStage.RECEIVE_TYPE)
+				{
+					if(!d.hasRemaining())
+					{
+						return;
+					}
+					receivingType = d.get();
+					
+					if(receivingType == SocketMessageType.SIMULATED_UNRELIABLE_MESSAGE)
+					{
+						if(websocket == null)
 						{
-							// received an incorrect value
+							// received simulated unreliable message when not needed
 							if(SocketServer.IS_DEBUGGING)
 							{
-								SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + socketClient + " has sent an incorrect response to the UDP handshake packet of the server");
+								SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + socketClient + " has sent a simulated unreliable message while not being a websocket");
 							}
 							disconnect();
 							return;
 						}
-						
-						hasReceivedClientUdpResponseOfServerUdpMessage = true;
-						socketServer.handshakingUdpClientHandlers.remove(ByteBuffer.wrap(handshakingUdpId));
-						handshakingUdpId = null;
-						socketClient.onHandshakeCompletedUdp();
-					}
-				}// wait for the response of the client, to the UDP packet that the server has sent <<
-				
-				{// get type >>
-					if(receivingStage == ReceivingStage.RECEIVE_TYPE)
-					{
-						if(!d.hasRemaining())
+						if(socketServer.serverUdp == null)
 						{
+							// received simulated unreliable message when not listening for UDP
+							if(SocketServer.IS_DEBUGGING)
+							{
+								SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + socketClient + " has sent a simulated unreliable message while the server isn't listening for UDP");
+							}
+							disconnect();
 							return;
 						}
-						receivingType = d.get();
+						receivingStage = ReceivingStage.RECEIVE_PACKET_SIZE;
+					}
+					else if(receivingType == SocketMessageType.MESSAGE)
+					{
+						receivingStage = ReceivingStage.RECEIVE_PACKET_SIZE;
+					}
+					else if(receivingType == SocketMessageType.FUNCTION_CALL)
+					{
+						receivingStage = ReceivingStage.RECEIVE_FUNCTION_CALL_ID;
+					}
+					else if(receivingType == SocketMessageType.LATENT_FUNCTION_CALL)
+					{
+						receivingStage = ReceivingStage.RECEIVE_FUNCTION_CALL_ID;
+					}
+					else if(receivingType == SocketMessageType.LATENT_FUNCTION_CALL_CANCELED)
+					{
+						receivingStage = ReceivingStage.RECEIVE_FUNCTION_CALL_ID;
+					}
+					else if(receivingType == SocketMessageType.CONNECTION_VALIDATION)
+					{
+						receivingStage = ReceivingStage.RECEIVE_FUNCTION_CALL_ID;
+					}
+					else
+					{
+						// received invalid type
+						if(SocketServer.IS_DEBUGGING)
+						{
+							SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + socketClient + " has sent an invalid packet type, receiving stage: RECEIVE_TYPE, packet type: " + SocketMessageType.format(receivingType));
+						}
+						disconnect();
+						return;
+					}
+				}
+			}// get type <<
+			
+			{// get function call id >>
+				if(receivingStage == ReceivingStage.RECEIVE_FUNCTION_CALL_ID)
+				{
+					int receivedUint = receiveUint(d);
+					if(receivedUint < 0)
+					{
+						return;
+					}
+					receivingFunctionCallId = receivedUint;
+					
+					if(receivingType == SocketMessageType.LATENT_FUNCTION_CALL_CANCELED)
+					{
+						{// cancel latent response >>
+							LatentResponse response;
+							synchronized(latentResponses)
+							{
+								response = latentResponses.remove(receivingFunctionCallId);
+							}
+							if(response != null)
+							{
+								response.canceledByClient();
+							}
+						}// cancel latent response <<
 						
+						receivingStage = ReceivingStage.RECEIVE_TYPE;
+					}
+					else if(receivingType == SocketMessageType.CONNECTION_VALIDATION)
+					{
+						socketClient.sendConnectionValidationResponse(receivingFunctionCallId);
+						socketListener.receivedConnectionValidation(socketServer, socketClient);
+						receivingStage = ReceivingStage.RECEIVE_TYPE;
+					}
+					else
+					{
+						receivingStage = ReceivingStage.RECEIVE_PACKET_SIZE;
+					}
+				}
+			}// get function call id <<
+			
+			{// get packet size >>
+				if(receivingStage == ReceivingStage.RECEIVE_PACKET_SIZE)
+				{
+					int receivedUint = receiveUint(d);
+					if(receivedUint < 0)
+					{
+						return;
+					}
+					receivingPacketSize = receivedUint;
+					
+					boolean startReceiving;
+					if(receivingType == SocketMessageType.SIMULATED_UNRELIABLE_MESSAGE)
+					{
+						startReceiving = socketListener.startReceivingUnreliableMessage(socketServer, socketClient, receivingPacketSize);
+					}
+					else if(receivingType == SocketMessageType.MESSAGE)
+					{
+						startReceiving = socketListener.startReceivingMessage(socketServer, socketClient, receivingPacketSize);
+					}
+					else if(receivingType == SocketMessageType.FUNCTION_CALL)
+					{
+						startReceiving = socketListener.startReceivingFunctionCall(socketServer, socketClient, receivingPacketSize);
+					}
+					else if(receivingType == SocketMessageType.LATENT_FUNCTION_CALL)
+					{
+						startReceiving = socketListener.startReceivingLatentFunctionCall(socketServer, socketClient, receivingPacketSize);
+					}
+					else
+					{
+						// received invalid type
+						if(SocketServer.IS_DEBUGGING)
+						{
+							SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + socketClient + " has sent an invalid packet type, receiving stage: RECEIVE_PACKET_SIZE, packet type: " + SocketMessageType.format(receivingType));
+						}
+						disconnect();
+						return;
+					}
+					
+					if(!startReceiving)
+					{
+						// it got declined
+						if(SocketServer.IS_DEBUGGING)
+						{
+							SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + socketClient + " has been prevented from sending a packet, packet type: " + SocketMessageType.format(receivingType) + ", packet size: " + receivingPacketSize + " bytes");
+						}
+						disconnect();
+						return;
+					}
+					
+					receivingPacket = new byte[receivingPacketSize];
+					receivingStage = ReceivingStage.RECEIVE_PACKET;
+				}
+			}// get packet size <<
+			
+			{// receiving packet >>
+				if(receivingStage == ReceivingStage.RECEIVE_PACKET)
+				{
+					if(!d.hasRemaining() && (receivingPacketPosition < receivingPacketSize)) // an empty packet is complete already
+					{
+						return;
+					}
+					
+					int packetBytesRemaining = receivingPacketSize - receivingPacketPosition;
+					int length = d.remaining();
+					if(length <= packetBytesRemaining)
+					{
+						d.get(receivingPacket, receivingPacketPosition, length);
+						receivingPacketPosition += length;
+					}
+					else
+					{
+						d.get(receivingPacket, receivingPacketPosition, packetBytesRemaining);
+						receivingPacketPosition += packetBytesRemaining;
+					}
+					
+					if(receivingPacketPosition >= receivingPacketSize) // packetBytesRemaining <= 0
+					{
 						if(receivingType == SocketMessageType.SIMULATED_UNRELIABLE_MESSAGE)
 						{
-							if(websocket == null)
-							{
-								// received simulated unreliable message when not needed
-								if(SocketServer.IS_DEBUGGING)
-								{
-									SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + socketClient + " has sent a simulated unreliable message while not being a websocket");
-								}
-								disconnect();
-								return;
-							}
-							if(socketServer.serverUdp == null)
-							{
-								// received simulated unreliable message when not listening for UDP
-								if(SocketServer.IS_DEBUGGING)
-								{
-									SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + socketClient + " has sent a simulated unreliable message while the server isn't listening for UDP");
-								}
-								disconnect();
-								return;
-							}
-							receivingStage = ReceivingStage.RECEIVE_PACKET_SIZE;
+							socketListener.receivedUnreliableMessage(socketServer, socketClient, ByteBuffer.wrap(receivingPacket));
 						}
 						else if(receivingType == SocketMessageType.MESSAGE)
 						{
-							receivingStage = ReceivingStage.RECEIVE_PACKET_SIZE;
+							socketListener.receivedMessage(socketServer, socketClient, receivingPacket);
 						}
 						else if(receivingType == SocketMessageType.FUNCTION_CALL)
 						{
-							receivingStage = ReceivingStage.RECEIVE_FUNCTION_CALL_ID;
+							byte[] returnBytes = socketListener.receivedFunctionCall(socketServer, socketClient, receivingPacket);
+							socketClient.sendFunctionCallResponse(receivingFunctionCallId, returnBytes);
 						}
 						else if(receivingType == SocketMessageType.LATENT_FUNCTION_CALL)
 						{
-							receivingStage = ReceivingStage.RECEIVE_FUNCTION_CALL_ID;
-						}
-						else if(receivingType == SocketMessageType.LATENT_FUNCTION_CALL_CANCELED)
-						{
-							receivingStage = ReceivingStage.RECEIVE_FUNCTION_CALL_ID;
-						}
-						else if(receivingType == SocketMessageType.CONNECTION_VALIDATION)
-						{
-							receivingStage = ReceivingStage.RECEIVE_FUNCTION_CALL_ID;
+							socketListener.receivedLatentFunctionCall(socketServer, socketClient, receivingPacket, new LatentResponseImplementation(latentResponses, socketClient, receivingFunctionCallId));
 						}
 						else
 						{
 							// received invalid type
 							if(SocketServer.IS_DEBUGGING)
 							{
-								SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + socketClient + " has sent an invalid packet type, receiving stage: RECEIVE_TYPE, packet type: " + SocketMessageType.format(receivingType));
-							}
-							disconnect();
-							return;
-						}
-					}
-				}// get type <<
-				
-				{// get function call id >>
-					if(receivingStage == ReceivingStage.RECEIVE_FUNCTION_CALL_ID)
-					{
-						int receivedUint = receiveUint(d);
-						if(receivedUint < 0)
-						{
-							return;
-						}
-						receivingFunctionCallId = receivedUint;
-						
-						if(receivingType == SocketMessageType.LATENT_FUNCTION_CALL_CANCELED)
-						{
-							{// cancel latent response >>
-								LatentResponse response;
-								synchronized(latentResponses)
-								{
-									response = latentResponses.remove(receivingFunctionCallId);
-								}
-								if(response != null)
-								{
-									response.canceledByClient();
-								}
-							}// cancel latent response <<
-							
-							receivingStage = ReceivingStage.RECEIVE_TYPE;
-						}
-						else if(receivingType == SocketMessageType.CONNECTION_VALIDATION)
-						{
-							socketClient.sendConnectionValidationResponse(receivingFunctionCallId);
-							socketListener.receivedConnectionValidation(socketServer, socketClient);
-							receivingStage = ReceivingStage.RECEIVE_TYPE;
-						}
-						else
-						{
-							receivingStage = ReceivingStage.RECEIVE_PACKET_SIZE;
-						}
-					}
-				}// get function call id <<
-				
-				{// get packet size >>
-					if(receivingStage == ReceivingStage.RECEIVE_PACKET_SIZE)
-					{
-						int receivedUint = receiveUint(d);
-						if(receivedUint < 0)
-						{
-							return;
-						}
-						receivingPacketSize = receivedUint;
-						
-						boolean startReceiving;
-						if(receivingType == SocketMessageType.SIMULATED_UNRELIABLE_MESSAGE)
-						{
-							startReceiving = socketListener.startReceivingUnreliableMessage(socketServer, socketClient, receivingPacketSize);
-						}
-						else if(receivingType == SocketMessageType.MESSAGE)
-						{
-							startReceiving = socketListener.startReceivingMessage(socketServer, socketClient, receivingPacketSize);
-						}
-						else if(receivingType == SocketMessageType.FUNCTION_CALL)
-						{
-							startReceiving = socketListener.startReceivingFunctionCall(socketServer, socketClient, receivingPacketSize);
-						}
-						else if(receivingType == SocketMessageType.LATENT_FUNCTION_CALL)
-						{
-							startReceiving = socketListener.startReceivingLatentFunctionCall(socketServer, socketClient, receivingPacketSize);
-						}
-						else
-						{
-							// received invalid type
-							if(SocketServer.IS_DEBUGGING)
-							{
-								SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + socketClient + " has sent an invalid packet type, receiving stage: RECEIVE_PACKET_SIZE, packet type: " + SocketMessageType.format(receivingType));
+								SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + socketClient + " has sent an invalid packet type, receiving stage: RECEIVE_PACKET, packet type: " + SocketMessageType.format(receivingType));
 							}
 							disconnect();
 							return;
 						}
 						
-						if(!startReceiving)
-						{
-							// it got declined
-							if(SocketServer.IS_DEBUGGING)
-							{
-								SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + socketClient + " has been prevented from sending a packet, packet type: " + SocketMessageType.format(receivingType) + ", packet size: " + receivingPacketSize + " bytes");
-							}
-							disconnect();
-							return;
-						}
-						
-						receivingPacket = new byte[receivingPacketSize];
-						receivingStage = ReceivingStage.RECEIVE_PACKET;
+						receivingStage = ReceivingStage.RECEIVE_TYPE;
+						receivingPacket = null;
+						receivingPacketPosition = 0;
 					}
-				}// get packet size <<
-				
-				{// receiving packet >>
-					if(receivingStage == ReceivingStage.RECEIVE_PACKET)
-					{
-						if(!d.hasRemaining())
-						{
-							return;
-						}
-						
-						int packetBytesRemaining = receivingPacketSize - receivingPacketPosition;
-						int length = d.remaining();
-						if(length <= packetBytesRemaining)
-						{
-							d.get(receivingPacket, receivingPacketPosition, length);
-							receivingPacketPosition += length;
-						}
-						else
-						{
-							d.get(receivingPacket, receivingPacketPosition, packetBytesRemaining);
-							receivingPacketPosition += packetBytesRemaining;
-						}
-						
-						if(receivingPacketPosition >= receivingPacketSize) // packetBytesRemaining <= 0
-						{
-							if(receivingType == SocketMessageType.SIMULATED_UNRELIABLE_MESSAGE)
-							{
-								socketListener.receivedUnreliableMessage(socketServer, socketClient, ByteBuffer.wrap(receivingPacket));
-							}
-							else if(receivingType == SocketMessageType.MESSAGE)
-							{
-								socketListener.receivedMessage(socketServer, socketClient, receivingPacket);
-							}
-							else if(receivingType == SocketMessageType.FUNCTION_CALL)
-							{
-								byte[] returnBytes = socketListener.receivedFunctionCall(socketServer, socketClient, receivingPacket);
-								socketClient.sendFunctionCallResponse(receivingFunctionCallId, returnBytes);
-							}
-							else if(receivingType == SocketMessageType.LATENT_FUNCTION_CALL)
-							{
-								socketListener.receivedLatentFunctionCall(socketServer, socketClient, receivingPacket, new LatentResponseImplementation(latentResponses, socketClient, receivingFunctionCallId));
-							}
-							else
-							{
-								// received invalid type
-								if(SocketServer.IS_DEBUGGING)
-								{
-									SocketServer.DEBUGGING_PRINTSTREAM.println("[DEBUG] " + socketClient + " has sent an invalid packet type, receiving stage: RECEIVE_PACKET, packet type: " + SocketMessageType.format(receivingType));
-								}
-								disconnect();
-								return;
-							}
-							
-							receivingStage = ReceivingStage.RECEIVE_TYPE;
-							receivingPacket = null;
-							receivingPacketPosition = 0;
-						}
-					}
-				}// receiving packet <<
-			}
+				}
+			}// receiving packet <<
 		}
 	}
 	

@@ -130,7 +130,7 @@ public class DynamicByteBuffer
 			len = (count - erased) - off;
 		}
 		int newCount = count - len;
-		System.arraycopy(buf, erased + off + len, buf, erased + off, newCount - off);
+		System.arraycopy(buf, erased + off + len, buf, erased + off, newCount - erased - off);
 		count = newCount;
 	}
 	

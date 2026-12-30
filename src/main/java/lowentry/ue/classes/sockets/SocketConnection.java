@@ -384,6 +384,10 @@ public class SocketConnection
 	
 	protected void threadSafeFailedFunctionCall(final FunctionCallListener listener)
 	{
+		if(listener == null)
+		{
+			return;
+		}
 		if(tasks == null)
 		{
 			if(selector.isNetworkThread())
@@ -426,6 +430,10 @@ public class SocketConnection
 	
 	protected void threadSafeFailedLatentFunctionCall(final LatentFunctionCallListener listener)
 	{
+		if(listener == null)
+		{
+			return;
+		}
 		if(tasks == null)
 		{
 			if(selector.isNetworkThread())
@@ -1003,8 +1011,13 @@ public class SocketConnection
 		}
 		if(!isConnected())
 		{
-			threadSafeFailedLatentFunctionCall(functionCallListener);
+			synchronized(latentFunctionCalls)
+			{
+				// otherwise it would fail again later on
+				latentFunctionCalls.remove(latentAction.functionCallId);
+			}
 			latentAction.canceledByDisconnecting();
+			threadSafeFailedLatentFunctionCall(functionCallListener);
 			return;
 		}
 		
@@ -1033,6 +1046,12 @@ public class SocketConnection
 	 */
 	protected void sendLatentFunctionCallCancel(final int functionCallId)
 	{
+		synchronized(latentFunctionCalls)
+		{
+			// otherwise it would also fail later on
+			latentFunctionCalls.remove(functionCallId);
+		}
+		
 		if(selector.isNetworkThread())
 		{
 			sendLatentFunctionCallCancelCode(functionCallId);

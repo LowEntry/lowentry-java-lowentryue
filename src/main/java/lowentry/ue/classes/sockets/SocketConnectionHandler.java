@@ -370,7 +370,7 @@ public class SocketConnectionHandler implements PyroClientListener, PyroClientUd
 			{// receiving packet >>
 				if(receivingStage == ReceivingStage.RECEIVE_PACKET)
 				{
-					if(!data.hasRemaining())
+					if(!data.hasRemaining() && (receivingPacketPosition < receivingPacketSize)) // an empty packet is complete already
 					{
 						return;
 					}
