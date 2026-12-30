@@ -184,9 +184,9 @@ public class HashingHashcash
 					if(parts.length >= 7)
 					{
 						Date date = parseDateString(parts[2]);
-						if(date != null)
+						Integer bits = parseBits(parts[1]);
+						if((date != null) && (bits != null))
 						{
-							int bits = Integer.parseInt(parts[1]);
 							if(countLeadingZeroBits(LowEntry.sha1(LowEntry.stringToBytesUtf8(hash))) >= bits)
 							{
 								StringBuilder resource = new StringBuilder(parts[3]);
@@ -236,6 +236,18 @@ public class HashingHashcash
 	private static String getDateString(Date date)
 	{
 		return dateFormat.get().format(date);
+	}
+	
+	private static Integer parseBits(String bits)
+	{
+		try
+		{
+			return Integer.parseInt(bits);
+		}
+		catch(NumberFormatException e)
+		{
+			return null;
+		}
 	}
 	
 	private static Date parseDateString(String date)

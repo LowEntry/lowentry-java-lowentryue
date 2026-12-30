@@ -237,7 +237,12 @@ public abstract class BitDataReader
 		byte b = (byte) ((currentByte >> currentBytePosition) & mask[8 - currentBytePosition]);
 		currentBytePosition += bits;
 		
-		if(currentBytePosition >= 8)
+		if(currentBytePosition == 8)
+		{
+			// the byte has been read completely, the next one isn't needed yet
+			currentBytePosition = 0;
+		}
+		else if(currentBytePosition > 8)
 		{
 			int pos = getAndIncreasePosition(1);
 			if(count <= pos)
@@ -252,16 +257,7 @@ public abstract class BitDataReader
 			}
 			currentByte = getByteImplementation(pos);
 			currentBytePosition -= 8;
-			
-			if(currentBytePosition != 0)
-			{
-				b = (byte) ((b | (currentByte << (bits - currentBytePosition))) & mask[bits]);
-				if(mostSignificantBits)
-				{
-					return (byte) (b << (8 - bits));
-				}
-				return b;
-			}
+			b = (byte) (b | (currentByte << (bits - currentBytePosition)));
 		}
 		b = (byte) (b & mask[bits]);
 		if(mostSignificantBits)
@@ -737,7 +733,7 @@ public abstract class BitDataReader
 	public boolean[] getBitArray()
 	{
 		int length = getUinteger();
-		length = Math.min(length, maxElementsRemaining(1));
+		length = Math.min(length, safeMultiply(maxElementsRemaining(1), 8));
 		if(length <= 0)
 		{
 			return new boolean[0];

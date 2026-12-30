@@ -421,7 +421,9 @@ public abstract class ByteDataWriter
 	{
 		if(value <= 0)
 		{
-			addRawByte((byte) 0);
+			addingUnsafe(2);
+			addRawByteUnsafe((byte) 0);
+			addRawByteUnsafe((byte) 0);
 		}
 		else if(value < 32768)
 		{
@@ -450,7 +452,10 @@ public abstract class ByteDataWriter
 	{
 		if(value <= 0)
 		{
-			addRawByte((byte) 0);
+			addingUnsafe(3);
+			addRawByteUnsafe((byte) 0);
+			addRawByteUnsafe((byte) 0);
+			addRawByteUnsafe((byte) 0);
 		}
 		else if(value < 8388608)
 		{
@@ -1080,7 +1085,7 @@ public abstract class ByteDataWriter
 		int bIndex = 0;
 		for(Boolean v : value)
 		{
-			if(v)
+			if((v != null) && v)
 			{
 				b |= (1 << (7 - bIndex));
 			}
@@ -1272,7 +1277,7 @@ public abstract class ByteDataWriter
 		int bIndex = 0;
 		for(Boolean v : value)
 		{
-			if(v)
+			if((v != null) && v)
 			{
 				b |= (1 << (7 - bIndex));
 			}

@@ -76,7 +76,7 @@ public final class ParsedHashcash
 			return false;
 		}
 		ParsedHashcash o = (ParsedHashcash) obj;
-		if((valid != o.valid) || (bits == o.bits))
+		if((valid != o.valid) || (bits != o.bits))
 		{
 			return false;
 		}

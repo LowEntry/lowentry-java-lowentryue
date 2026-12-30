@@ -74,7 +74,7 @@ public abstract class SimpleByteDataWriter extends ByteDataWriter
 		}
 		
 		addUinteger(value.length);
-		for(boolean v : value)
+		for(Boolean v : value)
 		{
 			addBoolean(v);
 		}
@@ -93,7 +93,7 @@ public abstract class SimpleByteDataWriter extends ByteDataWriter
 		}
 		
 		addUinteger(value.size());
-		for(boolean v : value)
+		for(Boolean v : value)
 		{
 			addBoolean(v);
 		}

@@ -40,17 +40,19 @@ public class BitBufferDataReader extends BitDataReader
 	}
 	
 	
-	protected BitBufferDataReader(ByteBuffer bytes, int subLength, int position)
+	protected BitBufferDataReader(ByteBuffer bytes, int subLength, int position, byte currentByte, int currentBytePosition)
 	{
 		this.bytes = bytes;
 		this.subLength = subLength;
 		this.position = position;
+		this.currentByte = currentByte;
+		this.currentBytePosition = currentBytePosition;
 	}
 	
 	@Override
 	public BitDataReader getClone()
 	{
-		return new BitBufferDataReader(bytes, subLength, position);
+		return new BitBufferDataReader(bytes, subLength, position, currentByte, currentBytePosition);
 	}
 	
 	
@@ -75,7 +77,9 @@ public class BitBufferDataReader extends BitDataReader
 			return LowEntry.bytesToStringUtf8(bytes.array(), bytes.arrayOffset() + index, length);
 		}
 		byte[] b = new byte[length];
-		bytes.get(b, index, length);
+		ByteBuffer copy = bytes.duplicate();
+		copy.position(index);
+		copy.get(b);
 		return LowEntry.bytesToStringUtf8(b);
 	}
 	
@@ -87,7 +91,9 @@ public class BitBufferDataReader extends BitDataReader
 			return LowEntry.bytesToStringLatin1(bytes.array(), bytes.arrayOffset() + index, length);
 		}
 		byte[] b = new byte[length];
-		bytes.get(b, index, length);
+		ByteBuffer copy = bytes.duplicate();
+		copy.position(index);
+		copy.get(b);
 		return LowEntry.bytesToStringLatin1(b);
 	}
 	
@@ -99,7 +105,9 @@ public class BitBufferDataReader extends BitDataReader
 			return LowEntry.bytesSubArray(bytes.array(), bytes.arrayOffset() + index, length);
 		}
 		byte[] b = new byte[length];
-		bytes.get(b, index, length);
+		ByteBuffer copy = bytes.duplicate();
+		copy.position(index);
+		copy.get(b);
 		return b;
 	}
 }

@@ -67,7 +67,9 @@ public class SimpleByteSubBufferDataReader extends SimpleByteDataReader
 			return LowEntry.bytesToStringUtf8(bytes.array(), bytes.arrayOffset() + subIndex + index, length);
 		}
 		byte[] b = new byte[length];
-		bytes.get(b, subIndex + index, length);
+		ByteBuffer copy = bytes.duplicate();
+		copy.position(subIndex + index);
+		copy.get(b);
 		return LowEntry.bytesToStringUtf8(b);
 	}
 	
@@ -79,7 +81,9 @@ public class SimpleByteSubBufferDataReader extends SimpleByteDataReader
 			return LowEntry.bytesToStringLatin1(bytes.array(), bytes.arrayOffset() + subIndex + index, length);
 		}
 		byte[] b = new byte[length];
-		bytes.get(b, subIndex + index, length);
+		ByteBuffer copy = bytes.duplicate();
+		copy.position(subIndex + index);
+		copy.get(b);
 		return LowEntry.bytesToStringLatin1(b);
 	}
 	
@@ -91,7 +95,9 @@ public class SimpleByteSubBufferDataReader extends SimpleByteDataReader
 			return LowEntry.bytesSubArray(bytes.array(), bytes.arrayOffset() + subIndex + index, length);
 		}
 		byte[] b = new byte[length];
-		bytes.get(b, subIndex + index, length);
+		ByteBuffer copy = bytes.duplicate();
+		copy.position(subIndex + index);
+		copy.get(b);
 		return b;
 	}
 }

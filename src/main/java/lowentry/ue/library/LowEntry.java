@@ -33,6 +33,7 @@ import lowentry.ue.classes.bytedata.writer.ByteStreamDataWriter;
 import lowentry.ue.classes.bytedata.writer.SimpleByteBufferDataWriter;
 import lowentry.ue.classes.bytedata.writer.SimpleByteStreamDataWriter;
 import lowentry.ue.classes.internal.CachedTime;
+import lowentry.ue.classes.internal.CompressionDeflate;
 import lowentry.ue.classes.internal.CompressionLzf;
 import lowentry.ue.classes.internal.EncryptionAes;
 import lowentry.ue.classes.internal.EncryptionRsa;
@@ -2799,7 +2800,6 @@ public class LowEntry
 		{
 			return new SimpleByteBufferDataReader(null);
 		}
-		index += bytes.position();
 		if(index < 0)
 		{
 			length += index;
@@ -2809,6 +2809,7 @@ public class LowEntry
 		{
 			length = bytes.remaining() - index;
 		}
+		index += bytes.position();
 		if(index == 0)
 		{
 			return new SimpleByteBufferDataReader(bytes, length);
@@ -2887,7 +2888,6 @@ public class LowEntry
 		{
 			return new ByteBufferDataReader(null);
 		}
-		index += bytes.position();
 		if(index < 0)
 		{
 			length += index;
@@ -2897,6 +2897,7 @@ public class LowEntry
 		{
 			length = bytes.remaining() - index;
 		}
+		index += bytes.position();
 		if(index == 0)
 		{
 			return new ByteBufferDataReader(bytes, length);
@@ -2975,7 +2976,6 @@ public class LowEntry
 		{
 			return new BitBufferDataReader(null);
 		}
-		index += bytes.position();
 		if(index < 0)
 		{
 			length += index;
@@ -2985,6 +2985,7 @@ public class LowEntry
 		{
 			length = bytes.remaining() - index;
 		}
+		index += bytes.position();
 		if(index == 0)
 		{
 			return new BitBufferDataReader(bytes, length);
@@ -3434,6 +3435,62 @@ public class LowEntry
 		return CompressionLzf.decompress(data);
 	}
 	
+	/**
+	 * Compresses the given bytes with Huffman codes: bytes that are used often take less room.<br>
+	 * This doesn't look for sequences that are repeated, compressDeflateV1 does both and is nearly always better.<br>
+	 * <br>
+	 * Mimics the Unreal Engine blueprint.
+	 */
+	public static byte[] compressHuffman(byte[] data)
+	{
+		if(data == null)
+		{
+			return new byte[0];
+		}
+		return CompressionDeflate.compress(data, false);
+	}
+	
+	/**
+	 * Tries to decompress the given bytes with Huffman codes, returns an empty array if it fails.<br>
+	 * <br>
+	 * Mimics the Unreal Engine blueprint.
+	 */
+	public static byte[] decompressHuffman(byte[] data)
+	{
+		return decompressDeflateV1(data);
+	}
+	
+	/**
+	 * Compresses the given bytes with Deflate: finds sequences that are repeated, and writes what remains with Huffman codes. Compresses better than LZF, but is slower.<br>
+	 * The result is standard Deflate data (RFC 1951) without a header, other software can decompress it too.<br>
+	 * <br>
+	 * Mimics the Unreal Engine blueprint.
+	 */
+	public static byte[] compressDeflateV1(byte[] data)
+	{
+		if(data == null)
+		{
+			return new byte[0];
+		}
+		return CompressionDeflate.compress(data, true);
+	}
+	
+	/**
+	 * Tries to decompress the given bytes with Deflate, returns an empty array if it fails.<br>
+	 * There is no checksum in the data, so changed data isn't always noticed.<br>
+	 * <br>
+	 * Mimics the Unreal Engine blueprint.
+	 */
+	public static byte[] decompressDeflateV1(byte[] data)
+	{
+		if(data == null)
+		{
+			return new byte[0];
+		}
+		byte[] decompressed = CompressionDeflate.decompress(data);
+		return (decompressed == null) ? new byte[0] : decompressed;
+	}
+	
 	
 	/**
 	 * Deals with unboxing.
@@ -3854,6 +3911,10 @@ public class LowEntry
 	 */
 	public static int stringCountOccurrences(String string, String substring)
 	{
+		if(substring.isEmpty())
+		{
+			return 0;
+		}
 		int index = string.indexOf(substring);
 		if(index < 0)
 		{
