@@ -176,8 +176,12 @@ public final class CompressionLzf
 	}
 	
 	
-	public static byte[] decompress(byte[] bytes)
+	/**
+	 * Returns an empty array if the data isn't valid, or if it becomes larger than maxSize (0 means that there is no limit).
+	 */
+	public static byte[] decompress(byte[] bytes, int maxSize)
 	{
+		int max = (maxSize > 0) ? maxSize : Integer.MAX_VALUE;
 		int inLen = bytes.length;
 		if(inLen < 2) // bool (1 byte), (optional: size (minimum of 1 byte)), data (minimum of 1 byte)
 		{
@@ -185,6 +189,10 @@ public final class CompressionLzf
 		}
 		if(bytes[0] == 0)
 		{
+			if((inLen - 1) > max)
+			{
+				return new byte[0];
+			}
 			byte[] result = new byte[inLen - 1];
 			System.arraycopy(bytes, 1, result, 0, inLen - 1);
 			return result;
@@ -195,7 +203,7 @@ public final class CompressionLzf
 		}
 		
 		int outLen = bytesToUint(bytes, 1);
-		if(outLen <= 0)
+		if((outLen <= 0) || (outLen > max))
 		{
 			return new byte[0];
 		}
@@ -213,7 +221,7 @@ public final class CompressionLzf
 			if(ctrl < MAX_LITERAL)
 			{
 				ctrl++;
-				if((inLen - inPos) < ctrl)
+				if(((inLen - inPos) < ctrl) || (ctrl > (max - outPos)))
 				{
 					return new byte[0];
 				}

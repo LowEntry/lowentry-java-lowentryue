@@ -3428,11 +3428,24 @@ public class LowEntry
 	 */
 	public static byte[] decompressLzf(byte[] data)
 	{
+		return decompressLzf(data, 0);
+	}
+	
+	/**
+	 * Tries to decompress the given bytes with LZF, returns an empty array if it fails.<br>
+	 * This method will fail if the given bytes are not compressed with LZF.<br>
+	 * <br>
+	 * Give a maxSize when the data comes from someone else: a small amount of data can become very large. The result is empty if it would become larger than maxSize bytes, 0 means that there is no limit.<br>
+	 * <br>
+	 * Mimics the Unreal Engine blueprint.
+	 */
+	public static byte[] decompressLzf(byte[] data, int maxSize)
+	{
 		if(data == null)
 		{
 			return new byte[0];
 		}
-		return CompressionLzf.decompress(data);
+		return CompressionLzf.decompress(data, maxSize);
 	}
 	
 	/**
@@ -3457,7 +3470,19 @@ public class LowEntry
 	 */
 	public static byte[] decompressHuffman(byte[] data)
 	{
-		return decompressDeflateV1(data);
+		return decompressHuffman(data, 0);
+	}
+	
+	/**
+	 * Tries to decompress the given bytes with Huffman codes, returns an empty array if it fails.<br>
+	 * <br>
+	 * Give a maxSize when the data comes from someone else: a small amount of data can become very large. The result is empty if it would become larger than maxSize bytes, 0 means that there is no limit.<br>
+	 * <br>
+	 * Mimics the Unreal Engine blueprint.
+	 */
+	public static byte[] decompressHuffman(byte[] data, int maxSize)
+	{
+		return decompressDeflateV1(data, maxSize);
 	}
 	
 	/**
@@ -3483,11 +3508,24 @@ public class LowEntry
 	 */
 	public static byte[] decompressDeflateV1(byte[] data)
 	{
+		return decompressDeflateV1(data, 0);
+	}
+	
+	/**
+	 * Tries to decompress the given bytes with Deflate, returns an empty array if it fails.<br>
+	 * There is no checksum in the data, so changed data isn't always noticed.<br>
+	 * <br>
+	 * Give a maxSize when the data comes from someone else: a small amount of data can become very large. The result is empty if it would become larger than maxSize bytes, 0 means that there is no limit.<br>
+	 * <br>
+	 * Mimics the Unreal Engine blueprint.
+	 */
+	public static byte[] decompressDeflateV1(byte[] data, int maxSize)
+	{
 		if(data == null)
 		{
 			return new byte[0];
 		}
-		byte[] decompressed = CompressionDeflate.decompress(data);
+		byte[] decompressed = CompressionDeflate.decompress(data, maxSize);
 		return (decompressed == null) ? new byte[0] : decompressed;
 	}
 	

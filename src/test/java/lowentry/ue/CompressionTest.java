@@ -424,6 +424,47 @@ class CompressionTest
 		assertEquals("137c80c4c7b28e07ac78ac9080fea6b7", md5(all.toByteArray()));
 	}
 	
+	/** Gives the data when the limit is high enough, and otherwise nothing */
+	@Test
+	void maximumSize()
+	{
+		for(int size : new int[]{1, 2, 14, 15, 16, 33, 300, 5000, 70000})
+		{
+			for(byte[] data : new byte[][]{BytesTest.noise(size, size), new byte[size], sample(size, 60, 8), sample(size, 3, 0)})
+			{
+				byte[] lzf = LowEntry.compressLzf(data);
+				byte[] huffman = LowEntry.compressHuffman(data);
+				byte[] deflated = LowEntry.compressDeflateV1(data);
+				for(int limit : new int[]{0, -1, size, size + 1, Integer.MAX_VALUE})
+				{
+					String what = "size " + size + ", limit " + limit;
+					assertArrayEquals(data, LowEntry.decompressLzf(lzf, limit), "lzf, " + what);
+					assertArrayEquals(data, LowEntry.decompressHuffman(huffman, limit), "huffman, " + what);
+					assertArrayEquals(data, LowEntry.decompressDeflateV1(deflated, limit), "deflate, " + what);
+				}
+				for(int limit : new int[]{size - 1, size / 2, 1})
+				{
+					if((limit <= 0) || (limit >= size))
+					{
+						continue;
+					}
+					String what = "size " + size + ", limit " + limit;
+					assertEquals(0, LowEntry.decompressLzf(lzf, limit).length, "lzf, " + what);
+					assertEquals(0, LowEntry.decompressHuffman(huffman, limit).length, "huffman, " + what);
+					assertEquals(0, LowEntry.decompressDeflateV1(deflated, limit).length, "deflate, " + what);
+				}
+			}
+		}
+		
+		// more bytes than the size that it says
+		assertArrayEquals("abcde".getBytes(), LowEntry.decompressLzf(BytesTest.hex("0103046162636465")));
+		assertArrayEquals("abcde".getBytes(), LowEntry.decompressLzf(BytesTest.hex("0103046162636465"), 5));
+		assertEquals(0, LowEntry.decompressLzf(BytesTest.hex("0103046162636465"), 4).length);
+		assertEquals(0, LowEntry.decompressLzf(null, 5).length);
+		assertEquals(0, LowEntry.decompressHuffman(null, 5).length);
+		assertEquals(0, LowEntry.decompressDeflateV1(null, 5).length);
+	}
+	
 	@Test
 	void missingInputGivesNothing()
 	{

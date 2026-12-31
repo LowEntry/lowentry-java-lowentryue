@@ -58,11 +58,11 @@ public final class CompressionDeflate
 	}
 
 	/**
-	 * Returns null if the data isn't valid.
+	 * Returns null if the data isn't valid, or if it becomes larger than maxSize (0 means that there is no limit).
 	 */
-	public static byte[] decompress(byte[] data)
+	public static byte[] decompress(byte[] data, int maxSize)
 	{
-		return new Decompressor(data).decompress();
+		return new Decompressor(data, maxSize).decompress();
 	}
 
 
@@ -714,15 +714,17 @@ public final class CompressionDeflate
 	{
 		private final byte[]                      data;
 		private final CompressionByteArrayBuffer out;
+		private final int                         maxLength;
 		private       int                         outLength = 0;
 		private       int                         position  = 0;
 		private       int                         bitBuffer = 0;
 		private       int                         bitCount  = 0;
 
 
-		private Decompressor(byte[] data)
+		private Decompressor(byte[] data, int maxSize)
 		{
 			this.data = data;
+			this.maxLength = (maxSize > 0) ? maxSize : Integer.MAX_VALUE;
 			this.out = new CompressionByteArrayBuffer((int) Math.min(data.length * 4L, 1 << 16));
 		}
 
@@ -848,7 +850,7 @@ public final class CompressionDeflate
 			bitBuffer = 0;
 			bitCount = 0;
 
-			if(size > (data.length - position))
+			if((size > (data.length - position)) || !hasRoom(size))
 			{
 				return false;
 			}
@@ -859,6 +861,11 @@ public final class CompressionDeflate
 				position += size;
 			}
 			return true;
+		}
+
+		private boolean hasRoom(int count)
+		{
+			return count <= (maxLength - outLength);
 		}
 
 		private boolean readDynamic()
@@ -937,6 +944,10 @@ public final class CompressionDeflate
 				}
 				if(symbol < END_OF_BLOCK)
 				{
+					if(!hasRoom(1))
+					{
+						return false;
+					}
 					out.set(outLength++, (byte) symbol);
 					continue;
 				}
@@ -968,7 +979,7 @@ public final class CompressionDeflate
 					return false;
 				}
 				int distance = DISTANCE_BASE[code] + extra;
-				if(distance > outLength)
+				if((distance > outLength) || !hasRoom(length))
 				{
 					return false;
 				}
